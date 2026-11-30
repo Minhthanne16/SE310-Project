@@ -11,5 +11,5 @@ public interface IPasswordResetRepository
     Task<PasswordResetToken?> GetTokenAsync(string tokenHash, CancellationToken cancellationToken = default);
     // Đánh dấu token đã dùng (chỉ khi chưa dùng), hủy mọi token còn lại của người dùng,
     // lưu mật khẩu mới và lịch sử trong cùng một transaction. Trả false nếu token vừa được dùng.
-    Task<bool> CompleteResetAsync(User user, PasswordResetToken token, UserAuditEntry audit, DateTime now, CancellationToken cancellationToken = default);
+    Task<bool> CompleteResetAsync(User user, PasswordResetToken token, UserAuditEntry audit, CancellationToken cancellationToken = default);
 }

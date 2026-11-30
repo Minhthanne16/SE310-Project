@@ -64,6 +64,8 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 
 **Dependencies:** `CP01`–`CP07`; OQ-007/PDR-046 không chặn checkpoint chức năng này.
 
+**Kiểm chứng bổ sung 30/11/2026 — R01:** Đã thêm dấu `;` cho raw SQL trong `AddThesisFinalization`; backend Release build đạt, script idempotent chạy hai lần trên PostgreSQL 17 test (`ON_ERROR_STOP=1`), đều exit 0; lịch sử có 26 migration. Chưa kiểm thử nâng cấp với dữ liệu cũ hoặc rollback. Giữ P08-S03 và CP08 chưa tick.
+
 ## Checkpoint CP08 — Hoàn thiện sản phẩm mục tiêu
 
 - [ ] Ba vai trò thực hiện được phần việc của mình trong một đợt trọn vẹn.

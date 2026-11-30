@@ -85,6 +85,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 - [x] Xác định database local/test tách biệt Neon/shared; ghi cách tạo, migrate và reset test an toàn.
 - [ ] Chốt contract `ApiResponse`, lỗi 400/401/403/404/409, paging/filter và quy ước thời gian trước khi thêm endpoint.
 - [ ] Thêm checklist review migration: SQL, index/ràng buộc, rollback hợp lý và seed chỉ local/test.
+  - Kiểm chứng 30/11/2026 (R01): đã sửa dấu kết thúc câu SQL trong `AddThesisFinalization`; build Release và chạy script idempotent hai lần trên PostgreSQL 17 test đều exit 0 (`ON_ERROR_STOP=1`, 26 migration). Còn phải thử nâng cấp DB có dữ liệu và rollback trước khi tick.
 
 **Nghiệm thu:** Không có thao tác test nào yêu cầu migrate/seed database chung; mọi module mới có điểm kiểm thử backend và frontend rõ ràng.
 
@@ -103,7 +104,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G1.2 — Quản trị tài khoản và khôi phục truy cập
 
 - [ ] Hoàn chỉnh API/UI danh sách, tạo, sửa, vô hiệu hóa/kích hoạt, xóa khi không có tham chiếu và reset bởi Giáo vụ.
-- [ ] Thực hiện quên mật khẩu trung tính, token một lần 30 phút, rate-limit PDR-044 và điều kiện nhận thư PDR-045. *(Audit 29/11: R28: hạn token chưa được xác minh lại sau lock; T01 thiếu test PostgreSQL.)*
+- [ ] Thực hiện quên mật khẩu trung tính, token một lần 30 phút, rate-limit PDR-044 và điều kiện nhận thư PDR-045. *(Audit 29/11: R28 và T01. Kiểm chứng 30/11: R28 đã sửa; T01 có hai test PostgreSQL, 10 yêu cầu đồng thời chỉ một yêu cầu vượt qua ngưỡng 5/giờ/email hoặc 20/giờ/nguồn; toàn bộ 495 test backend đạt. Nghiệm thu UI/API thật và email delivery vẫn mở.)*
 - [ ] Audit các thao tác quản trị; token/mật khẩu không được xuất hiện trong log, response hay file xuất. *(Audit 29/11: R38/R40; thiếu kiểm chứng redaction và audit trước/sau.)*
 
 **Nghiệm thu:** Tài khoản có tham chiếu không bị xóa vật lý; phiên cũ bị thu hồi sau reset/đổi mật khẩu; giới hạn 60 giây, 5/giờ/email và 20/giờ/nguồn có test biên. *(2026-11-07: hợp đồng PDR-004/PDR-052.)*
@@ -319,7 +320,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | Nhóm | Đã đánh dấu / tổng | Phần có thể chứng minh | Phần chưa đủ để nghiệm thu |
 | --- | ---: | --- | --- |
 | G0 | 1/6 | Quy trình test DB cô lập | Ma trận PDR hiện hành, DESIGN, câu hỏi mở, hợp đồng API và migration SQL |
-| G1 | 3/9 | Profile, nền avatar; audit tài khoản có code | Race dọn avatar, quản trị, reset hết hạn khi chờ khóa, OTP/CSV/E2E |
+| G1 | 3/9 | Profile, nền avatar; audit tài khoản có code; R28 và T01 đã có test PostgreSQL | Race dọn avatar, quản trị, OTP/CSV/E2E, email delivery |
 | G2 | 4/10 | Mốc và người tham gia có API/test | PDR-065/067/069/070: cấu hình điểm, mốc, nhóm, vai trò; xóa đợt để lại gán mẫu |
 | G3 | 3/10 | Luồng chính đề tài, nhóm, hủy và đề xuất lại có code | Deadline/công bố, lifecycle lưu DB, reservation, test đồng thời và UI nhóm động |
 | G4 | 2/6 | Version đề cương và ngoại lệ có nền tảng | Race chốt bản, PDF thực, mốc thiếu, storage và E2E |
