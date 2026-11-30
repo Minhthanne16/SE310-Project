@@ -66,6 +66,8 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 
 **Kiểm chứng bổ sung 30/11/2026 — R01:** Đã thêm dấu `;` cho raw SQL trong `AddThesisFinalization`; backend Release build đạt, script idempotent chạy hai lần trên PostgreSQL 17 test (`ON_ERROR_STOP=1`), đều exit 0; lịch sử có 26 migration. Chưa kiểm thử nâng cấp với dữ liệu cũ hoặc rollback. Giữ P08-S03 và CP08 chưa tick.
 
+**Kiểm chứng Neon 01/12/2026:** Branch thử nghiệm nâng cấp 4→26 migration đạt; đã tạo branch snapshot trước nâng cấp và áp lên `main` bằng kết nối direct. Đọc lại `__EFMigrationsHistory` trên `main`: 26 dòng, không pending. DB chưa có bản ghi `Products`/`Users`; chưa kiểm thử rollback hoặc luồng end-to-end, nên P08-S03 và CP08 vẫn mở.
+
 ## Checkpoint CP08 — Hoàn thiện sản phẩm mục tiêu
 
 - [ ] Ba vai trò thực hiện được phần việc của mình trong một đợt trọn vẹn.
