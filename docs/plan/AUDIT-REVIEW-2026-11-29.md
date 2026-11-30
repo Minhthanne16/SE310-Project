@@ -19,6 +19,8 @@
 
 **Theo dõi sau audit (30/11/2026, branch `fix/audit-2026-11-29`):** R01 đã sửa câu SQL trong migration `AddThesisFinalization` bằng dấu kết thúc lệnh; `dotnet build Backend.sln --no-restore --configuration Release` đạt. Script `dotnet-ef migrations script --idempotent` chạy hai lần trên PostgreSQL 17 cô lập với `ON_ERROR_STOP=1`, cả hai lần exit 0; bảng `__EFMigrationsHistory` có 26 migration. Container test đã dừng và tự xóa. Dòng FAIL bên trên là bằng chứng audit gốc; lỗi cú pháp R01 đã được sửa và kiểm chứng trên DB trống. Chưa thử nâng cấp DB cũ có dữ liệu và rollback nên cổng release migration vẫn mở.
 
+**Theo dõi R28 (30/11/2026):** Đã tái hiện reset thành công khi token hết hạn trong lúc chờ khóa `Users` trên PostgreSQL 17 test. Repository lấy lại thời gian sau khóa để xét hạn; handler trả `expired` nếu token hết hạn ở thời điểm này. Test `ResetLinkExpiringWhileWaitingForAccountLockIsRejected` đỏ trước và xanh sau sửa; 60 test Auth/Reset/Concurrency và toàn bộ 493 test backend đạt trên PostgreSQL cô lập. P01-S02/G1.2 vẫn mở vì T01 và các điều kiện nghiệm thu khác chưa đủ.
+
 Báo cáo tổng hợp bằng chứng hiện hành từ [audit gốc](AUDIT-2026-11-29.md), không chạy lại test trong lượt tổng hợp này. Các kết quả lịch sử trước BE-01–07 được lưu riêng tại phụ lục audit gốc và không cộng vào số liệu hiện tại. Chưa xác nhận review ngữ nghĩa toàn bộ 109 tài liệu; 4 reviewer hoàn thành, 2 reviewer không hoàn thành. Tỷ lệ checklist là tỷ lệ có bằng chứng, không phải tỷ lệ hoàn thiện sản phẩm.
 
 ## Mục lục
@@ -87,7 +89,7 @@ Tổng 55 findings (33 P1, 22 P2). P1: blocker phát hành phần liên quan ho�
 | --- | --- | --- |
 | R10 | P1 | Reset về mã người dùng cho GV/Giáo vụ không qua OTP theo PDR-055 có nguy cơ takeover. Cần quyết định nghiệp vụ. `UserManagement.cs:417–424`, `AuthRequests.cs:195–236`, `ResetPasswordDialog.tsx:36`. |
 | R11 | P1 | Chưa thấy throttling đăng nhập ở app, kể cả BCrypt cho tài khoản không tồn tại; cần xác minh ingress. `AuthController.cs:14–22`, `AuthRequests.cs:89–107`, `Program.cs:40–50`. |
-| R28 | P1 | Token reset có thể hết hạn khi chờ lock nhưng dùng now cũ; `PasswordReset.cs:190–203`, `PasswordResetRepository.cs:53–65`. P01:30,35; MVP:106 bỏ tick. |
+| R28 | P1 | Token reset có thể hết hạn khi chờ lock nhưng dùng now cũ; `PasswordReset.cs:190–203`, `PasswordResetRepository.cs:53–65`. P01:30,35; MVP:106 bỏ tick. **Sau audit 30/11: đã sửa; test PostgreSQL giữ khóa tài khoản đến sau hạn token đạt.** |
 | R37 | P1 | Gửi mail reset bất đồng bộ chỉ ghi exception; thiếu kết quả delivery/limit, restart có thể mất yêu cầu; lỗi DisconnectAsync có thể bị ghi thành lỗi gửi. `PasswordReset.cs:97–143`, `SmtpEmailSender.cs:36–37`. |
 | T01 | P1 | `PasswordResetTests.cs:140,294–296` kiểm tra đồng thời với InMemory; chưa chạy PostgreSQL advisory lock tại `PasswordResetRepository.cs:14–37` cho ngưỡng 5/giờ/email, 20/giờ/nguồn. P01:36 bỏ tick. |
 | R21 | P2 | Race upload avatar làm object mồ côi. `ProfileRequests.cs:150–174`. |

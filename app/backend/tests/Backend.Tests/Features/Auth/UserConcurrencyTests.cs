@@ -229,9 +229,8 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
         Assert.Equal(UserCommandStatus.Ok, disabled.Status);
         user.PasswordHash = "hash:newpassword1";
         user.SecurityStamp = "new-stamp";
-        var success = await new PasswordResetRepository(resetDb).CompleteResetAsync(user, token,
-            new UserAuditEntry { TargetUserId = id, TargetUserCode = user.UserCode, ActorUserId = id, Action = UserAuditActions.PasswordResetByLink },
-            _clock.GetUtcNow().UtcDateTime);
+        var success = await new PasswordResetRepository(resetDb, _clock).CompleteResetAsync(user, token,
+            new UserAuditEntry { TargetUserId = id, TargetUserCode = user.UserCode, ActorUserId = id, Action = UserAuditActions.PasswordResetByLink });
         Assert.False(success);
         await using var read = new ApplicationDbContext(_options);
         var saved = await read.Users.SingleAsync();
@@ -239,6 +238,45 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
         Assert.Equal("hash:22520001", saved.PasswordHash);
         Assert.Null((await read.PasswordResetTokens.SingleAsync()).UsedAt);
         Assert.Equal(UserAuditActions.Disabled, (await read.UserAuditEntries.SingleAsync()).Action);
+    }
+
+    [PostgresFact]
+    public async Task ResetLinkExpiringWhileWaitingForAccountLockIsRejected()
+    {
+        var id = await SeedUser();
+        await using var resetDb = new ApplicationDbContext(_options);
+        var user = (await new UserRepository(resetDb).GetByIdAsync(id))!;
+        user.MustChangePassword = false;
+        resetDb.PasswordResetTokens.Add(new PasswordResetToken
+        {
+            UserId = id,
+            TokenHash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("raw-token"u8)),
+            SecurityStamp = user.SecurityStamp,
+            ExpiresAt = _clock.GetUtcNow().UtcDateTime.AddSeconds(1)
+        });
+        await resetDb.SaveChangesAsync();
+
+        await using var blockerDb = new ApplicationDbContext(_options);
+        await using var blocker = await blockerDb.Database.BeginTransactionAsync();
+        await blockerDb.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Users\" WHERE \"Id\" = {id} FOR UPDATE");
+
+        var handler = new ResetPasswordWithTokenHandler(new PasswordResetRepository(resetDb, _clock),
+            new UserRepository(resetDb), new FakePasswordHasher(), _clock);
+        var pending = handler.Handle(new(new ResetPasswordWithTokenDto
+        {
+            Token = "raw-token", NewPassword = "newpassword1"
+        }), default);
+        Assert.False(pending.IsCompleted);
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await blocker.CommitAsync();
+
+        var result = await pending.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(result.Success);
+        Assert.Equal(PasswordResetStatuses.Expired, result.Data!.Status);
+        await using var read = new ApplicationDbContext(_options);
+        Assert.Equal("hash:22520001", (await read.Users.SingleAsync()).PasswordHash);
+        Assert.Null((await read.PasswordResetTokens.SingleAsync()).UsedAt);
+        Assert.Empty(await read.UserAuditEntries.ToListAsync());
     }
 
     [PostgresFact]
@@ -268,9 +306,8 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
         Assert.False(passwordChange.Success);
         resetUser.PasswordHash = "hash:newpassword2";
         resetUser.SecurityStamp = "new-stamp";
-        Assert.False(await new PasswordResetRepository(resetDb).CompleteResetAsync(resetUser, token,
-            new UserAuditEntry { TargetUserId = id, TargetUserCode = resetUser.UserCode, ActorUserId = id, Action = UserAuditActions.PasswordResetByLink },
-            _clock.GetUtcNow().UtcDateTime));
+        Assert.False(await new PasswordResetRepository(resetDb, _clock).CompleteResetAsync(resetUser, token,
+            new UserAuditEntry { TargetUserId = id, TargetUserCode = resetUser.UserCode, ActorUserId = id, Action = UserAuditActions.PasswordResetByLink }));
         await using var read = new ApplicationDbContext(_options);
         var saved = await read.Users.SingleAsync();
         Assert.Equal("hash:22520001", saved.PasswordHash);
@@ -304,8 +341,8 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
         {
             user.PasswordHash = password;
             user.SecurityStamp = Guid.NewGuid().ToString("N");
-            return new PasswordResetRepository(db).CompleteResetAsync(user, token,
-                new UserAuditEntry { TargetUserId = id, TargetUserCode = user.UserCode, ActorUserId = id, Action = UserAuditActions.PasswordResetByLink }, now);
+            return new PasswordResetRepository(db, _clock).CompleteResetAsync(user, token,
+                new UserAuditEntry { TargetUserId = id, TargetUserCode = user.UserCode, ActorUserId = id, Action = UserAuditActions.PasswordResetByLink });
         }
 
         var results = await Task.WhenAll(
