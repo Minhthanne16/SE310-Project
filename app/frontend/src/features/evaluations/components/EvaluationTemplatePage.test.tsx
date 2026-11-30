@@ -110,14 +110,12 @@ function fakeService(initial: EvaluationTemplate[]) {
       templates = templates.map((t) => (t.id === id ? { ...t, status } : t));
       return templates.find((t) => t.id === id)!;
     }),
-    remove: vi.fn(
-      async (id: string) => {
-        const target = templates.find((t) => t.id === id);
-        if (!target || target.status !== 'Draft' || target.isVersionLocked)
-          throw new TemplateInUseError();
-        templates = templates.filter((t) => t.id !== id);
-      },
-    ),
+    remove: vi.fn(async (id: string) => {
+      const target = templates.find((t) => t.id === id);
+      if (!target || target.status !== 'Draft' || target.isVersionLocked)
+        throw new TemplateInUseError();
+      templates = templates.filter((t) => t.id !== id);
+    }),
     listAssignments: vi.fn(async (roundId: string) =>
       assignments.filter((a) => a.roundId === roundId),
     ),
@@ -135,7 +133,9 @@ function fakeService(initial: EvaluationTemplate[]) {
         ),
         saved,
       ];
-      templates = templates.map((t) => t.id === templateId ? { ...t, isVersionLocked: true } : t);
+      templates = templates.map((t) =>
+        t.id === templateId ? { ...t, isVersionLocked: true } : t,
+      );
       return saved;
     }),
     unassign: vi.fn(async (roundId, role) => {
@@ -206,15 +206,39 @@ it('shows rounds with their assigned templates above the template list', async (
 it('shows historical assignments separately from current usage and identifies uncertain history', async () => {
   const templates = seed();
   templates[0].assignmentHistory = [
-    { id: 'h1', roundId: ROUND, role: 'Reviewer', assignedAt: '2026-10-01T00:00:00Z', endedAt: '2026-10-02T00:00:00Z', isLegacyUncertain: false },
-    { id: 'h2', roundId: ROUND, role: 'Committee', assignedAt: '2026-10-01T00:00:00Z', endedAt: null, isLegacyUncertain: true },
+    {
+      id: 'h1',
+      roundId: ROUND,
+      role: 'Reviewer',
+      assignedAt: '2026-10-01T00:00:00Z',
+      endedAt: '2026-10-02T00:00:00Z',
+      isLegacyUncertain: false,
+    },
+    {
+      id: 'h2',
+      roundId: ROUND,
+      role: 'Committee',
+      assignedAt: '2026-10-01T00:00:00Z',
+      endedAt: null,
+      isLegacyUncertain: true,
+    },
   ];
   await renderPage(fakeService(templates));
-  fireEvent.click(screen.getByRole('button', { name: 'Xem chi tiết Phiếu hướng dẫn' }));
-  const history = within(dialog()).getByRole('region', { name: 'Lịch sử gán mẫu' });
-  expect(within(history).getByText(/Giảng viên phản biện.*Kết thúc:/)).toBeInTheDocument();
-  expect(within(history).getByText(/Dữ liệu cũ, không rõ thời điểm kết thúc/)).toBeInTheDocument();
-  expect(within(dialog()).getByText(/Đang được sử dụng cho:.*Giảng viên hướng dẫn/)).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Xem chi tiết Phiếu hướng dẫn' }),
+  );
+  const history = within(dialog()).getByRole('region', {
+    name: 'Lịch sử gán mẫu',
+  });
+  expect(
+    within(history).getByText(/Giảng viên phản biện.*Kết thúc:/),
+  ).toBeInTheDocument();
+  expect(
+    within(history).getByText(/Dữ liệu cũ, không rõ thời điểm kết thúc/),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog()).getByText(/Đang được sử dụng cho:.*Giảng viên hướng dẫn/),
+  ).toBeInTheDocument();
   expect(within(history).queryByText(/Đang gán/)).toBeNull();
 });
 
@@ -360,11 +384,16 @@ it('creates a separate version from the quick action for an assigned template', 
       name: 'Tạo phiên bản mới từ Phiếu hướng dẫn',
     }),
   );
-  expect(within(dialog()).getByRole('heading', {name: 'Tạo phiên bản mới'})).toBeInTheDocument();
+  expect(
+    within(dialog()).getByRole('heading', { name: 'Tạo phiên bản mới' }),
+  ).toBeInTheDocument();
   type('Tên tiêu chí chung 1', 'Nội dung mới');
   fireEvent.click(button('Lưu mẫu phiếu'));
   await waitFor(() => expect(service.create).toHaveBeenCalledTimes(1));
-  expect(vi.mocked(service.create).mock.calls[0][0]).toMatchObject({ sourceTemplateId: 'a', status: 'Active' });
+  expect(vi.mocked(service.create).mock.calls[0][0]).toMatchObject({
+    sourceTemplateId: 'a',
+    status: 'Active',
+  });
   expect(service.update).not.toHaveBeenCalled();
   expect(row(roundTable(), ROUND_NAME)).toHaveTextContent('Phiếu hướng dẫn');
 });
@@ -402,24 +431,34 @@ it('deletes an unassigned template from the list after a warning', async () => {
   fireEvent.click(
     within(confirm).getByRole('button', { name: 'Xóa mẫu phiếu' }),
   );
+  await waitFor(() => expect(service.remove).toHaveBeenCalledWith('d'));
   await waitFor(() =>
-    expect(service.remove).toHaveBeenCalledWith('d'),
-  );
-  await waitFor(() =>
-    expect(within(templateTable()).queryByText('Phiếu hội đồng nháp')).toBeNull(),
+    expect(
+      within(templateTable()).queryByText('Phiếu hội đồng nháp'),
+    ).toBeNull(),
   );
 });
 
 it('prevents deleting assigned or active templates and allows closing instead', async () => {
   const service = await renderPage();
-  expect(within(templateTable()).queryByRole('button', { name: 'Xóa Phiếu hướng dẫn' })).toBeNull();
-  expect(within(templateTable()).queryByRole('button', { name: 'Xóa Phiếu phản biện' })).toBeNull();
+  expect(
+    within(templateTable()).queryByRole('button', {
+      name: 'Xóa Phiếu hướng dẫn',
+    }),
+  ).toBeNull();
+  expect(
+    within(templateTable()).queryByRole('button', {
+      name: 'Xóa Phiếu phản biện',
+    }),
+  ).toBeNull();
   fireEvent.click(
     within(templateTable()).getByRole('button', {
       name: 'Xem chi tiết Phiếu hướng dẫn',
     }),
   );
-  expect(within(dialog()).queryByRole('button', { name: 'Xóa mẫu phiếu' })).toBeNull();
+  expect(
+    within(dialog()).queryByRole('button', { name: 'Xóa mẫu phiếu' }),
+  ).toBeNull();
   fireEvent.click(button('Đóng mẫu phiếu'));
   await waitFor(() =>
     expect(service.setStatus).toHaveBeenCalledWith('a', 'Closed'),

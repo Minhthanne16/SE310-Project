@@ -38,7 +38,12 @@ interface EvaluationTemplatePageProps {
 }
 
 type DrawerState =
-  | { mode: 'create'; draft: TemplateDraft; seq: number; sourceTemplateId?: string }
+  | {
+      mode: 'create';
+      draft: TemplateDraft;
+      seq: number;
+      sourceTemplateId?: string;
+    }
   | { mode: Exclude<DrawerMode, 'create'>; templateId: string; seq: number }
   | null;
 
@@ -138,7 +143,10 @@ export const EvaluationTemplatePage: React.FC<EvaluationTemplatePageProps> = ({
       sourceTemplateId: template.id,
       draft: {
         ...draftFromTemplate(template),
-        name: uniqueName(`${template.name.slice(0, 175)} - phiên bản mới`, templates.map((t) => t.name)),
+        name: uniqueName(
+          `${template.name.slice(0, 175)} - phiên bản mới`,
+          templates.map((t) => t.name),
+        ),
       },
       seq: seq + 1,
     });
@@ -340,21 +348,31 @@ export const EvaluationTemplatePage: React.FC<EvaluationTemplatePageProps> = ({
                                 className="app-icon-button"
                                 aria-haspopup="dialog"
                                 aria-label={`${t.isVersionLocked ? 'Tạo phiên bản mới từ' : 'Chỉnh sửa'} ${t.name}`}
-                                title={t.isVersionLocked ? 'Tạo phiên bản mới' : 'Chỉnh sửa'}
-                                onClick={() => t.isVersionLocked ? createVersion(t) : open('edit', t.id)}
+                                title={
+                                  t.isVersionLocked
+                                    ? 'Tạo phiên bản mới'
+                                    : 'Chỉnh sửa'
+                                }
+                                onClick={() =>
+                                  t.isVersionLocked
+                                    ? createVersion(t)
+                                    : open('edit', t.id)
+                                }
                               >
                                 <Pencil size={16} aria-hidden="true" />
                               </button>
-                              {t.status === 'Draft' && !t.isVersionLocked && <button
-                                type="button"
-                                className="app-icon-button eval-icon-danger"
-                                aria-haspopup="dialog"
-                                aria-label={`Xóa ${t.name}`}
-                                title="Xóa"
-                                onClick={() => setRemoveId(t.id)}
-                              >
-                                <Trash2 size={16} aria-hidden="true" />
-                              </button>}
+                              {t.status === 'Draft' && !t.isVersionLocked && (
+                                <button
+                                  type="button"
+                                  className="app-icon-button eval-icon-danger"
+                                  aria-haspopup="dialog"
+                                  aria-label={`Xóa ${t.name}`}
+                                  title="Xóa"
+                                  onClick={() => setRemoveId(t.id)}
+                                >
+                                  <Trash2 size={16} aria-hidden="true" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

@@ -25,7 +25,13 @@ export const templateState = (t: {
   status: TemplateStatus;
   assignments: unknown[];
 }): TemplateState =>
-  t.status === 'Closed' ? 'closed' : t.status === 'Draft' ? 'draft' : t.assignments.length > 0 ? 'inuse' : 'ready';
+  t.status === 'Closed'
+    ? 'closed'
+    : t.status === 'Draft'
+      ? 'draft'
+      : t.assignments.length > 0
+        ? 'inuse'
+        : 'ready';
 
 export const GRADING_ROLES = ['Supervisor', 'Reviewer', 'Committee'] as const;
 export type GradingRole = (typeof GRADING_ROLES)[number];

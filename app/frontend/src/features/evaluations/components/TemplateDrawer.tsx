@@ -169,7 +169,10 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
     setSaving(true);
     setSaveError(null);
     try {
-      const input = { ...draftToInput(draft, nextStatus), ...(sourceTemplateId ? { sourceTemplateId } : {}) };
+      const input = {
+        ...draftToInput(draft, nextStatus),
+        ...(sourceTemplateId ? { sourceTemplateId } : {}),
+      };
       const saved = template
         ? await evaluationService.update(template.id, input)
         : await evaluationService.create(input);
@@ -195,10 +198,17 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await evaluationService.setStatus(template.id, template.status === 'Closed' ? 'Active' : 'Closed');
+      const saved = await evaluationService.setStatus(
+        template.id,
+        template.status === 'Closed' ? 'Active' : 'Closed',
+      );
       onSaved(saved, 'edit');
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Không đổi được trạng thái mẫu phiếu.');
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'Không đổi được trạng thái mẫu phiếu.',
+      );
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -227,7 +237,9 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
 
   const title =
     mode === 'create'
-      ? sourceTemplateId ? 'Tạo phiên bản mới' : 'Tạo mẫu phiếu'
+      ? sourceTemplateId
+        ? 'Tạo phiên bản mới'
+        : 'Tạo mẫu phiếu'
       : mode === 'edit'
         ? 'Sửa mẫu phiếu'
         : 'Chi tiết mẫu phiếu';
@@ -284,17 +296,18 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
             />
           </div>
 
-          {!locked && (!readOnly ? nextStatus === 'Draft' : savedState === 'draft') && (
-            <div role="note" className="eval-note eval-note-warn">
-              <TriangleAlert size={16} aria-hidden="true" />
-              <span>
-                Mẫu Nháp: chưa đủ điều kiện để chấm điểm nên sửa hoặc xóa được.
-                Điều chỉnh để tổng điểm các tiêu chí chung bằng{' '}
-                {formatScore(scale)} và mỗi tiêu chí khớp hạng mục con thì mẫu
-                đủ điều kiện sử dụng, rồi mới gán được cho vai trò chấm.
-              </span>
-            </div>
-          )}
+          {!locked &&
+            (!readOnly ? nextStatus === 'Draft' : savedState === 'draft') && (
+              <div role="note" className="eval-note eval-note-warn">
+                <TriangleAlert size={16} aria-hidden="true" />
+                <span>
+                  Mẫu Nháp: chưa đủ điều kiện để chấm điểm nên sửa hoặc xóa
+                  được. Điều chỉnh để tổng điểm các tiêu chí chung bằng{' '}
+                  {formatScore(scale)} và mỗi tiêu chí khớp hạng mục con thì mẫu
+                  đủ điều kiện sử dụng, rồi mới gán được cho vai trò chấm.
+                </span>
+              </div>
+            )}
           {usage.length > 0 && (
             <div role="note" className="eval-note">
               Đang được sử dụng cho: {usage.join('; ')}.
@@ -308,12 +321,14 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
                 <ul>
                   {template.assignmentHistory.map((entry) => (
                     <li key={entry.id}>
-                      {roundName(entry.roundId)} · {GRADING_ROLE_LABEL[entry.role]} ·{' '}
+                      {roundName(entry.roundId)} ·{' '}
+                      {GRADING_ROLE_LABEL[entry.role]} ·{' '}
                       {new Date(entry.assignedAt).toLocaleString('vi-VN')} ·{' '}
                       {entry.isLegacyUncertain
                         ? 'Dữ liệu cũ, không rõ thời điểm kết thúc'
                         : entry.endedAt
-                          ? 'Kết thúc: ' + new Date(entry.endedAt).toLocaleString('vi-VN')
+                          ? 'Kết thúc: ' +
+                            new Date(entry.endedAt).toLocaleString('vi-VN')
                           : 'Đang gán'}
                     </li>
                   ))}
@@ -323,8 +338,8 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
               )}
               {locked && (
                 <p role="note" className="eval-note">
-                  Phiên bản đã khóa. Dữ liệu trước nâng cấp có thể thiếu lịch sử gán.
-                  Hãy tạo phiên bản mới để chỉnh sửa.
+                  Phiên bản đã khóa. Dữ liệu trước nâng cấp có thể thiếu lịch sử
+                  gán. Hãy tạo phiên bản mới để chỉnh sửa.
                 </p>
               )}
             </section>
@@ -589,22 +604,26 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
             <button type="button" className="app-button" onClick={onClose}>
               Đóng
             </button>
-            {template && template.status !== 'Draft' && <button
-              type="button"
-              className="app-button"
-              disabled={saving}
-              onClick={() => void changeStatus()}
-            >
-              {template.status === 'Closed' ? 'Mở lại mẫu' : 'Đóng mẫu phiếu'}
-            </button>}
-            {(!locked || onCreateVersion) && <button
-              type="button"
-              className="app-button app-button-primary"
-              onClick={locked ? onCreateVersion : () => setMode('edit')}
-              disabled={saving}
-            >
-              {locked ? 'Tạo phiên bản mới' : 'Chỉnh sửa'}
-            </button>}
+            {template && template.status !== 'Draft' && (
+              <button
+                type="button"
+                className="app-button"
+                disabled={saving}
+                onClick={() => void changeStatus()}
+              >
+                {template.status === 'Closed' ? 'Mở lại mẫu' : 'Đóng mẫu phiếu'}
+              </button>
+            )}
+            {(!locked || onCreateVersion) && (
+              <button
+                type="button"
+                className="app-button app-button-primary"
+                onClick={locked ? onCreateVersion : () => setMode('edit')}
+                disabled={saving}
+              >
+                {locked ? 'Tạo phiên bản mới' : 'Chỉnh sửa'}
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -619,7 +638,11 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
             <button
               type="button"
               className="app-button app-button-primary"
-              disabled={saving || blocked || (!sourceTemplateId && !dirty && !statusChanged)}
+              disabled={
+                saving ||
+                blocked ||
+                (!sourceTemplateId && !dirty && !statusChanged)
+              }
               aria-busy={saving}
               onClick={() => void save()}
             >
