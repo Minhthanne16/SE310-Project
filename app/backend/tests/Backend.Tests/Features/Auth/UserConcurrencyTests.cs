@@ -280,6 +280,60 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task ConcurrentResetRequestsCannotExceedFifthRequestForOneEmail()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        await using (var setup = new ApplicationDbContext(_options))
+        {
+            setup.PasswordResetRequests.AddRange(Enumerable.Range(0, 4).Select(i => new PasswordResetRequest
+            {
+                EmailHash = "same-email-hash", Source = $"prior-{i}", CreatedAt = now.AddMinutes(-5 + i)
+            }));
+            await setup.SaveChangesAsync();
+        }
+
+        var accepted = await Task.WhenAll(Enumerable.Range(0, 10).Select(async i =>
+        {
+            await using var db = new ApplicationDbContext(_options);
+            return await new PasswordResetRepository(db, _clock).TryRecordRequestAsync(new PasswordResetRequest
+            {
+                EmailHash = "same-email-hash", Source = $"concurrent-{i}", CreatedAt = now
+            }, PasswordResetPolicy.Limits);
+        }));
+
+        Assert.Single(accepted, result => result);
+        await using var read = new ApplicationDbContext(_options);
+        Assert.Equal(5, await read.PasswordResetRequests.CountAsync());
+    }
+
+    [PostgresFact]
+    public async Task ConcurrentResetRequestsCannotExceedTwentiethRequestForOneSource()
+    {
+        var now = _clock.GetUtcNow().UtcDateTime;
+        await using (var setup = new ApplicationDbContext(_options))
+        {
+            setup.PasswordResetRequests.AddRange(Enumerable.Range(0, 19).Select(i => new PasswordResetRequest
+            {
+                EmailHash = $"prior-email-{i}", Source = "shared-source", CreatedAt = now.AddMinutes(-2)
+            }));
+            await setup.SaveChangesAsync();
+        }
+
+        var accepted = await Task.WhenAll(Enumerable.Range(0, 10).Select(async i =>
+        {
+            await using var db = new ApplicationDbContext(_options);
+            return await new PasswordResetRepository(db, _clock).TryRecordRequestAsync(new PasswordResetRequest
+            {
+                EmailHash = $"concurrent-email-{i}", Source = "shared-source", CreatedAt = now
+            }, PasswordResetPolicy.Limits);
+        }));
+
+        Assert.Single(accepted, result => result);
+        await using var read = new ApplicationDbContext(_options);
+        Assert.Equal(20, await read.PasswordResetRequests.CountAsync());
+    }
+
+    [PostgresFact]
     public async Task EmailChangeInvalidatesPreviouslyResolvedResetLinkAndNormalPasswordRequest()
     {
         var id = await SeedUser();
