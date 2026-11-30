@@ -11,11 +11,11 @@ Tạo hội đồng chủ tịch/thư ký, xếp đề tài vào lịch khả th
 **Công việc:**
 - [x] Chốt bất biến một chủ tịch/một thư ký, mỗi GV một vai trò mỗi hội đồng, đề tài có đúng một hội đồng và một lượt bảo vệ có hiệu lực theo PDR-016.
 - [x] Triển khai tạo/sửa/xóa hội đồng Nháp, gán/bỏ đề tài; kiểm tra GVHD không ở hội đồng chấm đề tài mình.
-- [x] Cho thay thành viên trước điểm có lịch sử/kiểm tra xung đột; khóa thay Chủ tịch/Thư ký từ khi hội đồng có bất kỳ phiếu điểm nào theo PDR-020.
+- [ ] Cho thay thành viên trước điểm có lịch sử/kiểm tra xung đột; khóa thay Chủ tịch/Thư ký từ khi hội đồng có bất kỳ phiếu điểm nào theo PDR-020. *(Audit 29/11: cơ chế khóa theo cờ đã có; cần kiểm chứng tích hợp với phiếu thật P07.)*
 
 **Acceptance criteria:**
 - [x] Không lưu hội đồng thiếu vai trò hoặc trùng người; không gán đề tài cho hội đồng có GVHD của đề tài.
-- [x] Thay thành viên sau điểm bị từ chối cả khi một Sinh viên đã có phiếu và người khác chưa có; phiếu đã nhập giữ nguyên người chấm.
+- [ ] Thay thành viên sau điểm bị từ chối cả khi một Sinh viên đã có phiếu và người khác chưa có; phiếu đã nhập giữ nguyên người chấm. *(Audit 29/11: cơ chế khóa theo cờ đã có; cần kiểm chứng tích hợp với phiếu thật P07.)*
 
 **Verification:** Test tạo/sửa/xóa, gán đề tài, đổi người trước/sau điểm và quyền Giáo vụ.
 
@@ -31,15 +31,15 @@ Tạo hội đồng chủ tịch/thư ký, xếp đề tài vào lịch khả th
 - [x] Giữ PDR-014–017: trùng phòng/Giảng viên chặn lưu/công bố, mỗi đề tài chỉ một hội đồng/lượt có hiệu lực; nhập giờ bắt đầu/kết thúc từng lượt và chặn giờ kết thúc không sau giờ bắt đầu.
 - [x] Triển khai nhập ngày/giờ/phòng, xếp thứ tự, xem trước xung đột và lưu nhất quán khi hai Giáo vụ thao tác cùng lúc. *(Xem trước qua `POST /api/councils/check`, khóa advisory + kiểm tra lại, `expectedVersion`; `CouncilConcurrencyTests` đạt trên PostgreSQL ngày 2026-11-17.)*
 - [x] Triển khai sửa lịch sau công bố trước điểm: lý do, lịch sử, kiểm tra lại xung đột và thông báo người bị ảnh hưởng theo PDR-018.
-- [x] Khi đã có điểm, khóa sửa trực tiếp giờ/phòng; cho ghi đính chính có lý do, giữ lịch gốc và hiển thị đính chính theo PDR-018.
-- [x] Cho Giáo vụ hủy lịch đã công bố trước điểm hội đồng, bắt buộc lý do/lịch sử/thông báo; khóa hủy thông thường sau điểm, giữ lịch đã hủy trong lịch sử theo PDR-019.
+- [ ] Khi đã có điểm, khóa sửa trực tiếp giờ/phòng; cho ghi đính chính có lý do, giữ lịch gốc và hiển thị đính chính theo PDR-018. *(Audit 29/11: cơ chế khóa theo cờ đã có; cần kiểm chứng tích hợp với phiếu thật P07.)*
+- [ ] Cho Giáo vụ hủy lịch đã công bố trước điểm hội đồng, bắt buộc lý do/lịch sử/thông báo; khóa hủy thông thường sau điểm, giữ lịch đã hủy trong lịch sử theo PDR-019. *(Audit 29/11: cơ chế khóa theo cờ đã có; cần kiểm chứng tích hợp với phiếu thật P07.)*
 
 **Acceptance criteria:**
 - [x] Hai hội đồng cùng phòng hoặc có chung Giảng viên với thời gian chồng lấn không lưu/công bố được; lịch liền kề không giao nhau được xử lý đúng; các xung đột khác theo quyết định đã chốt. *(Test tuần tự trên SQLite/HTTP và ca đồng thời trên PostgreSQL.)*
 - [x] Đề tài không có hai lượt/hội đồng có hiệu lực đồng thời; khi đổi lịch hợp lệ, lịch cũ vẫn tra cứu được trong lịch sử.
 - [x] Mỗi lượt có giờ bắt đầu/kết thúc hợp lệ; hai lượt liền kề không bị coi là trùng.
-- [x] Sau sửa trước điểm, SV/GV thấy cùng lịch mới và có dấu vết thay đổi/thông báo; sau điểm, lịch gốc không bị ghi đè và đính chính có thể tra cứu.
-- [x] Lịch hủy trước điểm không còn hiệu lực nhưng tra cứu được; người bị ảnh hưởng được thông báo; thao tác hủy sau điểm bị từ chối và không xóa vật lý hội đồng/lịch đã công bố.
+- [ ] Mốc bảo vệ trống chặn công bố lịch theo PDR-067/R50; sau sửa trước điểm, SV/GV thấy cùng lịch mới và có dấu vết thay đổi/thông báo; sau điểm, lịch gốc không bị ghi đè và đính chính có thể tra cứu. *(Audit 29/11: cơ chế khóa theo cờ đã có; cần kiểm chứng tích hợp với phiếu thật P07.)*
+- [ ] Lịch hủy trước điểm không còn hiệu lực nhưng tra cứu được; người bị ảnh hưởng được thông báo; thao tác hủy sau điểm bị từ chối và không xóa vật lý hội đồng/lịch đã công bố. *(Audit 29/11: cơ chế khóa theo cờ đã có; cần kiểm chứng tích hợp với phiếu thật P07.)*
 
 **Verification:** Test trùng phòng, trùng GV, chồng lấn một phần, giờ giáp ranh, giờ kết thúc không hợp lệ, lịch thay đồng thời, sửa/hủy trước điểm, hủy sau điểm bị chặn và đính chính sau điểm.
 
@@ -63,5 +63,5 @@ Tạo hội đồng chủ tịch/thư ký, xếp đề tài vào lịch khả th
 
 ## Checkpoint CP06 — Lịch bảo vệ có thể sử dụng
 
-- [x] Hội đồng, đề tài, người và phòng không vi phạm bất biến đã chốt. *(Ràng buộc database và test đồng thời PostgreSQL đạt 2026-11-17.)*
+- [ ] Hội đồng, đề tài, người và phòng không vi phạm bất biến đã chốt. *(Ràng buộc database và test đồng thời PostgreSQL đạt 2026-11-17.)* *(Audit 29/11: CouncilRules.MemberProblem dùng IsSupervisor thay vì IsCommittee, trái PDR-070.)*
 - [x] OQ-004/005 đã chốt theo PDR-014–020; R06/R13 có bằng chứng kiểm thử và lịch sử trước khi nghiệm thu phần phụ thuộc. *(`CouncilWorkflowTests`, `CouncilApiTests`, `CouncilConcurrencyTests`; lịch sử ở `DefenseCouncilLogs` và lịch sử đề tài nhóm "Lịch bảo vệ". E2E qua giao diện thuộc CP08.)*

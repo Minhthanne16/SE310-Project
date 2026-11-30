@@ -53,9 +53,15 @@ public class PasswordResetRepository(ApplicationDbContext context) : IPasswordRe
     public async Task<bool> CompleteResetAsync(User user, PasswordResetToken token, UserAuditEntry audit, DateTime now, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Lock the account before its tokens and recheck the stamp against committed state.
+        if (context.Database.IsNpgsql())
+            await context.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Users\" WHERE \"Id\" = {user.Id} FOR UPDATE", cancellationToken);
+        if (!await context.Users.AnyAsync(u => u.Id == user.Id && u.IsActive && !u.MustChangePassword
+                && u.SecurityStamp == token.SecurityStamp, cancellationToken))
+            return false;
         // Cập nhật có điều kiện: request thứ hai dùng cùng liên kết chờ khóa dòng rồi thấy 0 dòng.
         var claimed = await context.PasswordResetTokens
-            .Where(t => t.Id == token.Id && t.UsedAt == null)
+            .Where(t => t.Id == token.Id && t.UsedAt == null && t.ExpiresAt > now)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), cancellationToken);
         if (claimed == 0) return false;
 
@@ -64,7 +70,6 @@ public class PasswordResetRepository(ApplicationDbContext context) : IPasswordRe
             .Where(t => t.UserId == user.Id && t.UsedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), cancellationToken);
 
-        context.Users.Update(user);
         context.UserAuditEntries.Add(audit);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

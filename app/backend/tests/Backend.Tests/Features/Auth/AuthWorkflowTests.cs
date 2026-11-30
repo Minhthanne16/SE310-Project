@@ -96,7 +96,7 @@ public sealed class AuthWorkflowTests
     {
         var user = NewStudentWithInitialPassword();
 
-        var result = await _sender.Send(new SendActivationCodeCommand(user.Id));
+        var result = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
         Assert.Equal(SendActivationCodeStatus.Sent, result.Status);
         var email = Assert.Single(_emails.Sent);
@@ -111,11 +111,11 @@ public sealed class AuthWorkflowTests
     public async Task SendActivationCodeEnforcesResendCooldown()
     {
         var user = NewStudentWithInitialPassword();
-        await _sender.Send(new SendActivationCodeCommand(user.Id));
+        await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
-        var tooSoon = await _sender.Send(new SendActivationCodeCommand(user.Id));
+        var tooSoon = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
         _clock.Advance(TimeSpan.FromSeconds(61));
-        var later = await _sender.Send(new SendActivationCodeCommand(user.Id));
+        var later = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
         Assert.Equal(SendActivationCodeStatus.TooSoon, tooSoon.Status);
         Assert.Equal(SendActivationCodeStatus.Sent, later.Status);
@@ -127,7 +127,7 @@ public sealed class AuthWorkflowTests
     {
         var user = _users.Add("22520001", "an.nv@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: false);
 
-        var result = await _sender.Send(new SendActivationCodeCommand(user.Id));
+        var result = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
         Assert.Equal(SendActivationCodeStatus.NotRequired, result.Status);
         Assert.Empty(_emails.Sent);
@@ -139,8 +139,8 @@ public sealed class AuthWorkflowTests
         var user = NewStudentWithInitialPassword();
         _emails.FailNext = true;
 
-        var failed = await _sender.Send(new SendActivationCodeCommand(user.Id));
-        var retry = await _sender.Send(new SendActivationCodeCommand(user.Id));
+        var failed = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
+        var retry = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
         Assert.Equal(SendActivationCodeStatus.DeliveryFailed, failed.Status);
         Assert.Equal(SendActivationCodeStatus.Sent, retry.Status);
@@ -150,7 +150,7 @@ public sealed class AuthWorkflowTests
     public async Task ChangeInitialPasswordClearsFlagCodeAndRotatesSecurityStamp()
     {
         var user = NewStudentWithInitialPassword();
-        await _sender.Send(new SendActivationCodeCommand(user.Id));
+        await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
         var oldStamp = user.SecurityStamp;
 
         var result = await ChangePassword(user, "22520001", "matkhau123", Code);
@@ -167,7 +167,7 @@ public sealed class AuthWorkflowTests
     public async Task ChangeInitialPasswordRejectsWrongCurrentPassword()
     {
         var user = NewStudentWithInitialPassword();
-        await _sender.Send(new SendActivationCodeCommand(user.Id));
+        await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
         var result = await ChangePassword(user, "sai", "matkhau123", Code);
 
@@ -191,7 +191,7 @@ public sealed class AuthWorkflowTests
     public async Task ChangeInitialPasswordRejectsWrongCodeAndCountsAttempts()
     {
         var user = NewStudentWithInitialPassword();
-        await _sender.Send(new SendActivationCodeCommand(user.Id));
+        await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
         var result = await ChangePassword(user, "22520001", "matkhau123", "000000");
 
@@ -204,7 +204,7 @@ public sealed class AuthWorkflowTests
     public async Task FifthWrongCodeInvalidatesTheCode()
     {
         var user = NewStudentWithInitialPassword();
-        await _sender.Send(new SendActivationCodeCommand(user.Id));
+        await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
         for (var i = 0; i < 5; i++)
             await ChangePassword(user, "22520001", "matkhau123", "000000");
 
@@ -213,13 +213,16 @@ public sealed class AuthWorkflowTests
         Assert.False(result.Success);
         Assert.Null(user.ActivationCodeHash);
         Assert.True(user.MustChangePassword);
+        Assert.Equal(SendActivationCodeStatus.TooSoon, (await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp))).Status);
+        _clock.Advance(TimeSpan.FromSeconds(60));
+        Assert.Equal(SendActivationCodeStatus.Sent, (await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp))).Status);
     }
 
     [Fact]
     public async Task ExpiredCodeIsRejected()
     {
         var user = NewStudentWithInitialPassword();
-        await _sender.Send(new SendActivationCodeCommand(user.Id));
+        await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
         _clock.Advance(TimeSpan.FromMinutes(10).Add(TimeSpan.FromSeconds(1)));
 
         var result = await ChangePassword(user, "22520001", "matkhau123", Code);
@@ -232,7 +235,7 @@ public sealed class AuthWorkflowTests
     public async Task ChangeInitialPasswordRejectsUserCodeAsNewPassword()
     {
         var user = _users.Add("sv22520001", "an.nv@truong.edu.vn", "tam12345", UserRole.Student, mustChange: true);
-        await _sender.Send(new SendActivationCodeCommand(user.Id));
+        await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
         var result = await ChangePassword(user, "tam12345", "sv22520001", Code);
 
@@ -260,7 +263,7 @@ public sealed class AuthWorkflowTests
     [InlineData("matkhau123", "12345")]
     public async Task ChangeInitialPasswordValidatesInput(string newPassword, string code)
     {
-        await Assert.ThrowsAsync<ValidationException>(() => _sender.Send(new ChangeInitialPasswordCommand(Guid.NewGuid(),
+        await Assert.ThrowsAsync<ValidationException>(() => _sender.Send(new ChangeInitialPasswordCommand(Guid.NewGuid(), "test-stamp",
             new ChangeInitialPasswordDto { CurrentPassword = "22520001", NewPassword = newPassword, ActivationCode = code })));
     }
 
@@ -281,7 +284,7 @@ public sealed class AuthWorkflowTests
         // Ví dụ Giáo vụ đặt lại mật khẩu về mã: giảng viên đổi mật khẩu lần đầu không cần OTP (PDR-055).
         var lecturer = _users.Add("GV0001", "binh@truong.edu.vn", "GV0001", UserRole.Lecturer, mustChange: true);
 
-        var send = await _sender.Send(new SendActivationCodeCommand(lecturer.Id));
+        var send = await _sender.Send(new SendActivationCodeCommand(lecturer.Id, lecturer.SecurityStamp));
         var changed = await ChangePassword(lecturer, "GV0001", "MatKhauMoi1", "");
 
         Assert.Equal(SendActivationCodeStatus.NotRequired, send.Status);
@@ -304,9 +307,49 @@ public sealed class AuthWorkflowTests
     private User NewStudentWithInitialPassword() =>
         _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
 
+    [Fact]
+    public async Task PendingStudentCannotUseNormalPasswordChange()
+    {
+        var user = NewStudentWithInitialPassword();
+        var result = await _sender.Send(new ChangePasswordCommand(user.Id, user.SecurityStamp,
+            new ChangePasswordDto { CurrentPassword = "22520001", NewPassword = "newpassword1" }));
+        Assert.False(result.Success);
+        Assert.Equal("hash:22520001", user.PasswordHash);
+    }
+
+    [Fact]
+    public async Task StalePendingSessionCannotResendOrActivate()
+    {
+        var user = NewStudentWithInitialPassword();
+        await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
+        var oldStamp = user.SecurityStamp;
+        user.SecurityStamp = "rotated";
+        _clock.Advance(TimeSpan.FromSeconds(60));
+
+        var resend = await _sender.Send(new SendActivationCodeCommand(user.Id, oldStamp));
+        var activation = await _sender.Send(new ChangeInitialPasswordCommand(user.Id, oldStamp,
+            new ChangeInitialPasswordDto { CurrentPassword = "22520001", NewPassword = "newpassword1", ActivationCode = Code }));
+
+        Assert.NotEqual(SendActivationCodeStatus.Sent, resend.Status);
+        Assert.False(activation.Success);
+        Assert.True(user.MustChangePassword);
+        Assert.Equal("hash:22520001", user.PasswordHash);
+        Assert.Single(_emails.Sent);
+    }
+
+    [Fact]
+    public async Task StaleSessionCannotChangeNormalPassword()
+    {
+        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: false);
+        var result = await _sender.Send(new ChangePasswordCommand(user.Id, "stale",
+            new ChangePasswordDto { CurrentPassword = "matkhau123", NewPassword = "newpassword1" }));
+        Assert.False(result.Success);
+        Assert.Equal("hash:matkhau123", user.PasswordHash);
+    }
+
     private Task<Backend.Application.Common.ApiResponse<AuthenticatedSession>> ChangePassword(
         User user, string current, string newPassword, string code) =>
-        _sender.Send(new ChangeInitialPasswordCommand(user.Id,
+        _sender.Send(new ChangeInitialPasswordCommand(user.Id, user.SecurityStamp,
             new ChangeInitialPasswordDto { CurrentPassword = current, NewPassword = newPassword, ActivationCode = code }));
 
     private sealed class FakeTokenIssuer : IAccessTokenIssuer
@@ -318,6 +361,7 @@ public sealed class AuthWorkflowTests
 internal sealed class InMemoryUserRepository : IUserRepository
 {
     private readonly Dictionary<Guid, User> _users = [];
+    private readonly SemaphoreSlim _userLock = new(1);
 
     public User Add(string code, string email, string password, UserRole role, bool mustChange, Func<string, string>? hash = null)
     {
@@ -342,6 +386,19 @@ internal sealed class InMemoryUserRepository : IUserRepository
     public Task<User?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken = default)
     {
         lock (_users) return Task.FromResult(_users.Values.FirstOrDefault(u => u.Email == normalizedEmail));
+    }
+
+    public async Task<T> WithLockedUserAsync<T>(Guid id, Func<User?, Task<T>> operation, CancellationToken cancellationToken = default)
+    {
+        await _userLock.WaitAsync(cancellationToken);
+        try
+        {
+            return await operation(await GetByIdAsync(id, cancellationToken));
+        }
+        finally
+        {
+            _userLock.Release();
+        }
     }
 
     public Task<IReadOnlySet<string>> GetExistingUserCodesAsync(IReadOnlyCollection<string> userCodes, CancellationToken cancellationToken = default)

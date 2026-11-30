@@ -278,9 +278,9 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
 public sealed class UpdateUserHandler(IUserRepository users, TimeProvider clock)
     : IRequestHandler<UpdateUserCommand, UserCommandResult<UserDto>>
 {
-    public async Task<UserCommandResult<UserDto>> Handle(UpdateUserCommand request, CancellationToken cancellationToken)
+    public Task<UserCommandResult<UserDto>> Handle(UpdateUserCommand request, CancellationToken cancellationToken) =>
+        users.WithLockedUserAsync(request.UserId, async user =>
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
         if (user is null) return UserCommandResult<UserDto>.NotFound();
 
         var input = request.User;
@@ -316,6 +316,11 @@ public sealed class UpdateUserHandler(IUserRepository users, TimeProvider clock)
         if (changes.Count == 0) return UserCommandResult<UserDto>.Ok(user.ToUserDto(hasData), "Không có thay đổi");
 
         var now = clock.GetUtcNow().UtcDateTime;
+        if (changes.ContainsKey("email"))
+        {
+            user.SecurityStamp = Guid.NewGuid().ToString("N");
+            user.ClearActivationCode();
+        }
         user.FullName = next.FullName;
         user.Email = next.Email;
         user.DateOfBirth = next.DateOfBirth;
@@ -332,15 +337,15 @@ public sealed class UpdateUserHandler(IUserRepository users, TimeProvider clock)
             return UserCommandResult<UserDto>.Duplicate(UserFields.Email);
         }
         return UserCommandResult<UserDto>.Ok(user.ToUserDto(hasData), "Đã lưu thay đổi");
-    }
+    }, cancellationToken);
 }
 
 public sealed class SetUserStatusHandler(IUserRepository users, TimeProvider clock)
     : IRequestHandler<SetUserStatusCommand, UserCommandResult<UserDto>>
 {
-    public async Task<UserCommandResult<UserDto>> Handle(SetUserStatusCommand request, CancellationToken cancellationToken)
+    public Task<UserCommandResult<UserDto>> Handle(SetUserStatusCommand request, CancellationToken cancellationToken) =>
+        users.WithLockedUserAsync(request.UserId, async user =>
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
         if (user is null) return UserCommandResult<UserDto>.NotFound();
         if (!request.IsActive && user.Id == request.ActorId)
             return UserCommandResult<UserDto>.Rejected("Không thể vô hiệu hóa chính tài khoản của bạn.");
@@ -354,7 +359,7 @@ public sealed class SetUserStatusHandler(IUserRepository users, TimeProvider clo
             request.IsActive ? UserAuditActions.Reactivated : UserAuditActions.Disabled, now), cancellationToken);
         return UserCommandResult<UserDto>.Ok(user.ToUserDto(hasData),
             request.IsActive ? "Đã kích hoạt lại người dùng" : "Đã vô hiệu hóa người dùng");
-    }
+    }, cancellationToken);
 
     // Vô hiệu hóa xoay SecurityStamp để token cấp trước đó không dùng lại được kể cả sau khi kích hoạt lại.
     internal static void SetActive(User user, bool active, DateTime now)
@@ -371,9 +376,9 @@ public sealed class DeleteUserHandler(IUserRepository users, TimeProvider clock)
     public const string Deleted = "deleted";
     public const string Disabled = "disabled";
 
-    public async Task<UserCommandResult<DeleteUserResultDto>> Handle(DeleteUserCommand request, CancellationToken cancellationToken)
+    public Task<UserCommandResult<DeleteUserResultDto>> Handle(DeleteUserCommand request, CancellationToken cancellationToken) =>
+        users.WithLockedUserAsync(request.UserId, async user =>
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
         if (user is null) return UserCommandResult<DeleteUserResultDto>.NotFound();
         if (user.Id == request.ActorId)
             return UserCommandResult<DeleteUserResultDto>.Rejected("Không thể xóa chính tài khoản của bạn.");
@@ -395,15 +400,15 @@ public sealed class DeleteUserHandler(IUserRepository users, TimeProvider clock)
         await users.DeleteAsync(user, user.Audit(request.ActorId, UserAuditActions.Deleted, now,
             new { role = user.Role.ToString() }), cancellationToken);
         return UserCommandResult<DeleteUserResultDto>.Ok(new DeleteUserResultDto { Result = Deleted }, "Đã xóa người dùng");
-    }
+    }, cancellationToken);
 }
 
 public sealed class ResetUserPasswordHandler(IUserRepository users, IPasswordHasher hasher, TimeProvider clock)
     : IRequestHandler<ResetUserPasswordCommand, UserCommandResult<UserDto>>
 {
-    public async Task<UserCommandResult<UserDto>> Handle(ResetUserPasswordCommand request, CancellationToken cancellationToken)
+    public Task<UserCommandResult<UserDto>> Handle(ResetUserPasswordCommand request, CancellationToken cancellationToken) =>
+        users.WithLockedUserAsync(request.UserId, async user =>
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
         if (user is null) return UserCommandResult<UserDto>.NotFound();
         if (request.NewPassword == user.UserCode)
             return UserCommandResult<UserDto>.Rejected("Mật khẩu mới phải khác mã người dùng.");
@@ -422,5 +427,5 @@ public sealed class ResetUserPasswordHandler(IUserRepository users, IPasswordHas
             new { mode = request.NewPassword is null ? "userCode" : "custom" }), cancellationToken);
         return UserCommandResult<UserDto>.Ok(user.ToUserDto(await users.HasDataAsync(user.Id, cancellationToken)),
             "Đã đặt lại mật khẩu");
-    }
+    }, cancellationToken);
 }

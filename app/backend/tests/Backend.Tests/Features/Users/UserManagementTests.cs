@@ -148,6 +148,32 @@ public sealed class UserManagementTests
     }
 
     [Fact]
+    public async Task EmailChangeInvalidatesActivationAndSessionsButEquivalentEmailDoesNot()
+    {
+        var created = (await Create(NewStudent())).Response.Data!;
+        var user = _users.All().Single(u => u.Id == created.Id);
+        var stamp = user.SecurityStamp;
+        user.ActivationCodeHash = "hash:123456";
+        user.ActivationCodeSentAt = DateTime.UtcNow;
+        user.ActivationCodeExpiresAt = user.ActivationCodeSentAt.Value.AddMinutes(10);
+        user.ActivationCodeFailedAttempts = 2;
+        var edit = EditOf(created);
+        edit.Email = created.Email.ToUpperInvariant();
+        edit.FullName = "Updated Name";
+        Assert.Equal(UserCommandStatus.Ok, (await _sender.Send(new UpdateUserCommand(_staff.Id, user.Id, edit))).Status);
+        Assert.Equal(stamp, user.SecurityStamp);
+        Assert.Equal("hash:123456", user.ActivationCodeHash);
+        edit.Email = "changed@example.test";
+        Assert.Equal(UserCommandStatus.Ok, (await _sender.Send(new UpdateUserCommand(_staff.Id, user.Id, edit))).Status);
+        Assert.NotEqual(stamp, user.SecurityStamp);
+        Assert.Null(user.ActivationCodeHash);
+        Assert.Null(user.ActivationCodeExpiresAt);
+        Assert.Null(user.ActivationCodeSentAt);
+        Assert.Equal(0, user.ActivationCodeFailedAttempts);
+        Assert.True(user.MustChangePassword);
+    }
+
+    [Fact]
     public async Task UpdateWithoutChangesWritesNoHistory()
     {
         var created = (await Create(NewStudent())).Response.Data!;

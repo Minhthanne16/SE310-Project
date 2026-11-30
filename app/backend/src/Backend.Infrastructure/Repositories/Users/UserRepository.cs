@@ -25,6 +25,22 @@ public class UserRepository : IUserRepository
         return await _context.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
     }
 
+    public async Task<T> WithLockedUserAsync<T>(Guid id, Func<User?, Task<T>> operation, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        if (_context.Database.IsNpgsql())
+            await _context.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Users\" WHERE \"Id\" = {id} FOR UPDATE", cancellationToken);
+
+        // JWT validation may already have tracked a snapshot before the lock was acquired.
+        var tracked = _context.Users.Local.FirstOrDefault(u => u.Id == id);
+        if (tracked is not null)
+            await _context.Entry(tracked).ReloadAsync(cancellationToken);
+        var user = await GetByIdAsync(id, cancellationToken);
+        var result = await operation(user);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
     public async Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken = default)
     {
         return await _context.Users.AsNoTracking().OrderBy(u => u.UserCode).ToListAsync(cancellationToken);
@@ -68,8 +84,14 @@ public class UserRepository : IUserRepository
             .Select(c => c.ChairId).Distinct().ToListAsync(cancellationToken);
         var secretaries = await _context.DefenseCouncils.Where(c => userIds.Contains(c.SecretaryId))
             .Select(c => c.SecretaryId).Distinct().ToListAsync(cancellationToken);
+        var participants = await _context.RoundParticipants.Where(p => userIds.Contains(p.UserId))
+            .Select(p => p.UserId).Distinct().ToListAsync(cancellationToken);
+        var representatives = await _context.ThesisGroups.Where(g => userIds.Contains(g.RepresentativeId))
+            .Select(g => g.RepresentativeId).Distinct().ToListAsync(cancellationToken);
+        var revisionAuthors = await _context.RevisionRequests.Where(r => userIds.Contains(r.CreatedById))
+            .Select(r => r.CreatedById).Distinct().ToListAsync(cancellationToken);
         return recipients.Concat(senders).Concat(supervisors).Concat(members).Concat(submitters).Concat(reviewers)
-            .Concat(chairs).Concat(secretaries).ToHashSet();
+            .Concat(chairs).Concat(secretaries).Concat(participants).Concat(representatives).Concat(revisionAuthors).ToHashSet();
     }
 
     public async Task<IReadOnlySet<string>> GetExistingUserCodesAsync(IReadOnlyCollection<string> userCodes, CancellationToken cancellationToken = default)
@@ -108,7 +130,7 @@ public class UserRepository : IUserRepository
 
     public async Task UpdateAsync(User user, CancellationToken cancellationToken = default)
     {
-        _context.Users.Update(user);
+        EnsureTracked(user);
         await _context.SaveChangesAsync(cancellationToken);
     }
 
@@ -121,7 +143,7 @@ public class UserRepository : IUserRepository
 
     public async Task UpdateAsync(User user, UserAuditEntry audit, CancellationToken cancellationToken = default)
     {
-        _context.Users.Update(user);
+        EnsureTracked(user);
         _context.UserAuditEntries.Add(audit);
         await SaveCheckingDuplicatesAsync(cancellationToken);
     }
@@ -148,6 +170,12 @@ public class UserRepository : IUserRepository
         return await _context.Users.AsNoTracking()
             .Where(u => ids.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
+    }
+
+    private void EnsureTracked(User user)
+    {
+        if (_context.Entry(user).State == EntityState.Detached)
+            throw new InvalidOperationException("Load the user from the current repository before updating it.");
     }
 
     private async Task SaveCheckingDuplicatesAsync(CancellationToken cancellationToken)

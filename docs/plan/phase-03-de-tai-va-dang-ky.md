@@ -11,10 +11,10 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 **Công việc:**
 - [x] Đặc tả trường đề tài, thời điểm thêm/sửa/xóa, điều kiện công bố danh sách và cảnh báo mức đề tài GV.
 - [x] Triển khai API/UI theo quyền GVHD và Giáo vụ; xuất danh sách từ dữ liệu thật; giữ trạng thái và lịch sử.
-- [x] Chặn thay đổi bị cấm sau công bố; mức tối thiểu/tối đa chỉ cảnh báo theo BUSINESS_RULES.
+- [ ] Chặn thay đổi bị cấm sau công bố; mức tối thiểu/tối đa chỉ cảnh báo theo BUSINESS_RULES. *(Audit 29/11: TopicRules chưa khóa đầy đủ sau hạn/công bố theo PDR-048/053. )*
 
 **Acceptance criteria:**
-- [x] Trước/sau công bố cho phép đúng thao tác; danh sách SV chỉ hiện khi đã công bố; cảnh báo vượt mức không cản lưu.
+- [ ] Trước/sau công bố cho phép đúng thao tác; danh sách SV chỉ hiện khi đã công bố; cảnh báo vượt mức không cản lưu. *(Audit 29/11: RoundHandlers cho công bố sớm và TopicRules chưa áp đủ hạn. )*
 - [x] Đề tài đã có nhóm không bị xóa/sửa trái quy tắc.
 - [ ] Theo quyết định 2026-11-18: GV chỉ thêm/sửa/xóa đến hết hạn mốc GV gửi, chặn cả ba thao tác từ khi hết hạn kể cả chưa công bố; công bố thủ công chỉ sau hạn GV gửi và trước hạn đăng ký, sau công bố GV chỉ xem (PDR-048/053, OQ-025(c)).
 
@@ -31,10 +31,10 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 **Tham chiếu:** [BUSINESS_RULES](../requirements/BUSINESS_RULES.md), [WORKFLOWS — Mở đợt và đăng ký](../requirements/WORKFLOWS.md), [DESIGN — Chi tiết đề tài](../DESIGN/03-dac-ta-man-hinh.md), [PDR-047](../decisions/PDR-047-huy-ghi-danh-de-tai-cong-bo.md), R15.
 
 **Công việc:**
-- [x] Xác thực thành viên thuộc đợt, chưa có nhóm, từ 1 đến số tối đa của đợt (PDR-069), có một đại diện; chỉ người được phép gửi yêu cầu.
+- [ ] Xác thực thành viên thuộc đợt, chưa có nhóm, từ 1 đến số tối đa của đợt (PDR-069), có một đại diện; chỉ người được phép gửi yêu cầu. *(Audit 29/11: PDR-069: frontend giới hạn cứng một thành viên bổ sung. )*
 - [x] Thiết kế ràng buộc database/transaction cho cạnh tranh ghi danh và thao tác lặp; lưu lịch sử từng thành viên.
 - [x] Dựng tìm kiếm, chi tiết, xác nhận ghi danh và lỗi đề tài vừa được nhóm khác nhận.
-- [ ] Triển khai hủy ghi danh theo PDR-047: bất kỳ thành viên nào thao tác khi đợt còn mở đăng ký và nhóm chưa nộp đề cương; giữ nguyên nhóm và lịch sử, đề tài quay lại `Chưa đăng ký`.
+- [x] Triển khai hủy ghi danh theo PDR-047: bất kỳ thành viên nào thao tác khi đợt còn mở đăng ký và nhóm chưa nộp đề cương; giữ nguyên nhóm và lịch sử, đề tài quay lại `Chưa đăng ký`.
 
 **Acceptance criteria:**
 - [x] Hai nhóm ghi danh đồng thời: đúng một nhóm thành công; nhóm thua nhận lỗi rõ và có thể làm mới danh sách.
@@ -56,11 +56,11 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 
 **Công việc:**
 - [x] Giữ PDR-012: chỉ hủy khi Chờ GV duyệt, lưu đề xuất `Đã hủy` trong lịch sử và ẩn khỏi danh sách chờ; giữ nguyên nhóm, cho đề xuất lại bằng nhóm đó ngay khi đợt còn mở và không có đơn khác đang hoạt động.
-- [x] Triển khai tạo/sửa/hủy theo quyết định; chỉ GVHD được nêu trong đề xuất chấp nhận/từ chối, từ chối bắt buộc lý do.
+- [ ] Triển khai tạo/sửa/hủy theo quyết định; chỉ GVHD được nêu trong đề xuất chấp nhận/từ chối, từ chối bắt buộc lý do. *(Audit 29/11: TopicProposalRequests chưa kiểm tra hạn quyết định; cần test race sau khi khóa. )*
 - [x] Thêm màn GV xử lý và SV theo dõi; ghi lịch sử người/thời điểm/lý do.
 
 **Acceptance criteria:**
-- [x] Đề xuất được chấp nhận chuyển `Đã đăng ký` đúng một lần; từ chối giữ lý do và lịch sử; người khác không duyệt được.
+- [ ] Đề xuất được chấp nhận chuyển `Đã đăng ký` đúng một lần; từ chối giữ lý do và lịch sử; người khác không duyệt được. *(Audit 29/11: Full PostgreSQL 492/492 sau build tuần tự đã đạt, gồm ProposalConcurrencyTests; còn R04 về hạn quyết định và recheck thời hạn sau lock, cần regression riêng.)*
 - [x] Hủy khi còn chờ được lưu `Đã hủy` với người/thời điểm; hủy sau khi GV xử lý hoặc hủy lặp bị từ chối; đề xuất lại dùng cùng nhóm/thành viên/đại diện, không sinh nhóm thứ hai.
 
 **Verification:** Test chuỗi tạo → sửa → chấp nhận/từ chối/hủy, quyền sai, xử lý đồng thời và lịch sử GV/Giáo vụ.

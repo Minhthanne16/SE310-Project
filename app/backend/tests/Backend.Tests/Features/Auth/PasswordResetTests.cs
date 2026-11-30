@@ -3,6 +3,7 @@ using Backend.Application;
 using Backend.Application.Auth;
 using Backend.Application.Common.Email;
 using Backend.Application.Common.Security;
+using Backend.Application.Users;
 using Backend.Domain.Entities;
 using Backend.Domain.Interfaces;
 using FluentValidation;
@@ -230,12 +231,26 @@ public sealed partial class PasswordResetTests
     }
 
     [Fact]
+    public async Task LinkStopsWorkingAfterEmailChanges()
+    {
+        await Request(_active.Email);
+        var token = LastToken();
+        var stamp = _active.SecurityStamp;
+        var result = await _sender.Send(new UpdateUserCommand(Guid.NewGuid(), _active.Id,
+            new UpdateUserDto { FullName = _active.FullName, Email = "new@example.test", ClassName = "Class" }));
+        Assert.Equal(UserCommandStatus.Ok, result.Status);
+        Assert.NotEqual(stamp, _active.SecurityStamp);
+        Assert.Equal("invalid", await Check(token));
+        Assert.False((await Reset(token)).Success);
+    }
+
+    [Fact]
     public async Task LinkStopsWorkingAfterThePasswordIsChangedAnotherWay()
     {
         await Request(_active.Email);
         var token = LastToken();
 
-        await _sender.Send(new ChangePasswordCommand(_active.Id,
+        await _sender.Send(new ChangePasswordCommand(_active.Id, _active.SecurityStamp,
             new ChangePasswordDto { CurrentPassword = "matkhau123", NewPassword = "DaDoiRoi123" }));
 
         Assert.Equal("invalid", await Check(token));

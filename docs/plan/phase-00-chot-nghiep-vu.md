@@ -47,7 +47,7 @@ Biến câu hỏi mở và các điểm bất nhất trong [REVIEW.md](REVIEW.md
 - [x] Giữ PDR-024–028/035: Chủ tịch/Thư ký chung mẫu hội đồng nhưng phiếu riêng; mẫu đã gán đổi tiêu chí bằng phiên bản mới, khóa bản đang dùng từ phiếu đầu tiên, chỉ xóa Nháp chưa từng gán, Đóng chỉ ngăn gán mới; điểm phiếu cộng các tiêu chí cấp cuối có tổng tối đa 10.
 - [x] Giữ PDR-005 về mở lại trước công bố; áp dụng PDR-049 **thay PDR-009/010**: mỗi SV có bốn điểm riêng, nhưng chỉ xác nhận/công bố **cả đề tài** khi tất cả SV đủ điều kiện; xử lý lô và báo lý do theo **từng đề tài**.
 - [x] Đối chiếu quyền sửa họ tên theo PDR-036, phản hồi khôi phục mật khẩu theo PDR-037, thao tác ẩn thông báo theo PDR-038, giới hạn yêu cầu khôi phục theo PDR-044 và điều kiện tài khoản nhận thư theo PDR-045.
-- [x] Cập nhật `OPEN_QUESTIONS.md`, `requirements/`, `decisions/` và `DESIGN/` ở các chỗ thay đổi.
+- [ ] Cập nhật `OPEN_QUESTIONS.md`, `requirements/`, `decisions/` và `DESIGN/` ở các chỗ thay đổi. *(Audit 29/11: còn sai lệch PDR-065–071 trong ma trận, DESIGN và WORKFLOWS; xem báo cáo audit.)*
 
 **Acceptance criteria:**
 - [ ] Các tình huống một SV thiếu điểm, điểm lệch đúng 2, điểm tổng ở giá trị làm tròn giữa, hủy xác nhận và nhóm không có bản cuối đều có kết quả xác định.
@@ -63,4 +63,4 @@ Biến câu hỏi mở và các điểm bất nhất trong [REVIEW.md](REVIEW.md
 - [x] Danh sách OQ/R ảnh hưởng từng phase đã được cập nhật.
 - [ ] Không còn mâu thuẫn chưa giải quyết trong luồng chuẩn và các ngoại lệ chặn nghiệm thu.
 
-**Kết luận checkpoint cập nhật 2026-11-18:** Đã hoàn tất **11/11 công việc lập đặc tả** của S01–S03 và **1/4 acceptance criteria** (S03, mục truy vết OQ), cùng **1/3** mục CP00. OQ-028/029/030 đã chốt ở PDR-064; OQ-031 đã chốt ở PDR-011. Còn OQ-020/025, phê duyệt owner và kiểm chứng API/DB tác vụ đóng hạn cùng ca T40 trước khi có thể đánh dấu CP00 hoàn thành. Xem [ma trận Phase 00](PHASE-00-RULE-MATRIX.md) để tiếp tục từ các ca T01–T40.
+**Kết luận checkpoint cập nhật 2026-11-18:** Đã hoàn tất **11/11 công việc lập đặc tả** của S01–S03 và **1/4 acceptance criteria** (S03, mục truy vết OQ), cùng **1/3** mục CP00. OQ-028/029/030 đã chốt ở PDR-064; OQ-031 đã chốt ở PDR-011. Còn OQ-020/025, phê duyệt owner và kiểm chứng API/DB tác vụ đóng hạn cùng ca T40 trước khi có thể đánh dấu CP00 hoàn thành. Xem [ma trận Phase 00](PHASE-00-RULE-MATRIX.md) để tiếp tục từ các ca T01–T40. Audit 29/11 mở lại một công việc đồng bộ tài liệu; số checkbox hiện hành 12/18, CP00 vẫn chưa đạt.

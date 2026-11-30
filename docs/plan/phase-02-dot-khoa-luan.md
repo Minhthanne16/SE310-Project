@@ -9,14 +9,14 @@ Giáo vụ vận hành một đợt có mốc và người tham gia; SV/GV chỉ
 **Tham chiếu:** [WORKFLOWS — Mở đợt](../requirements/WORKFLOWS.md), [DOMAIN_MODEL](../architecture/DOMAIN_MODEL.md), [DESIGN — Danh sách/Chi tiết đợt](../DESIGN/03-dac-ta-man-hinh.md), [PDR-031](../decisions/PDR-031-chi-ket-thuc-dot-khi-moi-de-tai-ket-thuc.md), [PDR-032](../decisions/PDR-032-du-chin-moc-hop-le-truoc-khi-mo-dot.md), [PDR-033](../decisions/PDR-033-mo-dot-duoc-khi-chua-co-nguoi-tham-gia.md), [PDR-034](../decisions/PDR-034-sao-chep-khung-cau-hinh-dot.md), R07.
 
 **Công việc:**
-- [ ] Đặc tả trạng thái Nháp/Đang diễn ra/Đã kết thúc, thao tác tạo/mở/kết thúc/xóa và dữ liệu không được xóa.
+- [x] Đặc tả trạng thái Nháp/Đang diễn ra/Đã kết thúc, thao tác tạo/mở/kết thúc/xóa và dữ liệu không được xóa.
 - [ ] Đối chiếu hợp đồng API với UI hiện có; triển khai backend, migration và frontend cho danh sách/chi tiết/tạo/mở/kết thúc/xóa.
 - [ ] Sao chép đợt chỉ tạo Nháp mới với khung chín mốc/cờ “Cho nộp trễ”, không mang ngày, hạn trễ, người hoặc dữ liệu nghiệp vụ theo PDR-034; mở đợt phải có ba mốc đầu và hạn trễ của các mốc bật nộp trễ hợp lệ theo PDR-067/041 (PDR-067 thay PDR-032) nhưng thiếu người chỉ cảnh báo theo PDR-033; kết thúc đợt theo PDR-031.
 
 **Acceptance criteria:**
 - [ ] Nháp chỉ Giáo vụ thấy; mở đợt chuyển khả năng nhìn thấy theo quyền; xóa chỉ áp dụng với Nháp đủ điều kiện.
 - [ ] Sau tải lại trang, dữ liệu đợt vẫn còn và trạng thái đồng nhất ở ba vai trò.
-- [ ] Đợt có ít nhất một đề tài chưa `Đã hoàn tất`/`Không đủ điều kiện công bố` không kết thúc được và nêu đề tài còn dở; hỗn hợp hai trạng thái kết thúc hợp lệ không bị chặn bởi quy tắc này.
+- [x] Đợt có đề tài chưa ở một trong ba trạng thái cuối `Đã hoàn tất`, `Không đủ điều kiện công bố`, `Không có nhóm` không kết thúc được và nêu đề tài còn dở; các trạng thái cuối hợp lệ không bị chặn (PDR-031/048; RoundWorkflowTests và TopicWorkflowTests).
 - [ ] Không mở đợt thiếu một trong ba mốc đầu, mốc thiếu đầu/cuối hoặc sai thứ tự; lỗi chỉ rõ mốc để sửa. Mốc 4–9 được để trống khi mở (PDR-067).
 - [ ] Đợt đủ mốc nhưng thiếu SV, GV hoặc cả hai vẫn mở được sau cảnh báo rõ vai trò thiếu; không tự tạo người, thao tác sau mở vẫn kiểm tra người tham gia.
 - [ ] Đợt sao chép ở trạng thái Nháp, không có ngày/giờ/hạn trễ, người, mẫu phiếu, đề tài, điểm hoặc lịch sử từ nguồn; lưu được tham chiếu đợt nguồn và không mở được trước khi nhập đủ mốc/hạn trễ hợp lệ.
@@ -39,7 +39,7 @@ Giáo vụ vận hành một đợt có mốc và người tham gia; SV/GV chỉ
 - [ ] Đợt Nháp thiếu hoặc sai một trong ba mốc đầu không mở được; đủ ba mốc đầu hợp lệ thì không bị chặn bởi điều kiện mốc. Cấu hình điểm, số Sinh viên tối đa và vai trò Giảng viên của đợt làm theo PDR-065/069/070 (xem G2.3).
 - [ ] Thời gian cho điểm chỉ nhắc, không tự khóa phiếu chấm theo DESIGN; nộp đúng hạn/trong khoảng trễ/sau hạn trễ cho kết quả đúng PDR-041, hạn bổ sung riêng PDR-011 chỉ áp dụng đúng nhóm.
 
-**Verification:** Test ranh giới ngày/giờ, lệch múi giờ và trạng thái trước/trong/sau mốc.
+**Verification:** Test ranh giới ngày/giờ, lệch múi giờ, trạng thái trước/trong/sau mốc, cấu hình điểm/nhóm cạnh tranh với mở đợt và thông báo đổi mốc (R48/R49); kiểm tra mốc trống chặn thao tác phụ thuộc (R50).
 
 **Dependencies:** `P02-S01`; PDR-041 đã chốt chính sách hạn trễ.
 
@@ -48,15 +48,15 @@ Giáo vụ vận hành một đợt có mốc và người tham gia; SV/GV chỉ
 **Tham chiếu:** [DESIGN — Chi tiết đợt](../DESIGN/03-dac-ta-man-hinh.md), [BUSINESS_RULES](../requirements/BUSINESS_RULES.md), [PDR-029](../decisions/PDR-029-mot-sinh-vien-mot-dot-dang-dien-ra.md), [PDR-030](../decisions/PDR-030-khoa-go-nguoi-tham-gia-da-co-du-lieu.md), R07.
 
 **Công việc:**
-- [ ] Thêm/gỡ SV và GV bằng tài khoản có thật; chặn SV thuộc hai đợt `Đang diễn ra` khi thêm vào đợt mở hoặc mở đợt Nháp theo PDR-029; khóa gỡ cả SV/GV đã có dữ liệu nghiệp vụ liên quan theo PDR-030.
+- [x] Thêm/gỡ SV và GV bằng tài khoản có thật; chặn SV thuộc hai đợt `Đang diễn ra` khi thêm vào đợt mở hoặc mở đợt Nháp theo PDR-029; khóa gỡ cả SV/GV đã có dữ liệu nghiệp vụ liên quan theo PDR-030.
 - [ ] Cập nhật các trang chủ theo vai trò để lấy đúng đợt và việc cần làm từ backend.
 - [ ] Ghi lịch sử mở/kết thúc/thay người, bảo toàn tham chiếu khi đợt đã có đề tài.
 
 **Acceptance criteria:**
 - [ ] Sinh viên không được ghi danh vào đề tài của đợt mình không tham gia; người bị gỡ không còn quyền thao tác dữ liệu đợt.
-- [ ] Sinh viên có thể ở danh sách chuẩn bị của đợt Nháp, nhưng không mở được đợt nếu người đó đang thuộc đợt khác `Đang diễn ra`; hai thao tác mở/thêm đồng thời không tạo hai đợt đang diễn ra cho cùng người.
-- [ ] Gỡ người đã có dữ liệu nghiệp vụ trong đợt bị chặn cho cả Sinh viên và Giảng viên, nêu bản ghi liên quan; chỉ có thông báo thì không tự khóa gỡ. Gỡ người chưa có dữ liệu có lịch sử.
-- [ ] Trường hợp trùng người, gỡ người đã có dữ liệu và hai thao tác đồng thời cho kết quả theo quyết định đã chốt.
+- [x] Sinh viên có thể ở danh sách chuẩn bị của đợt Nháp, nhưng không mở được đợt nếu người đó đang thuộc đợt khác `Đang diễn ra`; hai thao tác mở/thêm đồng thời không tạo hai đợt đang diễn ra cho cùng người.
+- [x] Gỡ người đã có dữ liệu nghiệp vụ trong đợt bị chặn cho cả Sinh viên và Giảng viên, nêu bản ghi liên quan; chỉ có thông báo thì không tự khóa gỡ. Gỡ người chưa có dữ liệu có lịch sử.
+- [x] Trường hợp trùng người, gỡ người đã có dữ liệu và hai thao tác đồng thời cho kết quả theo quyết định đã chốt.
 
 **Verification:** Test quyền xuyên đợt, trùng người khi thêm/mở đợt, hai thao tác đồng thời, chuyển trạng thái có người tham gia; kiểm chứng trang chủ ba vai trò.
 

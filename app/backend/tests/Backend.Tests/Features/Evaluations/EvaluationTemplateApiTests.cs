@@ -78,16 +78,25 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Delete, $"/api/evaluation-templates/{id}", cookie)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, "/api/evaluation-templates/assignments/r-vb1-hk1/Reviewer", cookie)).StatusCode);
 
+        var history = (await ReadJson(await Send(HttpMethod.Get, $"/api/evaluation-templates/{id}", cookie))).GetProperty("data");
+        Assert.Empty(history.GetProperty("assignments").EnumerateArray());
+        var interval = Assert.Single(history.GetProperty("assignmentHistory").EnumerateArray());
+        Assert.Equal("Reviewer", interval.GetProperty("role").GetString());
+        Assert.NotEqual(JsonValueKind.Null, interval.GetProperty("endedAt").ValueKind);
+        Assert.False(interval.GetProperty("isLegacyUncertain").GetBoolean());
+
         var assigned = (await ReadJson(await Send(HttpMethod.Post, "/api/evaluation-templates", cookie,
             EvaluationTemplateWorkflowTests.CommitteeTemplate($"{name} gán")))).GetProperty("data").GetProperty("id").GetString();
         await Send(HttpMethod.Put, "/api/evaluation-templates/assignments/r-vb2-hk1/Committee", cookie, new { templateId = assigned });
-        Assert.Equal(HttpStatusCode.OK,
+        Assert.Equal(HttpStatusCode.Conflict,
             (await Send(HttpMethod.Delete, $"/api/evaluation-templates/{assigned}?removeAssignments=true", cookie)).StatusCode);
 
         var closed = await Send(HttpMethod.Put, $"/api/evaluation-templates/{id}/status", cookie, new { status = "Closed" });
         Assert.Equal("Closed", (await ReadJson(closed)).GetProperty("data").GetProperty("status").GetString());
-        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"/api/evaluation-templates/{id}", cookie)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/evaluation-templates/{id}", cookie)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Delete, $"/api/evaluation-templates/{id}", cookie)).StatusCode);
+        var preserved = await Send(HttpMethod.Get, $"/api/evaluation-templates/{id}", cookie);
+        Assert.Equal(HttpStatusCode.OK, preserved.StatusCode);
+        Assert.True((await ReadJson(preserved)).GetProperty("data").GetProperty("isVersionLocked").GetBoolean());
     }
 
     private async Task<string> LoginAs(UserRole role)

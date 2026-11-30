@@ -9,8 +9,11 @@ public sealed class EvaluationTemplateDto
     public string? Description { get; set; }
     public decimal MaxScore { get; set; }
     public string Status { get; set; } = string.Empty;
+    public bool IsVersionLocked { get; set; }
+    public Guid? SourceTemplateId { get; set; }
     public List<EvaluationCriterionDto> Criteria { get; set; } = [];
     public List<EvaluationTemplateUsageDto> Assignments { get; set; } = [];
+    public List<EvaluationAssignmentHistoryDto> AssignmentHistory { get; set; } = [];
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
@@ -37,8 +40,19 @@ public sealed class EvaluationTemplateUsageDto
     public string Role { get; set; } = string.Empty;
 }
 
+public sealed class EvaluationAssignmentHistoryDto
+{
+    public Guid Id { get; set; }
+    public string RoundId { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public DateTime AssignedAt { get; set; }
+    public DateTime? EndedAt { get; set; }
+    public bool IsLegacyUncertain { get; set; }
+}
+
 public sealed class EvaluationTemplateInputDto
 {
+    public Guid? SourceTemplateId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Description { get; set; }
     public decimal MaxScore { get; set; }

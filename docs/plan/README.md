@@ -2,6 +2,8 @@
 
 Kế hoạch triển khai tổng hợp có thứ tự phụ thuộc, baseline hiện tại và cổng nghiệm thu MVP: [MVP-COMPLETION-PLAN.md](MVP-COMPLETION-PLAN.md). Các file phase bên dưới vẫn là checklist chi tiết theo từng luồng nghiệp vụ. Plan code cho agent theo từng đợt thay đổi: [khong-gian-de-tai.md](khong-gian-de-tai.md) (16/11), [giao-vu-23-11.md](giao-vu-23-11.md) (23/11, PDR-065–071, ưu tiên trang Giáo vụ).
 
+**Trạng thái audit hiện hành (29/11/2026):** [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) ghi tiến độ có bằng chứng, phát hiện, câu hỏi mở và điều kiện production. Các số liệu lịch sử ở plan không thay thế kết quả audit hiện hành.
+
 ## Cách dùng
 
 Đây là lộ trình **đề xuất**, không phải quyết định thay thế yêu cầu. Mỗi phase có bước, công việc, tiêu chí nghiệm thu, cách kiểm chứng và phụ thuộc theo cấu trúc tham khảo. `REVIEW.md` ghi các điểm cần thảo luận; kết luận trong đó chưa tự trở thành quy tắc nghiệp vụ. Trước khi làm một bước, đọc lại `docs/CONTENT.md`, `docs/OPEN_QUESTIONS.md` và nguồn được dẫn ở bước đó. Câu hỏi mở liên quan phải được chốt, cập nhật tài liệu yêu cầu/quyết định, rồi mới code hành vi phụ thuộc.

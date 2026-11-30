@@ -26,7 +26,7 @@ public sealed class AuthController(ISender sender, IConfiguration configuration)
     [Authorize(Policy = AuthPolicies.AllowPendingPasswordChange)]
     public async Task<ActionResult<ApiResponse<ActivationCodeSentDto>>> SendActivationCode(CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new SendActivationCodeCommand(CurrentUserId), cancellationToken);
+        var result = await sender.Send(new SendActivationCodeCommand(CurrentUserId, CurrentSecurityStamp), cancellationToken);
         return result.Status switch
         {
             SendActivationCodeStatus.Sent => Ok(result.Response),
@@ -40,7 +40,7 @@ public sealed class AuthController(ISender sender, IConfiguration configuration)
     [Authorize(Policy = AuthPolicies.AllowPendingPasswordChange)]
     public async Task<ActionResult<ApiResponse<CurrentUserDto>>> ChangeInitialPassword(ChangeInitialPasswordDto dto, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ChangeInitialPasswordCommand(CurrentUserId, dto), cancellationToken);
+        var result = await sender.Send(new ChangeInitialPasswordCommand(CurrentUserId, CurrentSecurityStamp, dto), cancellationToken);
         if (!result.Success) return BadRequest(ApiResponse<CurrentUserDto>.Fail(result.Message));
 
         AuthCookie.Append(HttpContext, result.Data!.AccessToken);
@@ -51,7 +51,7 @@ public sealed class AuthController(ISender sender, IConfiguration configuration)
     [Authorize]
     public async Task<ActionResult<ApiResponse<CurrentUserDto>>> ChangePassword(ChangePasswordDto dto, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new ChangePasswordCommand(CurrentUserId, dto), cancellationToken);
+        var result = await sender.Send(new ChangePasswordCommand(CurrentUserId, CurrentSecurityStamp, dto), cancellationToken);
         if (!result.Success) return BadRequest(ApiResponse<CurrentUserDto>.Fail(result.Message));
 
         AuthCookie.Append(HttpContext, result.Data!.AccessToken);
@@ -98,5 +98,6 @@ public sealed class AuthController(ISender sender, IConfiguration configuration)
         return Ok(ApiResponse<bool>.Ok(true, "Đã đăng xuất"));
     }
 
+    private string? CurrentSecurityStamp => User.FindFirst(AppClaims.SecurityStamp)?.Value;
     private Guid CurrentUserId => Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value);
 }

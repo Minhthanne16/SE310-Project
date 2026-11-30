@@ -28,6 +28,8 @@ const template = (
   description: 'Giảng viên hướng dẫn chấm sau khi chốt bản cuối.',
   maxScore: 10,
   status: 'Active',
+  isVersionLocked: false,
+  sourceTemplateId: null,
   criteria: [
     {
       id: 'c-1',

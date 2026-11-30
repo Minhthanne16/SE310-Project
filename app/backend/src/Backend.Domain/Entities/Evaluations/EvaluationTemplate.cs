@@ -28,6 +28,8 @@ public class EvaluationTemplate : BaseEntity
     public string? Description { get; set; }
     public decimal MaxScore { get; set; }
     public EvaluationTemplateStatus Status { get; set; } = EvaluationTemplateStatus.Draft;
+    public bool IsVersionLocked { get; set; }
+    public Guid? SourceTemplateId { get; set; }
     public List<EvaluationCriterion> Criteria { get; set; } = [];
 
     public static string NormalizeName(string name) => name.Trim().ToUpperInvariant();
@@ -61,4 +63,13 @@ public class EvaluationTemplateAssignment : BaseEntity
     public GradingRole Role { get; set; }
     public Guid TemplateId { get; set; }
     public EvaluationTemplate? Template { get; set; }
+}
+
+public class EvaluationTemplateAssignmentHistory : BaseEntity
+{
+    public DateTime? EndedAt { get; set; }
+    public bool IsLegacyUncertain { get; set; }
+    public Guid TemplateId { get; set; }
+    public string RoundId { get; set; } = string.Empty;
+    public GradingRole Role { get; set; }
 }

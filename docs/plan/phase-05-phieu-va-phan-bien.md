@@ -15,9 +15,9 @@ Giáo vụ cấu hình mẫu điểm có hiệu lực và phân công phản bi�
 
 **Acceptance criteria:**
 - [ ] HD/PB dùng đúng mẫu của mình; Chủ tịch/Thư ký dùng cùng phiên bản mẫu hội đồng nhưng có hai phiếu điểm độc lập cho mỗi Sinh viên. Phiếu cũ giữ được tên/điểm tiêu chí dù mẫu mới thay đổi.
-- [ ] Không sửa trực tiếp tiêu chí của phiên bản mẫu đã gán; tạo phiên bản mới không tự sửa phiếu cũ hoặc tự đổi mẫu đang dùng của đợt.
+- [ ] Không sửa trực tiếp tiêu chí của phiên bản mẫu đã gán; tạo phiên bản mới không tự sửa phiếu cũ hoặc tự đổi mẫu đang dùng của đợt. *(Audit 29/11: đã khóa sửa tiêu chí và tạo version mới độc lập; EvaluationTemplateWorkflowTests:329–356. Bảo toàn phiếu cũ chờ P07.)*
 - [ ] Sau phiếu đầu tiên của một loại mẫu, các phiếu còn lại trong đợt dùng đúng phiên bản đã khóa; loại mẫu khác chưa có phiếu vẫn có thể chọn phiên bản mới có lịch sử.
-- [ ] Mẫu đã từng gán không xóa được dù hiện đã gỡ gán hoặc chưa có điểm; mẫu Nháp chưa từng gán xóa được theo quyền Giáo vụ.
+- [x] Mẫu đã từng gán không xóa được dù hiện đã gỡ gán hoặc chưa có điểm; mẫu Nháp chưa từng gán xóa được theo quyền Giáo vụ. *(Audit 29/11: EvaluationTemplateWorkflowTests dòng 234–243, 313–365 đạt trên suite mặc định; áp dụng cho mẫu mới có lịch sử xác thực. Xử lý Nháp legacy cần chốt riêng.)*
 - [ ] Mẫu đã Đóng không gán được cho đợt mới; các đợt đã gán trước khi Đóng vẫn lưu phiếu còn thiếu bằng đúng phiên bản và không đổi phiếu cũ.
 - [ ] Mẫu có tổng tối đa khác 10 không được đưa vào dùng; tiêu chí cha không bị cộng hai lần, điểm phiếu khớp tổng điểm cấp cuối.
 - [ ] Không xóa/sửa mẫu đang được phiếu điểm tham chiếu theo quy tắc đã chốt.
@@ -34,12 +34,12 @@ Giáo vụ cấu hình mẫu điểm có hiệu lực và phân công phản bi�
 - [ ] Giao phản biện từ khi đề cương đã duyệt theo PDR-021, không chờ hai báo cáo; chỉ mở **nhập điểm** sau khi có báo cáo cuối kỳ theo PDR-022, hiển thị lý do chưa đủ điều kiện. *(Đã làm và test: phân công, lý do chưa đủ điều kiện, `ReviewerRules.ScoreBlocker` và cờ `canScore` ở `/api/reviewer-assignments/mine`. Còn lại: chặn lưu phiếu thật, thuộc P07-S01.)*
 - [x] Triển khai gán từng đề tài/hàng loạt; chặn GVHD phản biện chính đề tài mình, kiểm tra một người được gán đồng thời (nghĩa của "đồng thời" ở [PDR-062](../decisions/PDR-062-phan-cong-phan-bien-mot-gvpb-moi-de-tai.md)).
 - [x] Nếu giữ chức năng “Tự gợi ý”, chốt thuật toán và tính chất gợi ý; Giáo vụ xác nhận trước khi lưu (giữ chức năng; thuật toán và tính chất ở PDR-062, chỉ điền sẵn bản nháp).
-- [x] Cho đổi Giảng viên phản biện trước phiếu có lịch sử/thông báo; từ phiếu đầu tiên khóa thay người theo PDR-023, kể cả khi chỉ một Sinh viên đã có phiếu (khóa dựa trên `ReviewerFirstScoredAt`; P07 đặt dấu này cùng transaction với phiếu đầu tiên).
+- [ ] Cho đổi Giảng viên phản biện trước phiếu có lịch sử/thông báo; kiểm tra mốc phản biện đã cấu hình (PDR-067/R50); từ phiếu đầu tiên khóa thay người theo PDR-023, kể cả khi chỉ một Sinh viên đã có phiếu (khóa dựa trên `ReviewerFirstScoredAt`; P07 đặt dấu này cùng transaction với phiếu đầu tiên).
 
 **Acceptance criteria:**
 - [x] Đề tài đã duyệt đề cương nhưng chưa nộp một hoặc cả hai báo cáo vẫn được phân công; đề tài chưa duyệt bị chặn với lý do. Gán hợp lệ hiện ở màn GV phản biện; GV không được phân công không xem/chấm dữ liệu kín.
 - [ ] Đã phân công nhưng chưa có báo cáo cuối kỳ thì không lưu được phiếu phản biện; thiếu báo cáo giữa kỳ hoặc chưa chốt bản cuối không tự khóa nhập điểm nếu báo cáo cuối kỳ đã nộp. *(Quy tắc và cờ `canScore` đã có test; chặn lưu phiếu thật chờ P07-S01.)*
-- [x] Gán trùng, gán GVHD và thay sau điểm được xử lý theo quy tắc; thao tác hàng loạt báo rõ dòng thành công/thất bại.
+- [ ] Gán trùng, gán GVHD và thay sau điểm được xử lý theo quy tắc; thao tác hàng loạt báo rõ dòng thành công/thất bại. *(Audit 29/11: cơ chế khóa theo cờ đã test; chưa có phiếu thật và vai trò PDR-070 còn sai.)*
 - [ ] Đổi người sau phiếu đầu tiên bị từ chối; điểm đã nhập giữ nguyên người chấm; đổi trước phiếu lưu lịch sử và thông báo người bị ảnh hưởng. *(Đã test từ chối khi `ReviewerFirstScoredAt` đã đặt, đổi trước phiếu có lịch sử và thông báo cả hai GV, đua với dấu khóa trên PostgreSQL; "điểm giữ nguyên người chấm" cần phiếu thật ở P07.)*
 
 **Verification:** Test ma trận điều kiện, quyền, xung đột gán và dữ liệu đồng thời; luồng Giáo vụ gán → GV xem.
