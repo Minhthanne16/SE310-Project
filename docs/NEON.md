@@ -4,12 +4,12 @@ Hướng dẫn này dành cho repo hiện tại: frontend Next.js gọi `/api/*`
 
 ## Thiết lập hiện tại của repo
 
-> Tệp này bị rớt trong merge `dd01941` (2026-11-02) và được khôi phục ngày 2026-11-11 từ bản ngay trước merge. Trạng thái migration bên dưới ghi nhận tới 2026-11-01; repo hiện có thêm các migration từ `AddEvaluationTemplates` tới `EnableProposalResubmission` chưa được ghi trạng thái ở đây. Kiểm tra `__EFMigrationsHistory` trên Neon trước khi dựa vào danh sách này (xem OQ-026).
+> Trạng thái dưới đây được kiểm tra trực tiếp trên Neon ngày 2026-12-01. Luôn kiểm tra lại `__EFMigrationsHistory` trên đúng branch/database trước khi chạy migration tiếp theo.
 
 - Neon project: `se310-project` (`lucky-dream-62992773`) trong tổ chức **Minh Thân**.
 - Vùng: `aws-ap-southeast-1` (Singapore). Branch đang liên kết: `main` trong file `app/.neon` local.
-- Migration `20261020143314_InitialCreate` đã áp dụng. Bảng `Products` hiện trống; API `GET /api/products` đã trả về thành công từ Neon.
-- Ba migration `20261024044840_AddUsers` (thêm bảng `Users` cho đăng nhập), `20261024060228_AddUserActivationCode` (thêm cột OTP) và `20261024070722_AddUserProfileFields` (thêm ngày sinh, lớp, bộ môn, học hàm) **chưa** áp dụng lên Neon. Cả ba chỉ thêm bảng hoặc cột, không đổi `Products`. Xem SQL bằng `dotnet tool run dotnet-ef migrations script 20261020143314_InitialCreate AddUserProfileFields --project src/Backend.Infrastructure --startup-project src/Backend.API`, rồi áp dụng có chủ đích theo mục 4, nên thử trên branch Neon riêng trước. Không bật `SeedDevelopmentUsers` trên Neon.
+- Database `neondb` trên branch `main` đã áp dụng **26/26 migration**, không còn pending; mới nhất là `20261129133000_TrackEvaluationAssignmentIntervals`. Trước khi nâng cấp, `main` có 4/26 migration; `Products` và `Users` đều có 0 dòng. Sau nâng cấp, kiểm tra `__EFMigrationsHistory` có 26 dòng và `Products`, `Users`, `EvaluationTemplates`, `ThesisRounds` đều có 0 dòng.
+- Đã thử nâng cấp 4→26 trên branch Neon `audit-migration-2026-12-01` (`br-twilight-band-aoz6d5ry`) trước khi áp lên `main`. Branch `pre-migration-2026-12-01` (`br-bitter-term-aoyva1t3`) chụp từ `main` trước nâng cấp, giữ làm điểm khôi phục. Chưa kiểm thử thao tác rollback hoặc phục hồi từ snapshot. Không bật `SeedDevelopmentUsers` trên Neon.
 - Chuỗi kết nối pooled cho Docker được lưu trong `app/backend/.env` local và đã được gitignore. Nếu clone repo sang máy khác, tạo lại file này từ `app/backend/.env.example` rồi điền chuỗi từ Neon Console; không commit secret.
 
 Các bước tạo project và chạy migration bên dưới dành cho trường hợp muốn thiết lập lại ở project/branch khác. Đừng chạy lại quy trình tạo project nếu bạn tiếp tục dùng project trên.
@@ -68,7 +68,7 @@ dotnet tool run dotnet-ef migrations list --project src/Backend.Infrastructure -
 dotnet tool run dotnet-ef database update --project src/Backend.Infrastructure --startup-project src/Backend.API
 ```
 
-Migration có sẵn là `20261020143314_InitialCreate`; nó tạo bảng `Products`, và EF Core ghi lịch sử vào `__EFMigrationsHistory`. Trước khi cập nhật **database có dữ liệu**, xem migration trong `app/backend/src/Backend.Infrastructure/Data/Migrations/` và có bản sao lưu. Với môi trường triển khai thực tế, nên review SQL và chạy migration trong quy trình deploy riêng; [Microsoft: Applying Migrations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying) nêu các lựa chọn an toàn hơn lệnh CLI trực tiếp lên production.
+EF Core ghi lịch sử vào `__EFMigrationsHistory`. `main` của project hiện đã ở migration mới nhất tính đến 2026-12-01; không cần chạy lại lệnh cập nhật cho branch này. Trước khi cập nhật **database có dữ liệu** ở lần sau, xem migration trong `app/backend/src/Backend.Infrastructure/Data/Migrations/` và tạo bản sao lưu. Với môi trường triển khai thực tế, nên review SQL và chạy migration trong quy trình deploy riêng; [Microsoft: Applying Migrations](https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/applying) nêu các lựa chọn an toàn hơn lệnh CLI trực tiếp lên production.
 
 Kiểm tra trong Neon **SQL Editor** (đúng branch/database):
 

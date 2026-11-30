@@ -86,6 +86,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 - [ ] Chốt contract `ApiResponse`, lỗi 400/401/403/404/409, paging/filter và quy ước thời gian trước khi thêm endpoint.
 - [ ] Thêm checklist review migration: SQL, index/ràng buộc, rollback hợp lý và seed chỉ local/test.
   - Kiểm chứng 30/11/2026 (R01): đã sửa dấu kết thúc câu SQL trong `AddThesisFinalization`; build Release và chạy script idempotent hai lần trên PostgreSQL 17 test đều exit 0 (`ON_ERROR_STOP=1`, 26 migration). Còn phải thử nâng cấp DB có dữ liệu và rollback trước khi tick.
+  - Kiểm chứng 01/12/2026: `neondb` branch `main` đã nâng cấp 4→26 migration sau khi thử thành công trên branch Neon `audit-migration-2026-12-01`; branch `pre-migration-2026-12-01` giữ trạng thái trước nâng cấp. `main` có 26 migration, 0 pending. Bảng `Products`/`Users` trống; chưa thử chuyển đổi dữ liệu cũ và rollback, nên mục vẫn mở.
 
 **Nghiệm thu:** Không có thao tác test nào yêu cầu migrate/seed database chung; mọi module mới có điểm kiểm thử backend và frontend rõ ràng.
 

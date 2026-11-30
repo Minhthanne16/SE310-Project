@@ -23,6 +23,8 @@
 
 **Theo dõi T01 (30/11/2026):** Bổ sung hai test PostgreSQL tại ngưỡng 5/giờ/email và 20/giờ/nguồn: mỗi test phát 10 yêu cầu đồng thời từ các `DbContext` riêng, chỉ một yêu cầu được chấp nhận và bảng có đúng 5 hoặc 20 bản ghi. `dotnet test Backend.sln --no-restore --no-build` đạt 495/495 trên PostgreSQL 17 cô lập. T01 về khóa advisory đã có bằng chứng; nghiệm thu API/UI, email delivery và các mục P01-S02/G1.2 khác vẫn mở.
 
+**Triển khai Neon (01/12/2026):** Kiểm tra trực tiếp `neondb` branch `main` ở mốc 4/26 migration, `Products=0`, `Users=0`. Script nâng cấp 4→26 chạy đạt trên PostgreSQL 17 cô lập; EF Core nâng cấp branch Neon `audit-migration-2026-12-01` từ `main` lên 26/26, không còn pending. Tạo branch snapshot `pre-migration-2026-12-01` từ `main` trước khi áp; sau đó nâng cấp `main` bằng kết nối direct, lệnh exit 0. Kiểm tra lại `main`: 26 dòng `__EFMigrationsHistory`, mới nhất `20261129133000_TrackEvaluationAssignmentIntervals`, 0 pending; bốn bảng `Products`, `Users`, `EvaluationTemplates`, `ThesisRounds` đều có 0 dòng. Chưa kiểm thử rollback/phục hồi snapshot, chưa có dữ liệu nghiệp vụ cũ để kiểm chứng chuyển đổi dữ liệu. Các cổng release khác và NO-GO audit gốc vẫn mở.
+
 Báo cáo tổng hợp bằng chứng hiện hành từ [audit gốc](AUDIT-2026-11-29.md), không chạy lại test trong lượt tổng hợp này. Các kết quả lịch sử trước BE-01–07 được lưu riêng tại phụ lục audit gốc và không cộng vào số liệu hiện tại. Chưa xác nhận review ngữ nghĩa toàn bộ 109 tài liệu; 4 reviewer hoàn thành, 2 reviewer không hoàn thành. Tỷ lệ checklist là tỷ lệ có bằng chứng, không phải tỷ lệ hoàn thiện sản phẩm.
 
 ## Mục lục
