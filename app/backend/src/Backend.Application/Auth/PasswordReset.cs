@@ -199,8 +199,11 @@ public sealed class ResetPasswordWithTokenHandler(IPasswordResetRepository reset
         // Thu hồi mọi phiên đang mở; người dùng đăng nhập lại bằng mật khẩu mới.
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.UpdatedAt = now;
-        if (!await resets.CompleteResetAsync(user, token!, user.Audit(user.Id, UserAuditActions.PasswordResetByLink, now), now, cancellationToken))
-            return Fail(PasswordResetStatuses.Used);
+        if (!await resets.CompleteResetAsync(user, token!, user.Audit(user.Id, UserAuditActions.PasswordResetByLink, now), cancellationToken))
+        {
+            var (latestStatus, _, _) = await resets.ResolveAsync(users, request.Reset.Token, clock.GetUtcNow().UtcDateTime, cancellationToken);
+            return Fail(latestStatus == PasswordResetStatuses.Valid ? PasswordResetStatuses.Used : latestStatus);
+        }
 
         return ApiResponse<PasswordResetStatusDto>.Ok(new PasswordResetStatusDto { Status = PasswordResetStatuses.Completed },
             "Đã đặt lại mật khẩu. Đăng nhập bằng mật khẩu mới.");

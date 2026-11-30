@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Backend.Infrastructure.Repositories.Users;
 
-public class PasswordResetRepository(ApplicationDbContext context) : IPasswordResetRepository
+public class PasswordResetRepository(ApplicationDbContext context, TimeProvider clock) : IPasswordResetRepository
 {
     // Khóa advisory dùng chung cho mọi yêu cầu quên mật khẩu: đếm và ghi được tuần tự hóa
     // nên các yêu cầu đồng thời không cùng lọt qua ngưỡng PDR-044. Lưu lượng nhỏ nên một khóa là đủ.
@@ -50,7 +50,7 @@ public class PasswordResetRepository(ApplicationDbContext context) : IPasswordRe
             .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
     }
 
-    public async Task<bool> CompleteResetAsync(User user, PasswordResetToken token, UserAuditEntry audit, DateTime now, CancellationToken cancellationToken = default)
+    public async Task<bool> CompleteResetAsync(User user, PasswordResetToken token, UserAuditEntry audit, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Lock the account before its tokens and recheck the stamp against committed state.
@@ -59,17 +59,21 @@ public class PasswordResetRepository(ApplicationDbContext context) : IPasswordRe
         if (!await context.Users.AnyAsync(u => u.Id == user.Id && u.IsActive && !u.MustChangePassword
                 && u.SecurityStamp == token.SecurityStamp, cancellationToken))
             return false;
+        // Thời gian trước khi chờ khóa không còn hợp lệ để xét hạn token.
+        var claimedAt = clock.GetUtcNow().UtcDateTime;
         // Cập nhật có điều kiện: request thứ hai dùng cùng liên kết chờ khóa dòng rồi thấy 0 dòng.
         var claimed = await context.PasswordResetTokens
-            .Where(t => t.Id == token.Id && t.UsedAt == null && t.ExpiresAt > now)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), cancellationToken);
+            .Where(t => t.Id == token.Id && t.UsedAt == null && t.ExpiresAt > claimedAt)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, claimedAt), cancellationToken);
         if (claimed == 0) return false;
 
         // Liên kết khác còn hạn của cùng tài khoản cũng không dùng được nữa.
         await context.PasswordResetTokens
             .Where(t => t.UserId == user.Id && t.UsedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, now), cancellationToken);
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UsedAt, claimedAt), cancellationToken);
 
+        user.UpdatedAt = claimedAt;
+        audit.CreatedAt = claimedAt;
         context.UserAuditEntries.Add(audit);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

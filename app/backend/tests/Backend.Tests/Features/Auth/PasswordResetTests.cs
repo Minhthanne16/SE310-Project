@@ -317,12 +317,12 @@ internal sealed class InMemoryPasswordResetRepository(InMemoryUserRepository use
         lock (_tokens) return Task.FromResult(_tokens.FirstOrDefault(t => t.TokenHash == tokenHash));
     }
 
-    public async Task<bool> CompleteResetAsync(User user, PasswordResetToken token, UserAuditEntry audit, DateTime now, CancellationToken cancellationToken = default)
+    public async Task<bool> CompleteResetAsync(User user, PasswordResetToken token, UserAuditEntry audit, CancellationToken cancellationToken = default)
     {
         lock (_tokens)
         {
             if (token.UsedAt is not null) return false;
-            foreach (var t in _tokens.Where(t => t.UserId == user.Id && t.UsedAt is null)) t.UsedAt = now;
+            foreach (var t in _tokens.Where(t => t.UserId == user.Id && t.UsedAt is null)) t.UsedAt = audit.CreatedAt;
         }
         await users.UpdateAsync(user, audit, cancellationToken);
         return true;
