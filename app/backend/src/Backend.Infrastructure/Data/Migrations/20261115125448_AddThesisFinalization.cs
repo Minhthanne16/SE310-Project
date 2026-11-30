@@ -11,7 +11,7 @@ namespace Backend.Infrastructure.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("UPDATE \"RoundMilestones\" SET \"AllowLate\" = FALSE WHERE \"Key\" = 'Finalize' AND \"AllowLate\" IS NULL");
+            migrationBuilder.Sql("UPDATE \"RoundMilestones\" SET \"AllowLate\" = FALSE WHERE \"Key\" = 'Finalize' AND \"AllowLate\" IS NULL;");
             migrationBuilder.AddColumn<DateTime>(
                 name: "FinalThesisLockedAt",
                 table: "ThesisTopics",

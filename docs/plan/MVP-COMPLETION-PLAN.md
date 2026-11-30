@@ -85,6 +85,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 - [x] Xác định database local/test tách biệt Neon/shared; ghi cách tạo, migrate và reset test an toàn.
 - [ ] Chốt contract `ApiResponse`, lỗi 400/401/403/404/409, paging/filter và quy ước thời gian trước khi thêm endpoint.
 - [ ] Thêm checklist review migration: SQL, index/ràng buộc, rollback hợp lý và seed chỉ local/test.
+  - Kiểm chứng 30/11/2026 (R01): đã sửa dấu kết thúc câu SQL trong `AddThesisFinalization`; build Release và chạy script idempotent hai lần trên PostgreSQL 17 test đều exit 0 (`ON_ERROR_STOP=1`, 26 migration). Còn phải thử nâng cấp DB có dữ liệu và rollback trước khi tick.
 
 **Nghiệm thu:** Không có thao tác test nào yêu cầu migrate/seed database chung; mọi module mới có điểm kiểm thử backend và frontend rõ ràng.
 

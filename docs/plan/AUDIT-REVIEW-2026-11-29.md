@@ -17,6 +17,8 @@
 | Frontend production build | Chưa đạt — lỗi tải Google Fonts |
 | Browser E2E, tải thực tế, staging/production | Chưa đủ bằng chứng nghiệm thu |
 
+**Theo dõi sau audit (30/11/2026, branch `fix/audit-2026-11-29`):** R01 đã sửa câu SQL trong migration `AddThesisFinalization` bằng dấu kết thúc lệnh; `dotnet build Backend.sln --no-restore --configuration Release` đạt. Script `dotnet-ef migrations script --idempotent` chạy hai lần trên PostgreSQL 17 cô lập với `ON_ERROR_STOP=1`, cả hai lần exit 0; bảng `__EFMigrationsHistory` có 26 migration. Container test đã dừng và tự xóa. Dòng FAIL bên trên là bằng chứng audit gốc; lỗi cú pháp R01 đã được sửa và kiểm chứng trên DB trống. Chưa thử nâng cấp DB cũ có dữ liệu và rollback nên cổng release migration vẫn mở.
+
 Báo cáo tổng hợp bằng chứng hiện hành từ [audit gốc](AUDIT-2026-11-29.md), không chạy lại test trong lượt tổng hợp này. Các kết quả lịch sử trước BE-01–07 được lưu riêng tại phụ lục audit gốc và không cộng vào số liệu hiện tại. Chưa xác nhận review ngữ nghĩa toàn bộ 109 tài liệu; 4 reviewer hoàn thành, 2 reviewer không hoàn thành. Tỷ lệ checklist là tỷ lệ có bằng chứng, không phải tỷ lệ hoàn thiện sản phẩm.
 
 ## Mục lục
@@ -167,7 +169,7 @@ Tổng 55 findings (33 P1, 22 P2). P1: blocker phát hành phần liên quan ho�
 
 | ID | Mức | Vấn đề, tác động và bằng chứng |
 | --- | --- | --- |
-| R01 | P1 | SQL idempotent fail tại END do raw UPDATE thiếu dấu chấm phẩy. `20261115125448_AddThesisFinalization.cs:14`. Tái hiện lại psql với ON_ERROR_STOP=1, exit 3, dòng 1021. |
+| R01 | P1 | SQL idempotent fail tại END do raw UPDATE thiếu dấu chấm phẩy. `20261115125448_AddThesisFinalization.cs:14`. Tái hiện lại psql với ON_ERROR_STOP=1, exit 3, dòng 1021. **Sau audit 30/11:** đã sửa dấu `;`; script chạy hai lần trên PostgreSQL 17 test, đều exit 0. Nâng cấp DB có dữ liệu và rollback vẫn chưa kiểm chứng. |
 | R12 | P1 | Legacy Products mutations public. `ProductsController.cs:23–37`, PDR-002/OQ-026. Quyết định giữ/gỡ/xác thực trước release. |
 | R25 | P1 | Health luôn OK, CI không chạy PostgreSQL và publish theo push main. `Program.cs:51`, `.github/workflows/ci.yml:52`, `.github/workflows/publish.yml:4–7`. Cần release gate và readiness thật. |
 | R26 | P2 | N+1/tải danh sách toàn bộ: `OverviewRequests.cs:68–84,195`, `UserRepository.cs:28–30`; cần đo SQL, paging và giới hạn tải trước khi kết luận tác động. |
