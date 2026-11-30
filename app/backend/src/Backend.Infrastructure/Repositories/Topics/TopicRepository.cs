@@ -77,12 +77,13 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         return true;
     }
 
-    public async Task<bool> TransitionPendingProposalAsync(Guid topicId, TopicStatus nextStatus, DateTime now,
+    public async Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
         TopicHistoryEntry history, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var updated = await context.ThesisTopics
             .Where(t => t.Id == topicId && t.Source == TopicSource.StudentProposal && t.Status == TopicStatus.PendingApproval)
+            .Where(t => expectedSupervisorId == null || t.SupervisorId == expectedSupervisorId)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, nextStatus).SetProperty(t => t.UpdatedAt, now), cancellationToken);
         if (updated == 0) return false;
 

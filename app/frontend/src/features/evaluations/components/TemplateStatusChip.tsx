@@ -10,6 +10,7 @@ const STATE_CLASS: Record<TemplateState, string> = {
   draft: 'app-chip-pending',
   ready: 'app-chip-info',
   inuse: 'app-chip-active',
+  closed: 'app-chip-pending',
 };
 
 export const TemplateStateChip: React.FC<{

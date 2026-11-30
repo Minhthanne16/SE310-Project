@@ -10,7 +10,7 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 
 **Công việc:**
 - [ ] Chốt ai gửi/nhận và phạm vi nhóm/đợt; áp dụng PDR-038 cho thao tác ẩn thông báo đã gửi, tách bảng thông báo và trạng thái đọc của từng người nhận.
-- [ ] Triển khai thông báo thủ công và sự kiện nghiệp vụ quan trọng; đảm bảo gửi/lưu không tạo bản trùng khi thao tác lặp.
+- [ ] Triển khai thông báo thủ công và sự kiện nghiệp vụ quan trọng, gồm sửa mốc đợt (PDR-067/R49); đảm bảo gửi/lưu không tạo bản trùng khi thao tác lặp.
 - [ ] Cung cấp chuông, danh sách, đánh dấu đã đọc; lịch sử đề tài lọc theo nhóm, bài nộp, phân công, điểm.
 
 **Acceptance criteria:**
@@ -44,6 +44,7 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 - Danh sách đề tài xuất theo bộ lọc trạng thái/tìm kiếm/GV của đợt đang chọn, gồm **Mã, Tên đề tài, Lĩnh vực, GV hướng dẫn, Nhóm, Nguồn, Trạng thái, Tiến độ khóa luận**. Danh sách đăng ký xuất toàn đợt, mỗi SV một dòng, gồm **MSSV, Họ tên, Lớp, Mã đề tài, Tên đề tài, GV hướng dẫn, Trạng thái đăng ký**. Mẫu cột theo phần **Chi tiết đợt → Tab Đề tài → Popup xuất Excel** của [DESIGN/03](../DESIGN/03-dac-ta-man-hinh.md), không lấy từ artboard. Excel dùng dữ liệu đang hiển thị ở lần tải gần nhất; API CSV truy vấn dữ liệu mới tại thời điểm yêu cầu xuất.
 - Chỉ vai trò **Giáo vụ** được truy cập `/api/statistics/{roundId}` và các endpoint xuất `topics.csv`, `registrations.csv`, `grades.csv`, kể cả gọi API trực tiếp. Cả CSV UTF-8 BOM và Excel đều vô hiệu hóa chuỗi có tiền tố công thức `=`, `+`, `-`, `@` (kể cả khoảng trắng/ký tự điều khiển đầu ô).
 - **Chưa nghiệm thu phân bố điểm và xuất bảng điểm:** CP07 chưa lưu đủ phiếu chấm và kết quả xác nhận/công bố trong DB. `grades.csv` trả **409 Conflict** cho Giáo vụ và vẫn từ chối **401/403** đối với người không có quyền; UI thông báo thiếu dữ liệu và vô hiệu hóa xuất điểm. Sau CP07 cần chốt các cột bảng điểm, nguồn điểm theo từng SV, thời điểm chốt và phạm vi xem theo trạng thái xác nhận/công bố trước khi bật xuất.
+- **Audit 29/11:** `TopicApiTests.StatisticsAndAllExportsRequireAcademicAffairsOverHttp`, `StatisticsTotalsAndCsvMatchPersistedGroupsAndFilters`, `StatisticsExportTests` đạt trong full backend 492/492 trên PostgreSQL 17; `xlsx.test.ts` đạt trong FE 607/607 với 2 worker. `NotificationApiTests` đã kiểm tra phạm vi cá nhân, giới hạn, ID ngoài quyền và đánh dấu đã đọc lặp. Các tiêu chí bao gồm chức năng gửi/ẩn/lịch sử, bảng điểm và E2E còn để mở; chưa xác minh trực quan file xuất hoặc quy trình qua trình duyệt.
 
 ## Step P08-S03 — Kiểm thử xuyên suốt và chuẩn bị vận hành
 
@@ -59,7 +60,7 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 - [ ] Một đợt có thể theo dõi từ ghi danh đến công bố mà bảng tính không là nguồn dữ liệu chính; lịch sử giải thích được các thay đổi trọng yếu.
 - [ ] Tất cả tiêu chí chức năng đã chốt có bằng chứng kiểm thử; tài liệu vận hành nêu đúng môi trường, cấu hình cần thiết và giới hạn còn lại.
 
-**Verification:** Chạy lệnh phù hợp trong `AGENTS.md`/`README.md`, luồng UI→API→DB trên môi trường test và test quyền; không thử trên database chung/production.
+**Verification:** Chạy lệnh phù hợp trong `AGENTS.md`/`README.md`, luồng UI→API→DB trên môi trường test và test quyền; không thử trên database chung/production. Audit 29/11: PostgreSQL suite 492/492 và FE 607/607 với hai worker; SQL idempotent lỗi, production build frontend chưa đạt, kiểm tra tĩnh còn R51; harness E2E chưa khởi động browser thành công và lượt chạy lại bị nền tảng từ chối trước thực thi. Xem [báo cáo audit](AUDIT-2026-11-29.md). Giữ toàn bộ checkbox nghiệm thu CP08 mở.
 
 **Dependencies:** `CP01`–`CP07`; OQ-007/PDR-046 không chặn checkpoint chức năng này.
 

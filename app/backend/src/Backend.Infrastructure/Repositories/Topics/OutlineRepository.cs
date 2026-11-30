@@ -94,6 +94,10 @@ public class OutlineRepository(ApplicationDbContext context) : IOutlineRepositor
         IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Serialize with approval and submission before reading their state.
+        var locked = await context.ThesisTopics.Where(t => t.Id == request.TopicId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, t => t.UpdatedAt), cancellationToken);
+        if (locked == 0) return OutlineWriteOutcome.Stale;
         if (await context.ThesisTopics.AnyAsync(t => t.Id == request.TopicId && t.OutlineApprovedAt != null, cancellationToken))
             return OutlineWriteOutcome.AlreadyApproved;
         request.Kind = SubmissionKind.Outline;
@@ -137,6 +141,9 @@ public class OutlineRepository(ApplicationDbContext context) : IOutlineRepositor
         TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var locked = await context.ThesisTopics.Where(t => t.Id == topicId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, t => t.UpdatedAt), cancellationToken);
+        if (locked == 0) return OutlineWriteOutcome.Stale;
         if (await context.ThesisTopics.AnyAsync(t => t.Id == topicId && t.OutlineApprovedAt != null, cancellationToken))
             return OutlineWriteOutcome.AlreadyApproved;
         // Điều kiện kiểm lại ngay trong câu cập nhật: không còn yêu cầu mở, không có phiên bản mới hơn.

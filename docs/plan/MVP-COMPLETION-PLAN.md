@@ -70,9 +70,9 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G0.1 — Lập ma trận quy tắc, trạng thái và quyền
 
-- [x] Tạo ma trận entity–trạng thái–chuyển trạng thái–vai trò từ PDR-005 đến PDR-047.
-- [x] Rà các chỗ DESIGN mâu thuẫn PDR và ghi rõ PDR là nguồn thực thi; không biến ghi chú giao diện thành quy tắc mới.
-- [x] Gắn mỗi quy tắc với test biên và lỗi dự kiến.
+- [ ] Hoàn thiện ma trận entity–trạng thái–chuyển trạng thái–vai trò theo các PDR hiện hành đến PDR-071. *(Đã có T01–T40; cần bổ sung PDR-065–071, quyền Chủ tịch và ca biên mốc trống/cạnh tranh cấu hình.)*
+- [ ] Rà các chỗ DESIGN mâu thuẫn PDR và ghi rõ PDR là nguồn thực thi; không biến ghi chú giao diện thành quy tắc mới. *(Audit 29/11: còn bất nhất tại DESIGN/01 và DESIGN/03.)*
+- [ ] Gắn mỗi quy tắc hiện hành với test biên và lỗi dự kiến. *(Đã có T01–T40, còn PDR mới và R48–R50.)*
 
 **Bằng chứng hoàn thành đầu việc G0.1 (2026-11-17):** [Ma trận Phase 00 và ca giấy T01–T40](PHASE-00-RULE-MATRIX.md), [kết quả Phase 00](phase-00-chot-nghiep-vu.md), [OPEN_QUESTIONS](../OPEN_QUESTIONS.md) và [REVIEW](REVIEW.md). Đây là kết quả rà soát tài liệu, chưa phải bằng chứng test API/DB.
 
@@ -82,7 +82,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G0.2 — Chuẩn hóa quy trình kỹ thuật và môi trường test
 
-- [ ] Xác định database local/test tách biệt Neon/shared; ghi cách tạo, migrate và reset test an toàn.
+- [x] Xác định database local/test tách biệt Neon/shared; ghi cách tạo, migrate và reset test an toàn.
 - [ ] Chốt contract `ApiResponse`, lỗi 400/401/403/404/409, paging/filter và quy ước thời gian trước khi thêm endpoint.
 - [ ] Thêm checklist review migration: SQL, index/ràng buộc, rollback hợp lý và seed chỉ local/test.
 
@@ -102,9 +102,9 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G1.2 — Quản trị tài khoản và khôi phục truy cập
 
-- [x] Hoàn chỉnh API/UI danh sách, tạo, sửa, vô hiệu hóa/kích hoạt, xóa khi không có tham chiếu và reset bởi Giáo vụ.
-- [x] Thực hiện quên mật khẩu trung tính, token một lần 30 phút, rate-limit PDR-044 và điều kiện nhận thư PDR-045.
-- [x] Audit các thao tác quản trị; token/mật khẩu không được xuất hiện trong log, response hay file xuất.
+- [ ] Hoàn chỉnh API/UI danh sách, tạo, sửa, vô hiệu hóa/kích hoạt, xóa khi không có tham chiếu và reset bởi Giáo vụ.
+- [ ] Thực hiện quên mật khẩu trung tính, token một lần 30 phút, rate-limit PDR-044 và điều kiện nhận thư PDR-045. *(Audit 29/11: R28: hạn token chưa được xác minh lại sau lock; T01 thiếu test PostgreSQL.)*
+- [ ] Audit các thao tác quản trị; token/mật khẩu không được xuất hiện trong log, response hay file xuất. *(Audit 29/11: R38/R40; thiếu kiểm chứng redaction và audit trước/sau.)*
 
 **Nghiệm thu:** Tài khoản có tham chiếu không bị xóa vật lý; phiên cũ bị thu hồi sau reset/đổi mật khẩu; giới hạn 60 giây, 5/giờ/email và 20/giờ/nguồn có test biên. *(2026-11-07: hợp đồng PDR-004/PDR-052.)*
 
@@ -112,7 +112,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 - [x] Review lát `Profiles` đang dở dang, viết migration cho trường hồ sơ đã chọn; không chỉnh migration đã áp dụng.
 - [x] Cung cấp `GET/PUT /api/profile`, đổi mật khẩu thường và endpoint/avatar flow theo contract đã chốt; self-service họ tên theo PDR-036 và audit khi Giáo vụ sửa tên người khác.
-- [x] Tích hợp MinIO qua backend: validate magic bytes, JPG/PNG/WebP tối đa 2 MB, object key không đoán được, authorization khi đọc, dọn object mồ côi theo transaction/error strategy.
+- [ ] Tích hợp MinIO qua backend: validate magic bytes, JPG/PNG/WebP tối đa 2 MB, object key không đoán được, authorization khi đọc, dọn object mồ côi theo transaction/error strategy. *(Audit 29/11: ProfileRequests có race upload avatar và dọn object mồ côi. )*
 - [x] Thay profile demo và stub 501 bằng API thật; hiển thị loading/error/empty có thể dùng bàn phím.
 
 **Nghiệm thu:** Dữ liệu tồn tại sau refresh; user thường không thể xem/sửa hồ sơ người khác qua API; ảnh giả ảnh/quá 2 MB không thay ảnh cũ; đổi mật khẩu thu hồi phiên cũ.
@@ -126,9 +126,9 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G2.1 — Vòng đời đợt và chín mốc
 
-- [x] Tạo entity/migration/API/UI cho Nháp, Đang diễn ra, Đã kết thúc, sao chép và xóa đúng điều kiện.
+- [ ] Tạo entity/migration/API/UI cho Nháp, Đang diễn ra, Đã kết thúc, sao chép và xóa đúng điều kiện. *(Audit 29/11: R30: xóa đợt Nháp có thể để lại liên kết gán mẫu đang hoạt động.)*
 - [x] Lưu chín mốc, validation thứ tự ngày/giờ, hạn nộp trễ riêng PDR-041 và Gantt dữ liệu thật.
-- [x] Mở đợt bắt buộc đủ mốc; thiếu người chỉ cảnh báo; kết thúc bị chặn nếu còn đề tài chưa ở trạng thái cuối hợp lệ. *(Làm theo PDR-032; PDR-067 ngày 2026-11-23 đổi còn ba mốc đầu, xem G2.3.)*
+- [x] Mở đợt khi ba mốc đầu hợp lệ, mốc 4–9 có thể trống; thiếu người chỉ cảnh báo; kết thúc bị chặn nếu còn đề tài chưa ở trạng thái cuối hợp lệ (PDR-031/033/048/067). *(RoundMilestoneRuleTests, RoundWorkflowTests và TopicWorkflowTests; chức năng phụ thuộc mốc trống xem G2.3.)*
 
 *(Đối chiếu code 2026-11-16: `RoundHandlers`, `RoundsController`, `RoundRepository`, `RoundRules`, `CreateRoundDialog`, `RoundLifecycleDialog`, `RoundGantt` và `RoundHomePage`; `RoundWorkflowTests` cùng test UI xác nhận sao chép, chín mốc, cảnh báo thiếu người và các điều kiện chuyển trạng thái. Khi chạy frontend cần bật `NEXT_PUBLIC_ROUNDS_API=true` để lấy dữ liệu thật. Mục G2.2 vẫn chưa hoàn tất vì thao tác đồng thời có thể vượt bước kiểm tra trùng SV, chưa ghi đủ history khi gỡ người và cấu hình mặc định còn dùng demo.)*
 
@@ -136,17 +136,17 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G2.2 — Tham gia đợt và dashboard theo quyền
 
-- [ ] Thêm/gỡ SV/GV với constraints/transaction chống một SV thuộc hai đợt đang diễn ra.
-- [ ] Chặn gỡ người đã có dữ liệu nghiệp vụ nhưng cho gỡ người chưa có dữ liệu, đồng thời ghi history.
+- [x] Thêm/gỡ SV/GV với constraints/transaction chống một SV thuộc hai đợt đang diễn ra.
+- [x] Chặn gỡ người đã có dữ liệu nghiệp vụ nhưng cho gỡ người chưa có dữ liệu, đồng thời ghi history.
 - [ ] Thay dashboard/round demo bằng query theo role/đợt thật.
 
 **Nghiệm thu:** Quyền xuyên đợt bị từ chối tại backend; thao tác đồng thời không phá PDR-029/030.
 
 #### G2.3 — Cấu hình đợt theo PDR-065/067/069/070 (thay đổi 2026-11-23)
 
-- [ ] Tự điền chín mốc từ ngày bắt đầu theo độ dài mặc định (tạm, OQ-033), cảnh báo và gợi ý ngày khi sửa mốc gây xung đột; mốc sau không bao giờ bắt đầu trước mốc trước; đổi điều kiện mở đợt từ chín mốc xuống ba mốc đầu, mốc 4–9 cấu hình sau (PDR-067, thay PDR-032; backend xong 2026-11-23).
-- [x] Cấu hình điểm theo đợt: bốn hệ số, ngưỡng lệch, bảng xếp loại; khóa khi mở đợt; hỏi lưu mặc định theo chương trình (PDR-065; backend xong 2026-11-23).
-- [x] Số Sinh viên tối đa mỗi nhóm theo đợt (mặc định 2, tối thiểu 1), áp cho ghi danh, đề xuất và phiếu chấm (PDR-069; backend xong 2026-11-23).
+- [ ] Tự điền chín mốc từ ngày bắt đầu theo độ dài mặc định (tạm, OQ-033), cảnh báo và gợi ý ngày khi sửa mốc gây xung đột; mốc sau giữ thứ tự, riêng mốc 8 song song mốc 6–7 theo PDR-067; mở đợt với ba mốc đầu, mốc 4–9 cấu hình sau; chức năng phụ thuộc mốc trống bị chặn, thay đổi mốc có thông báo. *(Audit R08/R19/R49/R50; mâu thuẫn mục 1–2 PDR-067 cần diễn đạt rõ.)*
+- [ ] Cấu hình điểm theo đợt: bốn hệ số, ngưỡng lệch, bảng xếp loại; khóa khi mở đợt; hỏi lưu mặc định theo chương trình (PDR-065; backend xong 2026-11-23). *(Audit R18/R41/R42/R48: bảng xếp loại cố định, hệ số sai miền giá trị, lưu mặc định chưa độc lập và race với mở đợt.)*
+- [ ] Số Sinh viên tối đa mỗi nhóm theo đợt (mặc định 2, tối thiểu 1), áp cho ghi danh, đề xuất và phiếu chấm (PDR-069; backend xong 2026-11-23). *(Audit R16/R42/R44/R48: UI và phiếu chấm chưa theo nhóm động, mặc định chưa độc lập, giới hạn 10 cần xác nhận và race với mở đợt.)*
 - [ ] Ba vai trò Hướng dẫn/Phản biện/Hội đồng cho từng Giảng viên trong đợt, chọn phản biện/hội đồng theo vai trò, nhập vai trò hàng loạt bằng `.xlsx` có bước xem trước, và khóa GVHD khỏi phản biện/hội đồng của đề tài mình (PDR-070).
 
 **Nghiệm thu:** Sửa cấu hình điểm/số Sinh viên tối đa sau khi mở đợt bị từ chối; mở đợt chỉ có ba mốc đầu được; nhập xlsx có dòng lỗi chỉ bỏ dòng lỗi và không tạo tài khoản.
@@ -161,15 +161,15 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G3.1 — Đề tài do Giảng viên quản lý và Giáo vụ công bố
 
 - [x] Xây entity/API/UI cho tạo/sửa/xóa/công bố đề tài và lịch sử.
-- [x] Áp dụng quyền GVHD/Giáo vụ, trạng thái trước/sau công bố và cảnh báo tải đề tài không chặn lưu.
+- [ ] Áp dụng quyền GVHD/Giáo vụ, trạng thái trước/sau công bố và cảnh báo tải đề tài không chặn lưu. *(Audit 29/11: Thiếu guard deadline/công bố theo PDR-048/053. )*
 
 **Nghiệm thu:** Đề tài đã có nhóm không thể bị xóa/sửa trái quy tắc; SV chỉ xem sau công bố. *(2026-11-07: [PDR-053](../decisions/PDR-053-de-tai-giang-vien-va-cong-bo-danh-sach.md).)*
 
 #### G3.2 — Nhóm và ghi danh đề tài công bố
 
-- [x] Bảo đảm nhóm 1–2 SV, đúng đợt, đúng đại diện và một SV/một nhóm/đợt. *(backend, PDR-054; PDR-069 đổi giới hạn thành số tối đa cấu hình theo đợt, xem G2.3)*
-- [x] Dùng ràng buộc DB + transaction cho tranh chấp hai nhóm nhận một đề tài và idempotency. *(backend, PDR-054)*
-- [ ] Thực hiện hủy theo PDR-047, giữ nhóm/đại diện/lịch sử để ghi danh lại.
+- [ ] Bảo đảm nhóm từ 1 đến MaxGroupSize của đợt, đúng đợt, đúng đại diện và một SV/một nhóm/đợt (PDR-054/069). *(Backend kiểm tra MaxGroupSize và có test nhóm 1–2; thiếu chứng cứ xuyên suốt nhóm >2/UI và race với cấu hình, R16/R48.)*
+- [ ] Dùng ràng buộc DB + transaction cho tranh chấp hai nhóm nhận một đề tài và idempotency. *(backend, PDR-054)* *(Audit 29/11: Lượt PostgreSQL trước có test ConcurrentResubmissionAfterCancellationKeepsOneGroupAndOneActiveProposal thất bại; lượt mới 492/492 đạt, cần xác minh tính ổn định và deadline sau lock. )*
+- [x] Thực hiện hủy theo PDR-047, giữ nhóm/đại diện/lịch sử để ghi danh lại.
 
 *(Rà soát 2026-11-15: `CancelRegistrationHandler` đã chặn hủy sau khi nộp đề cương, có test tại `OutlineWorkflowTests`; tuy nhiên `RegistrationMapping.BuildAsync` chưa tính điều kiện này vào `canCancel`, nên UI vẫn có thể hiện nút hủy không hợp lệ. Giữ mục này chưa hoàn tất đến khi đồng bộ trạng thái nút với quyền thực tế.)*
 
@@ -177,7 +177,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G3.3 — Đề xuất đề tài và quyết định GVHD
 
-- [x] Tạo/sửa/hủy đề xuất chờ, duyệt/từ chối bắt buộc lý do và lịch sử.
+- [ ] Tạo/sửa/hủy đề xuất chờ, duyệt/từ chối bắt buộc lý do và lịch sử. *(Audit 29/11: Quyết định đề xuất chưa kiểm tra hạn. )*
 - [x] Áp dụng PDR-012: chỉ hủy khi chờ GV, đề xuất lại dùng nguyên nhóm và không tạo nhóm thứ hai.
 
 *(Đối chiếu 2026-11-15: `TopicProposalRequests`, API đề xuất, màn `/sv/don-dang-ky` và `/gv/de-xuat`; `TopicWorkflowTests`, `RegistrationConcurrencyTests` và test giao diện. PostgreSQL concurrency test cần chạy lại trên DB test khi nghiệm thu E2E.)*
@@ -200,7 +200,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G4.1 — Đề cương, yêu cầu sửa và duyệt
 
 - [x] Version hóa đề cương, yêu cầu chỉnh sửa của GVHD, nộp lại một bản cho các yêu cầu mở và duyệt (không đổi trạng thái đề tài theo PDR-049; xem [PDR-057](../decisions/PDR-057-de-cuong-va-yeu-cau-chinh-sua.md)).
-- [ ] Gắn mọi quyết định với người, thời điểm và bản nộp; áp dụng deadline/late-submission từ đợt. Đã có người/thời điểm/bản nộp và hạn mốc Đề cương; còn nộp trễ chờ P02 lưu hạn trễ riêng (PDR-041).
+- [ ] Gắn mọi quyết định với người, thời điểm và bản nộp; áp dụng deadline/late-submission từ đợt. Đã có người/thời điểm/bản nộp và LateDeadline (OutlineRequests.cs:76,162–163); còn kiểm tra biên và mốc chưa cấu hình theo PDR-067.
 
 **Nghiệm thu:** Còn yêu cầu mở không thể duyệt; phiên bản cũ luôn tra cứu được; GVHD khác không xử lý được.
 
@@ -213,7 +213,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G4.3 — Chốt bản khóa luận cuối và ngoại lệ
 
-- [x] Chốt thủ công/tự động idempotent; hỗ trợ hạn bổ sung một lần theo PDR-011.
+- [ ] Chốt thủ công/tự động idempotent; hỗ trợ hạn bổ sung một lần theo PDR-011. *(Audit 29/11: Chốt bản cuối có race với upload và yêu cầu sửa. )*
 - [x] Giáo vụ mới được kết thúc `Không đủ điều kiện công bố` có lý do nếu vẫn không có bản; trạng thái này không tự thành điểm không đạt.
 
 *(Đối chiếu 2026-11-15: [PDR-059](../decisions/PDR-059-chot-ban-khoa-luan-cuoi.md), `ThesisFinalizationRequests`, `ThesisFinalizationJob`, migration `AddThesisFinalization`, API `/api/topics/{id}/thesis/*`, `SubmissionPanel` và test handler/UI. Đã hoàn thiện đường code và test tự động; **chưa nghiệm thu** job trên PostgreSQL + MinIO thật, migration trên DB test và build frontend production.)*
@@ -234,7 +234,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G5.2 — Phân công phản biện
 
-- [x] Phân công sau duyệt đề cương; chặn GVHD tự phản biện; triển khai batch có báo cáo từng dòng (P05-S02, PDR-062; test workflow, API và PostgreSQL).
+- [ ] Phân công sau duyệt đề cương; chặn GVHD tự phản biện; triển khai batch có báo cáo từng dòng (P05-S02, PDR-062; test workflow, API và PostgreSQL). *(Audit 29/11: ReviewerRules dùng IsSupervisor thay cho IsReviewer theo PDR-070. )*
 - [ ] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; còn đặt dấu khóa cùng phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ ở P07-S01.)*
 
 **Checkpoint G5:** Danh sách phản biện cho GV lấy từ API thật, permissions và điều kiện PDR-021–023 có test.
@@ -246,13 +246,13 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G6.1 — Hội đồng và bất biến thành viên
 
-- [x] Quản lý Chủ tịch/Thư ký, thành viên, đề tài và lịch sử; ngăn trùng vai trò, GVHD chấm đề tài mình và hơn một lượt có hiệu lực.
-- [x] Khóa thay Chủ tịch/Thư ký từ phiếu đầu tiên theo PDR-020. *(Khóa dựa trên `DefenseCouncils.FirstScoredAt`; P07 đặt dấu này cùng transaction với phiếu hội đồng đầu tiên.)*
+- [ ] Quản lý Chủ tịch/Thư ký, thành viên, đề tài và lịch sử; ngăn trùng vai trò, GVHD chấm đề tài mình và hơn một lượt có hiệu lực. *(Audit 29/11: CouncilRules dùng IsSupervisor thay cho IsCommittee theo PDR-070. )*
+- [ ] Khóa thay Chủ tịch/Thư ký từ phiếu đầu tiên theo PDR-020. *(Khóa dựa trên `DefenseCouncils.FirstScoredAt`; P07 đặt dấu này cùng transaction với phiếu hội đồng đầu tiên.)*
 
 #### G6.2 — Lập lịch, công bố, sửa/hủy/đính chính
 
 - [x] Nhập start/end/room, chặn trùng phòng và trùng lịch Giảng viên bằng transaction/ràng buộc thích hợp. *(Khóa advisory + kiểm tra lại, chỉ mục lượt có hiệu lực, `expectedVersion`; `CouncilConcurrencyTests` đạt trên PostgreSQL 17 thật qua `app/scripts/test-ghi-danh.ps1` ngày 2026-11-17.)*
-- [x] Thực hiện công bố idempotent; sửa/hủy trước điểm có lý do/history/notification; sau điểm chỉ đính chính theo PDR-018/019.
+- [ ] Thực hiện công bố idempotent; sửa/hủy trước điểm có lý do/history/notification; sau điểm chỉ đính chính theo PDR-018/019. *(Audit 29/11: còn kiểm chứng thao tác sau phiếu thật P07.)*
 
 *(2026-11-17: [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md); `CouncilsController`, `Backend.Application/Councils`, `CouncilRepository`, migration `AddDefenseCouncils`; màn `/giao-vu/hoi-dong`, `/gv/hoi-dong`, aside Không gian đề tài; `CouncilWorkflowTests`, `CouncilRulesTests`, `CouncilApiTests` và test frontend. Migration `AddDefenseCouncils` đã áp lên PostgreSQL tạm của test đồng thời; toàn bộ 413 test backend đạt với `QLKLTN_TEST_POSTGRES` (không bỏ qua test nào). Chưa chạy E2E qua giao diện.)*
 
@@ -291,7 +291,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G8.1 — Thông báo và audit nghiệp vụ
 
-- [ ] Event thông báo cho đăng ký, duyệt, phân công, lịch, điểm và công bố; trạng thái đọc riêng từng người nhận.
+- [ ] Event thông báo cho đăng ký, duyệt, thay đổi mốc, phân công, lịch, điểm và công bố; trạng thái đọc riêng từng người nhận (R49).
 - [ ] Áp dụng PDR-038: người gửi chỉ ẩn khỏi danh sách của mình, không xóa nội dung hay trạng thái người nhận.
 
 #### G8.2 — Thống kê và xuất dữ liệu
@@ -312,23 +312,23 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 **Checkpoint G8 / Definition of Done:** Mọi tiêu chí tại mục 2 có bằng chứng test hoặc thao tác thực tế trên môi trường test cô lập; không còn lỗi Critical/High chưa có quyết định chấp nhận rủi ro bằng văn bản.
 
-### Rà soát codebase ngày 2026-11-16, bổ sung Phase 00 ngày 2026-11-17 — tiến độ và kịch bản demo
+### Rà soát codebase ngày 2026-11-29 — tiến độ và điều kiện nghiệm thu
 
-Đếm **55 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **27/55 = 49,1%**, gồm **19 đầu việc đối chiếu code/test ngày 2026-11-16**, **3 đầu việc lập đặc tả G0.1 ngày 2026-11-17**, **1 đầu việc G5.2 (P05-S02) ngày 2026-11-17** và **4 đầu việc G6 (P06) ngày 2026-11-17**. Đây là **tỷ lệ đầu việc được đánh dấu theo bằng chứng code/test hoặc tài liệu**, chưa phải phần trăm MVP đủ điều kiện vận hành; G0.1 và CP00 chưa đạt nghiệm thu, các checkpoint E2E và cổng release chưa đạt.
+Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **14/64 = 21,9%**. Tính cả phê duyệt: **14/68 = 20,6%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
 
 | Nhóm | Đã đánh dấu / tổng | Phần có thể chứng minh | Phần chưa đủ để nghiệm thu |
 | --- | ---: | --- | --- |
-| G0 | 3/6 | Đã lập ma trận quy tắc, quyền, trạng thái, đối chiếu DESIGN/PDR và ca giấy T01–T40; OQ-028/029/030 chốt ở PDR-064, OQ-031 chốt ở PDR-011 | Chờ quyết định OQ-020/025, phê duyệt CP00; bổ sung kiểm thử đóng hạn/audit ở G2/G3 và chuyển ngoại lệ T40 ở G4/G7; G0.2 còn quy trình DB test, API contract và review migration |
-| G1 | 7/9 | Quản trị tài khoản, reset, hồ sơ, avatar, thông báo nền | Hai mục kiểm chứng auth/CSV và gỡ demo toàn luồng |
-| G2 | 3/6 | Vòng đời/sao chép/xóa đợt, chín mốc và Gantt từ dữ liệu API; kiểm tra mở/kết thúc | Race condition khi hai đợt mở cùng SV, history gỡ người và nguồn demo mặc định |
-| G3 | 6/7 | Đề tài, công bố, ghi danh, đề xuất và quyết định GV | `canCancel` lệch điều kiện đã nộp đề cương; checkpoint E2E nhóm 1/2 SV |
-| G4 | 3/6 | Đề cương và chốt bản khóa luận cuối có code/test | Hạn trễ đề cương; upload thật MinIO, quyền GV phản biện và recovery |
-| G5 | 1/4 | API/UI mẫu phiếu là nền ban đầu; phân công phản biện theo PDR-021/023/062 (API, màn Giáo vụ và GVPB, test) | Mẫu đủ ba vai trò, snapshot; chặn lưu phiếu PB và dấu khóa cùng phiếu đầu tiên (P07) |
-| G6 | 4/4 | Hội đồng, thành viên, lịch từng lượt, chặn trùng phòng/GV, công bố, sửa/hủy trước điểm, đính chính sau điểm, quyền xem (PDR-063; API, hai màn, test SQLite/HTTP/UI và đồng thời trên PostgreSQL) | P07 đặt dấu khóa `FirstScoredAt`; checkpoint E2E qua giao diện |
-| G7 | 0/6 | Một số màn hình demo | Bốn phiếu điểm, tính điểm, xác nhận và công bố thật |
-| G8 | 0/7 | Có thông báo và một số audit theo module | Thông báo xuyên quy trình, báo cáo/export, E2E và release gate |
+| G0 | 1/6 | Quy trình test DB cô lập | Ma trận PDR hiện hành, DESIGN, câu hỏi mở, hợp đồng API và migration SQL |
+| G1 | 3/9 | Profile, nền avatar; audit tài khoản có code | Race dọn avatar, quản trị, reset hết hạn khi chờ khóa, OTP/CSV/E2E |
+| G2 | 4/10 | Mốc và người tham gia có API/test | PDR-065/067/069/070: cấu hình điểm, mốc, nhóm, vai trò; xóa đợt để lại gán mẫu |
+| G3 | 3/10 | Luồng chính đề tài, nhóm, hủy và đề xuất lại có code | Deadline/công bố, lifecycle lưu DB, reservation, test đồng thời và UI nhóm động |
+| G4 | 2/6 | Version đề cương và ngoại lệ có nền tảng | Race chốt bản, PDF thực, mốc thiếu, storage và E2E |
+| G5 | 0/4 | API/UI mẫu, lịch sử và phân công có nền tảng | Tổng điểm 10, version/legacy, snapshot, đúng vai trò và khóa phiếu thật |
+| G6 | 1/4 | Ràng buộc lịch và kiểm tra xung đột đã có test | PDR-070, khóa theo phiếu đầu tiên, E2E |
+| G7 | 0/6 | Màn hình điểm còn placeholder | Bốn phiếu, tính điểm, xác nhận, công bố |
+| G8 | 0/9 | Một số thông báo/audit theo module | Thông báo, báo cáo/export, E2E, migration, tải, release gate |
 
-**Các lỗi và lệch luồng cần xử lý tiếp (đối chiếu mã nguồn):**
+**Ghi nhận lịch sử từ lượt rà soát trước — xem [audit hiện hành](AUDIT-2026-11-29.md) để biết các lỗi còn mở, cổng kiểm chứng và kết quả test mới.**
 
 1. **Ưu tiên cao — trùng SV khi mở đợt đồng thời.** `OpenRoundHandler` kiểm tra xung đột trước khi cập nhật trạng thái, nhưng chưa có khóa/ràng buộc DB bảo vệ hai yêu cầu mở cùng lúc (`RoundHandlers.cs`, đoạn TODO tại 337–338). Cần thử bằng PostgreSQL concurrency test.
 2. **Ưu tiên cao — tiến độ bài nộp có thể sai.** `TopicDetailPage.progressSteps` lấy Giữa kỳ/Cuối kỳ từ `topic.submissions`, trong khi `GetTopicHandler` hiện chỉ điền các phiên bản Đề cương vào mảng này; báo cáo thật được lấy riêng qua API bài nộp. Sau khi nộp báo cáo, dòng tiến độ có thể vẫn hiện `Chưa nộp`.
@@ -364,7 +364,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | Ngoại lệ không nộp | Chỉ Giáo vụ xử lý hạn bổ sung và lý do kết thúc; không sinh điểm | Dùng nhóm thử riêng trên DB test |
 | Mẫu phiếu đánh giá | Tạo hoặc xem mẫu đã lưu, làm rõ giới hạn hiện tại của G5 | Tải lại danh mục và kiểm tra thông tin mẫu |
 
-**Bằng chứng kiểm tra tại ngày rà soát:** `dotnet test Backend.sln --no-restore` **329 pass, 7 skip** (các ca PostgreSQL cần môi trường); frontend `npm.cmd run typecheck` **pass**, `npm.cmd run lint` **pass** (1 cảnh báo unused import), `npm.cmd test` **471 pass / 48 files**. `npm.cmd run build` **không thành công do mạng không tải được** Be Vietnam Pro/JetBrains Mono từ Google Fonts qua `next/font`. Đã phát hiện lệch `canCancel` so với quy tắc hủy sau khi nộp đề cương, nguy cơ race condition khi mở đồng thời hai đợt có chung SV, và các thao tác kết quả G7 còn stub. Đã sửa mô tả backlog G7 theo PDR-049/050. Chưa thực hiện E2E đầy đủ với PostgreSQL/MinIO/SMTP thật, migration lên DB test hoặc đánh giá an toàn triển khai; vì vậy **chưa đạt G8**.
+**Bằng chứng lịch sử (trước lượt audit hiện hành):** `dotnet test Backend.sln --no-restore` **329 pass, 7 skip** (các ca PostgreSQL cần môi trường); frontend `npm.cmd run typecheck` **pass**, `npm.cmd run lint` **pass** (1 cảnh báo unused import), `npm.cmd test` **471 pass / 48 files**. `npm.cmd run build` **không thành công do mạng không tải được** Be Vietnam Pro/JetBrains Mono từ Google Fonts qua `next/font`. Đã phát hiện lệch `canCancel` so với quy tắc hủy sau khi nộp đề cương, nguy cơ race condition khi mở đồng thời hai đợt có chung SV, và các thao tác kết quả G7 còn stub. Đã sửa mô tả backlog G7 theo PDR-049/050. Chưa thực hiện E2E đầy đủ với PostgreSQL/MinIO/SMTP thật, migration lên DB test hoặc đánh giá an toàn triển khai; vì vậy **chưa đạt G8**.
 
 ## 6. Chuẩn kiểm thử bắt buộc cho từng lát cắt
 

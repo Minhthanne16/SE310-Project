@@ -138,6 +138,25 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, "/api/auth/me", initialCookie)).StatusCode);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChangingLoginEmailRevokesExistingCookie(bool mustChange)
+    {
+        var email = _factory.AddUser(UserRole.Student, "matkhau123", mustChange);
+        var user = _factory.Users.Find(email);
+        var cookie = await LoginCookie(email, "matkhau123");
+        var admin = await LoginCookie(_factory.AddUser(UserRole.AcademicAffairs, "matkhau123", false), "matkhau123");
+        var newEmail = $"changed.{Guid.NewGuid():N}@truong.edu.vn";
+        var update = await Send(HttpMethod.Put, $"/api/users/{user.Id}", admin,
+            new { fullName = user.FullName, email = newEmail, className = "Class" });
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, "/api/auth/me", cookie)).StatusCode);
+        var newCookie = await LoginCookie(newEmail, "matkhau123");
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, "/api/auth/me", newCookie)).StatusCode);
+    }
+
     [Fact]
     public async Task ChangeInitialPasswordWithWrongCurrentPasswordReturns400()
     {

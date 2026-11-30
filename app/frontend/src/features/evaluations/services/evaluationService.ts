@@ -18,7 +18,7 @@ export class DuplicateTemplateNameError extends Error {
 // Mẫu đang được gán cho đợt nên không xóa được (backend trả 409 khi xóa).
 export class TemplateInUseError extends Error {
   constructor(
-    message = 'Mẫu phiếu đang được gán cho đợt khóa luận. Gỡ gán trước khi xóa.',
+    message = 'Chỉ được xóa mẫu Nháp chưa từng gán và chưa bị khóa.',
   ) {
     super(message);
     this.name = 'TemplateInUseError';
@@ -31,8 +31,7 @@ export interface EvaluationService {
   create(input: TemplateInput): Promise<EvaluationTemplate>;
   update(id: string, input: TemplateInput): Promise<EvaluationTemplate>;
   setStatus(id: string, status: TemplateStatus): Promise<EvaluationTemplate>;
-  // removeAssignments: Giáo vụ đã xác nhận gỡ mọi lần gán của mẫu rồi xóa.
-  remove(id: string, options?: { removeAssignments?: boolean }): Promise<void>;
+  remove(id: string): Promise<void>;
   listAssignments(roundId: string): Promise<TemplateAssignment[]>;
   // Mọi lần gán của mọi đợt, cho danh sách đợt.
   listAllAssignments(): Promise<TemplateAssignment[]>;
@@ -85,10 +84,9 @@ export function createEvaluationService(): EvaluationService {
         body: json({ status }),
       }),
 
-    async remove(id, options) {
-      const query = options?.removeAssignments ? '?removeAssignments=true' : '';
+    async remove(id) {
       try {
-        await apiRequest<boolean>(`${BASE}/${seg(id)}${query}`, {
+        await apiRequest<boolean>(`${BASE}/${seg(id)}`, {
           method: 'DELETE',
         });
       } catch (err) {

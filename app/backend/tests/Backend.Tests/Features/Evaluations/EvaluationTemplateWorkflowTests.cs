@@ -238,13 +238,79 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
         Assert.Equal(EvaluationResultStatus.Ok, (await Send(new UnassignEvaluationTemplateCommand("r-ths-1-2026", "Committee"))).Status);
         Assert.Equal(EvaluationResultStatus.NotFound, (await Send(new UnassignEvaluationTemplateCommand("r-ths-1-2026", "Committee"))).Status);
         Assert.Equal(EvaluationResultStatus.Ok, (await Send(new UnassignEvaluationTemplateCommand("r-vb1-hk1", "Supervisor"))).Status);
-        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new DeleteEvaluationTemplateCommand(active.Id))).Status);
-        Assert.Equal(EvaluationResultStatus.NotFound, (await Send(new GetEvaluationTemplateQuery(active.Id))).Status);
-        Assert.Equal(EvaluationResultStatus.NotFound, (await Send(new DeleteEvaluationTemplateCommand(active.Id))).Status);
+        Assert.Equal(EvaluationResultStatus.Conflict, (await Send(new DeleteEvaluationTemplateCommand(active.Id))).Status);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new GetEvaluationTemplateQuery(active.Id))).Status);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new DeleteEvaluationTemplateCommand(draft.Id))).Status);
+        Assert.Equal(EvaluationResultStatus.NotFound, (await Send(new GetEvaluationTemplateQuery(draft.Id))).Status);
     }
 
     [Fact]
-    public async Task DeletesAssignedTemplateWhenRemovalIsConfirmed()
+    public async Task RepeatingSameAssignmentDoesNotCreateAnotherHistoryRecord()
+    {
+        var template = await Create(CommitteeTemplate());
+        var command = new AssignEvaluationTemplateCommand("r-1", "Committee", template.Id);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(command)).Status);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(command)).Status);
+        using var scope = _provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Single(await db.EvaluationTemplateAssignmentHistory.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ReplacementAndUnassignmentCloseOnlyTheMatchingInterval()
+    {
+        var first = await Create(CommitteeTemplate("First"));
+        var second = await Create(CommitteeTemplate("Second"));
+        await Send(new AssignEvaluationTemplateCommand("r-1", "Committee", first.Id));
+        await Send(new AssignEvaluationTemplateCommand("r-1", "Reviewer", first.Id));
+        await Send(new AssignEvaluationTemplateCommand("r-1", "Committee", second.Id));
+
+        var old = (await Send(new GetEvaluationTemplateQuery(first.Id))).Response.Data!;
+        var replacement = (await Send(new GetEvaluationTemplateQuery(second.Id))).Response.Data!;
+        Assert.Equal("Reviewer", Assert.Single(old.Assignments).Role);
+        var ended = old.AssignmentHistory.Single(h => h.Role == "Committee");
+        Assert.Equal(Assert.Single(replacement.AssignmentHistory).AssignedAt, ended.EndedAt);
+        Assert.Null(old.AssignmentHistory.Single(h => h.Role == "Reviewer").EndedAt);
+
+        await Send(new UnassignEvaluationTemplateCommand("r-1", "Committee"));
+        var unassigned = (await Send(new GetEvaluationTemplateQuery(second.Id))).Response.Data!;
+        Assert.Empty(unassigned.Assignments);
+        Assert.NotNull(Assert.Single(unassigned.AssignmentHistory).EndedAt);
+        Assert.True(unassigned.IsVersionLocked);
+
+        await Send(new AssignEvaluationTemplateCommand("r-1", "Committee", second.Id));
+        var listed = (await Send(new GetEvaluationTemplatesQuery())).Data!.Single(t => t.Id == second.Id);
+        Assert.Single(listed.Assignments);
+        Assert.Equal(2, listed.AssignmentHistory.Count);
+        Assert.Single(listed.AssignmentHistory, h => h.EndedAt == null);
+    }
+
+    [Fact]
+    public async Task AmbiguousHistoricalRecordsRemainLockedAndAreNotClosedAsCurrent()
+    {
+        var template = await Create(CommitteeTemplate("Legacy"));
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var entity = await db.EvaluationTemplates.SingleAsync(t => t.Id == template.Id);
+            entity.IsVersionLocked = true;
+            db.EvaluationTemplateAssignmentHistory.Add(new EvaluationTemplateAssignmentHistory
+            {
+                TemplateId = template.Id, RoundId = "r-1", Role = GradingRole.Committee, IsLegacyUncertain = true
+            });
+            await db.SaveChangesAsync();
+        }
+        await Send(new AssignEvaluationTemplateCommand("r-1", "Committee", template.Id));
+        await Send(new UnassignEvaluationTemplateCommand("r-1", "Committee"));
+        var loaded = (await Send(new GetEvaluationTemplateQuery(template.Id))).Response.Data!;
+        Assert.True(loaded.IsVersionLocked);
+        Assert.Empty(loaded.Assignments);
+        Assert.Null(loaded.AssignmentHistory.Single(h => h.IsLegacyUncertain).EndedAt);
+        Assert.NotNull(loaded.AssignmentHistory.Single(h => !h.IsLegacyUncertain).EndedAt);
+    }
+
+    [Fact]
+    public async Task CannotDeleteAssignedTemplateEvenWhenRemovalIsConfirmed()
     {
         var template = await Create(CommitteeTemplate("Mẫu gỡ gán"));
         var kept = await Create(CommitteeTemplate("Mẫu giữ lại"));
@@ -254,14 +320,52 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
 
         var result = await Send(new DeleteEvaluationTemplateCommand(template.Id, RemoveAssignments: true));
 
-        Assert.Equal(EvaluationResultStatus.Ok, result.Status);
-        Assert.Equal("Đã gỡ gán và xóa mẫu phiếu", result.Response.Message);
-        Assert.Equal(EvaluationResultStatus.NotFound, (await Send(new GetEvaluationTemplateQuery(template.Id))).Status);
-        var remaining = Assert.Single((await Send(new GetEvaluationAssignmentsQuery(null))).Data!);
-        Assert.Equal(kept.Id, remaining.TemplateId);
+        Assert.Equal(EvaluationResultStatus.Conflict, result.Status);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new GetEvaluationTemplateQuery(template.Id))).Status);
+        Assert.Equal(3, (await Send(new GetEvaluationAssignmentsQuery(null))).Data!.Count);
     }
 
-    private const string EvaluationMapping_AssignedKeepValid = "Mẫu đang được sử dụng nên phải giữ đủ điều kiện. Gỡ gán mẫu trước khi sửa về nháp.";
+    [Fact]
+    public async Task PreviouslyAssignedTemplateRetainsCriteriaAfterUnassignment()
+    {
+        var created = await Create(CommitteeTemplate());
+        await Send(new AssignEvaluationTemplateCommand("r-vb1-hk1", "Committee", created.Id));
+        var input = CommitteeTemplate("Phiếu sửa");
+        input.Criteria = [Criterion("Tiêu chí mới", 10, ("A", 10))];
+        Assert.False((await Send(new UpdateEvaluationTemplateCommand(created.Id, input))).Response.Success);
+        await Send(new UnassignEvaluationTemplateCommand("r-vb1-hk1", "Committee"));
+        Assert.False((await Send(new UpdateEvaluationTemplateCommand(created.Id, input))).Response.Success);
+        Assert.False((await Send(new ChangeEvaluationTemplateStatusCommand(created.Id, "Draft"))).Response.Success);
+        var loaded = (await Send(new GetEvaluationTemplateQuery(created.Id))).Response.Data!;
+        Assert.Equal(created.Criteria.Select(c => c.Id), loaded.Criteria.Select(c => c.Id));
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new ChangeEvaluationTemplateStatusCommand(created.Id, "Closed"))).Status);
+        Assert.Equal(EvaluationResultStatus.Conflict, (await Send(new DeleteEvaluationTemplateCommand(created.Id, true))).Status);
+        Assert.True(loaded.IsVersionLocked);
+        Assert.Empty(loaded.Assignments);
+        var version = CommitteeTemplate("Phiếu phiên bản 2");
+        version.SourceTemplateId = created.Id;
+        version.Criteria = input.Criteria;
+        var newVersion = await Create(version);
+        Assert.Equal(created.Id, newVersion.SourceTemplateId);
+        Assert.NotEqual(created.Id, newVersion.Id);
+        Assert.False(newVersion.IsVersionLocked);
+        Assert.Empty(newVersion.Assignments);
+        using var scope = _provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var history = Assert.Single(await db.EvaluationTemplateAssignmentHistory.ToListAsync());
+        Assert.Equal((created.Id, "r-vb1-hk1", GradingRole.Committee), (history.TemplateId, history.RoundId, history.Role));
+    }
+
+    [Fact]
+    public async Task CannotDeleteActiveOrClosedTemplateEvenIfNeverAssigned()
+    {
+        var active = await Create(CommitteeTemplate());
+        Assert.Equal(EvaluationResultStatus.Conflict, (await Send(new DeleteEvaluationTemplateCommand(active.Id))).Status);
+        await Send(new ChangeEvaluationTemplateStatusCommand(active.Id, "Closed"));
+        Assert.Equal(EvaluationResultStatus.Conflict, (await Send(new DeleteEvaluationTemplateCommand(active.Id))).Status);
+    }
+
+    private const string EvaluationMapping_AssignedKeepValid = "Phiên bản mẫu đã được khóa. Hãy tạo phiên bản mới để chỉnh sửa.";
 
     [Fact]
     public async Task DraftMayHaveZeroScoresButActiveMayNot()

@@ -16,6 +16,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<EvaluationCriterion> EvaluationCriteria => Set<EvaluationCriterion>();
     public DbSet<EvaluationSubCriterion> EvaluationSubCriteria => Set<EvaluationSubCriterion>();
     public DbSet<EvaluationTemplateAssignment> EvaluationTemplateAssignments => Set<EvaluationTemplateAssignment>();
+    public DbSet<EvaluationTemplateAssignmentHistory> EvaluationTemplateAssignmentHistory => Set<EvaluationTemplateAssignmentHistory>();
     public DbSet<ThesisRound> ThesisRounds => Set<ThesisRound>();
     public DbSet<RoundMilestone> RoundMilestones => Set<RoundMilestone>();
     public DbSet<RoundParticipant> RoundParticipants => Set<RoundParticipant>();
@@ -78,6 +79,15 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
             entity.HasIndex(e => e.NormalizedName).IsUnique();
             entity.HasMany(e => e.Criteria).WithOne().HasForeignKey(c => c.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<EvaluationTemplate>().WithMany().HasForeignKey(e => e.SourceTemplateId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EvaluationTemplateAssignmentHistory>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.RoundId).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.Role).HasConversion<string>().HasMaxLength(16);
+            entity.HasOne<EvaluationTemplate>().WithMany().HasForeignKey(e => e.TemplateId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<EvaluationCriterion>(entity =>

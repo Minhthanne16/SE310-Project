@@ -386,7 +386,7 @@ Mỗi bước B **chỉ bắt đầu khi phase tương ứng đã có hợp đ�
 - [x] A9 Tab Thông báo (trống + `NoticeCard`) (`NoticeTab.tsx`)
 - [x] A10 Hủy ghi danh (`CancelRegistrationDialog.tsx`)
 - [x] A11 Điểm vào, điều hướng (cập nhật routes `/de-tai/[id]`, `/sv/de-tai` và nút "Mở không gian đề tài" tại `TopicDetailPage.tsx`)
-- [x] A12 Kiểm tra, tài liệu (tokens chuẩn `docs/DESIGN.md`, `typecheck` 0 lỗi, `lint` 0 warnings, 324 backend tests passed, 501 frontend tests passed)
+- [ ] A12 Kiểm tra, tài liệu (baseline lịch sử: `typecheck` 0 lỗi, `lint` 0 warnings, 324 backend tests passed, 501 frontend tests passed). Audit 29/11: PostgreSQL 492/492 và frontend 607/607 với 2 worker; còn R51 về token/vùng bấm, build production và visual/E2E chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
 - [x] A13 Nhận xét + checklist yêu cầu cho Giữa kỳ/Cuối kỳ (backend + frontend)
 - [ ] B1–B5: theo phase sau
 

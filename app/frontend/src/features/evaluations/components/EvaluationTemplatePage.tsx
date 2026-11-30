@@ -16,6 +16,7 @@ import {
   type EvaluationService,
 } from '@/features/evaluations/services/evaluationService';
 import {
+  draftFromTemplate,
   newDraft,
   uniqueName,
   type TemplateDraft,
@@ -37,7 +38,12 @@ interface EvaluationTemplatePageProps {
 }
 
 type DrawerState =
-  | { mode: 'create'; draft: TemplateDraft; seq: number }
+  | {
+      mode: 'create';
+      draft: TemplateDraft;
+      seq: number;
+      sourceTemplateId?: string;
+    }
   | { mode: Exclude<DrawerMode, 'create'>; templateId: string; seq: number }
   | null;
 
@@ -130,6 +136,22 @@ export const EvaluationTemplatePage: React.FC<EvaluationTemplatePageProps> = ({
     });
   };
 
+  const createVersion = (template: EvaluationTemplate) => {
+    setSeq((n) => n + 1);
+    setDrawer({
+      mode: 'create',
+      sourceTemplateId: template.id,
+      draft: {
+        ...draftFromTemplate(template),
+        name: uniqueName(
+          `${template.name.slice(0, 175)} - phiên bản mới`,
+          templates.map((t) => t.name),
+        ),
+      },
+      seq: seq + 1,
+    });
+  };
+
   const handleSaved = (saved: EvaluationTemplate, mode: 'create' | 'edit') => {
     setTemplates((list) =>
       list.some((t) => t.id === saved.id)
@@ -160,20 +182,11 @@ export const EvaluationTemplatePage: React.FC<EvaluationTemplatePageProps> = ({
     setBusy(true);
     setActionError(null);
     try {
-      await evaluationService.remove(template.id, {
-        removeAssignments: template.assignments.length > 0,
-      });
+      await evaluationService.remove(template.id);
       setTemplates((list) => list.filter((t) => t.id !== template.id));
-      setAssignments((list) =>
-        list.filter((a) => a.templateId !== template.id),
-      );
       setRemoveId(null);
       setDrawer(null);
-      toast.success(
-        template.assignments.length > 0
-          ? 'Đã gỡ gán và xóa mẫu phiếu.'
-          : 'Đã xóa mẫu phiếu.',
-      );
+      toast.success('Đã xóa mẫu phiếu.');
     } catch (err: unknown) {
       // Có thể vừa được gán ở nơi khác: tải lại để hộp xác nhận nêu đúng.
       if (err instanceof TemplateInUseError) refreshTemplates();
@@ -334,22 +347,32 @@ export const EvaluationTemplatePage: React.FC<EvaluationTemplatePageProps> = ({
                                 type="button"
                                 className="app-icon-button"
                                 aria-haspopup="dialog"
-                                aria-label={`Chỉnh sửa ${t.name}`}
-                                title="Chỉnh sửa"
-                                onClick={() => open('edit', t.id)}
+                                aria-label={`${t.isVersionLocked ? 'Tạo phiên bản mới từ' : 'Chỉnh sửa'} ${t.name}`}
+                                title={
+                                  t.isVersionLocked
+                                    ? 'Tạo phiên bản mới'
+                                    : 'Chỉnh sửa'
+                                }
+                                onClick={() =>
+                                  t.isVersionLocked
+                                    ? createVersion(t)
+                                    : open('edit', t.id)
+                                }
                               >
                                 <Pencil size={16} aria-hidden="true" />
                               </button>
-                              <button
-                                type="button"
-                                className="app-icon-button eval-icon-danger"
-                                aria-haspopup="dialog"
-                                aria-label={`Xóa ${t.name}`}
-                                title="Xóa"
-                                onClick={() => setRemoveId(t.id)}
-                              >
-                                <Trash2 size={16} aria-hidden="true" />
-                              </button>
+                              {t.status === 'Draft' && !t.isVersionLocked && (
+                                <button
+                                  type="button"
+                                  className="app-icon-button eval-icon-danger"
+                                  aria-haspopup="dialog"
+                                  aria-label={`Xóa ${t.name}`}
+                                  title="Xóa"
+                                  onClick={() => setRemoveId(t.id)}
+                                >
+                                  <Trash2 size={16} aria-hidden="true" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -368,6 +391,7 @@ export const EvaluationTemplatePage: React.FC<EvaluationTemplatePageProps> = ({
           key={`new-${drawer.seq}`}
           mode="create"
           initialDraft={drawer.draft}
+          sourceTemplateId={drawer.sourceTemplateId}
           otherNames={templates.map((t) => t.name)}
           usage={[]}
           evaluationService={evaluationService}
@@ -386,26 +410,22 @@ export const EvaluationTemplatePage: React.FC<EvaluationTemplatePageProps> = ({
             .filter((t) => t.id !== drawerTemplate.id)
             .map((t) => t.name)}
           usage={usageText(drawerTemplate)}
+          roundName={roundName}
           evaluationService={evaluationService}
           escapeDisabled={removeId !== null}
           onClose={() => setDrawer(null)}
           onSaved={handleSaved}
           onRemove={() => setRemoveId(drawerTemplate.id)}
+          onCreateVersion={() => createVersion(drawerTemplate)}
         />
       )}
 
       {removing && (
         <ConfirmDialog
           title={`Xóa ${removing.name}?`}
-          description={
-            removing.assignments.length > 0
-              ? `Mẫu đang được sử dụng cho ${usageText(removing).join('; ')}. Nếu xóa, các vai trò này sẽ chưa có mẫu phiếu và cần gán mẫu khác trước khi chấm. Thao tác này không hoàn tác được.`
-              : 'Mẫu chưa gán cho vai trò nào. Thao tác này không hoàn tác được.'
-          }
+          description="Mẫu Nháp chưa từng gán. Thao tác này không hoàn tác được."
           cancelLabel="Hủy"
-          confirmLabel={
-            removing.assignments.length > 0 ? 'Gỡ gán và xóa' : 'Xóa mẫu phiếu'
-          }
+          confirmLabel="Xóa mẫu phiếu"
           danger
           busy={busy}
           error={actionError}

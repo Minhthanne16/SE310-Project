@@ -13,10 +13,10 @@ using Microsoft.Extensions.Logging;
 namespace Backend.Application.Auth;
 
 public record LoginCommand(LoginDto Credentials) : IRequest<ApiResponse<AuthenticatedSession>>;
-public record ChangeInitialPasswordCommand(Guid UserId, ChangeInitialPasswordDto Passwords) : IRequest<ApiResponse<AuthenticatedSession>>;
-public record ChangePasswordCommand(Guid UserId, ChangePasswordDto Passwords) : IRequest<ApiResponse<AuthenticatedSession>>;
+public record ChangeInitialPasswordCommand(Guid UserId, string? SecurityStamp, ChangeInitialPasswordDto Passwords) : IRequest<ApiResponse<AuthenticatedSession>>;
+public record ChangePasswordCommand(Guid UserId, string? SecurityStamp, ChangePasswordDto Passwords) : IRequest<ApiResponse<AuthenticatedSession>>;
 public record GetCurrentUserQuery(Guid UserId) : IRequest<ApiResponse<CurrentUserDto>>;
-public record SendActivationCodeCommand(Guid UserId) : IRequest<SendActivationCodeResult>;
+public record SendActivationCodeCommand(Guid UserId, string? SecurityStamp) : IRequest<SendActivationCodeResult>;
 
 public enum SendActivationCodeStatus { Sent, NotRequired, TooSoon, DeliveryFailed }
 public sealed record SendActivationCodeResult(SendActivationCodeStatus Status, ApiResponse<ActivationCodeSentDto> Response);
@@ -119,29 +119,45 @@ public sealed class SendActivationCodeHandler(
 {
     public async Task<SendActivationCodeResult> Handle(SendActivationCodeCommand request, CancellationToken cancellationToken)
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
-        if (user is not { IsActive: true, MustChangePassword: true } || !PasswordPolicy.UsesActivationCode(user.Role))
-            return Fail(SendActivationCodeStatus.NotRequired, "Tài khoản không cần kích hoạt bằng mã xác thực");
-
-        var now = clock.GetUtcNow().UtcDateTime;
-        if (user.ActivationCodeSentAt is { } sentAt && now < sentAt + ActivationCodePolicy.ResendCooldown)
+        User? recipient = null;
+        var code = string.Empty;
+        var result = await users.WithLockedUserAsync(request.UserId, async user =>
         {
-            var wait = (int)Math.Ceiling((sentAt + ActivationCodePolicy.ResendCooldown - now).TotalSeconds);
-            return Fail(SendActivationCodeStatus.TooSoon, $"Vui lòng đợi {wait} giây trước khi gửi lại mã");
-        }
+            if (user is not { IsActive: true, MustChangePassword: true } || user.SecurityStamp != request.SecurityStamp || !PasswordPolicy.UsesActivationCode(user.Role))
+                return Fail(SendActivationCodeStatus.NotRequired, "Tài khoản không cần kích hoạt bằng mã xác thực");
 
-        var code = generator.NewCode();
-        user.ActivationCodeHash = hasher.Hash(code);
-        user.ActivationCodeExpiresAt = now + ActivationCodePolicy.Lifetime;
-        user.ActivationCodeSentAt = now;
-        user.ActivationCodeFailedAttempts = 0;
-        await users.UpdateAsync(user, cancellationToken);
+            var now = clock.GetUtcNow().UtcDateTime;
+            if (user.ActivationCodeSentAt is { } sentAt && now < sentAt + ActivationCodePolicy.ResendCooldown)
+            {
+                var wait = (int)Math.Ceiling((sentAt + ActivationCodePolicy.ResendCooldown - now).TotalSeconds);
+                return Fail(SendActivationCodeStatus.TooSoon, $"Vui lòng đợi {wait} giây trước khi gửi lại mã");
+            }
+
+            code = generator.NewCode();
+            user.ActivationCodeHash = hasher.Hash(code);
+            user.ActivationCodeExpiresAt = now + ActivationCodePolicy.Lifetime;
+            user.ActivationCodeSentAt = now;
+            user.ActivationCodeFailedAttempts = 0;
+            await users.UpdateAsync(user, cancellationToken);
+            recipient = user;
+            return new SendActivationCodeResult(SendActivationCodeStatus.Sent, ApiResponse<ActivationCodeSentDto>.Ok(
+                new ActivationCodeSentDto
+                {
+                    ExpiresAt = user.ActivationCodeExpiresAt.Value,
+                    ResendAvailableAt = now + ActivationCodePolicy.ResendCooldown
+                },
+                $"Đã gửi mã xác thực tới {user.Email}"));
+        }, cancellationToken);
+
+        if (recipient is not { } sentUser) return result;
+        var codeHash = sentUser.ActivationCodeHash;
+        var stamp = sentUser.SecurityStamp;
 
         try
         {
-            await email.SendAsync(user.Email, "[QLKLTN] Mã xác thực kích hoạt tài khoản",
+            await email.SendAsync(sentUser.Email, "[QLKLTN] Mã xác thực kích hoạt tài khoản",
                 $"""
-                Xin chào {user.FullName},
+                Xin chào {sentUser.FullName},
 
                 Mã xác thực kích hoạt tài khoản QLKLTN của bạn là: {code}
 
@@ -152,19 +168,21 @@ public sealed class SendActivationCodeHandler(
         catch (Exception ex)
         {
             // Không ghi mã ra log. Hủy mã để người dùng có thể gửi lại ngay.
-            logger.LogError(ex, "Failed to send activation code to user {UserId}", user.Id);
-            user.ClearActivationCode();
-            await users.UpdateAsync(user, CancellationToken.None);
+            logger.LogError(ex, "Failed to send activation code to user {UserId}", sentUser.Id);
+            await users.WithLockedUserAsync(sentUser.Id, async current =>
+            {
+                // A late delivery failure must not invalidate a replacement code.
+                if (current is not null && current.ActivationCodeHash == codeHash && current.SecurityStamp == stamp)
+                {
+                    current.ClearActivationCode();
+                    await users.UpdateAsync(current, CancellationToken.None);
+                }
+                return true;
+            }, CancellationToken.None);
             return Fail(SendActivationCodeStatus.DeliveryFailed, "Không gửi được email. Thử lại sau hoặc liên hệ Giáo vụ.");
         }
 
-        return new SendActivationCodeResult(SendActivationCodeStatus.Sent, ApiResponse<ActivationCodeSentDto>.Ok(
-            new ActivationCodeSentDto
-            {
-                ExpiresAt = user.ActivationCodeExpiresAt.Value,
-                ResendAvailableAt = now + ActivationCodePolicy.ResendCooldown
-            },
-            $"Đã gửi mã xác thực tới {user.Email}"));
+        return result;
     }
 
     private static SendActivationCodeResult Fail(SendActivationCodeStatus status, string message) =>
@@ -174,10 +192,10 @@ public sealed class SendActivationCodeHandler(
 public sealed class ChangeInitialPasswordHandler(IUserRepository users, IPasswordHasher hasher, IAccessTokenIssuer tokens, TimeProvider clock)
     : IRequestHandler<ChangeInitialPasswordCommand, ApiResponse<AuthenticatedSession>>
 {
-    public async Task<ApiResponse<AuthenticatedSession>> Handle(ChangeInitialPasswordCommand request, CancellationToken cancellationToken)
+    public Task<ApiResponse<AuthenticatedSession>> Handle(ChangeInitialPasswordCommand request, CancellationToken cancellationToken) =>
+        users.WithLockedUserAsync(request.UserId, async user =>
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
-        if (user is null || !user.IsActive)
+        if (user is null || !user.IsActive || user.SecurityStamp != request.SecurityStamp)
             return ApiResponse<AuthenticatedSession>.Fail("Tài khoản không tồn tại hoặc đã bị vô hiệu hóa");
         if (!user.MustChangePassword)
             return ApiResponse<AuthenticatedSession>.Fail("Tài khoản không cần đổi mật khẩu lần đầu");
@@ -196,7 +214,11 @@ public sealed class ChangeInitialPasswordHandler(IUserRepository users, IPasswor
             {
                 user.ActivationCodeFailedAttempts++;
                 var exhausted = user.ActivationCodeFailedAttempts >= ActivationCodePolicy.MaxFailedAttempts;
-                if (exhausted) user.ClearActivationCode();
+                if (exhausted)
+                {
+                    user.ActivationCodeHash = null;
+                    user.ActivationCodeExpiresAt = null;
+                }
                 await users.UpdateAsync(user, cancellationToken);
                 return ApiResponse<AuthenticatedSession>.Fail(exhausted
                     ? "Nhập sai mã quá số lần cho phép. Hãy bấm Gửi lại mã để nhận mã mới."
@@ -212,7 +234,7 @@ public sealed class ChangeInitialPasswordHandler(IUserRepository users, IPasswor
         await users.UpdateAsync(user, cancellationToken);
 
         return ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), "Đã đổi mật khẩu");
-    }
+    }, cancellationToken);
 }
 
 // Đổi mật khẩu thông thường ở Hồ sơ: xoay SecurityStamp để mọi token cũ hết hiệu lực,
@@ -220,11 +242,13 @@ public sealed class ChangeInitialPasswordHandler(IUserRepository users, IPasswor
 public sealed class ChangePasswordHandler(IUserRepository users, IPasswordHasher hasher, IAccessTokenIssuer tokens, TimeProvider clock)
     : IRequestHandler<ChangePasswordCommand, ApiResponse<AuthenticatedSession>>
 {
-    public async Task<ApiResponse<AuthenticatedSession>> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
+    public Task<ApiResponse<AuthenticatedSession>> Handle(ChangePasswordCommand request, CancellationToken cancellationToken) =>
+        users.WithLockedUserAsync(request.UserId, async user =>
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
-        if (user is null || !user.IsActive)
+        if (user is null || !user.IsActive || user.SecurityStamp != request.SecurityStamp)
             return ApiResponse<AuthenticatedSession>.Fail("Tài khoản không tồn tại hoặc đã bị vô hiệu hóa");
+        if (user.MustChangePassword)
+            return ApiResponse<AuthenticatedSession>.Fail("Tài khoản cần đổi mật khẩu lần đầu");
         if (!hasher.Verify(request.Passwords.CurrentPassword!, user.PasswordHash))
             return ApiResponse<AuthenticatedSession>.Fail("Mật khẩu hiện tại không đúng.");
         if (request.Passwords.NewPassword == user.UserCode)
@@ -237,7 +261,7 @@ public sealed class ChangePasswordHandler(IUserRepository users, IPasswordHasher
         await users.UpdateAsync(user, user.Audit(user.Id, UserAuditActions.PasswordChanged, now), cancellationToken);
 
         return ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), "Đã đổi mật khẩu");
-    }
+    }, cancellationToken);
 }
 
 public sealed class GetCurrentUserHandler(IUserRepository users)

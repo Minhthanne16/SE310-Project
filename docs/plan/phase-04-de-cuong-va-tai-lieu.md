@@ -17,7 +17,7 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 
 **Acceptance criteria:**
 - [x] Nộp lại không ghi đè bản cũ; GVHD chỉ duyệt đề cương mình hướng dẫn; SV nhìn được yêu cầu cần xử lý.
-- [x] Nhóm không tự đóng yêu cầu; một lần nộp lại có thể xử lý nhiều yêu cầu; còn bất kỳ yêu cầu nào mở thì không duyệt (trạng thái đề tài không đổi khi duyệt, theo PDR-049).
+- [x] Nhóm không tự đóng yêu cầu; một lần nộp lại có thể xử lý nhiều yêu cầu; còn bất kỳ yêu cầu nào mở thì không duyệt (trạng thái đề tài không đổi khi duyệt, theo PDR-049). *(Audit 29/11: OutlineWorkflowTests.RevisionLoopWithSeveralRequestsUntilApproval và GroupMembersCannotResolveRequestsAndOtherLecturersCannotReview đạt; full PostgreSQL 492/492 sau build tuần tự cũng đạt, gồm OutlineConcurrencyTests cho BE-07.)*
 
 **Verification:** Test vòng yêu cầu sửa nhiều lần, quyền GV khác, lịch sử phiên bản và trạng thái đề tài.
 
@@ -37,7 +37,7 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 **Công việc:**
 - [x] Áp dụng PDF tối đa 20 MB mỗi tệp theo PDR-039/040, hạn trễ riêng từng mốc theo PDR-041 và giữ mọi phiên bản sau kết thúc đợt theo PDR-042; xác định quyền tải/xem theo vai trò, thiết kế storage không đưa secret lên frontend.
 - [x] Triển khai upload/đọc tài liệu theo quyền; ghi người nộp, thời điểm, phiên bản, ghi chú thay đổi khi quy tắc yêu cầu.
-- [x] Kết nối cấu hình mốc của đợt với nhận/từ chối nộp, nhãn nộp trễ và lỗi file.
+- [ ] Kết nối cấu hình mốc của đợt với nhận/từ chối nộp, nhãn nộp trễ và lỗi file. *(Audit 29/11: SubmissionRules chưa xử lý mốc chưa cấu hình theo PDR-067. )*
 
 **Acceptance criteria:**
 - [ ] Tệp không phải PDF, giả PDF, quá 20 MB hoặc vượt quyền bị từ chối; PDF hợp lệ có thể tải lại, mọi phiên bản cũ còn nguyên sau khi đợt kết thúc.
@@ -54,19 +54,19 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [DESIGN — Không gian đề tài/Kết quả](../DESIGN/03-dac-ta-man-hinh.md), OQ-002/R01.
 
 **Công việc:**
-- [x] Giữ PDR-011: không có bản nào lúc hết hạn → chờ ngoại lệ; Giáo vụ cấp hạn bổ sung riêng **một lần** ưu tiên cấu hình nộp trễ chung; nhóm tự chốt hoặc hệ thống chốt bản mới nhất khi hết hạn; nếu vẫn không có bản, Giáo vụ kết thúc đề tài ở trạng thái riêng `Không đủ điều kiện công bố` có lý do, không tự đánh không đạt và không mở lại bằng thao tác thường.
-- [x] Triển khai chốt thủ công/tự động theo quyết định; idempotent để job chạy lặp không tạo nhiều bản cuối.
+- [ ] Giữ PDR-011: không có bản nào lúc hết hạn → chờ ngoại lệ; Giáo vụ cấp hạn bổ sung riêng **một lần** ưu tiên cấu hình nộp trễ chung; nhóm tự chốt hoặc hệ thống chốt bản mới nhất khi hết hạn; nếu vẫn không có bản, Giáo vụ kết thúc đề tài ở trạng thái riêng `Không đủ điều kiện công bố` có lý do, không tự đánh không đạt và không mở lại bằng thao tác thường. *(Audit 29/11: PDR-060 còn race với yêu cầu sửa báo cáo cuối kỳ và chốt bản. )*
+- [ ] Triển khai chốt thủ công/tự động theo quyết định; idempotent để job chạy lặp không tạo nhiều bản cuối. *(Audit 29/11: SubmissionRepository có race giữa upload và chốt, cần test PostgreSQL. )*
 - [x] Hiển thị trạng thái bản cuối và trường hợp chờ xử lý ngoại lệ cho Giáo vụ.
 
 **Acceptance criteria:**
 - [x] Chỉ một phiên bản được đánh dấu bản cuối; bản trước còn tra cứu được; trường hợp không có bản được xử lý rõ theo OQ-002.
 - [x] Hạn bổ sung của một nhóm không mở quyền nộp cho nhóm khác; nhóm được cấp hạn nhìn thấy thời điểm kết thúc và lý do.
-- [x] Nếu nhóm đã nộp trong hạn bổ sung nhưng chưa tự chốt, hệ thống chốt đúng bản mới nhất khi hết hạn; job chạy lại không đổi bản cuối hoặc nhân đôi lịch sử.
-- [x] Khi hết hạn bổ sung mà vẫn không có bản, hệ thống không tự kết thúc; chỉ Giáo vụ được ghi quyết định “Không đủ điều kiện công bố”, có lý do và lịch sử, không xuất thành điểm không đạt.
+- [ ] Nếu nhóm đã nộp trong hạn bổ sung nhưng chưa tự chốt, hệ thống chốt đúng bản mới nhất khi hết hạn; job chạy lại không đổi bản cuối hoặc nhân đôi lịch sử. *(Audit 29/11: Có nguy cơ chọn bản cũ nếu job chờ giao dịch upload. )*
+- [ ] Khi hết hạn bổ sung mà vẫn không có bản, hệ thống không tự kết thúc; chỉ Giáo vụ được ghi quyết định “Không đủ điều kiện công bố”, có lý do và lịch sử, không xuất thành điểm không đạt. *(Audit 29/11: Có nguy cơ xác định thiếu bản trong lúc upload đang commit. )*
 - [x] Quyết định kết thúc đưa đề tài vào trạng thái riêng, không vào `Đã hoàn tất`; hạn riêng cho đúng nhóm vẫn nhận nộp khi cấu hình nộp trễ chung tắt.
 - [x] Sau khi đã cấp hạn bổ sung một lần, yêu cầu cấp lần hai cho cùng nhóm/đề tài bị từ chối và lịch sử lần đầu vẫn còn.
 - [x] Đề tài đã kết thúc `Không đủ điều kiện công bố` không nhận nộp/chấm tiếp hoặc mở lại bằng thao tác thông thường.
-- [x] Điều kiện công bố được Phase 07 dùng đúng, không tự coi hết hạn là có bản cuối nếu quyết định không cho.
+- [ ] Điều kiện công bố được Phase 07 dùng đúng, không tự coi hết hạn là có bản cuối nếu quyết định không cho. *(Audit 29/11: phần chốt bản cuối đã có, tích hợp công bố kết quả chờ P07.)*
 
 **Verification:** Test không có bản, một bản, nhiều bản, chốt lặp và job sau hạn.
 

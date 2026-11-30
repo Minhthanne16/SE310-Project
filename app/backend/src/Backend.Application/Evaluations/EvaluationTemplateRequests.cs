@@ -23,7 +23,7 @@ public record GetEvaluationTemplateQuery(Guid Id) : IRequest<EvaluationResult<Ev
 public record CreateEvaluationTemplateCommand(EvaluationTemplateInputDto Template) : IRequest<EvaluationResult<EvaluationTemplateDto>>;
 public record UpdateEvaluationTemplateCommand(Guid Id, EvaluationTemplateInputDto Template) : IRequest<EvaluationResult<EvaluationTemplateDto>>;
 public record ChangeEvaluationTemplateStatusCommand(Guid Id, string Status) : IRequest<EvaluationResult<EvaluationTemplateDto>>;
-// RemoveAssignments=true: Giáo vụ đã xác nhận gỡ mọi lần gán rồi xóa mẫu.
+// Giữ tham số cũ để tương thích API; không cho phép bỏ qua điều kiện xóa.
 public record DeleteEvaluationTemplateCommand(Guid Id, bool RemoveAssignments = false) : IRequest<EvaluationResult<bool>>;
 public record GetEvaluationAssignmentsQuery(string? RoundId) : IRequest<ApiResponse<IReadOnlyList<EvaluationAssignmentDto>>>;
 public record AssignEvaluationTemplateCommand(string RoundId, string Role, Guid TemplateId) : IRequest<EvaluationResult<EvaluationAssignmentDto>>;
@@ -249,15 +249,17 @@ internal static class EvaluationMapping
     public const string NotFoundMessage = "Không tìm thấy mẫu phiếu.";
     public const string DuplicateNameMessage = "Tên mẫu phiếu đã tồn tại. Đặt tên khác.";
     public const string CannotTransitionMessage = "Mẫu đã đóng không chuyển về nháp.";
-    public const string AssignedKeepValidMessage = "Mẫu đang được sử dụng nên phải giữ đủ điều kiện. Gỡ gán mẫu trước khi sửa về nháp.";
+    public const string AssignedKeepValidMessage = "Phiên bản mẫu đã được khóa. Hãy tạo phiên bản mới để chỉnh sửa.";
 
-    public static EvaluationTemplateDto ToDto(EvaluationTemplate template, IEnumerable<EvaluationTemplateAssignment> assignments) => new()
+    public static EvaluationTemplateDto ToDto(EvaluationTemplate template, IEnumerable<EvaluationTemplateAssignment> assignments, IEnumerable<EvaluationTemplateAssignmentHistory> history) => new()
     {
         Id = template.Id,
         Name = template.Name,
         Description = template.Description,
         MaxScore = template.MaxScore,
         Status = template.Status.ToString(),
+        IsVersionLocked = template.IsVersionLocked,
+        SourceTemplateId = template.SourceTemplateId,
         Criteria = template.Criteria.OrderBy(c => c.SortOrder).Select(c => new EvaluationCriterionDto
         {
             Id = c.Id,
@@ -270,6 +272,13 @@ internal static class EvaluationMapping
         Assignments = assignments.Where(a => a.TemplateId == template.Id)
             .OrderBy(a => a.RoundId, StringComparer.Ordinal).ThenBy(a => a.Role)
             .Select(a => new EvaluationTemplateUsageDto { RoundId = a.RoundId, Role = a.Role.ToString() }).ToList(),
+        AssignmentHistory = history.Where(h => h.TemplateId == template.Id)
+            .OrderByDescending(h => h.CreatedAt).ThenBy(h => h.Id)
+            .Select(h => new EvaluationAssignmentHistoryDto
+            {
+                Id = h.Id, RoundId = h.RoundId, Role = h.Role.ToString(),
+                AssignedAt = h.CreatedAt, EndedAt = h.EndedAt, IsLegacyUncertain = h.IsLegacyUncertain
+            }).ToList(),
         CreatedAt = template.CreatedAt,
         UpdatedAt = template.UpdatedAt
     };
@@ -313,7 +322,8 @@ public sealed class GetEvaluationTemplatesHandler(IEvaluationTemplateRepository 
     {
         var templates = await repository.GetAllAsync(cancellationToken);
         var assignments = await repository.GetAssignmentsAsync(null, cancellationToken);
-        return ApiResponse<IReadOnlyList<EvaluationTemplateDto>>.Ok(templates.Select(t => EvaluationMapping.ToDto(t, assignments)).ToList());
+        var history = await repository.GetAssignmentHistoryAsync(null, cancellationToken);
+        return ApiResponse<IReadOnlyList<EvaluationTemplateDto>>.Ok(templates.Select(t => EvaluationMapping.ToDto(t, assignments, history)).ToList());
     }
 }
 
@@ -326,7 +336,8 @@ public sealed class GetEvaluationTemplateHandler(IEvaluationTemplateRepository r
         if (template is null)
             return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.NotFound, EvaluationMapping.NotFoundMessage);
         var assignments = await repository.GetAssignmentsOfTemplateAsync(template.Id, cancellationToken);
-        return EvaluationResult<EvaluationTemplateDto>.Ok(EvaluationMapping.ToDto(template, assignments));
+        var history = await repository.GetAssignmentHistoryAsync(template.Id, cancellationToken);
+        return EvaluationResult<EvaluationTemplateDto>.Ok(EvaluationMapping.ToDto(template, assignments, history));
     }
 }
 
@@ -336,6 +347,14 @@ public sealed class CreateEvaluationTemplateHandler(IEvaluationTemplateRepositor
     public async Task<EvaluationResult<EvaluationTemplateDto>> Handle(CreateEvaluationTemplateCommand request, CancellationToken cancellationToken)
     {
         var input = request.Template;
+        if (input.SourceTemplateId is { } sourceId)
+        {
+            var source = await repository.GetByIdAsync(sourceId, cancellationToken);
+            if (source is null)
+                return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.NotFound, EvaluationMapping.NotFoundMessage);
+            if (!source.IsVersionLocked)
+                return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Invalid, "Chỉ tạo phiên bản mới từ mẫu đã khóa.");
+        }
         var name = input.Name.Trim();
         var normalized = EvaluationTemplate.NormalizeName(name);
         if (await repository.NameExistsAsync(normalized, null, cancellationToken))
@@ -348,6 +367,7 @@ public sealed class CreateEvaluationTemplateHandler(IEvaluationTemplateRepositor
             NormalizedName = normalized,
             Description = EvaluationMapping.TrimToNull(input.Description),
             MaxScore = input.MaxScore,
+            SourceTemplateId = input.SourceTemplateId,
             Status = status
         };
         template.Criteria = EvaluationMapping.ToCriteria(template.Id, input.Criteria);
@@ -361,27 +381,29 @@ public sealed class CreateEvaluationTemplateHandler(IEvaluationTemplateRepositor
             return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Conflict, EvaluationMapping.DuplicateNameMessage);
         }
         return new(EvaluationResultStatus.Created,
-            ApiResponse<EvaluationTemplateDto>.Ok(EvaluationMapping.ToDto(template, []), "Đã tạo mẫu phiếu"));
+            ApiResponse<EvaluationTemplateDto>.Ok(EvaluationMapping.ToDto(template, [], []), "Đã tạo mẫu phiếu"));
     }
 }
 
 public sealed class UpdateEvaluationTemplateHandler(IEvaluationTemplateRepository repository, TimeProvider clock)
     : IRequestHandler<UpdateEvaluationTemplateCommand, EvaluationResult<EvaluationTemplateDto>>
 {
-    public async Task<EvaluationResult<EvaluationTemplateDto>> Handle(UpdateEvaluationTemplateCommand request, CancellationToken cancellationToken)
+    public Task<EvaluationResult<EvaluationTemplateDto>> Handle(UpdateEvaluationTemplateCommand request, CancellationToken cancellationToken) =>
+        repository.WithTemplateLockAsync(request.Id, async () =>
     {
         var input = request.Template;
         var template = await repository.GetByIdAsync(request.Id, cancellationToken);
         if (template is null)
             return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.NotFound, EvaluationMapping.NotFoundMessage);
 
+        if (template.IsVersionLocked)
+            return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Invalid, EvaluationMapping.AssignedKeepValidMessage);
+        if (input.SourceTemplateId is { } sourceId && sourceId != template.SourceTemplateId)
+            return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Invalid, "Không thể đổi phiên bản nguồn của mẫu phiếu.");
+
         EvaluationTemplateRules.TryParseStatus(input.Status, out var status);
         if (!EvaluationTemplateRules.CanTransition(template.Status, status))
             return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Invalid, EvaluationMapping.CannotTransitionMessage);
-        if (status == EvaluationTemplateStatus.Draft && template.Status != status
-            && (await repository.GetAssignmentsOfTemplateAsync(template.Id, cancellationToken)).Count > 0)
-            return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Invalid, EvaluationMapping.AssignedKeepValidMessage);
-
         var name = input.Name.Trim();
         var normalized = EvaluationTemplate.NormalizeName(name);
         if (await repository.NameExistsAsync(normalized, template.Id, cancellationToken))
@@ -404,14 +426,16 @@ public sealed class UpdateEvaluationTemplateHandler(IEvaluationTemplateRepositor
             return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Conflict, EvaluationMapping.DuplicateNameMessage);
         }
         var assignments = await repository.GetAssignmentsOfTemplateAsync(template.Id, cancellationToken);
-        return EvaluationResult<EvaluationTemplateDto>.Ok(EvaluationMapping.ToDto(template, assignments), "Đã lưu mẫu phiếu");
-    }
+        var history = await repository.GetAssignmentHistoryAsync(template.Id, cancellationToken);
+        return EvaluationResult<EvaluationTemplateDto>.Ok(EvaluationMapping.ToDto(template, assignments, history), "Đã lưu mẫu phiếu");
+    }, cancellationToken);
 }
 
 public sealed class ChangeEvaluationTemplateStatusHandler(IEvaluationTemplateRepository repository, TimeProvider clock)
     : IRequestHandler<ChangeEvaluationTemplateStatusCommand, EvaluationResult<EvaluationTemplateDto>>
 {
-    public async Task<EvaluationResult<EvaluationTemplateDto>> Handle(ChangeEvaluationTemplateStatusCommand request, CancellationToken cancellationToken)
+    public Task<EvaluationResult<EvaluationTemplateDto>> Handle(ChangeEvaluationTemplateStatusCommand request, CancellationToken cancellationToken) =>
+        repository.WithTemplateLockAsync(request.Id, async () =>
     {
         var template = await repository.GetByIdAsync(request.Id, cancellationToken);
         if (template is null)
@@ -420,8 +444,7 @@ public sealed class ChangeEvaluationTemplateStatusHandler(IEvaluationTemplateRep
         EvaluationTemplateRules.TryParseStatus(request.Status, out var status);
         if (!EvaluationTemplateRules.CanTransition(template.Status, status))
             return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Invalid, EvaluationMapping.CannotTransitionMessage);
-        if (status == EvaluationTemplateStatus.Draft && template.Status != status
-            && (await repository.GetAssignmentsOfTemplateAsync(template.Id, cancellationToken)).Count > 0)
+        if (status == EvaluationTemplateStatus.Draft && template.Status != status && template.IsVersionLocked)
             return EvaluationResult<EvaluationTemplateDto>.Fail(EvaluationResultStatus.Invalid, EvaluationMapping.AssignedKeepValidMessage);
         if (status != EvaluationTemplateStatus.Draft)
         {
@@ -437,27 +460,28 @@ public sealed class ChangeEvaluationTemplateStatusHandler(IEvaluationTemplateRep
             await repository.UpdateAsync(template, null, cancellationToken);
         }
         var assignments = await repository.GetAssignmentsOfTemplateAsync(template.Id, cancellationToken);
-        return EvaluationResult<EvaluationTemplateDto>.Ok(EvaluationMapping.ToDto(template, assignments), "Đã đổi trạng thái mẫu phiếu");
-    }
+        var history = await repository.GetAssignmentHistoryAsync(template.Id, cancellationToken);
+        return EvaluationResult<EvaluationTemplateDto>.Ok(EvaluationMapping.ToDto(template, assignments, history), "Đã đổi trạng thái mẫu phiếu");
+    }, cancellationToken);
 }
 
 public sealed class DeleteEvaluationTemplateHandler(IEvaluationTemplateRepository repository)
     : IRequestHandler<DeleteEvaluationTemplateCommand, EvaluationResult<bool>>
 {
-    public const string AssignedMessage = "Mẫu phiếu đang được gán cho đợt khóa luận. Xác nhận gỡ gán để xóa.";
+    public const string AssignedMessage = "Chỉ được xóa mẫu Nháp chưa từng gán và chưa bị khóa.";
 
-    public async Task<EvaluationResult<bool>> Handle(DeleteEvaluationTemplateCommand request, CancellationToken cancellationToken)
+    public Task<EvaluationResult<bool>> Handle(DeleteEvaluationTemplateCommand request, CancellationToken cancellationToken) =>
+        repository.WithTemplateLockAsync(request.Id, async () =>
     {
         var template = await repository.GetByIdAsync(request.Id, cancellationToken);
         if (template is null) return EvaluationResult<bool>.Fail(EvaluationResultStatus.NotFound, EvaluationMapping.NotFoundMessage);
 
-        var assignments = await repository.GetAssignmentsOfTemplateAsync(template.Id, cancellationToken);
-        if (assignments.Count > 0 && !request.RemoveAssignments)
+        if (template.Status != EvaluationTemplateStatus.Draft || template.IsVersionLocked)
             return EvaluationResult<bool>.Fail(EvaluationResultStatus.Conflict, AssignedMessage);
 
         await repository.DeleteAsync(template, cancellationToken);
-        return EvaluationResult<bool>.Ok(true, assignments.Count > 0 ? "Đã gỡ gán và xóa mẫu phiếu" : "Đã xóa mẫu phiếu");
-    }
+        return EvaluationResult<bool>.Ok(true, "Đã xóa mẫu phiếu");
+    }, cancellationToken);
 }
 
 public sealed class GetEvaluationAssignmentsHandler(IEvaluationTemplateRepository repository)
@@ -475,42 +499,51 @@ public sealed class GetEvaluationAssignmentsHandler(IEvaluationTemplateRepositor
 public sealed class AssignEvaluationTemplateHandler(IEvaluationTemplateRepository repository, TimeProvider clock)
     : IRequestHandler<AssignEvaluationTemplateCommand, EvaluationResult<EvaluationAssignmentDto>>
 {
-    public async Task<EvaluationResult<EvaluationAssignmentDto>> Handle(AssignEvaluationTemplateCommand request, CancellationToken cancellationToken)
+    public Task<EvaluationResult<EvaluationAssignmentDto>> Handle(AssignEvaluationTemplateCommand request, CancellationToken cancellationToken)
     {
         EvaluationTemplateRules.TryParseRole(request.Role, out var role);
-        var template = await repository.GetByIdAsync(request.TemplateId, cancellationToken);
-        if (template is null)
-            return EvaluationResult<EvaluationAssignmentDto>.Fail(EvaluationResultStatus.NotFound, EvaluationMapping.NotFoundMessage);
-        if (template.Status != EvaluationTemplateStatus.Active)
-            return EvaluationResult<EvaluationAssignmentDto>.Fail(EvaluationResultStatus.Invalid, "Chỉ gán được mẫu phiếu đang dùng.");
+        return repository.WithAssignmentLockAsync(request.RoundId, role, request.TemplateId, async () =>
+        {
+            var template = await repository.GetByIdAsync(request.TemplateId, cancellationToken);
+            if (template is null)
+                return EvaluationResult<EvaluationAssignmentDto>.Fail(EvaluationResultStatus.NotFound, EvaluationMapping.NotFoundMessage);
+            if (template.Status != EvaluationTemplateStatus.Active)
+                return EvaluationResult<EvaluationAssignmentDto>.Fail(EvaluationResultStatus.Invalid, "Chỉ gán được mẫu phiếu đang dùng.");
 
-        // Chưa có phiếu điểm trong hệ thống nên chưa chặn đổi mẫu đã có điểm nhập;
-        // khi có mô-đun chấm điểm phải kiểm tra tại đây.
-        var assignment = await repository.GetAssignmentAsync(request.RoundId, role, cancellationToken);
-        if (assignment is null)
-        {
-            assignment = new EvaluationTemplateAssignment { RoundId = request.RoundId, Role = role, TemplateId = template.Id };
-        }
-        else
-        {
-            assignment.TemplateId = template.Id;
-            assignment.UpdatedAt = clock.GetUtcNow().UtcDateTime;
-        }
-        await repository.SaveAssignmentAsync(assignment, cancellationToken);
-        return EvaluationResult<EvaluationAssignmentDto>.Ok(EvaluationMapping.ToDto(assignment, template.Name), "Đã gán mẫu phiếu");
+            // Chưa có phiếu điểm trong hệ thống nên chưa chặn đổi mẫu đã có điểm nhập;
+            // khi có mô-đun chấm điểm phải kiểm tra tại đây.
+            var assignment = await repository.GetAssignmentAsync(request.RoundId, role, cancellationToken);
+            if (assignment?.TemplateId == template.Id)
+                return EvaluationResult<EvaluationAssignmentDto>.Ok(EvaluationMapping.ToDto(assignment, template.Name), "Đã gán mẫu phiếu");
+            var now = clock.GetUtcNow().UtcDateTime;
+            if (assignment is null)
+            {
+                assignment = new EvaluationTemplateAssignment { RoundId = request.RoundId, Role = role, TemplateId = template.Id, CreatedAt = now };
+            }
+            else
+            {
+                assignment.TemplateId = template.Id;
+                assignment.UpdatedAt = now;
+            }
+            await repository.SaveAssignmentAsync(assignment, now, cancellationToken);
+            return EvaluationResult<EvaluationAssignmentDto>.Ok(EvaluationMapping.ToDto(assignment, template.Name), "Đã gán mẫu phiếu");
+        }, cancellationToken);
     }
 }
 
-public sealed class UnassignEvaluationTemplateHandler(IEvaluationTemplateRepository repository)
+public sealed class UnassignEvaluationTemplateHandler(IEvaluationTemplateRepository repository, TimeProvider clock)
     : IRequestHandler<UnassignEvaluationTemplateCommand, EvaluationResult<bool>>
 {
-    public async Task<EvaluationResult<bool>> Handle(UnassignEvaluationTemplateCommand request, CancellationToken cancellationToken)
+    public Task<EvaluationResult<bool>> Handle(UnassignEvaluationTemplateCommand request, CancellationToken cancellationToken)
     {
         EvaluationTemplateRules.TryParseRole(request.Role, out var role);
-        var assignment = await repository.GetAssignmentAsync(request.RoundId, role, cancellationToken);
-        if (assignment is null)
-            return EvaluationResult<bool>.Fail(EvaluationResultStatus.NotFound, "Vai trò này chưa được gán mẫu phiếu.");
-        await repository.DeleteAssignmentAsync(assignment, cancellationToken);
-        return EvaluationResult<bool>.Ok(true, "Đã gỡ gán mẫu phiếu");
+        return repository.WithAssignmentLockAsync(request.RoundId, role, null, async () =>
+        {
+            var assignment = await repository.GetAssignmentAsync(request.RoundId, role, cancellationToken);
+            if (assignment is null)
+                return EvaluationResult<bool>.Fail(EvaluationResultStatus.NotFound, "Vai trò này chưa được gán mẫu phiếu.");
+            await repository.DeleteAssignmentAsync(assignment, clock.GetUtcNow().UtcDateTime, cancellationToken);
+            return EvaluationResult<bool>.Ok(true, "Đã gỡ gán mẫu phiếu");
+        }, cancellationToken);
     }
 }

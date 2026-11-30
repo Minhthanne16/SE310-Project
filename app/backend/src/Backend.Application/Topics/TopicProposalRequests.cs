@@ -260,7 +260,7 @@ public sealed class CancelProposalHandler(
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status, "Hủy đề xuất", now,
             "Hủy cho cả nhóm; nhóm giữ nguyên thành viên và đại diện.");
-        if (!await topics.TransitionPendingProposalAsync(proposal.Id, TopicStatus.Cancelled, now, history, cancellationToken))
+        if (!await topics.TransitionPendingProposalAsync(proposal.Id, null, TopicStatus.Cancelled, now, history, cancellationToken))
             return Fail(TopicResultStatus.Conflict, TopicRules.ProposalNotPendingMessage);
 
         proposal.Status = TopicStatus.Cancelled;
@@ -304,8 +304,8 @@ internal static class ProposalDecision
         var round = (await rounds.GetByIdAsync(proposal.RoundId, cancellationToken))!;
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, lecturerId, TopicHistoryCategories.Status, action, now, detail);
-        if (!await topics.TransitionPendingProposalAsync(proposal.Id, nextStatus, now, history, cancellationToken))
-            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.ProposalNotPendingMessage);
+        if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken))
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, "Đề xuất đã thay đổi. Tải lại trang rồi thử lại.");
 
         proposal.Status = nextStatus;
         proposal.UpdatedAt = now;

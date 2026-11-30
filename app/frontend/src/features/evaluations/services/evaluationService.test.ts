@@ -38,7 +38,6 @@ it('calls the template endpoints with the expected method and body', async () =>
   await service.update('id 1', input);
   await service.setStatus('a', 'Closed');
   await service.remove('a');
-  await service.remove('a', { removeAssignments: true });
   await service.listAssignments('r-1');
   await service.listAllAssignments();
   await service.assign('r-1', 'Committee', 'a');
@@ -55,7 +54,6 @@ it('calls the template endpoints with the expected method and body', async () =>
     ['/api/evaluation-templates/id%201', 'PUT', JSON.stringify(input)],
     ['/api/evaluation-templates/a/status', 'PUT', '{"status":"Closed"}'],
     ['/api/evaluation-templates/a', 'DELETE', undefined],
-    ['/api/evaluation-templates/a?removeAssignments=true', 'DELETE', undefined],
     ['/api/evaluation-templates/assignments?roundId=r-1', 'GET', undefined],
     ['/api/evaluation-templates/assignments', 'GET', undefined],
     [

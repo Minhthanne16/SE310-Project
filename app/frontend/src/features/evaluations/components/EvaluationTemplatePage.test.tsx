@@ -42,6 +42,8 @@ const template = (
   description: null,
   maxScore: 10,
   status,
+  isVersionLocked: id === 'a',
+  sourceTemplateId: null,
   criteria: [
     {
       id: `${id}-c1`,
@@ -69,6 +71,7 @@ function fakeService(initial: EvaluationTemplate[]) {
   ];
   const fromInput = (id: string, input: TemplateInput): EvaluationTemplate => ({
     ...template(id, input.name, input.status),
+    sourceTemplateId: input.sourceTemplateId ?? null,
     description: input.description,
     criteria: input.criteria.map((c, i) => ({
       id: `${id}-c${i}`,
@@ -107,17 +110,12 @@ function fakeService(initial: EvaluationTemplate[]) {
       templates = templates.map((t) => (t.id === id ? { ...t, status } : t));
       return templates.find((t) => t.id === id)!;
     }),
-    remove: vi.fn(
-      async (id: string, options?: { removeAssignments?: boolean }) => {
-        if (
-          assignments.some((a) => a.templateId === id) &&
-          !options?.removeAssignments
-        )
-          throw new TemplateInUseError();
-        assignments = assignments.filter((a) => a.templateId !== id);
-        templates = templates.filter((t) => t.id !== id);
-      },
-    ),
+    remove: vi.fn(async (id: string) => {
+      const target = templates.find((t) => t.id === id);
+      if (!target || target.status !== 'Draft' || target.isVersionLocked)
+        throw new TemplateInUseError();
+      templates = templates.filter((t) => t.id !== id);
+    }),
     listAssignments: vi.fn(async (roundId: string) =>
       assignments.filter((a) => a.roundId === roundId),
     ),
@@ -135,6 +133,9 @@ function fakeService(initial: EvaluationTemplate[]) {
         ),
         saved,
       ];
+      templates = templates.map((t) =>
+        t.id === templateId ? { ...t, isVersionLocked: true } : t,
+      );
       return saved;
     }),
     unassign: vi.fn(async (roundId, role) => {
@@ -200,6 +201,45 @@ it('shows rounds with their assigned templates above the template list', async (
     within(roundTable()).getByText('Văn bằng 2 · HK2 2026–2027'),
   ).toBeInTheDocument();
   expect(within(roundTable()).queryByText('Đã kết thúc')).toBeNull();
+});
+
+it('shows historical assignments separately from current usage and identifies uncertain history', async () => {
+  const templates = seed();
+  templates[0].assignmentHistory = [
+    {
+      id: 'h1',
+      roundId: ROUND,
+      role: 'Reviewer',
+      assignedAt: '2026-10-01T00:00:00Z',
+      endedAt: '2026-10-02T00:00:00Z',
+      isLegacyUncertain: false,
+    },
+    {
+      id: 'h2',
+      roundId: ROUND,
+      role: 'Committee',
+      assignedAt: '2026-10-01T00:00:00Z',
+      endedAt: null,
+      isLegacyUncertain: true,
+    },
+  ];
+  await renderPage(fakeService(templates));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Xem chi tiết Phiếu hướng dẫn' }),
+  );
+  const history = within(dialog()).getByRole('region', {
+    name: 'Lịch sử gán mẫu',
+  });
+  expect(
+    within(history).getByText(/Giảng viên phản biện.*Kết thúc:/),
+  ).toBeInTheDocument();
+  expect(
+    within(history).getByText(/Dữ liệu cũ, không rõ thời điểm kết thúc/),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog()).getByText(/Đang được sử dụng cho:.*Giảng viên hướng dẫn/),
+  ).toBeInTheDocument();
+  expect(within(history).queryByText(/Đang gán/)).toBeNull();
 });
 
 it('derives each template state from its content and assignments', async () => {
@@ -337,28 +377,25 @@ it('opens a template read-only, switches to editing and asks before discarding',
   expect(service.update).not.toHaveBeenCalled();
 });
 
-it('edits from the quick action and keeps an in-use template eligible', async () => {
+it('creates a separate version from the quick action for an assigned template', async () => {
   const service = await renderPage();
   fireEvent.click(
     within(templateTable()).getByRole('button', {
-      name: 'Chỉnh sửa Phiếu hướng dẫn',
+      name: 'Tạo phiên bản mới từ Phiếu hướng dẫn',
     }),
   );
   expect(
-    within(dialog()).getByText(/Đang được sử dụng cho: .*Giảng viên hướng dẫn/),
+    within(dialog()).getByRole('heading', { name: 'Tạo phiên bản mới' }),
   ).toBeInTheDocument();
-
-  type('Điểm tối đa tiêu chí 1', '8');
-  expect(within(dialog()).getByRole('alert')).toHaveTextContent(
-    'Mẫu đang được sử dụng nên phải giữ đủ điều kiện',
-  );
-  expect(button('Lưu mẫu phiếu')).toBeDisabled();
-
-  type('Điểm tối đa tiêu chí 1', '10');
   type('Tên tiêu chí chung 1', 'Nội dung mới');
   fireEvent.click(button('Lưu mẫu phiếu'));
-  await waitFor(() => expect(service.update).toHaveBeenCalledTimes(1));
-  expect(vi.mocked(service.update).mock.calls[0][1].status).toBe('Active');
+  await waitFor(() => expect(service.create).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(service.create).mock.calls[0][0]).toMatchObject({
+    sourceTemplateId: 'a',
+    status: 'Active',
+  });
+  expect(service.update).not.toHaveBeenCalled();
+  expect(row(roundTable(), ROUND_NAME)).toHaveTextContent('Phiếu hướng dẫn');
 });
 
 it('asks before removing a criterion', async () => {
@@ -386,46 +423,48 @@ it('deletes an unassigned template from the list after a warning', async () => {
   const service = await renderPage();
   fireEvent.click(
     within(templateTable()).getByRole('button', {
-      name: 'Xóa Phiếu phản biện',
+      name: 'Xóa Phiếu hội đồng nháp',
     }),
   );
   const confirm = screen.getByRole('alertdialog');
-  expect(confirm).toHaveTextContent('Mẫu chưa gán cho vai trò nào.');
+  expect(confirm).toHaveTextContent('Mẫu Nháp chưa từng gán.');
   fireEvent.click(
     within(confirm).getByRole('button', { name: 'Xóa mẫu phiếu' }),
   );
+  await waitFor(() => expect(service.remove).toHaveBeenCalledWith('d'));
   await waitFor(() =>
-    expect(service.remove).toHaveBeenCalledWith('b', {
-      removeAssignments: false,
-    }),
-  );
-  await waitFor(() =>
-    expect(within(templateTable()).queryByText('Phiếu phản biện')).toBeNull(),
+    expect(
+      within(templateTable()).queryByText('Phiếu hội đồng nháp'),
+    ).toBeNull(),
   );
 });
 
-it('removes the assignments of an in-use template after confirming', async () => {
+it('prevents deleting assigned or active templates and allows closing instead', async () => {
   const service = await renderPage();
-  fireEvent.click(
-    within(templateTable()).getByRole('button', {
+  expect(
+    within(templateTable()).queryByRole('button', {
       name: 'Xóa Phiếu hướng dẫn',
     }),
-  );
-  const confirm = screen.getByRole('alertdialog');
-  expect(confirm).toHaveTextContent(`${ROUND_NAME} · Giảng viên hướng dẫn`);
+  ).toBeNull();
+  expect(
+    within(templateTable()).queryByRole('button', {
+      name: 'Xóa Phiếu phản biện',
+    }),
+  ).toBeNull();
   fireEvent.click(
-    within(confirm).getByRole('button', { name: 'Gỡ gán và xóa' }),
-  );
-  await waitFor(() =>
-    expect(service.remove).toHaveBeenCalledWith('a', {
-      removeAssignments: true,
+    within(templateTable()).getByRole('button', {
+      name: 'Xem chi tiết Phiếu hướng dẫn',
     }),
   );
+  expect(
+    within(dialog()).queryByRole('button', { name: 'Xóa mẫu phiếu' }),
+  ).toBeNull();
+  fireEvent.click(button('Đóng mẫu phiếu'));
   await waitFor(() =>
-    expect(row(roundTable(), ROUND_NAME)).not.toHaveTextContent(
-      'Phiếu hướng dẫn',
-    ),
+    expect(service.setStatus).toHaveBeenCalledWith('a', 'Closed'),
   );
+  expect(service.remove).not.toHaveBeenCalled();
+  expect(row(roundTable(), ROUND_NAME)).toHaveTextContent('Phiếu hướng dẫn');
 });
 
 it('assigns and unassigns templates for a round in the side panel', async () => {
