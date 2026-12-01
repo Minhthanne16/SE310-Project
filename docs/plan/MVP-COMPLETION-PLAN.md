@@ -237,7 +237,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G5.2 — Phân công phản biện
 
 - [ ] Phân công sau duyệt đề cương; chặn GVHD tự phản biện; triển khai batch có báo cáo từng dòng (P05-S02, PDR-062; test workflow, API và PostgreSQL). *(Audit 29/11: ReviewerRules dùng IsSupervisor thay cho IsReviewer theo PDR-070. )*
-- [ ] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; còn đặt dấu khóa cùng phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ ở P07-S01.)*
+- [ ] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; P07-S01 (2026-12-01, PDR-072) đặt dấu khóa bằng UPDATE có điều kiện `ReviewerId = @me` cùng transaction với phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ; có test đồng thời PostgreSQL.)*
 
 **Checkpoint G5:** Danh sách phản biện cho GV lấy từ API thật, permissions và điều kiện PDR-021–023 có test.
 
@@ -249,7 +249,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G6.1 — Hội đồng và bất biến thành viên
 
 - [ ] Quản lý Chủ tịch/Thư ký, thành viên, đề tài và lịch sử; ngăn trùng vai trò, GVHD chấm đề tài mình và hơn một lượt có hiệu lực. *(Audit 29/11: CouncilRules dùng IsSupervisor thay cho IsCommittee theo PDR-070. )*
-- [ ] Khóa thay Chủ tịch/Thư ký từ phiếu đầu tiên theo PDR-020. *(Khóa dựa trên `DefenseCouncils.FirstScoredAt`; P07 đặt dấu này cùng transaction với phiếu hội đồng đầu tiên.)*
+- [ ] Khóa thay Chủ tịch/Thư ký từ phiếu đầu tiên theo PDR-020. *(Khóa dựa trên `DefenseCouncils.FirstScoredAt`; P07-S01 (PDR-072) đặt dấu này cùng transaction với phiếu hội đồng đầu tiên.)*
 
 #### G6.2 — Lập lịch, công bố, sửa/hủy/đính chính
 
@@ -269,8 +269,8 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G7.1 — Bốn phiếu điểm và luồng Chủ tịch/Thư ký
 
-- [ ] Nhập HD, PB, CTHĐ, TKHĐ theo từng SV và quyền bối cảnh; ghi snapshot mẫu, người nhập/chấm, lịch sử sửa và audit.
-- [ ] Thư ký nhập/sửa điểm CTHĐ và TKHĐ; Chủ tịch không có bước xác nhận hay trả lại nhưng được sửa phiếu hội đồng khi điểm lệch (PDR-050, PDR-066).
+- [x] Nhập HD, PB, CTHĐ, TKHĐ theo từng SV và quyền bối cảnh; ghi snapshot mẫu, người nhập/chấm, lịch sử sửa và audit. *(P07-S01, PDR-072.)*
+- [x] Thư ký nhập/sửa điểm CTHĐ và TKHĐ; Chủ tịch không có bước xác nhận hay trả lại nhưng được sửa phiếu hội đồng khi điểm lệch (PDR-050, PDR-066). *(P07-S01, PDR-072; điều kiện "khi lệch" chờ xác nhận ở OQ-034.)*
 
 #### G7.2 — Công thức, cảnh báo và trạng thái đề tài
 

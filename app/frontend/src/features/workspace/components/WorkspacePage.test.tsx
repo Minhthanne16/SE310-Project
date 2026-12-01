@@ -21,6 +21,7 @@ import {
   WorkspaceNotFoundError,
 } from '@/features/workspace/services/workspaceService';
 import { WorkspacePage } from './WorkspacePage';
+import type { ScoreService } from '@/features/scores/services/scoreService';
 import type { Outline } from '@/types/outline';
 import type { TopicSubmissions } from '@/types/submission';
 import type { TopicDetailDto } from '@/types/topic';
@@ -513,8 +514,27 @@ describe('WorkspacePage', () => {
     const service = createMockService({
       viewerRole: 'supervisor',
     });
+    const scoreService: ScoreService = {
+      get: vi.fn().mockResolvedValue({
+        topicId: 'top-1',
+        topicCode: 'DT-001',
+        topicStatus: 'Đang thực hiện',
+        lockedReason: null,
+        council: null,
+        students: [],
+        templates: [],
+        entries: [],
+      }),
+      save: vi.fn(),
+    };
 
-    render(<WorkspacePage topicId="top-1" service={service} />);
+    render(
+      <WorkspacePage
+        topicId="top-1"
+        service={service}
+        scoreService={scoreService}
+      />,
+    );
 
     await screen.findByRole('heading', {
       level: 1,
@@ -523,8 +543,9 @@ describe('WorkspacePage', () => {
 
     expect(screen.getByText(/SINH VIÊN KHÔNG THẤY/i)).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Chấm điểm hướng dẫn' }),
+      await screen.findByRole('heading', { name: 'Chấm điểm hướng dẫn' }),
     ).toBeInTheDocument();
+    expect(scoreService.get).toHaveBeenCalledWith('top-1');
     expect(
       screen.getByRole('heading', { name: 'Chấm điểm phản biện' }),
     ).toBeInTheDocument();
