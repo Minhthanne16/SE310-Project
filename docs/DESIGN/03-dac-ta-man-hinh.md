@@ -4,6 +4,8 @@ Mỗi mục: route gợi ý, trạng thái cần dựng (lấy từ prop trên c
 
 Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV duyệt, Đã đăng ký, Bị từ chối; không có Chờ Khoa duyệt hoặc WITHDRAWN. Riêng **đề xuất** bị nhóm hủy khi còn Chờ GV duyệt được giữ với trạng thái Đã hủy trong lịch sử theo PDR-012. Quyền kiểm tra ở backend.
 
+> Từ 2026-12-01 ([PDR-074](../decisions/PDR-074-che-do-chi-xem-va-chinh-sua.md)): các mục sửa dữ liệu (cấu hình đợt, cấu hình điểm, vai trò giảng viên, phân công phản biện) mở ở chế độ chỉ xem, bấm **Chỉnh sửa** mới nhập được. Khi mô tả bên dưới hoặc canvas cho sửa ngay, quy tắc này được ưu tiên.
+
 ## Mục lục
 
 - [Đăng nhập](#đăng-nhập) (DangNhap)

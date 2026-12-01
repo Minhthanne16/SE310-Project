@@ -1417,6 +1417,34 @@ textarea:disabled,
   margin-top: 8px;
 }
 
+/* Dòng tiêu đề của mục sửa được (components/ui/EditMode): chip trạng thái
+   cạnh tiêu đề, bộ nút Chỉnh sửa / Hủy, Lưu ở cuối dòng. */
+.app-edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.app-edit-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-edit-title h2 {
+  margin: 0;
+}
+
+.app-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .app-menu-toggle:hover {
   background: var(--button-bg-hover);
 }

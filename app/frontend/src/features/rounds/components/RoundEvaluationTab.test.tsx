@@ -151,6 +151,11 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
     // Initial grading example
     expect(screen.getByText('Ví dụ tính điểm')).toBeInTheDocument();
 
+    expect(screen.getByLabelText('Chủ tịch hội đồng')).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Chỉnh sửa cấu hình điểm' }),
+    );
+
     // Change chair weight
     const chairInput = screen.getByLabelText('Chủ tịch hội đồng');
     fireEvent.change(chairInput, { target: { value: '2' } });

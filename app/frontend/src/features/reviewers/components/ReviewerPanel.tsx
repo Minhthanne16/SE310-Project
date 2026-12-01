@@ -6,6 +6,11 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import {
+  EditActions,
+  ReadOnlyChip,
+  useEditMode,
+} from '@/components/ui/EditMode';
 import '@/features/topics/topics.css';
 import '@/features/reviewers/reviewers.css';
 import {
@@ -148,6 +153,27 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
   const max = current?.round.loadMax ?? 0;
   const overLoaded =
     max > 0 ? lecturers.filter((l) => projected[l.id] > max) : [];
+  // Đợt đã kết thúc thì máy chủ không nhận phân công nữa.
+  const finished = current?.round.status === 'Đã kết thúc';
+  const edit = useEditMode({
+    canEdit: !isViewOnly && !finished,
+    dirty: dirty.length > 0,
+    // Lưu phân công gửi thông báo nên luôn qua hộp xác nhận.
+    onSave: () => {
+      setDialogError(null);
+      setDialog('save');
+      return false;
+    },
+    onDiscard: () => {
+      setDraft(initialDraft(topics));
+      setSuggested([]);
+      setNotes({});
+      setRowErrors({});
+      setSelected([]);
+    },
+  });
+  // Trang lẻ chỉ xem (isViewOnly) khác với mục sửa được nhưng chưa bấm Chỉnh sửa.
+  const locked = !isViewOnly && !edit.editing;
   const editableIds = mainRows.filter(isEditable).map((r) => r.topicId);
   const canSuggest =
     !isViewOnly &&
@@ -184,7 +210,7 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
                 className="rvw-check"
                 aria-label="Chọn tất cả đề tài sửa được"
                 checked={allSelected}
-                disabled={editableIds.length === 0}
+                disabled={locked || editableIds.length === 0}
                 onChange={() => setSelected(allSelected ? [] : editableIds)}
               />
             ),
@@ -271,6 +297,7 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
       setSuggested((s) => s.filter((id) => id in errors));
       setNotes({});
       setSelected([]);
+      if (result.failed === 0) edit.finish();
       if (result.failed === 0)
         toast.success(
           `Đã lưu ${result.succeeded} phân công và gửi thông báo cho giảng viên phản biện.`,
@@ -307,7 +334,7 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
     );
 
   return (
-    <div className="rvw-page">
+    <div ref={edit.areaRef} className="rvw-page">
       {!embedded && (
         <div className="app-page-heading">
           <h1>Giảng viên phản biện</h1>
@@ -326,6 +353,44 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
         </section>
       ) : (
         <>
+          {!isViewOnly && (
+            <div className="app-edit-head">
+              <div className="app-edit-title">
+                <h2 className="rnd-eval-title">Phân công phản biện</h2>
+                {!finished && <ReadOnlyChip edit={edit} />}
+              </div>
+              {!finished && (
+                <EditActions
+                  edit={edit}
+                  label="phân công phản biện"
+                  saveLabel={
+                    dirty.length > 0
+                      ? `Lưu và gửi thông báo (${dirty.length})`
+                      : 'Lưu và gửi thông báo'
+                  }
+                  saveDisabled={dirty.length === 0}
+                  saving={busy}
+                >
+                  <button
+                    type="button"
+                    className="app-button"
+                    onClick={() => {
+                      setDialogError(null);
+                      setDialog('suggest');
+                    }}
+                    disabled={!current || !canSuggest || busy}
+                  >
+                    Tự gợi ý
+                  </button>
+                </EditActions>
+              )}
+            </div>
+          )}
+          {!isViewOnly && finished && (
+            <div role="note" className="rnd-note rnd-note-info">
+              Đợt đã kết thúc nên không đổi phân công phản biện.
+            </div>
+          )}
           <div className="rvw-toolbar">
             {!propRoundId && rounds && (
               <div className="tpc-round-row">
@@ -346,34 +411,6 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
               </div>
             )}
             <span className="rvw-toolbar-spacer" />
-            {!isViewOnly && (
-              <>
-                <button
-                  type="button"
-                  className="app-button"
-                  onClick={() => {
-                    setDialogError(null);
-                    setDialog('suggest');
-                  }}
-                  disabled={!current || !canSuggest || busy}
-                >
-                  Tự gợi ý
-                </button>
-                <button
-                  type="button"
-                  className="app-button app-button-primary"
-                  onClick={() => {
-                    setDialogError(null);
-                    setDialog('save');
-                  }}
-                  disabled={dirty.length === 0 || busy}
-                >
-                  {dirty.length > 0
-                    ? `Lưu và gửi thông báo (${dirty.length})`
-                    : 'Lưu và gửi thông báo'}
-                </button>
-              </>
-            )}
           </div>
 
           {!current ? (
@@ -388,7 +425,7 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
           ) : (
             <div className="rvw-layout">
               <div className="rvw-main">
-                {overLoaded.length > 0 && !isViewOnly && (
+                {overLoaded.length > 0 && !isViewOnly && !locked && (
                   <div role="note" className="rvw-note">
                     Vượt mức tối đa {max} đề tài phản biện của đợt:{' '}
                     {overLoaded
@@ -398,7 +435,7 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
                   </div>
                 )}
 
-                {!isViewOnly && selected.length > 0 && (
+                {!isViewOnly && !locked && selected.length > 0 && (
                   <div
                     className="rvw-bulk"
                     role="group"
@@ -460,7 +497,7 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
                         note={notes[row.topicId]}
                         error={rowErrors[row.topicId]}
                         checked={selected.includes(row.topicId)}
-                        disabled={busy || isViewOnly}
+                        disabled={busy || isViewOnly || locked}
                         isViewOnly={isViewOnly}
                         roundId={roundId}
                         onChoose={choose}
@@ -528,6 +565,8 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
           )}
         </>
       )}
+
+      {edit.confirm}
 
       {dialog === 'suggest' && (
         <ConfirmDialog

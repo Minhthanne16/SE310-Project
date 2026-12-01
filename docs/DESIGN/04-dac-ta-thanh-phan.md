@@ -286,6 +286,19 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 
 **Truy cập:** nút có `aria-label`, `aria-expanded`, `aria-describedby` trỏ tới nội dung `role="tooltip"`. Không dùng cho lỗi, cảnh báo hay lý do nút bị khóa.
 
+## Chế độ chỉ xem: `useEditMode`, `ReadOnlyChip`, `EditActions`
+
+`components/ui/EditMode.tsx`.
+
+| Phần | Kiểu |
+| --- | --- |
+| Dòng tiêu đề | `app-edit-head`: trái `app-edit-title`, phải `app-edit-actions`; hẹp thì xuống dòng |
+| `ReadOnlyChip` | `app-chip app-chip-info` "Chế độ chỉ xem", chỉ khi chưa sửa |
+| `EditActions` | chỉ xem: `app-button` "Chỉnh sửa" có biểu tượng bút; đang sửa: thao tác phụ, `app-button` "Hủy", `app-button-primary` Lưu |
+| Hộp hỏi khi rời | `alertdialog` "Lưu thay đổi?": Ở lại (nhận tiêu điểm đầu), Không lưu (`app-button-danger`), Lưu; Escape là Ở lại |
+
+`useEditMode` giữ trạng thái, đưa tiêu điểm vào ô đầu khi vào sửa, trả về nút khi thoát, chặn click rời trang khi có thay đổi. Quy tắc dùng ở [../DESIGN.md](../DESIGN.md).
+
 ## Khung trang
 
 | Lớp | Kiểu | Trạng thái |

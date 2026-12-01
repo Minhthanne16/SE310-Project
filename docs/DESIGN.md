@@ -175,6 +175,25 @@ Theo [PDR-073](decisions/PDR-073-luoi-4px.md): `font-size`, khoảng cách (`pad
 
 Mỗi tính năng còn có bộ lớp riêng (`rnd-` đợt, `tpc-` đề tài, `usr-` người dùng, `prf-` hồ sơ). Chúng đã dùng chung token và kích thước ở trên, nên nhìn đồng nhất. Khi thêm nút, chip, banner, popup mới ở tính năng nào, **ưu tiên lớp `app-*`**; chỉ thêm lớp riêng khi bố cục thực sự đặc thù, và vẫn chỉ dùng token.
 
+## Chế độ chỉ xem và chỉnh sửa (bắt buộc cho mọi thao tác CRUD)
+
+Theo [PDR-074](decisions/PDR-074-che-do-chi-xem-va-chinh-sua.md). Áp cho mọi mục **sửa dữ liệu đã có**, kể cả màn làm sau này.
+
+| Tình huống | Làm thế nào |
+| --- | --- |
+| Mở mục | chỉ xem: ô nhập `disabled`; chip `ReadOnlyChip` "Chế độ chỉ xem" (nền info) cạnh tiêu đề; nút **Chỉnh sửa** cuối dòng tiêu đề |
+| Đang sửa | **Hủy** và **Lưu** thế chỗ nút Chỉnh sửa, cùng dòng tiêu đề; không đặt thanh lưu ở cuối mục. Thao tác phụ (gợi ý) chỉ hiện lúc này |
+| Gửi dữ liệu | chỉ khi bấm Lưu; không lưu khi tick, chọn hay rời ô |
+| Lưu được / lỗi | được: về chỉ xem, toast. Lỗi: ở lại chế độ sửa, giữ phần chưa lưu |
+| Hủy | có thay đổi thì hỏi "Bỏ thay đổi?" |
+| Rời mục đang sửa dở | bấm liên kết, tab, mục con, đăng xuất hay nút đổi trạng thái đợt thì hỏi **"Lưu thay đổi?"**: Ở lại / Không lưu / Lưu. Tải lại, đóng trang: `beforeunload` |
+| Mục trống hoàn toàn | mở sẵn chế độ sửa; lưu xong về chỉ xem |
+| Bị khóa theo nghiệp vụ | không có nút Chỉnh sửa, giữ dòng nêu lý do |
+
+Không áp dụng: form tạo mới, hộp thoại và ngăn kéo mở ra để nhập, tìm kiếm, bộ lọc, nộp bài, nhận xét mới. Xóa và gỡ dùng hộp xác nhận.
+
+Cách dùng: `const edit = useEditMode({ dirty, onDiscard, onSave, initial })` (`onSave` trả `false` khi chưa lưu xong); gắn `ref={edit.areaRef}` vào mục; dòng tiêu đề dùng `app-edit-head` > `app-edit-title` (tiêu đề, `ReadOnlyChip`) + `EditActions`; khóa ô theo `edit.editing`; lưu xong gọi `edit.finish`; đặt `{edit.confirm}` trong mục. Nút rời trang không phải liên kết hay tab thì thêm `data-leaves-edit`.
+
 ## Thông báo: toast, banner hay tại chỗ
 
 Theo [PDR-056](decisions/PDR-056-thong-bao-thao-tac-bang-toast.md):

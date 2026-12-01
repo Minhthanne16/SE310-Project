@@ -1,6 +1,11 @@
 'use client';
 
 import { InfoTip } from '@/components/ui/InfoTip';
+import {
+  EditActions,
+  ReadOnlyChip,
+  useEditMode,
+} from '@/components/ui/EditMode';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -94,12 +99,44 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
     bad: Math.abs(r.score - exampleScore) >= sampleThreshold,
   }));
 
+  const saved = {
+    chair: round.grading?.weightChair ?? 1,
+    secretary: round.grading?.weightSecretary ?? 1,
+    supervisor: round.grading?.weightSupervisor ?? 2,
+    reviewer: round.grading?.weightReviewer ?? 2,
+    threshold: round.grading?.deviationThreshold ?? 2.0,
+  };
+  const dirty =
+    weightChair !== saved.chair ||
+    weightSecretary !== saved.secretary ||
+    weightSupervisor !== saved.supervisor ||
+    weightReviewer !== saved.reviewer ||
+    deviationThreshold !== saved.threshold ||
+    saveAsDefault;
+  const edit = useEditMode({
+    canEdit: isDraft,
+    dirty,
+    onSave: () => handleSave(false),
+    onDiscard: () => {
+      setWeightChair(saved.chair);
+      setWeightSecretary(saved.secretary);
+      setWeightSupervisor(saved.supervisor);
+      setWeightReviewer(saved.reviewer);
+      setDeviationThreshold(saved.threshold);
+      setSaveAsDefault(false);
+    },
+  });
+
   const handleSave = async (confirmedDefault = false) => {
-    if (!formValid || saving || !isDraft) return;
+    if (saving || !isDraft) return false;
+    if (!formValid) {
+      toast.error('Chưa lưu được. Sửa các hệ số không hợp lệ trước.');
+      return false;
+    }
 
     if (saveAsDefault && !confirmedDefault) {
       setConfirmingDefault(true);
-      return;
+      return false;
     }
 
     setSaving(true);
@@ -113,12 +150,24 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
         saveAsProgramDefault: saveAsDefault,
       };
       const updated = await roundService.saveGrading(round.id, input);
+      // Lấy giá trị máy chủ đã lưu để bản nháp không còn khác.
+      const stored = updated.grading;
+      if (stored) {
+        setWeightChair(stored.weightChair);
+        setWeightSecretary(stored.weightSecretary);
+        setWeightSupervisor(stored.weightSupervisor);
+        setWeightReviewer(stored.weightReviewer);
+        setDeviationThreshold(stored.deviationThreshold);
+      }
+      edit.finish();
+      setSaveAsDefault(false);
       toast.success(
         saveAsDefault
           ? `Đã lưu cấu hình điểm và cập nhật mặc định cho chương trình ${round.program}.`
           : 'Đã lưu cấu hình điểm của đợt.',
       );
       onChanged(updated);
+      return true;
     } catch (err: unknown) {
       const msg =
         err instanceof Error && err.message
@@ -129,16 +178,37 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
       setSaving(false);
       setConfirmingDefault(false);
     }
+    return false;
   };
 
   return (
-    <div className="rnd-grading-section" aria-label="Cấu hình điểm">
+    <div
+      ref={edit.areaRef}
+      className="rnd-grading-section"
+      aria-label="Cấu hình điểm"
+    >
       {!isDraft && (
         <div role="note" className="rnd-note rnd-note-info">
           Đợt đã mở, không sửa cấu hình điểm. Cấu hình điểm chỉ được sửa khi đợt
           còn ở trạng thái Nháp.
         </div>
       )}
+
+      <div className="app-edit-head">
+        <div className="app-edit-title">
+          <h2 className="rnd-eval-title">Cấu hình điểm</h2>
+          {isDraft && <ReadOnlyChip edit={edit} />}
+        </div>
+        {isDraft && (
+          <EditActions
+            edit={edit}
+            label="cấu hình điểm"
+            saveLabel="Lưu cấu hình điểm"
+            saveDisabled={!dirty || !formValid}
+            saving={saving}
+          />
+        )}
+      </div>
 
       <div className="rnd-grading-grid">
         <section
@@ -164,7 +234,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={weightChair}
                 onChange={(e) => setWeightChair(parseFloat(e.target.value))}
               />
@@ -177,7 +247,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={weightSecretary}
                 onChange={(e) => setWeightSecretary(parseFloat(e.target.value))}
               />
@@ -190,7 +260,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={weightSupervisor}
                 onChange={(e) =>
                   setWeightSupervisor(parseFloat(e.target.value))
@@ -205,7 +275,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={weightReviewer}
                 onChange={(e) => setWeightReviewer(parseFloat(e.target.value))}
               />
@@ -235,7 +305,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={deviationThreshold}
                 onChange={(e) =>
                   setDeviationThreshold(parseFloat(e.target.value))
@@ -318,7 +388,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
         </section>
       </div>
 
-      {isDraft && (
+      {edit.editing && (
         <div className="rnd-grading-actions">
           <label className="rnd-check-label">
             <input
@@ -331,17 +401,10 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
               Lưu làm mặc định cho các đợt mới của chương trình {round.program}
             </span>
           </label>
-
-          <button
-            type="button"
-            className="app-button app-button-primary"
-            disabled={!formValid || saving}
-            onClick={() => void handleSave(false)}
-          >
-            {saving ? 'Đang lưu...' : 'Lưu cấu hình điểm'}
-          </button>
         </div>
       )}
+
+      {edit.confirm}
 
       {confirmingDefault && (
         <ConfirmDialog

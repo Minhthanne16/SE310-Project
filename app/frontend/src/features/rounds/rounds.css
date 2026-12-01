@@ -2272,6 +2272,14 @@ button.rnd-link {
   margin-top: var(--space-4, 16px);
 }
 
+.rnd-save-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0 24px 12px;
+}
+
 .rnd-grading-section {
   display: flex;
   flex-direction: column;
