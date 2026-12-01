@@ -11,7 +11,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .cnc-spacer {
@@ -46,7 +46,7 @@
 .cnc-conflicts {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 12px 16px;
   border: 1px solid var(--danger-line);
   border-radius: var(--radius-block);
@@ -135,7 +135,7 @@
   gap: 4px;
   width: 100%;
   min-height: 44px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-block);
   background: var(--surface);
@@ -179,7 +179,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -200,7 +200,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .cnc-detail-head h2 {
@@ -221,7 +221,7 @@
 .cnc-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 
 .cnc-actions {
@@ -252,7 +252,7 @@
 .cnc-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -267,14 +267,14 @@
 .cnc-form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px 20px;
+  gap: 16px 20px;
 }
 
 .cnc-fill {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 16px;
+  padding: 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-block);
   background: var(--canvas);
@@ -310,8 +310,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  padding: 10px 14px;
+  gap: 12px 16px;
+  padding: 12px 16px;
 }
 
 .cnc-slot + .cnc-slot,
@@ -358,11 +358,11 @@
 .cnc-slot-times {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .cnc-slot-times input {
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--line-input);
   border-radius: var(--radius-control-sm);
   background: var(--surface);
@@ -382,7 +382,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 10px 14px;
+  padding: 12px 16px;
 }
 
 .cnc-log-head {
@@ -459,4 +459,10 @@
 
 .cnc-mine-value {
   font-weight: 600;
+}
+
+.cnc-list-people {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }

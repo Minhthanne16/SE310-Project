@@ -122,7 +122,7 @@ const ShellContent: React.FC<Omit<AppShellProps, 'authService'>> = ({
   if (session.status === 'error') {
     return (
       <div className="app-gate" role="alert">
-        <AlertCircle size={22} aria-hidden="true" />
+        <AlertCircle size={24} aria-hidden="true" />
         <p>Không kiểm tra được phiên đăng nhập: {session.message}</p>
         <button
           type="button"

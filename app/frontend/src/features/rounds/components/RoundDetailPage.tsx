@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ChevronLeft, Lock } from 'lucide-react';
 import '@/features/rounds/rounds.css';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { StatusState } from '@/components/ui/StatusState';
 import { RoundStatusPill } from '@/features/rounds/components/RoundChips';
 import { RoundConfigTab } from '@/features/rounds/components/RoundConfigTab';
@@ -85,9 +84,6 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<LifecycleKind | null>(null);
-  // Cấu hình đang sửa dở: hỏi trước khi rời tab Cấu hình.
-  const [configDirty, setConfigDirty] = useState(false);
-  const [pendingTab, setPendingTab] = useState<RoundTab | null>(null);
   // Xác nhận xóa đợt Nháp ngay trên trang (như artboard).
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -155,10 +151,6 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
     );
 
   const selectTab = (id: RoundTab) => {
-    if (id !== tab && tab === 'cau-hinh' && configDirty) {
-      setPendingTab(id);
-      return;
-    }
     setTabParam(id, 'replace');
   };
 
@@ -196,7 +188,8 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
     if (next < 0) return;
     e.preventDefault();
     const id = tabs[next].id;
-    selectTab(id);
+    // Đi qua click để lớp hỏi lưu của EditMode chặn được (PDR-075).
+    tabRefs.current[id]?.click();
     tabRefs.current[id]?.focus();
   };
 
@@ -264,6 +257,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
                 type="button"
                 className="rnd-btn rnd-btn-primary"
                 aria-haspopup="dialog"
+                data-leaves-edit
                 onClick={() => setDialog('open')}
               >
                 Mở đợt
@@ -275,6 +269,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
               type="button"
               className="rnd-btn rnd-btn-primary"
               aria-haspopup="dialog"
+              data-leaves-edit
               onClick={() => setDialog('finish')}
             >
               Kết thúc đợt
@@ -285,7 +280,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
 
       {readOnly && (
         <div role="note" className="rnd-banner">
-          <Lock size={18} strokeWidth={1.8} aria-hidden="true" />
+          <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
           <span>
             Đợt đã kết thúc nên chỉ xem: không sửa mốc thời gian, không thêm hay
             gỡ giảng viên, {noun}. Giảng viên và {noun} vẫn xem được đợt này.
@@ -420,7 +415,6 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             // Đổi trạng thái đợt (mở/kết thúc) thì bỏ bản nháp đang sửa.
             key={`${round.id}-${round.status}`}
             round={round}
-            onDirtyChange={setConfigDirty}
             roundService={roundService}
             onSaved={setRound}
           />
@@ -466,23 +460,6 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           />
         )}
       </div>
-
-      {pendingTab && (
-        <ConfirmDialog
-          title="Bỏ thay đổi?"
-          description="Cấu hình mốc có thay đổi chưa lưu. Chuyển tab sẽ bỏ các thay đổi này."
-          cancelLabel="Ở lại"
-          confirmLabel="Bỏ thay đổi"
-          danger
-          onCancel={() => setPendingTab(null)}
-          onConfirm={() => {
-            const next = pendingTab;
-            setPendingTab(null);
-            setConfigDirty(false);
-            setTabParam(next, 'replace');
-          }}
-        />
-      )}
 
       {dialog && (
         <RoundLifecycleDialog

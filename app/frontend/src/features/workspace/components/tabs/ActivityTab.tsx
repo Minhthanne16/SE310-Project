@@ -157,9 +157,9 @@ export const ActivityTab: React.FC<ActivityTabProps> = ({
             </span>
           </div>
           {openOutline ? (
-            <ChevronUp size={18} aria-hidden="true" />
+            <ChevronUp size={20} aria-hidden="true" />
           ) : (
-            <ChevronDown size={18} aria-hidden="true" />
+            <ChevronDown size={20} aria-hidden="true" />
           )}
         </button>
         {openOutline && (
@@ -189,9 +189,9 @@ export const ActivityTab: React.FC<ActivityTabProps> = ({
             </span>
           </div>
           {openMidterm ? (
-            <ChevronUp size={18} aria-hidden="true" />
+            <ChevronUp size={20} aria-hidden="true" />
           ) : (
-            <ChevronDown size={18} aria-hidden="true" />
+            <ChevronDown size={20} aria-hidden="true" />
           )}
         </button>
         {openMidterm && (
@@ -233,9 +233,9 @@ export const ActivityTab: React.FC<ActivityTabProps> = ({
             </span>
           </div>
           {openFinal ? (
-            <ChevronUp size={18} aria-hidden="true" />
+            <ChevronUp size={20} aria-hidden="true" />
           ) : (
-            <ChevronDown size={18} aria-hidden="true" />
+            <ChevronDown size={20} aria-hidden="true" />
           )}
         </button>
         {openFinal && (

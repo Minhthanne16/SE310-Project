@@ -11,7 +11,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .rvw-toolbar-spacer {
@@ -22,7 +22,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-block);
@@ -93,7 +93,7 @@
 .rvw-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .rvw-nowrap {
@@ -123,7 +123,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 12px 16px;
   border-bottom: 1px solid var(--line-soft);
 }
@@ -181,6 +181,25 @@
 }
 
 .rvw-mine-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rvw-topic {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rvw-topic-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.rvw-topic-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   font-size: 12px;
   color: var(--muted);
 }

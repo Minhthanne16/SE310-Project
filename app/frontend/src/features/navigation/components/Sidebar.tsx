@@ -58,7 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       aria-current={active ? 'page' : undefined}
                       onClick={onNavigate}
                     >
-                      <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
+                      <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
                       {item.label}
                     </Link>
                   </li>

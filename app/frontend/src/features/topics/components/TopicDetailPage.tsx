@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { StatusState } from '@/components/ui/StatusState';
@@ -515,65 +516,76 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
             {topic.scores.length === 0 ? (
               <p className="app-muted">Chưa có phiếu điểm nào.</p>
             ) : (
-              <div className="tpc-scores">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Sinh viên</th>
-                      <th scope="col">Hướng dẫn</th>
-                      <th scope="col">Phản biện</th>
-                      <th scope="col">Chủ tịch</th>
-                      <th scope="col">Thư ký</th>
-                      <th scope="col">Điểm KL</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {deviations.map(({ score: s, roles }) => {
-                      const total = totalScore(s.scores);
-                      const cell = (role: ScoreRole) =>
-                        roles.has(role) ? (
-                          <td
-                            className="tpc-score-dev"
-                            aria-describedby="tpc-dev-box"
-                          >
-                            {formatComponentScore(s.scores[role])}
-                            <span className="tpc-visually-hidden">
-                              {' '}
-                              (lệch ≥ 2)
-                            </span>
-                          </td>
-                        ) : (
-                          <td>{formatComponentScore(s.scores[role])}</td>
+              <>
+                <div className="app-title-row">
+                  <span className="app-info-caption">Cách tính điểm</span>
+                  <InfoTip label="Giải thích cách tính điểm">
+                    Điểm khóa luận = (CT + TK + HD × 2 + PB × 2) / 6, thang 10,
+                    làm tròn hai chữ số; chỉ tính khi đủ bốn phiếu. Kết quả chưa
+                    xác nhận: giảng viên vẫn sửa được điểm, mọi lần sửa được ghi
+                    ở tab Lịch sử.
+                  </InfoTip>
+                </div>
+                <div className="tpc-scores">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Sinh viên</th>
+                        <th scope="col">Hướng dẫn</th>
+                        <th scope="col">Phản biện</th>
+                        <th scope="col">Chủ tịch</th>
+                        <th scope="col">Thư ký</th>
+                        <th scope="col">Điểm KL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {deviations.map(({ score: s, roles }) => {
+                        const total = totalScore(s.scores);
+                        const cell = (role: ScoreRole) =>
+                          roles.has(role) ? (
+                            <td
+                              className="tpc-score-dev"
+                              aria-describedby="tpc-dev-box"
+                            >
+                              {formatComponentScore(s.scores[role])}
+                              <span className="tpc-visually-hidden">
+                                {' '}
+                                (lệch ≥ 2)
+                              </span>
+                            </td>
+                          ) : (
+                            <td>{formatComponentScore(s.scores[role])}</td>
+                          );
+                        return (
+                          <tr key={s.studentId}>
+                            <td>
+                              <span className="tpc-scores-name">
+                                <strong>{s.name}</strong>
+                                <small>{s.code}</small>
+                              </span>
+                            </td>
+                            {cell('CBHD')}
+                            {cell('CBPB')}
+                            {cell('CTHĐ')}
+                            {cell('TKHĐ')}
+                            <td>
+                              {total === null ? (
+                                <span className="tpc-score-total tpc-score-missing">
+                                  Chưa đủ điểm
+                                </span>
+                              ) : (
+                                <span className="tpc-score-total">
+                                  {formatScore(total)}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
                         );
-                      return (
-                        <tr key={s.studentId}>
-                          <td>
-                            <span className="tpc-scores-name">
-                              <strong>{s.name}</strong>
-                              <small>{s.code}</small>
-                            </span>
-                          </td>
-                          {cell('CBHD')}
-                          {cell('CBPB')}
-                          {cell('CTHĐ')}
-                          {cell('TKHĐ')}
-                          <td>
-                            {total === null ? (
-                              <span className="tpc-score-total tpc-score-missing">
-                                Chưa đủ điểm
-                              </span>
-                            ) : (
-                              <span className="tpc-score-total">
-                                {formatScore(total)}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
             {hasDeviation && (
               <div id="tpc-dev-box" className="tpc-dev-box" role="note">
@@ -591,16 +603,18 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                 )}
               </div>
             )}
-            <p className="tpc-foot">
-              Điểm khóa luận = (CT + TK + HD × 2 + PB × 2) / 6, thang 10, làm
-              tròn hai chữ số; chỉ tính khi đủ bốn phiếu. Kết quả chưa xác nhận:
-              giảng viên vẫn sửa được điểm, mọi lần sửa được ghi ở tab Lịch sử.
-            </p>
           </>
         )}
 
         {tab === 'lich-su' && (
           <>
+            <div className="app-title-row">
+              <span className="app-info-caption">Về lịch sử</span>
+              <InfoTip label="Giải thích lịch sử đề tài">
+                Lịch sử chỉ để xem, ghi lại mọi thay đổi về trạng thái, nhóm
+                đăng ký, bài nộp, phân công và điểm. Mới nhất ở trên.
+              </InfoTip>
+            </div>
             <div
               className="tpc-seg tpc-seg-sm"
               role="group"
@@ -648,10 +662,6 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                 </li>
               )}
             </ol>
-            <p className="tpc-foot">
-              Lịch sử chỉ để xem, ghi lại mọi thay đổi về trạng thái, nhóm đăng
-              ký, bài nộp, phân công và điểm. Mới nhất ở trên.
-            </p>
           </>
         )}
       </div>

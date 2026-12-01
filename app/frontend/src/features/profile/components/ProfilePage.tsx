@@ -519,7 +519,7 @@ const ProfileContent: React.FC<{
                               className="prf-btn"
                               onClick={removeAvatar}
                             >
-                              <X size={14} aria-hidden="true" />
+                              <X size={16} aria-hidden="true" />
                               Gỡ ảnh
                             </button>
                           )}

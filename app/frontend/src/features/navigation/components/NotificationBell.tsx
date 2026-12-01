@@ -99,7 +99,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      // Bấm trong hộp thoại (hỏi lưu) không đóng menu, để còn đi tiếp được.
+      const el = e.target as Element;
+      if (el.closest?.('.dialog-backdrop')) return;
+      if (!rootRef.current?.contains(el)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -246,7 +249,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                           className={`bell-icon bell-icon-${n.kind}`}
                           aria-hidden="true"
                         >
-                          <Icon size={18} strokeWidth={1.9} />
+                          <Icon size={20} strokeWidth={1.9} />
                         </span>
                         <span className="bell-item-text">
                           <span className="bell-item-title">{n.text}</span>

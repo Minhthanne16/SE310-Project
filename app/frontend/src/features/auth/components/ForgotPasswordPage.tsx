@@ -194,7 +194,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
 
   const errorBox = error && (
     <div id="forgot-error" role="alert" className="login-error">
-      <AlertCircle size={18} />
+      <AlertCircle size={20} />
       <span>{error}</span>
     </div>
   );
@@ -349,7 +349,7 @@ export const ForgotPasswordPage: React.FC<ForgotPasswordPageProps> = ({
               >
                 {rules.map((r) => (
                   <li key={r.label} className={r.passed ? 'passed' : undefined}>
-                    {r.passed ? <Check size={15} /> : <Circle size={15} />}
+                    {r.passed ? <Check size={16} /> : <Circle size={16} />}
                     {r.label}
                   </li>
                 ))}

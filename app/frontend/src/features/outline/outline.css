@@ -31,7 +31,7 @@
 .otl-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .otl-file {
@@ -43,7 +43,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .otl-approve {
@@ -62,7 +62,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 16px;
+  padding: 16px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-block);
   background: var(--surface);
@@ -76,17 +76,17 @@
 }
 
 .otl-version {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 
 .otl-meta {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .otl-text {
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 1.55;
   color: var(--ink);
   white-space: pre-wrap;
@@ -98,19 +98,19 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink-2);
 }
 
 .otl-file-name {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
 .otl-review {
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border-left: 3px solid var(--line-input);
   border-radius: var(--radius-control-sm);
   background: var(--surface-2);
@@ -121,7 +121,7 @@
 }
 
 .otl-dialog-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
   margin-bottom: 8px;
 }
@@ -141,18 +141,18 @@
 }
 
 .otl-overview dt {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .otl-overview dd {
   margin: 2px 0 0;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--ink);
 }
 
 .otl-todo {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink-2);
 }
 

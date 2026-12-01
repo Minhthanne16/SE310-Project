@@ -415,3 +415,31 @@ it('names whose turn it is', () => {
     ).chip,
   ).toBe('app-chip-active');
 });
+
+it('keeps focus in the approve dialog and returns it on cancel', async () => {
+  const ready = outline({
+    viewerRole: 'supervisor',
+    canSubmit: false,
+    canReview: true,
+    canApprove: true,
+    submissions: [version(1)],
+    currentSubmissionId: 's1',
+  });
+  render(<OutlineSection topicId="t1" service={service(ready)} />);
+
+  const opener = await screen.findByRole('button', {
+    name: 'Duyệt đề cương Lần 1',
+  });
+  opener.focus();
+  fireEvent.click(opener);
+  const dialog = screen.getByRole('dialog', { name: 'Duyệt đề cương Lần 1?' });
+  const cancel = within(dialog).getByRole('button', { name: 'Chưa duyệt' });
+  expect(cancel).toHaveFocus();
+
+  within(dialog).getByRole('button', { name: 'Duyệt Lần 1' }).focus();
+  fireEvent.keyDown(document, { key: 'Tab' });
+  expect(cancel).toHaveFocus();
+
+  fireEvent.click(cancel);
+  expect(opener).toHaveFocus();
+});

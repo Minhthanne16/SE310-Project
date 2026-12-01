@@ -7,7 +7,8 @@
 1. Đọc toàn bộ tệp trong `docs/` theo thứ tự tài liệu này; với hình trong tài liệu, phải mở kiểm tra thay vì bỏ qua.
 2. Đọc [PROJECT_SPEC.md](PROJECT_SPEC.md), [FEATURE.md](FEATURE.md) và [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md).
 3. Đọc toàn bộ `product/`, `requirements/`, `architecture/`, `decisions/` và `DESIGN/`.
-4. Chỉ bắt đầu code khi không có mục liên quan vẫn ở trạng thái **Mở** trong `OPEN_QUESTIONS.md`. Nếu có, làm rõ trước thay vì tự đặt quy tắc mới.
+4. Khi làm giao diện, đọc theo thứ tự: [DESIGN.md](DESIGN.md), `DESIGN/02`, [DESIGN/04](DESIGN/04-dac-ta-thanh-phan.md) cho thành phần dùng chung, rồi mục của màn trong `DESIGN/03`.
+5. Chỉ bắt đầu code khi không có mục liên quan vẫn ở trạng thái **Mở** trong `OPEN_QUESTIONS.md`. Nếu có, làm rõ trước thay vì tự đặt quy tắc mới.
 
 ## Tài liệu hiện hành
 
@@ -25,6 +26,7 @@
 | `decisions/` | Các quyết định đã được nguồn tài liệu hoặc người phụ trách sản phẩm xác nhận, kèm lý do và hệ quả. |
 | [DESIGN.md](DESIGN.md) | **Đọc đầu tiên khi làm giao diện.** Quy tắc bắt buộc, bảng token, thành phần dùng chung và cách kiểm tra để người và AI bám đúng style; nguồn giá trị là `:root` trong `app/frontend/src/index.css`. |
 | `DESIGN/` | Bàn giao giao diện có sẵn, gồm Markdown và sitemap hình ảnh; chỉ là tài liệu bổ sung, không tự thay đổi yêu cầu nghiệp vụ. |
+| [DESIGN/04-dac-ta-thanh-phan.md](DESIGN/04-dac-ta-thanh-phan.md) | Đặc tả thành phần giao diện dùng chung theo mã hiện có: lớp, token, kích thước, trạng thái, truy cập và khoảng trống. |
 | [`plan/`](plan/README.md) | Rà soát điểm bất nhất và lộ trình phase đề xuất để hoàn thiện QLKLTN; không thay thế quyết định nghiệp vụ. |
 | [NEON.md](NEON.md) | Hướng dẫn kỹ thuật có sẵn cho PostgreSQL/Neon của repo; không thay thế yêu cầu QLKLTN. |
 

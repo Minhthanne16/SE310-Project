@@ -5,6 +5,15 @@ import Link from 'next/link';
 import { formatDateTime } from '@/features/rounds/roundUtils';
 import { formatDay, groupText, span } from '@/features/councils/councilDraft';
 import type { Council } from '@/types/council';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const SLOT_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: '#' },
+  { key: 'c1', header: 'Giờ' },
+  { key: 'c2', header: 'Đề tài' },
+  { key: 'c3', header: 'Nhóm' },
+  { key: 'c4', header: 'Hướng dẫn · Phản biện' },
+];
 
 interface CouncilDetailProps {
   council: Council;
@@ -147,37 +156,24 @@ export const CouncilDetail: React.FC<CouncilDetailProps> = ({
           <p>Bấm Sửa để thêm đề tài vào hội đồng.</p>
         </section>
       ) : (
-        <div className="app-table-scroll">
-          <table className="app-table">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Giờ</th>
-                <th scope="col">Đề tài</th>
-                <th scope="col">Nhóm</th>
-                <th scope="col">Hướng dẫn · Phản biện</th>
-              </tr>
-            </thead>
-            <tbody>
-              {council.slots.map((slot) => (
-                <tr key={slot.id}>
-                  <td>{slot.order}</td>
-                  <td className="cnc-nowrap">{`${slot.start}–${slot.end}`}</td>
-                  <td>
-                    <Link
-                      href={`/giao-vu/de-tai/${encodeURIComponent(slot.topicId)}`}
-                      className="app-link"
-                    >
-                      {`${slot.code} · ${slot.title}`}
-                    </Link>
-                  </td>
-                  <td>{groupText(slot.group)}</td>
-                  <td>{`HD ${slot.supervisor.name} · PB ${slot.reviewer?.name ?? 'chưa phân công'}`}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable columns={SLOT_COLUMNS}>
+          {council.slots.map((slot) => (
+            <tr key={slot.id}>
+              <td>{slot.order}</td>
+              <td className="cnc-nowrap">{`${slot.start}–${slot.end}`}</td>
+              <td>
+                <Link
+                  href={`/giao-vu/de-tai/${encodeURIComponent(slot.topicId)}`}
+                  className="app-link"
+                >
+                  {`${slot.code} · ${slot.title}`}
+                </Link>
+              </td>
+              <td>{groupText(slot.group)}</td>
+              <td>{`HD ${slot.supervisor.name} · PB ${slot.reviewer?.name ?? 'chưa phân công'}`}</td>
+            </tr>
+          ))}
+        </DataTable>
       )}
 
       {council.corrections.length > 0 && (

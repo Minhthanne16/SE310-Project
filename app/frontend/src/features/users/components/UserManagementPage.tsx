@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import '@/features/users/users.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -24,6 +25,17 @@ import {
   type UserImportRow,
   type UserStatus,
 } from '@/types/user';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const USER_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Mã' },
+  { key: 'c1', header: 'Họ tên · Email' },
+  { key: 'c2', header: 'Vai trò' },
+  { key: 'c3', header: 'Lớp / Bộ môn · Học hàm' },
+  { key: 'c4', header: 'Ngày sinh' },
+  { key: 'c5', header: 'Trạng thái' },
+  { key: 'c6', header: 'Thao tác', hideHeader: true, align: 'end' },
+];
 
 interface UserManagementPageProps {
   userService?: UserService;
@@ -257,7 +269,14 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
     <div className="usr-page">
       <div className="usr-head">
         <div className="usr-head-text">
-          <h1>Người dùng</h1>
+          <div className="app-title-row">
+            <h1>Người dùng</h1>
+            <InfoTip label="Giải thích quản lý tài khoản">
+              Tài khoản đã có dữ liệu (đề tài, phiếu chấm, bài nộp) không xóa
+              được, chỉ vô hiệu hóa; tài khoản đã vô hiệu hóa có thể kích hoạt
+              lại trong màn hình Sửa. Mã người dùng và email không được trùng.
+            </InfoTip>
+          </div>
           <p>
             Tài khoản sinh viên, giảng viên và giáo vụ. Giáo vụ tạo tài khoản
             trước khi ghi danh vào đợt; mật khẩu ban đầu là mã người dùng và
@@ -380,72 +399,60 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
       ) : (
         <div className="usr-table-box">
           <div className="usr-table-scroll">
-            <table className="usr-table" aria-label="Danh sách người dùng">
-              <thead>
-                <tr>
-                  <th scope="col">Mã</th>
-                  <th scope="col">Họ tên · Email</th>
-                  <th scope="col">Vai trò</th>
-                  <th scope="col">Lớp / Bộ môn · Học hàm</th>
-                  <th scope="col">Ngày sinh</th>
-                  <th scope="col">Trạng thái</th>
-                  <th scope="col">
-                    <span className="app-visually-hidden">Thao tác</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((user) => {
-                  const status = getUserStatus(user);
-                  return (
-                    <tr
-                      key={user.id}
-                      className={freshIds.has(user.id) ? 'usr-row-new' : ''}
-                    >
-                      <td className="usr-code">{user.userCode}</td>
-                      <td>
-                        <span className="usr-person">
-                          <span className="usr-name">
-                            {user.fullName}
-                            {isSelf(user) && (
-                              <span className="usr-me">Bạn</span>
-                            )}
-                          </span>
-                          <span className="usr-email">{user.email}</span>
+            <DataTable
+              framed={false}
+              minWidth={928}
+              aria-label="Danh sách người dùng"
+              columns={USER_COLUMNS}
+            >
+              {visible.map((user) => {
+                const status = getUserStatus(user);
+                return (
+                  <tr
+                    key={user.id}
+                    className={freshIds.has(user.id) ? 'usr-row-new' : ''}
+                  >
+                    <td className="usr-code">{user.userCode}</td>
+                    <td>
+                      <span className="usr-person">
+                        <span className="usr-name">
+                          {user.fullName}
+                          {isSelf(user) && <span className="usr-me">Bạn</span>}
                         </span>
-                      </td>
-                      <td>
-                        <span className={`usr-role usr-role-${user.role}`}>
-                          {ROLE_LABEL[user.role]}
-                        </span>
-                      </td>
-                      <td>{orgOf(user)}</td>
-                      <td className="usr-tabular">
-                        {formatDateOrDash(user.dateOfBirth)}
-                      </td>
-                      <td>
-                        <span className={`usr-status usr-status-${status}`}>
-                          {USER_STATUS_LABEL[status]}
-                        </span>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="usr-btn usr-btn-sm"
-                          aria-haspopup="dialog"
-                          aria-label={`Sửa ${user.fullName}`}
-                          onClick={() =>
-                            setDrawer({ mode: 'edit', userId: user.id })
-                          }
-                        >
-                          Sửa
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <span className="usr-email">{user.email}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <span className={`usr-role usr-role-${user.role}`}>
+                        {ROLE_LABEL[user.role]}
+                      </span>
+                    </td>
+                    <td>{orgOf(user)}</td>
+                    <td className="usr-tabular">
+                      {formatDateOrDash(user.dateOfBirth)}
+                    </td>
+                    <td>
+                      <span className={`usr-status usr-status-${status}`}>
+                        {USER_STATUS_LABEL[status]}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="usr-btn usr-btn-sm"
+                        aria-haspopup="dialog"
+                        aria-label={`Sửa ${user.fullName}`}
+                        onClick={() =>
+                          setDrawer({ mode: 'edit', userId: user.id })
+                        }
+                      >
+                        Sửa
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </DataTable>
           </div>
           {filtered.length === 0 && (
             <div className="usr-empty">
@@ -482,12 +489,6 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
           </nav>
         </div>
       )}
-
-      <p className="usr-footnote">
-        Tài khoản đã có dữ liệu (đề tài, phiếu chấm, bài nộp) không xóa được,
-        chỉ vô hiệu hóa; tài khoản đã vô hiệu hóa có thể kích hoạt lại trong màn
-        hình Sửa. Mã người dùng và email không được trùng.
-      </p>
 
       {drawer && (drawer.mode === 'create' || editingUser) && (
         <UserFormDrawer

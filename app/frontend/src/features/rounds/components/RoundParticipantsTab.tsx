@@ -1,5 +1,11 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
+import {
+  EditActions,
+  ReadOnlyChip,
+  useEditMode,
+} from '@/components/ui/EditMode';
 import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Search } from 'lucide-react';
@@ -19,6 +25,9 @@ import type {
   Round,
   RoundLecturerRole,
 } from '@/types/round';
+
+const ROLE_KEYS = ['isSupervisor', 'isReviewer', 'isCommittee'] as const;
+type RoleKey = (typeof ROLE_KEYS)[number];
 
 type RoleFilter = 'all' | 'supervisor' | 'reviewer' | 'committee';
 
@@ -64,7 +73,18 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [importingRoles, setImportingRoles] = useState(false);
-  const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
+  const [roleDraft, setRoleDraft] = useState<Record<string, RoundLecturerRole>>(
+    {},
+  );
+  const [savingRoles, setSavingRoles] = useState(false);
+  const roleDirty = Object.keys(roleDraft).length > 0;
+  const readOnly = round.status === 'Đã kết thúc';
+  const roleEdit = useEditMode({
+    canEdit: !readOnly,
+    dirty: roleDirty,
+    onSave: () => saveRoles(),
+    onDiscard: () => setRoleDraft({}),
+  });
   const [adding, setAdding] = useState<AddMode | null>(null);
   const [removing, setRemoving] = useState<Participant | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,44 +117,61 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
     );
   };
 
-  const handleRoleToggle = async (
+  // Đổi vai trò vào bản nháp; chỉ gửi khi bấm Lưu (PDR-075).
+  const draftRole = (userId: string) =>
+    roleDraft[userId] ?? getLecturerRole(userId);
+
+  const handleRoleToggle = (
     p: Participant,
-    roleKey: 'isSupervisor' | 'isReviewer' | 'isCommittee',
+    roleKey: RoleKey,
     checked: boolean,
   ) => {
-    if (readOnly || updatingRoleId) return;
-    const current = getLecturerRole(p.id);
-    const nextRole = {
-      ...current,
-      [roleKey]: checked,
-    };
-    if (
-      !nextRole.isSupervisor &&
-      !nextRole.isReviewer &&
-      !nextRole.isCommittee
-    ) {
+    const next = { ...draftRole(p.id), [roleKey]: checked };
+    if (!next.isSupervisor && !next.isReviewer && !next.isCommittee) {
       toast.error('Mỗi giảng viên phải có ít nhất 1 vai trò trong đợt.');
       return;
     }
+    const saved = getLecturerRole(p.id);
+    const unchanged = ROLE_KEYS.every((k) => next[k] === saved[k]);
+    setRoleDraft((current) => {
+      const { [p.id]: _old, ...rest } = current;
+      return unchanged ? rest : { ...rest, [p.id]: next };
+    });
+  };
 
-    setUpdatingRoleId(p.id);
-    try {
-      const updated = await roundService.updateLecturerRoles(round.id, p.id, {
-        isSupervisor: nextRole.isSupervisor,
-        isReviewer: nextRole.isReviewer,
-        isCommittee: nextRole.isCommittee,
-      });
-      toast.success(`Đã cập nhật vai trò của ${p.name}.`);
-      onChanged(updated);
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error && err.message
-          ? err.message
-          : 'Không cập nhật được vai trò.';
-      toast.error(msg);
-    } finally {
-      setUpdatingRoleId(null);
+  const saveRoles = async () => {
+    if (!roleDirty) return true;
+    if (savingRoles) return false;
+    setSavingRoles(true);
+    const failed: Record<string, RoundLecturerRole> = {};
+    const names: string[] = [];
+    let latest: Round | null = null;
+    // Gửi lần lượt: API cập nhật từng giảng viên; lỗi người nào giữ lại người đó.
+    for (const [userId, role] of Object.entries(roleDraft)) {
+      try {
+        latest = await roundService.updateLecturerRoles(round.id, userId, {
+          isSupervisor: role.isSupervisor,
+          isReviewer: role.isReviewer,
+          isCommittee: role.isCommittee,
+        });
+      } catch (err: unknown) {
+        failed[userId] = role;
+        const name = everyone.find((p) => p.id === userId)?.name ?? userId;
+        names.push(
+          err instanceof Error && err.message
+            ? `${name} (${err.message})`
+            : name,
+        );
+      }
     }
+    setRoleDraft(failed);
+    setSavingRoles(false);
+    if (latest) onChanged(latest);
+    if (names.length === 0) {
+      toast.success('Đã lưu vai trò giảng viên.');
+      roleEdit.finish();
+    } else toast.error(`Chưa lưu được vai trò của: ${names.join(', ')}.`);
+    return names.length === 0;
   };
 
   const ids = isStudent ? round.studentIds : round.lecturerIds;
@@ -158,7 +195,6 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
         p.email.toLowerCase().includes(keyword) ||
         p.unit.toLowerCase().includes(keyword),
     );
-  const readOnly = round.status === 'Đã kết thúc';
   // Cả sinh viên và giảng viên có dữ liệu nghiệp vụ đều bị khóa (PDR-030).
   const isLocked = (p: Participant) =>
     isStudent
@@ -179,6 +215,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
         `Đã gỡ ${removing.name} khỏi đợt. Có thể thêm lại bằng nút ${addLabel} nếu cần.`,
       );
       setRemoving(null);
+      setRoleDraft(({ [removing.id]: _gone, ...rest }) => rest);
       onChanged(updated);
     } catch (err: unknown) {
       setRemoveError(
@@ -193,9 +230,26 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
 
   return (
     <div className="rnd-panel" aria-label={`Danh sách ${noun}`}>
+      {!isStudent && (
+        <div className="app-edit-head">
+          <div className="app-edit-title">
+            <h2 className="rnd-eval-title">Vai trò giảng viên</h2>
+            {!readOnly && <ReadOnlyChip edit={roleEdit} />}
+          </div>
+          {!readOnly && (
+            <EditActions
+              edit={roleEdit}
+              label="vai trò giảng viên"
+              saveLabel="Lưu vai trò"
+              saveDisabled={!roleDirty}
+              saving={savingRoles}
+            />
+          )}
+        </div>
+      )}
       <div className="rnd-people-tools">
         <div className="rnd-people-search">
-          <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+          <Search size={20} strokeWidth={1.8} aria-hidden="true" />
           <input
             type="search"
             aria-label={`Tìm ${noun}`}
@@ -210,46 +264,52 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
         </div>
         {!isStudent && (
           <div
-            className="rnd-role-filters"
+            className="app-segmented"
             role="group"
             aria-label="Lọc theo vai trò"
           >
             <button
               type="button"
-              className={`rnd-btn ${roleFilter === 'all' ? 'rnd-btn-primary' : ''}`}
+              aria-pressed={roleFilter === 'all'}
               onClick={() => setRoleFilter('all')}
             >
               Tất cả
             </button>
             <button
               type="button"
-              className={`rnd-btn ${roleFilter === 'supervisor' ? 'rnd-btn-primary' : ''}`}
+              aria-pressed={roleFilter === 'supervisor'}
               onClick={() => setRoleFilter('supervisor')}
             >
               Hướng dẫn
             </button>
             <button
               type="button"
-              className={`rnd-btn ${roleFilter === 'reviewer' ? 'rnd-btn-primary' : ''}`}
+              aria-pressed={roleFilter === 'reviewer'}
               onClick={() => setRoleFilter('reviewer')}
             >
               Phản biện
             </button>
             <button
               type="button"
-              className={`rnd-btn ${roleFilter === 'committee' ? 'rnd-btn-primary' : ''}`}
+              aria-pressed={roleFilter === 'committee'}
               onClick={() => setRoleFilter('committee')}
             >
               Hội đồng
             </button>
           </div>
         )}
+        <InfoTip label="Giải thích danh sách ghi danh">{NOTES[kind]}</InfoTip>
         {!readOnly && (
           <>
             {!isStudent && (
               <button
                 type="button"
                 className="rnd-btn rnd-btn-lg"
+                // Nhập Excel ghi đè vai trò nên chờ lưu hoặc hủy bản nháp.
+                disabled={roleEdit.unsaved}
+                aria-describedby={
+                  roleEdit.unsaved ? 'role-draft-status' : undefined
+                }
                 onClick={() => setImportingRoles(true)}
               >
                 Nhập vai trò từ Excel
@@ -291,7 +351,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
           </p>
         </section>
       ) : (
-        <div className="rnd-people-box">
+        <div ref={roleEdit.areaRef} className="rnd-people-box">
           <table className="rnd-table rnd-table-people">
             <thead>
               <tr>
@@ -307,8 +367,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
               {members.map((p) => {
                 const blocker = round.removalBlockers?.[p.id];
                 const locked = Boolean(blocker) || isLocked(p);
-                const role = !isStudent ? getLecturerRole(p.id) : null;
-                const isUpdatingRole = updatingRoleId === p.id;
+                const role = !isStudent ? draftRole(p.id) : null;
                 return (
                   <tr key={p.id}>
                     <td>
@@ -326,9 +385,9 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
                             <input
                               type="checkbox"
                               checked={role.isSupervisor}
-                              disabled={readOnly || isUpdatingRole}
+                              disabled={!roleEdit.editing || savingRoles}
                               onChange={(e) =>
-                                void handleRoleToggle(
+                                handleRoleToggle(
                                   p,
                                   'isSupervisor',
                                   e.target.checked,
@@ -341,9 +400,9 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
                             <input
                               type="checkbox"
                               checked={role.isReviewer}
-                              disabled={readOnly || isUpdatingRole}
+                              disabled={!roleEdit.editing || savingRoles}
                               onChange={(e) =>
-                                void handleRoleToggle(
+                                handleRoleToggle(
                                   p,
                                   'isReviewer',
                                   e.target.checked,
@@ -356,9 +415,9 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
                             <input
                               type="checkbox"
                               checked={role.isCommittee}
-                              disabled={readOnly || isUpdatingRole}
+                              disabled={!roleEdit.editing || savingRoles}
                               onChange={(e) =>
-                                void handleRoleToggle(
+                                handleRoleToggle(
                                   p,
                                   'isCommittee',
                                   e.target.checked,
@@ -420,7 +479,14 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
           </table>
         </div>
       )}
-      <p className="rnd-foot">{NOTES[kind]}</p>
+
+      {roleEdit.editing && roleDirty && (
+        <p id="role-draft-status" role="status" className="rnd-hint">
+          {`${Object.keys(roleDraft).length} giảng viên có thay đổi chưa lưu.`}{' '}
+          Lưu hoặc hủy trước khi nhập vai trò từ Excel.
+        </p>
+      )}
+      {roleEdit.confirm}
 
       {adding && (
         <AddParticipantsDialog

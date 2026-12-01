@@ -382,7 +382,7 @@ export const UserImportDialog: React.FC<UserImportDialogProps> = ({
                   className="usr-text-link"
                   onClick={downloadTemplate}
                 >
-                  <Download size={15} aria-hidden="true" />
+                  <Download size={16} aria-hidden="true" />
                   Tải file mẫu
                 </button>
               </div>
@@ -414,7 +414,7 @@ export const UserImportDialog: React.FC<UserImportDialogProps> = ({
             )}
 
             <div className="usr-file">
-              <FileText size={22} strokeWidth={1.8} aria-hidden="true" />
+              <FileText size={24} strokeWidth={1.8} aria-hidden="true" />
               <span className="usr-file-info">
                 <span className="usr-file-name">{file?.name}</span>
                 <span className="usr-file-meta">
@@ -462,7 +462,7 @@ export const UserImportDialog: React.FC<UserImportDialogProps> = ({
                     className="usr-text-link"
                     onClick={() => downloadErrorReport(report.rows)}
                   >
-                    <Download size={15} aria-hidden="true" />
+                    <Download size={16} aria-hidden="true" />
                     Tải báo cáo lỗi
                   </button>
                 </div>

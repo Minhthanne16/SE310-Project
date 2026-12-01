@@ -304,7 +304,7 @@ export const UserFormDrawer: React.FC<UserFormDrawerProps> = ({
         >
           {disabledAccount && (
             <div role="note" className="usr-note">
-              <Ban size={18} aria-hidden="true" />
+              <Ban size={20} aria-hidden="true" />
               <span>
                 Tài khoản đã bị vô hiệu hóa nên người dùng không đăng nhập được.
                 Dữ liệu liên quan vẫn được giữ.
@@ -435,7 +435,7 @@ export const UserFormDrawer: React.FC<UserFormDrawerProps> = ({
           </div>
 
           <div className="usr-note usr-note-soft">
-            <Lock size={18} aria-hidden="true" />
+            <Lock size={20} aria-hidden="true" />
             <span>
               {editing
                 ? 'Khi người dùng quên mật khẩu và không nhận được email, giáo vụ bấm Đặt lại mật khẩu: đặt về mã người dùng hoặc nhập mật khẩu mới.'
