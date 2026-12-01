@@ -293,8 +293,8 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G8.1 — Thông báo và audit nghiệp vụ
 
-- [ ] Event thông báo cho đăng ký, duyệt, thay đổi mốc, phân công, lịch, điểm và công bố; trạng thái đọc riêng từng người nhận (R49).
-- [ ] Áp dụng PDR-038: người gửi chỉ ẩn khỏi danh sách của mình, không xóa nội dung hay trạng thái người nhận.
+- [x] Event thông báo cho đăng ký, duyệt, thay đổi mốc, phân công, lịch, điểm và công bố; trạng thái đọc riêng từng người nhận (R49). *(2026-12-01, P08-S01: thêm đổi mốc và xét đề xuất; `NoticeWorkflowTests`, `NotificationApiTests`, `TopicWorkflowTests` (backend 527/527 trên PostgreSQL 17 ngày 2026-12-01); frontend `SendNoticePage.test.tsx`, `roundApiService.test.ts`, `WorkspacePage.test.tsx`.)*
+- [x] Áp dụng PDR-038: người gửi chỉ ẩn khỏi danh sách của mình, không xóa nội dung hay trạng thái người nhận. *(2026-12-01: `NoticeWorkflowTests.HidingASentNoticeOnlyAffectsTheSendersList`.)*
 
 #### G8.2 — Thống kê và xuất dữ liệu
 
@@ -316,7 +316,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 ### Rà soát codebase ngày 2026-11-29 — tiến độ và điều kiện nghiệm thu
 
-Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **20/64 = 31,3%** (cập nhật 2026-12-01 sau P07; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **20/68 = 29,4%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
+Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **22/64 = 34,4%** (cập nhật 2026-12-01 sau P07 và P08-S01; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **22/68 = 32,4%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
 
 | Nhóm | Đã đánh dấu / tổng | Phần có thể chứng minh | Phần chưa đủ để nghiệm thu |
 | --- | ---: | --- | --- |
@@ -328,7 +328,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | G5 | 0/4 | API/UI mẫu, lịch sử và phân công có nền tảng | Tổng điểm 10, version/legacy, snapshot, đúng vai trò và khóa phiếu thật |
 | G6 | 1/4 | Ràng buộc lịch và kiểm tra xung đột đã có test | PDR-070, khóa theo phiếu đầu tiên, E2E |
 | G7 | 6/6 | Bốn phiếu, tính điểm/lệch theo đợt, xác nhận/hủy/công bố theo lô có API, test SQLite/PostgreSQL/HTTP và UI (2026-12-01) | Checkpoint G7 (E2E 1 SV/2 SV qua giao diện), nhất quán với xuất bảng điểm (P08-S02) |
-| G8 | 0/9 | Một số thông báo/audit theo module | Thông báo, báo cáo/export, E2E, migration, tải, release gate |
+| G8 | 2/9 | Thông báo thủ công, sự kiện nghiệp vụ, ẩn phía người gửi (P08-S01, 2026-12-01) | Báo cáo/export bảng điểm, E2E, migration, tải, release gate |
 
 **Ghi nhận lịch sử từ lượt rà soát trước — xem [audit hiện hành](AUDIT-2026-11-29.md) để biết các lỗi còn mở, cổng kiểm chứng và kết quả test mới.**
 

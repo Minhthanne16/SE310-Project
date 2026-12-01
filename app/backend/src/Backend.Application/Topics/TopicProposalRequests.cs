@@ -304,13 +304,23 @@ internal static class ProposalDecision
         var round = (await rounds.GetByIdAsync(proposal.RoundId, cancellationToken))!;
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, lecturerId, TopicHistoryCategories.Status, action, now, detail);
-        if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken))
+        var memberMap = proposal.GroupId is { } groupId ? await groups.GetGroupsAsync([groupId], cancellationToken)
+            : new Dictionary<Guid, ThesisGroup>();
+        // P08-S01: báo nhóm kết quả xét đề xuất, ghi cùng transaction với chuyển trạng thái.
+        var accepted = nextStatus == TopicStatus.Registered;
+        var batch = Guid.NewGuid();
+        var notices = memberMap.Values.SelectMany(g => g.Members).Select(m => new Notification
+        {
+            BatchId = batch, RecipientUserId = m.StudentId, SenderUserId = lecturerId, TopicId = proposal.Id,
+            Kind = accepted ? NotificationKinds.Success : NotificationKinds.Reject,
+            Text = accepted ? $"Đề xuất “{proposal.Title}” đã được chấp nhận." : $"Đề xuất “{proposal.Title}” bị từ chối.",
+            Href = "/sv/don-dang-ky", CreatedAt = now
+        }).ToList();
+        if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken, notices))
             return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, "Đề xuất đã thay đổi. Tải lại trang rồi thử lại.");
 
         proposal.Status = nextStatus;
         proposal.UpdatedAt = now;
-        var memberMap = proposal.GroupId is { } groupId ? await groups.GetGroupsAsync([groupId], cancellationToken)
-            : new Dictionary<Guid, ThesisGroup>();
         return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(proposal, round, RoundRules.TodayVietnam(clock), true, memberMap),
             nextStatus == TopicStatus.Registered ? "Đã chấp nhận đề xuất" : "Đã từ chối đề xuất");
     }

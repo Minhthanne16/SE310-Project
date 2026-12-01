@@ -24,6 +24,8 @@ public interface IRoundRepository
     Task AddAsync(ThesisRound round, CancellationToken cancellationToken = default);
     // Lưu thay đổi của đợt đã nạp bằng GetByIdAsync (một lần lưu). Ném DuplicateRoundNameException khi trùng tên.
     Task SaveAsync(CancellationToken cancellationToken = default);
+    // Thêm thông báo để ghi cùng lần SaveAsync kế tiếp.
+    void AddNotifications(IEnumerable<Notification> notifications);
     void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details);
     Task<OpenRoundOutcome> OpenAsync(ThesisRound round, DateTime now, Guid? actorId,
         Func<IReadOnlyList<RoundParticipant>, IReadOnlyList<Notification>> notifications,

@@ -30,6 +30,7 @@ import { ScoresTab } from '@/features/workspace/components/tabs/ScoresTab';
 import type { OutlineService } from '@/features/outline/services/outlineService';
 import type { SubmissionService } from '@/features/submissions/services/submissionApiService';
 import type { ScoreService } from '@/features/scores/services/scoreService';
+import type { NoticeService } from '@/features/notices/services/noticeService';
 import type { Outline } from '@/types/outline';
 import type { TopicSubmissions } from '@/types/submission';
 
@@ -39,6 +40,7 @@ export interface WorkspacePageProps {
   outlineService?: OutlineService;
   submissionService?: SubmissionService;
   scoreService?: ScoreService;
+  noticeService?: NoticeService;
   embedded?: boolean;
 }
 
@@ -61,6 +63,7 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
   outlineService,
   submissionService,
   scoreService,
+  noticeService,
   embedded = false,
 }) => {
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -233,7 +236,13 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
       <div className="wsp-layout">
         <div className="wsp-main-col">
           {activeTab === 'tong-quan' && <OverviewTab topic={topic} />}
-          {activeTab === 'thong-bao' && <NoticeTab viewerRole={viewerRole} />}
+          {activeTab === 'thong-bao' && (
+            <NoticeTab
+              viewerRole={viewerRole}
+              topicId={topic.id}
+              service={noticeService}
+            />
+          )}
           {activeTab === 'hoat-dong' && (
             <ActivityTab
               topic={topic}

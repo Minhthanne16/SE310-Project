@@ -319,6 +319,8 @@ export interface NotificationQuery {
   source?: NoticeFilter;
   search?: string;
   limit?: number;
+  // Bỏ qua n bài đầu ("Tải thêm").
+  offset?: number;
 }
 
 export interface NotificationPage {
