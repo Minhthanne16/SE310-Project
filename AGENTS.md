@@ -25,7 +25,7 @@
 - Sau khi sửa giao diện, chạy các lệnh kiểm tra ở mục cuối `docs/DESIGN.md` (hex còn sót, cỡ chữ ngoài thang, vùng bấm nhỏ) cùng `npm run typecheck`, `npm run lint`, `npm test`.
 - Thông báo kết quả sau thao tác thêm, sửa, xóa, gửi dùng toast (`toast.success/error`); banner `role="note"` chỉ cho ghi chú cần ở lại; lỗi theo ô và lỗi trong form giữ tại chỗ (PDR-058). Không tự dựng kiểu báo thứ ba.
 
-- **Mọi thao tác sửa dữ liệu đã có (CRUD) theo chế độ chỉ xem trước, chỉnh sửa sau** (PDR-075): mở ở chỉ xem với chip "Chế độ chỉ xem" cạnh tiêu đề; nút Chỉnh sửa, Hủy, Lưu cùng dòng tiêu đề; thay đổi chỉ gửi khi bấm Lưu, không lưu tự động; rời mục đang sửa dở thì hỏi lưu. Dùng `useEditMode`, `ReadOnlyChip`, `EditActions` trong `app/frontend/src/components/ui/EditMode.tsx`; chi tiết ở `docs/DESIGN.md`.
+- **Mọi thao tác sửa dữ liệu đã có (CRUD) theo chế độ chỉ xem trước, chỉnh sửa sau** (PDR-075): mở ở chỉ xem với chip "Chỉ xem" cạnh tiêu đề; nút Chỉnh sửa, Hủy, Lưu cùng dòng tiêu đề; thay đổi chỉ gửi khi bấm Lưu, không lưu tự động; rời mục đang sửa dở thì hỏi lưu. Dùng `useEditMode`, `ReadOnlyChip`, `EditActions` trong `app/frontend/src/components/ui/EditMode.tsx`; chi tiết ở `docs/DESIGN.md`.
 
 ## Phạm vi và cấu trúc
 

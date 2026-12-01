@@ -81,7 +81,11 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
     status: dto.status,
     group: (dto.group ?? []).map((m) => ({ ...m })),
     reviewer: dto.reviewer ?? null,
-    council: 'defense' in dto ? (dto.defense?.council ?? null) : null,
+    // Chi tiết đề tài có lịch bảo vệ; danh sách của đợt chỉ có tên hội đồng.
+    council:
+      ('defense' in dto ? dto.defense?.council : undefined) ??
+      dto.council ??
+      null,
     defense: 'defense' in dto ? (dto.defense ?? null) : null,
     outlineApprovedAt: dto.outlineApprovedAt ?? null,
     finalLockedVersionNo: dto.finalLockedVersionNo ?? null,

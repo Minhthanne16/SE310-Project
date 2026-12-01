@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -468,7 +469,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
           ))}
         </select>
         <Link
-          className="rnd-btn rnd-btn-lg"
+          className="app-button"
           href={`/giao-vu/de-tai?dot=${encodeURIComponent(round.id)}`}
         >
           Mở trang Đề tài
@@ -476,7 +477,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
         <div className="rnd-topics-actions">
           <button
             type="button"
-            className="rnd-btn rnd-btn-lg"
+            className="app-button"
             aria-haspopup="dialog"
             disabled={noTopics}
             title={noTopics ? 'Đợt chưa có đề tài để xuất.' : undefined}
@@ -491,7 +492,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
           {live && (
             <button
               type="button"
-              className="rnd-btn rnd-btn-lg rnd-btn-primary"
+              className="app-button app-button-primary"
               aria-haspopup="dialog"
               disabled={publishDisabled}
               title={
@@ -522,7 +523,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
             <b>{strip.head}</b> {strip.text}
           </p>
           {strip.config && onGoToConfig && (
-            <button type="button" className="rnd-btn" onClick={onGoToConfig}>
+            <button type="button" className="app-button" onClick={onGoToConfig}>
               Mở tab Cấu hình
             </button>
           )}
@@ -557,87 +558,13 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
         {rows.length} / {all.length} đề tài
       </span>
 
-      {hasResults && !finishedRound && selectedTopics.length > 0 && (
-        <div
-          className="rnd-bulk-bar"
-          role="toolbar"
-          aria-label="Thao tác theo lô"
-        >
-          <b>Đã chọn {selectedTopics.length} đề tài</b>
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-sm rnd-btn-primary"
-            disabled={bulkBusy}
-            onClick={() => void runBulk('confirm')}
-          >
-            Xác nhận ({eligible('confirm').length})
-          </button>
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-sm rnd-btn-primary"
-            disabled={bulkBusy || eligible('publish').length === 0}
-            onClick={() => setConfirmingPublish(true)}
-          >
-            Công bố ({eligible('publish').length})
-          </button>
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-sm"
-            disabled={bulkBusy}
-            onClick={() => void runBulk('remind')}
-          >
-            Gửi nhắc lệch điểm ({eligible('remind').length})
-          </button>
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-sm"
-            onClick={() => {
-              setSelected([]);
-              setConfirmingPublish(false);
-            }}
-          >
-            Bỏ chọn
-          </button>
-          {confirmingPublish && (
-            <div
-              className="rnd-inline-confirm"
-              role="group"
-              aria-label="Xác nhận công bố theo lô"
-            >
-              <p>
-                Công bố kết quả cho {eligible('publish').length} đề tài hợp lệ
-                {selectedTopics.length > eligible('publish').length
-                  ? `; ${selectedTopics.length - eligible('publish').length} đề tài không hợp lệ sẽ bị bỏ qua và báo lý do`
-                  : ''}
-                ? Công bố xong không mở lại được.
-              </p>
-              <button
-                type="button"
-                className="rnd-btn rnd-btn-sm rnd-btn-primary"
-                disabled={bulkBusy}
-                onClick={() => void runBulk('publish')}
-              >
-                Công bố
-              </button>
-              <button
-                type="button"
-                className="rnd-btn rnd-btn-sm"
-                onClick={() => setConfirmingPublish(false)}
-              >
-                Để sau
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
       {report && (
         <section className="rnd-report" aria-label="Báo cáo thao tác theo lô">
           <header>
             <b>{report.title}</b>
             <button
               type="button"
-              className="rnd-btn rnd-btn-sm"
+              className="app-button app-button-small"
               onClick={() => setReport(null)}
             >
               Đóng báo cáo
@@ -662,6 +589,73 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
             ))}
           </ul>
         </section>
+      )}
+
+      {hasResults && !finishedRound && selectedTopics.length > 0 && (
+        <>
+          <div
+            className="rnd-bulk-bar"
+            role="toolbar"
+            aria-label="Thao tác theo lô"
+          >
+            <b>Đã chọn {selectedTopics.length} đề tài</b>
+            <button
+              type="button"
+              className="app-button app-button-small app-button-primary"
+              disabled={bulkBusy}
+              onClick={() => void runBulk('confirm')}
+            >
+              Xác nhận kết quả ({eligible('confirm').length})
+            </button>
+            <button
+              type="button"
+              className="app-button app-button-small app-button-primary"
+              aria-haspopup="dialog"
+              disabled={bulkBusy || eligible('publish').length === 0}
+              onClick={() => setConfirmingPublish(true)}
+            >
+              Công bố kết quả ({eligible('publish').length})
+            </button>
+            <button
+              type="button"
+              className="app-button app-button-small"
+              disabled={bulkBusy}
+              onClick={() => void runBulk('remind')}
+            >
+              Nhắc lệch điểm ({eligible('remind').length})
+            </button>
+            <button
+              type="button"
+              className="app-button app-button-small"
+              onClick={() => {
+                setSelected([]);
+                setConfirmingPublish(false);
+              }}
+            >
+              Bỏ chọn
+            </button>
+          </div>
+          <span className="rnd-hint">
+            Số trong ngoặc là số đề tài làm được. Đề tài không đủ điều kiện sẽ
+            bị bỏ qua và có lý do trong báo cáo.
+          </span>
+        </>
+      )}
+
+      {confirmingPublish && (
+        <ConfirmDialog
+          title={`Công bố kết quả cho ${eligible('publish').length} đề tài?`}
+          description={`Sinh viên của các nhóm này sẽ nhận thông báo và thấy điểm. Công bố xong không mở lại được.${
+            selectedTopics.length > eligible('publish').length
+              ? ` ${selectedTopics.length - eligible('publish').length} đề tài chưa đủ điều kiện sẽ bị bỏ qua; lý do hiện trong báo cáo sau khi công bố.`
+              : ''
+          }`}
+          cancelLabel="Để sau"
+          confirmLabel="Công bố"
+          busy={bulkBusy}
+          onCancel={() => setConfirmingPublish(false)}
+          onConfirm={() => void runBulk('publish')}
+        />
       )}
 
       <div className="rnd-people-box">
@@ -740,7 +734,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
                       <td>
                         <button
                           type="button"
-                          className="rnd-btn rnd-btn-sm"
+                          className="app-button app-button-small"
                           aria-expanded={open}
                           aria-controls={`result-${t.id}`}
                           aria-label={`${open ? 'Thu gọn' : 'Chi tiết'} ${t.code}`}
@@ -785,7 +779,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
                   {clearable && (
                     <button
                       type="button"
-                      className="rnd-btn rnd-btn-sm"
+                      className="app-button app-button-small"
                       onClick={() => {
                         setSearch('');
                         setStatus('Tất cả');

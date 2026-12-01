@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { StatCards } from '@/components/ui/StatCards';
 import '@/features/topics/topics.css';
 import '@/features/councils/councils.css';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@/features/councils/councilDraft';
 import { statusChipClass } from '@/features/councils/components/CouncilDetail';
 import { CouncilDrawer } from '@/features/councils/components/CouncilDrawer';
+import { CouncilPool } from '@/features/councils/components/CouncilPool';
 import { CouncilReasonDialog } from '@/features/councils/components/CouncilReasonDialog';
 import {
   councilService as defaultCouncilService,
@@ -47,16 +49,17 @@ type DialogState = 'publish' | 'delete' | 'cancel' | 'correct' | null;
 const errorText = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
-const COUNCIL_COLUMNS: DataTableColumn[] = [
-  { key: 'name', header: 'Tên hội đồng', width: '172px' },
+const councilColumns = (isViewOnly: boolean): DataTableColumn[] => [
+  { key: 'name', header: 'Hội đồng', width: '140px' },
   { key: 'when', header: 'Ngày, giờ, phòng' },
-  { key: 'people', header: 'Chủ tịch · Thư ký', width: '220px' },
-  { key: 'count', header: 'Số đề tài', width: '112px' },
-  { key: 'status', header: 'Trạng thái', width: '132px' },
+  { key: 'people', header: 'Chủ tịch · Thư ký', width: '180px' },
+  { key: 'count', header: 'Đề tài', width: '112px' },
+  { key: 'status', header: 'Trạng thái', width: '120px' },
   {
     key: 'action',
     header: 'Thao tác',
-    width: '152px',
+    // Trang chỉ xem có liên kết "Mở tab Đánh giá" dài hơn nút "Xem".
+    width: isViewOnly ? '152px' : '96px',
     align: 'end',
     hideHeader: true,
   },
@@ -347,6 +350,29 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
     );
 
   const drafts = current?.councils.filter((c) => c.status === 'Nháp') ?? [];
+  const actions = !isViewOnly && (
+    <div className="app-edit-actions">
+      <button
+        type="button"
+        className="app-button"
+        disabled={!current || busy || current.round.status !== 'Đang diễn ra'}
+        onClick={openDrawerForCreate}
+      >
+        Tạo hội đồng
+      </button>
+      <button
+        type="button"
+        className="app-button app-button-primary"
+        disabled={!current || busy || drafts.length === 0}
+        onClick={() => {
+          setDialogError(null);
+          setDialog('publish');
+        }}
+      >
+        Công bố lịch bảo vệ
+      </button>
+    </div>
+  );
 
   return (
     <div className="cnc-page">
@@ -368,8 +394,8 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
         </section>
       ) : (
         <>
-          <div className="cnc-toolbar">
-            {!propRoundId && rounds && (
+          {!propRoundId && rounds && (
+            <div className="cnc-toolbar">
               <div className="tpc-round-row">
                 <label htmlFor="hd-round">Đợt</label>
                 <select
@@ -386,34 +412,8 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
                   ))}
                 </select>
               </div>
-            )}
-            <span className="cnc-spacer" />
-            {!isViewOnly && (
-              <>
-                <button
-                  type="button"
-                  className="app-button"
-                  disabled={
-                    !current || busy || current.round.status !== 'Đang diễn ra'
-                  }
-                  onClick={openDrawerForCreate}
-                >
-                  Tạo hội đồng
-                </button>
-                <button
-                  type="button"
-                  className="app-button app-button-primary"
-                  disabled={!current || busy || drafts.length === 0}
-                  onClick={() => {
-                    setDialogError(null);
-                    setDialog('publish');
-                  }}
-                >
-                  Công bố lịch bảo vệ
-                </button>
-              </>
-            )}
-          </div>
+            </div>
+          )}
 
           {!current ? (
             <p role="status" className="app-muted">
@@ -421,135 +421,117 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
             </p>
           ) : (
             <>
-              <dl className="cnc-stats">
-                <div className="app-card">
-                  <dt>Hội đồng</dt>
-                  <dd>{current.stats.councils}</dd>
-                </div>
-                <div className="app-card">
-                  <dt>Đề tài đã xếp lịch</dt>
-                  <dd>{`${current.stats.scheduled}/${current.stats.total}`}</dd>
-                </div>
-                <div
-                  className="app-card"
-                  data-tone={current.stats.unscheduled > 0 ? 'warn' : undefined}
-                >
-                  <dt>Chưa xếp hội đồng</dt>
-                  <dd>{current.stats.unscheduled}</dd>
-                </div>
-                <div
-                  className="app-card"
-                  data-tone={current.stats.conflicts > 0 ? 'danger' : undefined}
-                >
-                  <dt>Xung đột</dt>
-                  <dd>{current.stats.conflicts}</dd>
-                </div>
-              </dl>
+              <StatCards
+                items={[
+                  { label: 'Hội đồng', value: current.stats.councils },
+                  {
+                    label: 'Đề tài đã xếp lịch',
+                    value: `${current.stats.scheduled}/${current.stats.total}`,
+                  },
+                  {
+                    label: 'Chưa xếp hội đồng',
+                    value: current.stats.unscheduled,
+                    tone: current.stats.unscheduled > 0 ? 'warn' : undefined,
+                  },
+                  {
+                    label: 'Xung đột',
+                    value: current.stats.conflicts,
+                    tone: current.stats.conflicts > 0 ? 'danger' : undefined,
+                  },
+                ]}
+              />
 
-              {current.councils.length === 0 ? (
-                <section className="status-state app-empty">
-                  <h2>Chưa có hội đồng</h2>
-                  <p>
-                    {isViewOnly
-                      ? 'Đợt này chưa có hội đồng bảo vệ nào.'
-                      : 'Bấm “Tạo hội đồng” để lập hội đồng đầu tiên của đợt.'}
-                  </p>
-                </section>
-              ) : (
-                <DataTable
-                  aria-label="Danh sách hội đồng"
-                  columns={COUNCIL_COLUMNS}
-                >
-                  {current.councils.map((c) => {
-                    const when = span(c.slots);
-                    return (
-                      <tr
-                        key={c.id}
-                        className="rnd-clickable-row"
-                        onClick={() => openDrawerForView(c)}
-                      >
-                        <td>
-                          <b>{c.name}</b>
-                          {c.conflicts.length > 0 && (
-                            <div>
-                              <span className="app-chip app-chip-error cnc-list-warn">
-                                {`${c.conflicts.length} xung đột`}
-                              </span>
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <span>{`${formatDay(c.date)} · ${when ?? 'chưa có đề tài'} · ${c.room || '—'}`}</span>
-                        </td>
-                        <td>
-                          <span className="cnc-list-people">
-                            <span>{`CT ${c.chair.name}`}</span>
-                            <span>{`TK ${c.secretary.name}`}</span>
-                          </span>
-                        </td>
-                        <td>{`${c.slots.length} đề tài`}</td>
-                        <td>
-                          <span className={statusChipClass(c.status)}>
-                            {c.status}
-                          </span>
-                        </td>
-                        <td className="data-table-end">
-                          {isViewOnly ? (
-                            <Link
-                              href={`/giao-vu/dot/${encodeURIComponent(roundId)}?tab=danh-gia&muc=hoi-dong`}
-                              className="app-button app-button-small"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              Mở tab Đánh giá
-                            </Link>
-                          ) : (
-                            <button
-                              type="button"
-                              className="app-button app-button-small"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openDrawerForView(c);
-                              }}
-                            >
-                              Chi tiết
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </DataTable>
-              )}
+              <section className="app-card">
+                <div className="app-card-header">
+                  <h2>Danh sách hội đồng</h2>
+                  {actions}
+                </div>
+                {current.councils.length === 0 ? (
+                  <section className="status-state app-empty">
+                    <h3>Chưa có hội đồng</h3>
+                    <p>
+                      {isViewOnly
+                        ? 'Đợt này chưa có hội đồng bảo vệ nào.'
+                        : 'Bấm “Tạo hội đồng” để lập hội đồng đầu tiên của đợt.'}
+                    </p>
+                  </section>
+                ) : (
+                  <DataTable
+                    aria-label="Danh sách hội đồng"
+                    columns={councilColumns(isViewOnly)}
+                    // Giữ cột ngày, giờ, phòng tối thiểu khoảng 160px.
+                    minWidth={isViewOnly ? 864 : 808}
+                  >
+                    {current.councils.map((c) => {
+                      const when = span(c.slots);
+                      return (
+                        <tr
+                          key={c.id}
+                          className="rnd-clickable-row"
+                          onClick={() => openDrawerForView(c)}
+                        >
+                          <td>
+                            <b>{c.name}</b>
+                          </td>
+                          <td>
+                            <span>{`${formatDay(c.date)} · ${when ?? 'chưa có đề tài'} · ${c.room || '—'}`}</span>
+                          </td>
+                          <td>
+                            <span className="cnc-list-people">
+                              <span>{`CT ${c.chair.name}`}</span>
+                              <span>{`TK ${c.secretary.name}`}</span>
+                            </span>
+                          </td>
+                          <td>
+                            <span className="cnc-list-people">
+                              <span>{`${c.slots.length} đề tài`}</span>
+                              {c.conflicts.length > 0 && (
+                                <span className="app-chip app-chip-error">
+                                  {`${c.conflicts.length} xung đột`}
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td>
+                            <span className={statusChipClass(c.status)}>
+                              {c.status}
+                            </span>
+                          </td>
+                          <td className="data-table-end">
+                            {isViewOnly ? (
+                              <Link
+                                href={`/giao-vu/dot/${encodeURIComponent(roundId)}?tab=danh-gia&muc=hoi-dong`}
+                                className="app-button app-button-small"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                Mở tab Đánh giá
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                className="app-button app-button-small"
+                                aria-haspopup="dialog"
+                                aria-label={`Xem ${c.name}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openDrawerForView(c);
+                                }}
+                              >
+                                Xem
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </DataTable>
+                )}
+              </section>
 
-              {current.pool.length > 0 && (
-                <section
-                  className="app-card cnc-pool-section rnd-mt-4"
-                  aria-labelledby="hd-pool-title"
-                >
-                  <h3 id="hd-pool-title" className="rnd-section-title">
-                    {`Kho đề tài chưa xếp (${current.pool.length})`}
-                  </h3>
-                  <ul className="cnc-pool">
-                    {current.pool.map((p) => (
-                      <li key={p.topicId} className="cnc-pool-item">
-                        <div className="cnc-slot-main">
-                          <span className="cnc-slot-title">{`${p.code} · ${p.title}`}</span>
-                          <span className="cnc-slot-meta">
-                            {`HD ${p.supervisor.name} · PB ${p.reviewer?.name ?? 'chưa phân công'} · ${p.thesisVersionCount > 0 ? `đã nộp ${p.thesisVersionCount} bản khóa luận` : 'chưa nộp khóa luận'}`}
-                          </span>
-                        </div>
-                        {p.eligible ? (
-                          <span className="app-chip app-chip-active">
-                            Đủ điều kiện
-                          </span>
-                        ) : (
-                          <span className="app-chip app-chip-pending">
-                            {p.blockedReason}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+              {/* Có hội đồng thì kho đề tài nằm trong ngăn kéo (artboard). */}
+              {current.councils.length === 0 && current.pool.length > 0 && (
+                <section className="app-card" aria-label="Đề tài chưa xếp">
+                  <CouncilPool topics={current.pool} />
                 </section>
               )}
             </>

@@ -705,3 +705,30 @@ it('hiển thị chế độ xem cho trang lẻ và có liên kết tới tab Đ
     expect.stringContaining('/giao-vu/dot/r1?tab=danh-gia&muc=hoi-dong'),
   );
 });
+
+it('đặt đề tài chưa xếp trong ngăn kéo, chỉ hiện trên trang khi chưa có hội đồng', async () => {
+  const withCouncil = render(
+    <CouncilPanel
+      mode="edit"
+      service={fakeService(boardOf([council()]))}
+      roundService={roundService}
+    />,
+  );
+  await screen.findByRole('table');
+  expect(screen.queryByText('DT-002 · Đề tài 002')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Xem Hội đồng 1' }));
+  const drawer = screen.getByRole('dialog');
+  expect(within(drawer).getByText('DT-002 · Đề tài 002')).toBeInTheDocument();
+  expect(drawer).toHaveTextContent('Bấm Sửa ở hội đồng để thêm đề tài.');
+  withCouncil.unmount();
+
+  render(
+    <CouncilPanel
+      mode="edit"
+      service={fakeService(boardOf([]))}
+      roundService={roundService}
+    />,
+  );
+  expect(await screen.findByText('DT-002 · Đề tài 002')).toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});

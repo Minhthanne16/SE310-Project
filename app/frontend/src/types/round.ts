@@ -131,7 +131,15 @@ export interface TopicSummary {
   byStatus: Record<TopicStatus, number>;
 }
 
-export interface RoundGrading {
+// PDR-065: cận dưới của từng mức xếp loại; dưới averageMin là Không đạt.
+export interface GradeBounds {
+  excellentMin: number;
+  goodMin: number;
+  fairMin: number;
+  averageMin: number;
+}
+
+export interface RoundGrading extends GradeBounds {
   weightChair: number;
   weightSecretary: number;
   weightSupervisor: number;
@@ -143,20 +151,46 @@ export interface UpdateRoundGradingInput extends RoundGrading {
   saveAsProgramDefault?: boolean;
 }
 
-export const GRADE_CLASSIFICATIONS = [
-  { min: 9.0, label: 'Xuất sắc' },
-  { min: 8.0, label: 'Giỏi' },
-  { min: 7.0, label: 'Khá' },
-  { min: 5.0, label: 'Trung bình' },
-  { min: 0.0, label: 'Không đạt' },
+export const DEFAULT_GRADE_BOUNDS: GradeBounds = {
+  excellentMin: 9,
+  goodMin: 8,
+  fairMin: 7,
+  averageMin: 5,
+};
+
+// Tên mức cố định, xếp từ cao xuống thấp; chỉ cận dưới là cấu hình được.
+export const GRADE_BANDS = [
+  { key: 'excellentMin', label: 'Xuất sắc' },
+  { key: 'goodMin', label: 'Giỏi' },
+  { key: 'fairMin', label: 'Khá' },
+  { key: 'averageMin', label: 'Trung bình' },
 ] as const;
 
-export function classifyScore(score: number): string {
-  if (score >= 9.0) return 'Xuất sắc';
-  if (score >= 8.0) return 'Giỏi';
-  if (score >= 7.0) return 'Khá';
-  if (score >= 5.0) return 'Trung bình';
-  return 'Không đạt';
+export const FAILED_GRADE = 'Không đạt';
+
+export function classifyScore(score: number, bounds: GradeBounds): string {
+  return (
+    GRADE_BANDS.find((band) => score >= bounds[band.key])?.label ?? FAILED_GRADE
+  );
+}
+
+// Cùng quy tắc với backend: 0..10, tối đa 2 chữ số thập phân, giảm dần.
+export function gradeBoundErrors(
+  bounds: GradeBounds,
+): Partial<Record<keyof GradeBounds, string>> {
+  const inRange = (v: number) =>
+    v >= 0 && v <= 10 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-7;
+  const errors: Partial<Record<keyof GradeBounds, string>> = {};
+  GRADE_BANDS.forEach((band, i) => {
+    const value = bounds[band.key];
+    const next = GRADE_BANDS[i + 1];
+    if (!inRange(value)) {
+      errors[band.key] = 'Nhập từ 0 đến 10, tối đa 2 chữ số thập phân.';
+    } else if (next && value <= bounds[next.key]) {
+      errors[band.key] = `Phải lớn hơn cận ${next.label}.`;
+    }
+  });
+  return errors;
 }
 
 export function calculateWeightedScore(

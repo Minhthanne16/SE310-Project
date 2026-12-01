@@ -137,6 +137,11 @@ public class ApplicationDbContext : DbContext
                 cfg.Property(p => p.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
                 cfg.Property(p => p.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
                 cfg.Property(p => p.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
+                // ValueGeneratedNever: cận 0 hợp lệ, không để EF thay bằng mặc định của cột khi thêm mới.
+                cfg.Property(p => p.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
+                cfg.Property(p => p.GoodMin).HasPrecision(5, 2).HasDefaultValue(8m).ValueGeneratedNever();
+                cfg.Property(p => p.FairMin).HasPrecision(5, 2).HasDefaultValue(7m).ValueGeneratedNever();
+                cfg.Property(p => p.AverageMin).HasPrecision(5, 2).HasDefaultValue(5m).ValueGeneratedNever();
             });
             entity.HasIndex(e => e.NormalizedName).IsUnique();
             entity.HasIndex(e => e.Status);
@@ -178,6 +183,10 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
             entity.Property(e => e.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
             entity.Property(e => e.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
+            entity.Property(e => e.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
+            entity.Property(e => e.GoodMin).HasPrecision(5, 2).HasDefaultValue(8m).ValueGeneratedNever();
+            entity.Property(e => e.FairMin).HasPrecision(5, 2).HasDefaultValue(7m).ValueGeneratedNever();
+            entity.Property(e => e.AverageMin).HasPrecision(5, 2).HasDefaultValue(5m).ValueGeneratedNever();
             entity.HasOne(e => e.UpdatedBy).WithMany().HasForeignKey(e => e.UpdatedById).OnDelete(DeleteBehavior.SetNull);
         });
 

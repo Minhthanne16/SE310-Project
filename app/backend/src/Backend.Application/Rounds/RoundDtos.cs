@@ -82,6 +82,10 @@ public sealed class RoundGradingDto
     public decimal WeightSupervisor { get; set; } = 2;
     public decimal WeightReviewer { get; set; } = 2;
     public decimal DeviationThreshold { get; set; } = 2;
+    public decimal ExcellentMin { get; set; } = 9;
+    public decimal GoodMin { get; set; } = 8;
+    public decimal FairMin { get; set; } = 7;
+    public decimal AverageMin { get; set; } = 5;
 }
 
 public sealed class UpdateRoundGradingDto
@@ -91,6 +95,11 @@ public sealed class UpdateRoundGradingDto
     public decimal WeightSupervisor { get; set; } = 2;
     public decimal WeightReviewer { get; set; } = 2;
     public decimal DeviationThreshold { get; set; } = 2;
+    // null = giữ cận đang lưu (caller cũ không gửi).
+    public decimal? ExcellentMin { get; set; }
+    public decimal? GoodMin { get; set; }
+    public decimal? FairMin { get; set; }
+    public decimal? AverageMin { get; set; }
     public bool SaveAsProgramDefault { get; set; }
 }
 
@@ -103,6 +112,10 @@ public sealed class ProgramRoundDefaultsDto
     public decimal WeightSupervisor { get; set; } = 2;
     public decimal WeightReviewer { get; set; } = 2;
     public decimal DeviationThreshold { get; set; } = 2;
+    public decimal ExcellentMin { get; set; } = 9;
+    public decimal GoodMin { get; set; } = 8;
+    public decimal FairMin { get; set; } = 7;
+    public decimal AverageMin { get; set; } = 5;
 }
 
 public sealed class RoundMilestonesInputDto

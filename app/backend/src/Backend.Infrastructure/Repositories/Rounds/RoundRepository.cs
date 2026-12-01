@@ -282,6 +282,10 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
             existing.WeightSupervisor = defaults.WeightSupervisor;
             existing.WeightReviewer = defaults.WeightReviewer;
             existing.DeviationThreshold = defaults.DeviationThreshold;
+            existing.ExcellentMin = defaults.ExcellentMin;
+            existing.GoodMin = defaults.GoodMin;
+            existing.FairMin = defaults.FairMin;
+            existing.AverageMin = defaults.AverageMin;
             existing.UpdatedAt = defaults.UpdatedAt;
             existing.UpdatedById = defaults.UpdatedById;
         }

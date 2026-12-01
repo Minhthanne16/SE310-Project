@@ -201,6 +201,8 @@ export interface TopicDto {
   thesisWaitingException?: boolean;
   // Chỉ có ở /api/topics/mine (đề tài có nhóm của GVHD); null ở nơi khác.
   outline?: OutlineSummary | null;
+  // Tên hội đồng; chỉ có ở danh sách đề tài của đợt (Giáo vụ).
+  council?: string | null;
 }
 
 // Phiên bản bài nộp trong chi tiết đề tài (hiện có Đề cương), cũ trước.

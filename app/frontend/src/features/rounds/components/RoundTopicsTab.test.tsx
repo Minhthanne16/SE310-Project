@@ -377,16 +377,18 @@ it('selects rows, counts eligible topics per bulk action and reports mixed outco
   const bar = screen.getByRole('toolbar', { name: 'Thao tác theo lô' });
   expect(bar).toHaveTextContent('Đã chọn 17 đề tài');
   expect(
-    within(bar).getByRole('button', { name: 'Xác nhận (1)' }),
+    within(bar).getByRole('button', { name: 'Xác nhận kết quả (1)' }),
   ).toBeEnabled();
   expect(
-    within(bar).getByRole('button', { name: 'Công bố (1)' }),
+    within(bar).getByRole('button', { name: 'Công bố kết quả (1)' }),
   ).toBeEnabled();
   expect(
-    within(bar).getByRole('button', { name: 'Gửi nhắc lệch điểm (1)' }),
+    within(bar).getByRole('button', { name: 'Nhắc lệch điểm (1)' }),
   ).toBeEnabled();
 
-  fireEvent.click(within(bar).getByRole('button', { name: 'Xác nhận (1)' }));
+  fireEvent.click(
+    within(bar).getByRole('button', { name: 'Xác nhận kết quả (1)' }),
+  );
   const report = await screen.findByRole('region', {
     name: 'Báo cáo thao tác theo lô',
   });
@@ -413,11 +415,13 @@ it('never reports full success when a publish batch skips a topic', async () => 
       }),
     );
   const bar = screen.getByRole('toolbar', { name: 'Thao tác theo lô' });
-  fireEvent.click(within(bar).getByRole('button', { name: 'Công bố (1)' }));
-  const ask = within(bar).getByRole('group', {
-    name: 'Xác nhận công bố theo lô',
+  fireEvent.click(
+    within(bar).getByRole('button', { name: 'Công bố kết quả (1)' }),
+  );
+  const ask = screen.getByRole('alertdialog', {
+    name: 'Công bố kết quả cho 1 đề tài?',
   });
-  expect(ask).toHaveTextContent('1 đề tài không hợp lệ sẽ bị bỏ qua');
+  expect(ask).toHaveTextContent('1 đề tài chưa đủ điều kiện sẽ bị bỏ qua');
   fireEvent.click(within(ask).getByRole('button', { name: 'Công bố' }));
   const report = await screen.findByRole('region', {
     name: 'Báo cáo thao tác theo lô',

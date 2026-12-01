@@ -23,7 +23,7 @@
 
 .prf-head-text h1 {
   margin: 0;
-  font-size: 32px;
+  font-size: var(--font-size-page);
   line-height: 1.2;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -36,7 +36,7 @@
 }
 
 .prf-badge {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   padding: 4px 12px;
   border-radius: 999px;
@@ -60,7 +60,7 @@
 .prf-avatar-sm {
   width: 44px;
   height: 44px;
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 
 .prf-role-Student {
@@ -130,19 +130,19 @@
 
 .prf-card-head h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--font-size-section);
   font-weight: 700;
 }
 
 .prf-card-head p {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--muted);
 }
 
 .prf-eyebrow {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--muted-2);
@@ -159,7 +159,7 @@
   border-radius: 8px;
   background: var(--surface);
   font: inherit;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
@@ -178,7 +178,7 @@
   min-height: var(--btn-h-lg);
   padding: 0 16px;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 
 .prf-btn-primary {
@@ -206,7 +206,7 @@
   margin: 0;
   padding: 12px 16px;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
 }
 
@@ -237,7 +237,7 @@
 
 .prf-row dt {
   flex: 0 0 180px;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--muted);
 }
 
@@ -245,7 +245,7 @@
   flex: 1 1 220px;
   min-width: 0;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -258,7 +258,7 @@
   border: 1px solid var(--line-input);
   border-radius: 8px;
   font: inherit;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   box-sizing: border-box;
 }
 
@@ -269,7 +269,7 @@
 .prf-field-error {
   display: block;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   color: var(--danger-ink);
 }
@@ -282,20 +282,20 @@
 }
 
 .prf-avatar-status {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 400;
   color: var(--muted);
 }
 
 .prf-avatar-hint {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 400;
   color: var(--muted);
 }
 
 .prf-avatar-msg {
   flex-basis: 100%;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 
@@ -316,7 +316,7 @@
   border: 1px solid var(--line-input);
   border-radius: 8px;
   background: var(--surface);
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
@@ -352,7 +352,7 @@
 .prf-form-foot p {
   margin: 0;
   max-width: 26rem;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--muted);
 }
 
@@ -374,12 +374,12 @@
 }
 
 .prf-side-row span:first-child {
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--muted);
 }
 
 .prf-side-row span:last-child {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 500;
 }
 
@@ -389,7 +389,7 @@
 
 @media (max-width: 600px) {
   .prf-head-text h1 {
-    font-size: 28px;
+    font-size: var(--font-size-page);
   }
 
   .prf-card {

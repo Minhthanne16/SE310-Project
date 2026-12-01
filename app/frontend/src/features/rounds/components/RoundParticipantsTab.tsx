@@ -6,6 +6,7 @@ import {
   ReadOnlyChip,
   useEditMode,
 } from '@/components/ui/EditMode';
+import { FilterPopover } from '@/components/ui/FilterPopover';
 import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Search } from 'lucide-react';
@@ -29,7 +30,14 @@ import type {
 const ROLE_KEYS = ['isSupervisor', 'isReviewer', 'isCommittee'] as const;
 type RoleKey = (typeof ROLE_KEYS)[number];
 
-type RoleFilter = 'all' | 'supervisor' | 'reviewer' | 'committee';
+const ROLE_FILTERS = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'isSupervisor', label: 'Hướng dẫn' },
+  { value: 'isReviewer', label: 'Phản biện' },
+  { value: 'isCommittee', label: 'Hội đồng' },
+];
+
+type RoleFilter = 'all' | RoleKey;
 
 interface RoundParticipantsTabProps {
   kind: ParticipantKind;
@@ -46,9 +54,9 @@ const NOTES: Record<ParticipantKind, string> = {
 };
 
 const ACCOUNT_PILL: Record<AccountStatus, string> = {
-  'Đang hoạt động': 'rnd-pill-ok',
-  'Chưa đăng nhập': 'rnd-pill-warn',
-  'Vô hiệu hóa': 'rnd-pill-neutral',
+  'Đang hoạt động': 'app-chip-active',
+  'Chưa đăng nhập': 'app-chip-pending',
+  'Vô hiệu hóa': 'app-chip-disabled',
 };
 
 // Tab Giảng viên / Sinh viên của chi tiết đợt: danh sách, tìm kiếm, thêm (chọn
@@ -69,7 +77,11 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
   const addLabel = isStudent ? `Thêm ${noun}` : 'Thêm giảng viên';
   const unitLabel = isStudent ? 'Lớp' : 'Bộ môn';
 
-  const [everyone, setEveryone] = useState<Participant[]>([]);
+  // null khi đang tải; lỗi tải giữ riêng để không hiện nhầm "không có ai".
+  const [people, setPeople] = useState<Participant[] | null>(null);
+  const [peopleError, setPeopleError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const everyone = people ?? [];
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [importingRoles, setImportingRoles] = useState(false);
@@ -93,13 +105,23 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    void roundService.listParticipants(kind).then((list) => {
-      if (!cancelled) setEveryone(list);
-    });
+    setPeople(null);
+    setPeopleError(null);
+    roundService
+      .listParticipants(kind)
+      .then((list) => {
+        if (!cancelled) setPeople(list);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled)
+          setPeopleError(
+            err instanceof Error && err.message ? err.message : 'Thử lại sau.',
+          );
+      });
     return () => {
       cancelled = true;
     };
-  }, [roundService, kind]);
+  }, [roundService, kind, reload]);
 
   const getLecturerRole = (userId: string): RoundLecturerRole => {
     const found = round.lecturerRoles?.find((r) => r.userId === userId);
@@ -179,14 +201,10 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
   const members = ids
     .map((id) => everyone.find((p) => p.id === id))
     .filter((p): p is Participant => !!p)
-    .filter((p) => {
-      if (isStudent || roleFilter === 'all') return true;
-      const r = getLecturerRole(p.id);
-      if (roleFilter === 'supervisor') return r.isSupervisor;
-      if (roleFilter === 'reviewer') return r.isReviewer;
-      if (roleFilter === 'committee') return r.isCommittee;
-      return true;
-    })
+    .filter(
+      (p) =>
+        isStudent || roleFilter === 'all' || getLecturerRole(p.id)[roleFilter],
+    )
     .filter(
       (p) =>
         !keyword ||
@@ -231,21 +249,27 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
   return (
     <div className="rnd-panel" aria-label={`Danh sách ${noun}`}>
       {!isStudent && (
-        <div className="app-edit-head">
-          <div className="app-edit-title">
-            <h2 className="rnd-eval-title">Vai trò giảng viên</h2>
-            {!readOnly && <ReadOnlyChip edit={roleEdit} />}
-          </div>
-          {!readOnly && (
+        <>
+          <div className="app-edit-head">
+            <div className="app-edit-title">
+              <h2 className="rnd-eval-title">Vai trò giảng viên</h2>
+              <ReadOnlyChip edit={roleEdit} />
+            </div>
             <EditActions
               edit={roleEdit}
               label="vai trò giảng viên"
               saveLabel="Lưu vai trò"
               saveDisabled={!roleDirty}
               saving={savingRoles}
+              lockedReasonId={readOnly ? 'round-role-lock' : undefined}
             />
+          </div>
+          {readOnly && (
+            <p id="round-role-lock" className="app-lock-note">
+              Đợt đã kết thúc nên không đổi vai trò giảng viên.
+            </p>
           )}
-        </div>
+        </>
       )}
       <div className="rnd-people-tools">
         <div className="rnd-people-search">
@@ -255,48 +279,26 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
             aria-label={`Tìm ${noun}`}
             placeholder={
               isStudent
-                ? `Tìm ${noun} theo mã, họ tên, lớp`
-                : 'Tìm giảng viên theo mã, họ tên, bộ môn'
+                ? `Tìm ${noun} theo MSSV, họ tên, lớp`
+                : 'Tìm giảng viên theo tên, email, bộ môn'
             }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         {!isStudent && (
-          <div
-            className="app-segmented"
-            role="group"
-            aria-label="Lọc theo vai trò"
-          >
-            <button
-              type="button"
-              aria-pressed={roleFilter === 'all'}
-              onClick={() => setRoleFilter('all')}
-            >
-              Tất cả
-            </button>
-            <button
-              type="button"
-              aria-pressed={roleFilter === 'supervisor'}
-              onClick={() => setRoleFilter('supervisor')}
-            >
-              Hướng dẫn
-            </button>
-            <button
-              type="button"
-              aria-pressed={roleFilter === 'reviewer'}
-              onClick={() => setRoleFilter('reviewer')}
-            >
-              Phản biện
-            </button>
-            <button
-              type="button"
-              aria-pressed={roleFilter === 'committee'}
-              onClick={() => setRoleFilter('committee')}
-            >
-              Hội đồng
-            </button>
-          </div>
+          <FilterPopover
+            groups={[
+              {
+                key: 'role',
+                label: 'Vai trò trong đợt',
+                value: roleFilter,
+                options: ROLE_FILTERS,
+              },
+            ]}
+            onChange={(_key, value) => setRoleFilter(value as RoleFilter)}
+            onClear={() => setRoleFilter('all')}
+          />
         )}
         <InfoTip label="Giải thích danh sách ghi danh">{NOTES[kind]}</InfoTip>
         {!readOnly && (
@@ -304,7 +306,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
             {!isStudent && (
               <button
                 type="button"
-                className="rnd-btn rnd-btn-lg"
+                className="app-button"
                 // Nhập Excel ghi đè vai trò nên chờ lưu hoặc hủy bản nháp.
                 disabled={roleEdit.unsaved}
                 aria-describedby={
@@ -317,15 +319,15 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
             )}
             <button
               type="button"
-              className="rnd-btn rnd-btn-lg"
+              className="app-button"
               aria-haspopup="dialog"
               onClick={() => setAdding('codes')}
             >
-              Nhập theo mã
+              {isStudent ? 'Nhập theo mã / Excel' : 'Nhập theo mã'}
             </button>
             <button
               type="button"
-              className="rnd-btn rnd-btn-lg rnd-btn-primary"
+              className="app-button app-button-primary"
               aria-haspopup="dialog"
               onClick={() => setAdding('pick')}
             >
@@ -335,7 +337,23 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
         )}
       </div>
 
-      {members.length === 0 ? (
+      {peopleError ? (
+        <section className="status-state" role="alert">
+          <h2>Không tải được danh sách {noun}</h2>
+          <p>{peopleError}</p>
+          <button
+            type="button"
+            className="app-button"
+            onClick={() => setReload((n) => n + 1)}
+          >
+            Thử lại
+          </button>
+        </section>
+      ) : people === null ? (
+        <p role="status" className="rnd-hint">
+          Đang tải danh sách {noun}...
+        </p>
+      ) : members.length === 0 ? (
         <section className="status-state app-empty">
           <h2>
             {ids.length === 0
@@ -347,7 +365,9 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
               ? readOnly
                 ? 'Đợt đã kết thúc nên không thêm được nữa.'
                 : `Bấm “${addLabel}” để chọn từ danh sách hoặc nhập mã.`
-              : 'Thử đổi từ khóa tìm kiếm.'}
+              : roleFilter === 'all'
+                ? 'Thử đổi từ khóa tìm kiếm.'
+                : 'Thử đổi từ khóa tìm kiếm hoặc bộ lọc.'}
           </p>
         </section>
       ) : (
@@ -431,15 +451,15 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
                     )}
                     <td>
                       <span
-                        className={`rnd-pill ${ACCOUNT_PILL[p.accountStatus]}`}
+                        className={`app-chip ${ACCOUNT_PILL[p.accountStatus]}`}
                       >
                         {p.accountStatus}
                       </span>
                     </td>
                     <td>
                       <span
-                        className={`rnd-pill ${
-                          locked ? 'rnd-pill-purple' : 'rnd-pill-neutral'
+                        className={`app-chip ${
+                          locked ? 'app-chip-doing' : 'app-chip-disabled'
                         }`}
                       >
                         {locked ? 'Đã có dữ liệu' : 'Chưa có dữ liệu'}
@@ -450,7 +470,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
                         <span className="rnd-remove-cell">
                           <button
                             type="button"
-                            className="rnd-btn rnd-btn-danger-outline"
+                            className="app-button app-button-danger"
                             aria-haspopup="dialog"
                             aria-label={`Gỡ ${p.name} khỏi đợt`}
                             disabled={locked}
@@ -545,7 +565,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
             <button
               ref={cancelRef}
               type="button"
-              className="rnd-btn"
+              className="app-button"
               disabled={busy}
               onClick={() => setRemoving(null)}
             >
@@ -553,7 +573,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
             </button>
             <button
               type="button"
-              className="rnd-btn rnd-btn-danger"
+              className="app-button app-button-danger"
               disabled={busy}
               aria-busy={busy}
               onClick={() => void confirmRemove()}

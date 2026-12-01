@@ -106,6 +106,12 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
             .Include(s => s.Council).ThenInclude(c => c!.Secretary)
             .FirstOrDefaultAsync(s => s.TopicId == topicId && s.Status == DefenseSlotStatus.Active, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, string>> GetActiveCouncilNamesAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
+        await context.DefenseSlots.AsNoTracking()
+            .Where(s => topicIds.Contains(s.TopicId) && s.Status == DefenseSlotStatus.Active)
+            .Select(s => new { s.TopicId, s.Council!.Name })
+            .ToDictionaryAsync(s => s.TopicId, s => s.Name, cancellationToken);
+
     public async Task<IReadOnlyList<DefenseCouncilLog>> ListDefenseCorrectionsAsync(Guid councilId, CancellationToken cancellationToken = default) =>
         await context.DefenseCouncilLogs.AsNoTracking()
             .Where(l => l.CouncilId == councilId && l.Action == DefenseCouncilActions.Correction)

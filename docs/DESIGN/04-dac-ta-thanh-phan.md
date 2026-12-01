@@ -1,6 +1,6 @@
 # 04 · Đặc tả thành phần dùng chung
 
-Đặc tả các thành phần `app-*`, `dialog`, `status-state` và toast **đúng như CSS và TSX đang có** (đối chiếu ngày 2026-12-01, sau [PDR-074](../decisions/PDR-074-luoi-4px.md)). Tệp này không thiết kế thêm: trạng thái nào CSS chưa viết thì ghi **chưa định nghĩa**, và gom ở [mục Khoảng trống](#khoảng-trống). Khi lệch với mã, mã đúng; sửa tệp này trong cùng thay đổi.
+Đặc tả các thành phần `app-*`, `dialog`, `status-state` và toast **đúng như CSS và TSX đang có** (đối chiếu ngày 2026-12-01, sau [PDR-074](../decisions/PDR-074-luoi-4px.md) và [PDR-076](../decisions/PDR-076-thang-co-chu-theo-canvas.md)). Tệp này không thiết kế thêm: trạng thái nào CSS chưa viết thì ghi **chưa định nghĩa**, và gom ở [mục Khoảng trống](#khoảng-trống). Khi lệch với mã, mã đúng; sửa tệp này trong cùng thay đổi.
 
 Đọc [../DESIGN.md](../DESIGN.md) trước (quy tắc, token ba lớp). Lớp CSS nằm ở `app/frontend/src/index.css`; thành phần React ở `app/frontend/src/components/ui/`.
 
@@ -24,7 +24,7 @@
 | Chính | `--button-primary-bg` (`--ink`) | `--button-primary-ink` (`--surface`) | `--button-primary-bg` |
 | Nguy hiểm | như nút phụ | `--button-danger-ink` (`--danger-ink`) | `--button-danger-line` (`--danger-line`) |
 
-**Kích thước:** cao tối thiểu `--btn-h` (44px), `small` là `--btn-h-sm` (40px); đệm ngang 16px (`small` 12px); bo `--button-radius` (`--radius-control-sm`, 8px); chữ 16px đậm 600.
+**Kích thước:** cao tối thiểu `--btn-h` (44px), `small` là `--btn-h-sm` (40px); đệm ngang 16px (`small` 12px); bo `--button-radius` (`--radius-control-sm`, 8px); chữ 14px đậm 600.
 
 | Trạng thái | Phụ | Chính | Nguy hiểm |
 | --- | --- | --- | --- |
@@ -87,7 +87,7 @@
 </div>
 ```
 
-**Token và kích thước:** khung cuộn ngang, viền 1px `--table-line` (`--line`), bo `--table-radius` (`--radius-card`, 16px), nền `--table-bg`. Bảng rộng 100%, chữ 16px; ô đệm 12×16 (`data-table`: ngang 12px, hai mép 16px), căn trái, `vertical-align: top`, kẻ dưới 1px `--table-line` (hàng cuối bỏ kẻ). Tiêu đề nền `--table-head-bg` (`--canvas`), chữ `--table-head-ink` (`--muted`) 16px đậm 700.
+**Token và kích thước:** khung cuộn ngang, viền 1px `--table-line` (`--line`), bo `--table-radius` (`--radius-card`, 16px), nền `--table-bg`. Bảng rộng 100%, chữ 14px; ô đệm 12×16 (`data-table`: ngang 12px, hai mép 16px), căn trái, `vertical-align: top`, kẻ dưới 1px `--table-line` (hàng cuối bỏ kẻ). Tiêu đề nền `--table-head-bg` (`--canvas`), chữ `--table-head-ink` (`--muted`) 14px đậm 600.
 
 | Trạng thái | Kiểu |
 | --- | --- |
@@ -103,7 +103,7 @@
 
 **Cấu tạo:** `<section class="app-card">` + tùy chọn `<div class="app-card-header"><h2>…</h2>…</div>`.
 
-**Token và kích thước:** cột dọc cách 20px, đệm 24px, viền 1px `--card-line`, bo `--card-radius` (16px), nền `--card-bg`, **không bóng**. Header: xếp ngang, tự xuống dòng, hai đầu, cách 12px; `h2` 20px đậm 700.
+**Token và kích thước:** cột dọc cách 20px, đệm 24px, viền 1px `--card-line`, bo `--card-radius` (16px), nền `--card-bg`, **không bóng**. Header: xếp ngang, tự xuống dòng, hai đầu, cách 12px; `h2` 18px đậm 700.
 
 **Biến thể:** không có. **Trạng thái:** hover, active, focus, disabled, chọn: chưa định nghĩa (thẻ không bấm được). Thẻ đợt ở Trang chủ là `round-card`, lớp riêng.
 
@@ -138,7 +138,7 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 | `dialog-actions` | các nút dồn phải, cách 12px |
 | `dialog-actions dialog-actions-split` | nút an toàn sát trái, nút hành động sát phải |
 
-**Token và kích thước:** nền mờ `--overlay`, `z-index: 50`, đệm 16px, căn giữa. Hộp rộng 100%, cao tối đa `100vh - 32px` (cuộn trong hộp), đệm 28px, bo `--dialog-radius` (`--radius-block`, 12px), nền `--dialog-bg`, chữ `--dialog-ink`, bóng `--dialog-shadow` (`--shadow-popup`). Tiêu đề `.dialog .login-heading h2` 24px. `login-form` giới hạn nội dung 400px và cách khối 24px.
+**Token và kích thước:** nền mờ `--overlay`, `z-index: 50`, đệm 16px, căn giữa. Hộp rộng 100%, cao tối đa `100vh - 32px` (cuộn trong hộp), đệm 24px, bo `--dialog-radius` (`--radius-card`, 16px), nền `--dialog-bg`, chữ `--dialog-ink`, bóng `--dialog-shadow` (`--shadow-popup`). Tiêu đề `.dialog .login-heading h2` 20px. `login-form` giới hạn nội dung 400px và cách khối 24px.
 
 | Trạng thái | Kiểu |
 | --- | --- |
@@ -170,11 +170,11 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 
 **Cấu tạo:** `<section class="status-state app-empty">` gồm biểu tượng (tùy chọn, `aria-hidden`), `h2`, `p`, liên kết `status-state-action` (tùy chọn). Thành phần sẵn: `StatusState` (`variant="building" | "notFound"`, `fullPage` dựng bố cục Trang404 bằng lớp `status-page-*`).
 
-**Token và kích thước:** cột dọc căn trái cách 8px, đệm 28px, viền **đứt** 1px `--empty-line` (`--line-input`), bo `--empty-radius` (16px), nền `--empty-bg`, chữ `--empty-ink` (`--muted`), rộng tối đa 560px; `app-empty` bỏ giới hạn rộng. `h2` 16px đậm 700 màu `--empty-title-ink`; `p` 16px.
+**Token và kích thước:** cột dọc căn trái cách 8px, đệm 28px, viền **đứt** 1px `--empty-line` (`--line-input`), bo `--empty-radius` (16px), nền `--empty-bg`, chữ `--empty-ink` (`--muted`), rộng tối đa 560px; `app-empty` bỏ giới hạn rộng. `h2` 16px đậm 700 màu `--empty-title-ink`; `p` 14px.
 
 | Phần | Trạng thái | Kiểu |
 | --- | --- | --- |
-| `status-state-action` | mặc định | 16px đậm 600, `--link`, không gạch chân, cách trên 8px |
+| `status-state-action` | mặc định | 14px đậm 600, `--link`, không gạch chân, cách trên 8px |
 | | hover | `--link-hover` |
 | | focus-visible | viền focus chung |
 | | active, disabled | chưa định nghĩa |
@@ -196,11 +196,11 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 | Lỗi | `--toast-error-bg` / `-ink` / `-line` (`--danger-bg`, `--danger-ink`, `--danger-line`); biểu tượng `--danger-ink` | 8 giây |
 | Có nút kèm | thêm `app-toast-action` | nơi gọi đặt 15 giây |
 
-**Kích thước:** rộng tối đa 440px, đệm 12×16, bo `--toast-radius` (12px), bóng `--toast-shadow` (`--shadow-menu`), 16px đậm 500.
+**Kích thước:** rộng tối đa 440px, đệm 12×16, bo `--toast-radius` (12px), bóng `--toast-shadow` (`--shadow-menu`), 14px đậm 500.
 
 | `app-toast-action` | Kiểu |
 | --- | --- |
-| Mặc định | khối riêng dưới chữ, cao tối thiểu 40px (`--btn-h-sm`), 16px đậm 600, `--toast-action-ink` (`--link`) |
+| Mặc định | khối riêng dưới chữ, cao tối thiểu 40px (`--btn-h-sm`), 14px đậm 600, `--toast-action-ink` (`--link`) |
 | Hover | `--toast-action-ink-hover`, gạch chân |
 | Focus-visible | viền focus chung (toast nằm trong `.app-shell`) |
 | Active, disabled | chưa định nghĩa |
@@ -211,7 +211,7 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 
 **Cấu tạo:** `<select class="app-select">` kèm `<label>` (nhìn thấy hoặc `app-visually-hidden`).
 
-**Token và kích thước:** cao `--field-h` (44px), rộng 100%, đệm ngang 12px, viền 1px `--field-line`, bo `--field-radius` (`--radius-control`, 8px), nền `--field-bg`, chữ `--field-ink` 16px.
+**Token và kích thước:** cao `--field-h` (44px), rộng 100%, đệm ngang 12px, viền 1px `--field-line`, bo `--field-radius` (`--radius-control`, 8px), nền `--field-bg`, chữ `--field-ink` 14px.
 
 | Trạng thái | Kiểu |
 | --- | --- |
@@ -244,7 +244,7 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 
 **Cấu tạo:** `<div class="app-segmented" role="group" aria-label="…">` chứa các `<button type="button" aria-pressed>`.
 
-**Kiểu:** khung `--surface-2`, bo 12px, đệm 4px, cách 4px, tự xuống dòng. Nút cao 40px, đệm ngang 16px, bo 8px, viền trong suốt, 12px đậm 600, `--muted`. Chưa có token thành phần.
+**Kiểu:** khung `--surface-2`, bo 12px, đệm 4px, cách 4px, tự xuống dòng. Nút cao 40px, đệm ngang 16px, bo 8px, viền trong suốt, 14px đậm 600, `--muted`. Chưa có token thành phần.
 
 | Trạng thái | Kiểu |
 | --- | --- |
@@ -261,8 +261,8 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 | Lớp | Kiểu | Trạng thái | Dùng ở |
 | --- | --- | --- | --- |
 | `app-link` | đậm 600, `--link`, không gạch chân | hover: `--link-hover`, gạch chân; focus: viền chung; visited, active: chưa định nghĩa | `CouncilDetail` |
-| `app-back-link` | liên kết quay lại, 16px đậm 600 `--link` | hover: chưa định nghĩa | chưa có nơi dùng |
-| `app-muted` | 16px `--muted` | không áp dụng | rất nhiều màn |
+| `app-back-link` | liên kết quay lại, 14px đậm 600 `--link` | hover: chưa định nghĩa | chưa có nơi dùng |
+| `app-muted` | 14px `--muted` | không áp dụng | rất nhiều màn |
 | `app-config-hint` | khối, 12px thường, `--muted-2` | không áp dụng | mẫu phiếu |
 | `app-visually-hidden` | ẩn khỏi mắt, trình đọc màn hình vẫn đọc | không áp dụng | nhãn ẩn, tiêu đề cột thao tác |
 
@@ -293,11 +293,23 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 | Phần | Kiểu |
 | --- | --- |
 | Dòng tiêu đề | `app-edit-head`: trái `app-edit-title`, phải `app-edit-actions`; hẹp thì xuống dòng |
-| `ReadOnlyChip` | `app-chip app-chip-info` "Chế độ chỉ xem", chỉ khi chưa sửa |
+| `ReadOnlyChip` | `app-chip app-chip-info` "Chỉ xem", chỉ khi chưa sửa |
 | `EditActions` | chỉ xem: `app-button` "Chỉnh sửa" có biểu tượng bút; đang sửa: thao tác phụ, `app-button` "Hủy", `app-button-primary` Lưu |
 | Hộp hỏi khi rời | `alertdialog` "Lưu thay đổi?": Ở lại (nhận tiêu điểm đầu), Không lưu (`app-button-danger`), Lưu; Escape là Ở lại |
 
 `useEditMode` giữ trạng thái, đưa tiêu điểm vào ô đầu khi vào sửa, trả về nút khi thoát, chặn click rời trang khi có thay đổi. Quy tắc dùng ở [../DESIGN.md](../DESIGN.md).
+
+## Dòng lý do khóa: `app-lock-note`
+
+14px `--warn-ink`, rộng tối đa 48rem, đặt ngay dưới `app-edit-head` (trong `app-card` được kéo sát lại 12px). Dùng ở chi tiết đợt (thông tin đợt, mốc thời gian, vai trò giảng viên, cấu hình điểm, mẫu phiếu, phân công phản biện); nút Chỉnh sửa tắt trỏ `aria-describedby` tới dòng này.
+
+## Bộ lọc: `app-filter*`
+
+Theo artboard `BoLoc`; thành phần React là `FilterPopover` (`components/ui/FilterPopover.tsx`, nhận `groups`, `onChange`, `onClear`; lựa chọn đầu mỗi nhóm là "không lọc"). Escape, "Xong" và gỡ chip trả tiêu điểm về nút; bấm ra ngoài hoặc rời tiêu điểm thì đóng. Dùng ở tab Giảng viên của chi tiết đợt. Cấu trúc: `app-filter` > `app-filter-anchor` > nút `app-button app-filter-button` (số đang lọc `app-filter-count`) và hộp `app-filter-popover` rộng `--filter-pop-w` chứa `fieldset.app-filter-group`, nhãn `app-filter-option`, `app-filter-footer` (`app-filter-clear` và nút chính); bên cạnh là các `app-filter-chip` cao 40px có nút gỡ 40×40. Hành vi và truy cập: [../DESIGN.md](../DESIGN.md#bộ-lọc).
+
+## Thẻ số liệu: `app-stats`
+
+`StatCards` (`components/ui/StatCards.tsx`): `dl.app-stats`, mỗi thẻ gồm `dt` (12px) và `dd` (20px đậm 700), viền `--line`, bo `--radius-block`; `data-tone` `info`, `warn`, `danger` đổi nền, nhãn vẫn nói rõ nghĩa. Dùng ở mục Phản biện và Hội đồng.
 
 ## Khung trang
 
@@ -307,11 +319,11 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 | `app-sidebar` | rộng 256px, dính đầu trang, cao 100vh, cuộn riêng, kẻ phải `--line`. Dưới 900px thành ngăn trượt từ trái (`.is-open`, 0.2 giây, tắt khi giảm chuyển động), `z-index: 40`, kèm `app-backdrop` (`--overlay`, 30) | mở: khóa cuộn trang, giữ tiêu điểm, Esc đóng |
 | `app-logo` | ô chữ Q 36px nền `--accent` + tên | hover: chưa định nghĩa |
 | `app-nav`, `app-nav-title` | nhóm menu; nhãn 12px hoa, `--muted-2` | không áp dụng |
-| `app-nav-item` | cao 44px, bo 8px, 16px đậm 500 | hover: `--surface-2`; `.is-active`: `--surface-3`, đậm 600, kèm `aria-current="page"` |
+| `app-nav-item` | cao 44px, bo 8px, 14px đậm 500 | hover: `--surface-2`; `.is-active`: `--surface-3`, đậm 600, kèm `aria-current="page"` |
 | `app-topbar` | cao tối thiểu 64px, đệm 12×32 (hẹp 12×16), kẻ dưới | không áp dụng |
 | `app-menu-toggle` | 40×40, bo 8px, viền `--line-input`; chỉ hiện dưới 900px; `aria-controls`, `aria-expanded`, `aria-label` | hover: `--button-bg-hover` |
 | `app-content` | tối đa 1240px, đệm 32/40/56 (hẹp 24/16/40), khối cách 20px | không áp dụng |
-| `app-page-heading` | `h1` 32px đậm 700 (hẹp 24px), `p` 16px `--muted` | không áp dụng |
+| `app-page-heading` | `h1` 28px đậm 700 (hẹp 20px), `p` 14px `--muted` | không áp dụng |
 | `app-heading-row` | tiêu đề và nút ở hai đầu, tự xuống dòng | không áp dụng |
 
 ## Lớp có trong CSS nhưng chưa có nơi dùng

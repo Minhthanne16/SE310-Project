@@ -1,5 +1,6 @@
 import { addDays } from '@/features/rounds/roundUtils';
 import {
+  DEFAULT_GRADE_BOUNDS,
   MILESTONE_DEFS,
   TOPIC_STATUSES,
   isSettledTopicStatus,
@@ -147,6 +148,7 @@ const DEFAULT_GRADING = {
   weightSupervisor: 2,
   weightReviewer: 2,
   deviationThreshold: 2,
+  ...DEFAULT_GRADE_BOUNDS,
 };
 
 export function seedRounds(): Round[] {

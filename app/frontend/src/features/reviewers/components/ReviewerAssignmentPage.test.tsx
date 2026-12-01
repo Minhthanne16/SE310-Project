@@ -137,13 +137,24 @@ it('shows eligible rows, locked rows with their reason and the not eligible bloc
   await renderPage(service);
 
   expect(service.list).toHaveBeenCalledWith('r1');
+  // Mặc định chỉ hiện phần còn phải làm.
+  expect(
+    screen.getByRole('button', { name: 'Chưa thông báo (1)' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    screen.queryByRole('combobox', { name: 'Giảng viên phản biện DT-002' }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Tất cả (2)' }));
+  expect(screen.getByText('Đã nhập điểm')).toBeInTheDocument();
   expect(screen.getByText('Đủ điều kiện')).toBeInTheDocument();
   expect(selectOf('DT-002')).toBeDisabled();
   expect(selectOf('DT-002')).toHaveAccessibleDescription(
     /không đổi được \(PDR-023\)/,
   );
   expect(screen.getByText('Đã khóa · có phiếu phản biện')).toBeInTheDocument();
-  const block = screen.getByRole('region', { name: 'Chưa đủ điều kiện (1)' });
+  const block = screen.getByRole('region', {
+    name: 'Chưa đủ điều kiện phân công (1)',
+  });
   expect(within(block).getByText('DT-003')).toBeInTheDocument();
   expect(within(block).getByText('Chưa duyệt đề cương')).toBeInTheDocument();
   // GVHD không chọn được làm GVPB của chính đề tài.
@@ -163,8 +174,10 @@ it('selects the round from ?dot= and updates the URL when the round changes', as
   await renderPage(service, false);
 
   expect(service.list).toHaveBeenCalledWith('r2');
-  // Đợt đã kết thúc: không có nút Chỉnh sửa (PDR-075).
-  expect(screen.queryByRole('button', { name: /^Chỉnh sửa/ })).toBeNull();
+  // Đợt đã kết thúc: nút Chỉnh sửa tắt, lý do ngay dưới tiêu đề (PDR-075).
+  const locked = screen.getByRole('button', { name: /^Chỉnh sửa/ });
+  expect(locked).toBeDisabled();
+  expect(locked).toHaveAccessibleDescription(/Đợt đã kết thúc/);
   expect(selectOf('DT-001')).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Đợt'), { target: { value: 'r1' } });
   expect(currentUrl()).toBe('/giao-vu/phan-bien?dot=r1');
@@ -232,7 +245,14 @@ it('suggests into a draft without saving, then saves after confirmation and toas
   expect(
     await screen.findByText(/Đã lưu 1 phân công và gửi thông báo/),
   ).toBeInTheDocument();
-  await waitFor(() => expect(selectOf('DT-001')).toHaveValue('gvb'));
+  // Đã thông báo thì dòng rời bộ lọc "Chưa thông báo".
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('combobox', { name: 'Giảng viên phản biện DT-001' }),
+    ).not.toBeInTheDocument(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Đã thông báo (1)' }));
+  expect(selectOf('DT-001')).toHaveValue('gvb');
   expect(screen.queryByText('Gợi ý')).not.toBeInTheDocument();
 });
 

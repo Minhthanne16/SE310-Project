@@ -580,6 +580,11 @@ namespace Backend.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("AverageMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(5m);
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -588,6 +593,21 @@ namespace Backend.Infrastructure.Data.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasDefaultValue(2m);
+
+                    b.Property<decimal>("ExcellentMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(9m);
+
+                    b.Property<decimal>("FairMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(7m);
+
+                    b.Property<decimal>("GoodMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(8m);
 
                     b.Property<int>("MaxGroupSize")
                         .ValueGeneratedOnAdd()
@@ -1803,11 +1823,31 @@ namespace Backend.Infrastructure.Data.Migrations
                             b1.Property<Guid>("ThesisRoundId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<decimal>("AverageMin")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasDefaultValue(5m);
+
                             b1.Property<decimal>("DeviationThreshold")
                                 .ValueGeneratedOnAdd()
                                 .HasPrecision(5, 2)
                                 .HasColumnType("numeric(5,2)")
                                 .HasDefaultValue(2m);
+
+                            b1.Property<decimal>("ExcellentMin")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasDefaultValue(9m);
+
+                            b1.Property<decimal>("FairMin")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasDefaultValue(7m);
+
+                            b1.Property<decimal>("GoodMin")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasDefaultValue(8m);
 
                             b1.Property<decimal>("WeightChair")
                                 .ValueGeneratedOnAdd()

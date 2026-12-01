@@ -16,6 +16,7 @@ import {
   seedParticipants,
   seedRounds,
 } from '@/features/rounds/services/roundSeed';
+import { DEFAULT_GRADE_BOUNDS } from '@/types/round';
 import {
   DuplicateRoundNameError,
   MilestoneOrderError,
@@ -233,6 +234,7 @@ export function createRoundService(
           weightSupervisor: 2,
           weightReviewer: 2,
           deviationThreshold: 2,
+          ...DEFAULT_GRADE_BOUNDS,
         },
         topicsPublishedAt: null,
         milestones: source
@@ -375,6 +377,10 @@ export function createRoundService(
           weightSupervisor: input.weightSupervisor,
           weightReviewer: input.weightReviewer,
           deviationThreshold: input.deviationThreshold,
+          excellentMin: input.excellentMin,
+          goodMin: input.goodMin,
+          fairMin: input.fairMin,
+          averageMin: input.averageMin,
         },
       });
     },

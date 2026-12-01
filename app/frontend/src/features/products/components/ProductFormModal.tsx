@@ -109,7 +109,7 @@ export const ProductFormModal: React.FC<Props> = ({
             borderBottom: '1px solid var(--border)',
           }}
         >
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 600 }}>
+          <h2 style={{ fontSize: 'var(--font-size-dialog)', fontWeight: 600 }}>
             {initialData ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}
           </h2>
           <button onClick={onClose} className="btn-icon">
@@ -126,7 +126,7 @@ export const ProductFormModal: React.FC<Props> = ({
                 padding: '8px 12px',
                 borderRadius: 'var(--radius-sm)',
                 marginBottom: 14,
-                fontSize: '0.85rem',
+                fontSize: 'var(--font-size-body)',
               }}
             >
               {error}
@@ -138,7 +138,7 @@ export const ProductFormModal: React.FC<Props> = ({
               <label
                 style={{
                   display: 'block',
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--font-size-body)',
                   fontWeight: 500,
                   marginBottom: 4,
                 }}
@@ -157,7 +157,7 @@ export const ProductFormModal: React.FC<Props> = ({
               <label
                 style={{
                   display: 'block',
-                  fontSize: '0.85rem',
+                  fontSize: 'var(--font-size-body)',
                   fontWeight: 500,
                   marginBottom: 4,
                 }}
@@ -182,7 +182,7 @@ export const ProductFormModal: React.FC<Props> = ({
                 <label
                   style={{
                     display: 'block',
-                    fontSize: '0.85rem',
+                    fontSize: 'var(--font-size-body)',
                     fontWeight: 500,
                     marginBottom: 4,
                   }}
@@ -201,7 +201,7 @@ export const ProductFormModal: React.FC<Props> = ({
                 <label
                   style={{
                     display: 'block',
-                    fontSize: '0.85rem',
+                    fontSize: 'var(--font-size-body)',
                     fontWeight: 500,
                     marginBottom: 4,
                   }}
@@ -227,7 +227,10 @@ export const ProductFormModal: React.FC<Props> = ({
                   onChange={(e) => setIsActive(e.target.checked)}
                   style={{ width: 'auto' }}
                 />
-                <label htmlFor="isActive" style={{ fontSize: '0.85rem' }}>
+                <label
+                  htmlFor="isActive"
+                  style={{ fontSize: 'var(--font-size-body)' }}
+                >
                   Đang kinh doanh
                 </label>
               </div>

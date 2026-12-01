@@ -42,14 +42,19 @@ export const ProductsHeader: React.FC = () => {
           <div>
             <h1
               style={{
-                fontSize: '1.25rem',
+                fontSize: 'var(--font-size-section)',
                 fontWeight: 700,
                 color: 'var(--text-primary)',
               }}
             >
               SE310 Project Manager
             </h1>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            <p
+              style={{
+                fontSize: 'var(--font-size-caption)',
+                color: 'var(--text-secondary)',
+              }}
+            >
               Next.js 16 + ASP.NET Core 10 (Clean Architecture)
             </p>
           </div>
@@ -60,7 +65,7 @@ export const ProductsHeader: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 16,
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-body)',
           }}
         >
           <div

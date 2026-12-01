@@ -311,11 +311,17 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
         var members = await groups.MembersOf(visible, cancellationToken);
         var theses = (await submissions.ListThesesForTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken))
             .ToLookup(s => s.TopicId);
+        var councils = await topics.GetActiveCouncilNamesAsync(visible.Select(t => t.Id).ToList(), cancellationToken);
         return TopicResult<RoundTopicsDto>.Ok(new RoundTopicsDto
         {
             Round = TopicRules.RoundInfo(round, today, forLecturer: false),
-            Items = visible.Select(t => TopicMapping.FillThesis(
-                TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today, theses[t.Id])).ToList(),
+            Items = visible.Select(t =>
+            {
+                var dto = TopicMapping.FillThesis(
+                    TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today, theses[t.Id]);
+                dto.Council = councils.GetValueOrDefault(t.Id);
+                return dto;
+            }).ToList(),
             Loads = RoundMapping.LecturerIdsForSupervisor(round).Select(id => TopicRules.Load(id, all, round)).ToList()
         });
     }

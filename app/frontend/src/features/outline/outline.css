@@ -13,7 +13,7 @@
 }
 
 .otl-subtitle {
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   font-weight: 700;
   color: var(--ink);
 }
@@ -76,17 +76,17 @@
 }
 
 .otl-version {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 700;
 }
 
 .otl-meta {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 
 .otl-text {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   line-height: 1.55;
   color: var(--ink);
   white-space: pre-wrap;
@@ -98,13 +98,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--ink-2);
 }
 
 .otl-file-name {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-body);
   overflow-wrap: anywhere;
 }
 
@@ -121,7 +121,7 @@
 }
 
 .otl-dialog-title {
-  font-size: 20px;
+  font-size: var(--font-size-dialog);
   font-weight: 700;
   margin-bottom: 8px;
 }
@@ -141,18 +141,18 @@
 }
 
 .otl-overview dt {
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--muted);
 }
 
 .otl-overview dd {
   margin: 2px 0 0;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--ink);
 }
 
 .otl-todo {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--ink-2);
 }
 

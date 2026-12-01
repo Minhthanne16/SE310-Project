@@ -144,7 +144,11 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
       <section className="status-state" role="alert">
         <h2>Không tải được đợt</h2>
         <p>{loadError ?? 'Thử lại sau.'}</p>
-        <button type="button" className="rnd-btn" onClick={() => void load()}>
+        <button
+          type="button"
+          className="app-button"
+          onClick={() => void load()}
+        >
           Thử lại
         </button>
       </section>
@@ -228,7 +232,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             <h1>{round.name}</h1>
             <RoundStatusPill status={round.status} />
             {stage && (
-              <span className="rnd-pill rnd-pill-sm rnd-pill-info rnd-stage-chip">
+              <span className="app-chip app-chip-info rnd-stage-chip">
                 Giai đoạn: {stage}
               </span>
             )}
@@ -244,7 +248,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             <>
               <button
                 type="button"
-                className="rnd-btn rnd-btn-danger-outline"
+                className="app-button app-button-danger"
                 aria-expanded={confirmingDelete}
                 onClick={() => {
                   setDeleteError(null);
@@ -255,7 +259,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
               </button>
               <button
                 type="button"
-                className="rnd-btn rnd-btn-primary"
+                className="app-button app-button-primary"
                 aria-haspopup="dialog"
                 data-leaves-edit
                 onClick={() => setDialog('open')}
@@ -267,7 +271,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           {round.status === 'Đang diễn ra' && (
             <button
               type="button"
-              className="rnd-btn rnd-btn-primary"
+              className="app-button app-button-primary"
               aria-haspopup="dialog"
               data-leaves-edit
               onClick={() => setDialog('finish')}
@@ -311,7 +315,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             <button
               ref={deleteCancelRef}
               type="button"
-              className="rnd-btn"
+              className="app-button"
               disabled={deleting}
               onClick={() => setConfirmingDelete(false)}
             >
@@ -319,7 +323,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             </button>
             <button
               type="button"
-              className="rnd-btn rnd-btn-danger"
+              className="app-button app-button-danger"
               disabled={deleting}
               aria-busy={deleting}
               onClick={() => void confirmDelete()}
@@ -368,7 +372,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
                 </p>
                 <button
                   type="button"
-                  className="rnd-btn rnd-btn-primary"
+                  className="app-button app-button-primary"
                   onClick={() => selectTab('de-tai')}
                 >
                   Xem và công bố
@@ -397,10 +401,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
                   {TOPIC_STATUSES.filter(
                     (s) => topicSummary.byStatus[s] > 0,
                   ).map((s) => (
-                    <li
-                      key={s}
-                      className="rnd-pill rnd-pill-sm rnd-pill-neutral"
-                    >
+                    <li key={s} className="app-chip app-chip-disabled">
                       {s}: {topicSummary.byStatus[s]}
                     </li>
                   ))}
@@ -470,6 +471,10 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           onGoToConfig={() => {
             setDialog(null);
             selectTab('cau-hinh');
+          }}
+          onGoToTopics={() => {
+            setDialog(null);
+            selectTab('de-tai');
           }}
           onDone={(kind, updated) => {
             setDialog(null);

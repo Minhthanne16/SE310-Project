@@ -120,6 +120,22 @@ it('maps the reviewer of each topic and leaves it null when none is assigned', a
   ]);
 });
 
+it('maps the council name of the round list and leaves it null when unassigned', async () => {
+  ok({
+    round: roundInfo,
+    items: [
+      dto({ council: 'Hội đồng 1' }),
+      dto({ id: 't2', code: 'DT-002', council: null }),
+      dto({ id: 't3', code: 'DT-003' }),
+    ],
+    loads: [],
+  });
+
+  const list = await createApiTopicService(rounds).list({ roundId: 'r1' });
+
+  expect(list.items.map((t) => t.council)).toEqual(['Hội đồng 1', null, null]);
+});
+
 it('maps the history of one topic and turns 404 into TopicNotFoundError', async () => {
   const detail: TopicDetailDto = {
     ...dto(),

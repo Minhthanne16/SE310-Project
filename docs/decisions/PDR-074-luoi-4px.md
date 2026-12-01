@@ -3,6 +3,8 @@
 - Trạng thái: đã chốt (2026-12-01), theo yêu cầu của người dùng.
 - Liên quan: [DESIGN.md](../DESIGN.md), [PDR-073](PDR-073-token-giao-dien-ba-lop.md), OQ-027, OQ-035, OQ-036, OQ-037.
 
+> **Cập nhật 2026-12-01:** phần cỡ chữ (phần cỡ chữ của mục 1, mục 2, ý tiêu đề bảng 16px ở mục 8) đã được [PDR-076](PDR-076-thang-co-chu-theo-canvas.md) thay. Lưới 4px cho khoảng cách, kích thước, bo góc vẫn còn hiệu lực.
+
 ## Bối cảnh
 
 CSS đã dựng và canvas dùng nhiều giá trị lẻ (13, 13.5, 14.5, 15px; bo 9 và 10px; khoảng cách 10, 14, 18px). Quy tắc thang 4px trước đây chỉ áp cho khai báo mới.

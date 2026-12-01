@@ -254,6 +254,7 @@ Repo chưa có phiếu chấm điểm (phase 07). Lệch điểm (PDR-066) chỉ
 
 Từ OQ-033 (không chặn Phần A, dùng giá trị tạm và đánh dấu trong code):
 - (a) Độ dài 9 mốc là tạm: `MILESTONE_WEEKS`.
+- Cập nhật 2026-12-01: bảng xếp loại không còn cố định/chỉ đọc; cận dưới cấu hình theo đợt theo PDR-065 bản cập nhật.
 - (b) Quy trình SV xếp loại Không đạt: chỉ hiển thị nhãn, chưa làm luồng bảo vệ lại.
 - (c) Hạn liên kết giữ chỗ và cách nhắc: chặn B1 phần email.
 - (d) Danh sách bất thường Trang chủ là tạm.

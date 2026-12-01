@@ -34,7 +34,7 @@
   border-radius: 999px;
   background: var(--danger-ink);
   color: var(--surface);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 700;
 }
 
@@ -63,14 +63,14 @@
 }
 
 .bell-head h2 {
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   font-weight: 700;
 }
 
 .bell-mark-all {
   min-height: var(--btn-h-sm);
   padding: 0 8px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--link);
 }
@@ -95,7 +95,7 @@
   padding: 0 12px;
   border: 1px solid transparent;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   color: var(--ink);
 }
@@ -114,7 +114,7 @@
 
 .bell-group {
   padding: 12px 16px 4px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--muted-2);
@@ -194,7 +194,7 @@
 }
 
 .bell-item-title {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   line-height: 1.45;
   font-weight: 400;
 }
@@ -204,7 +204,7 @@
 }
 
 .bell-item-meta {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 
@@ -220,14 +220,14 @@
 .bell-empty {
   padding: 36px 20px;
   text-align: center;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--muted);
 }
 
 .bell-error {
   margin: 0;
   padding: 8px 16px 8px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--danger-ink);
   background: var(--danger-bg);
   border-top: 1px solid var(--danger-line);

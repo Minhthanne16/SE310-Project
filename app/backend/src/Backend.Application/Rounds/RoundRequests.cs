@@ -331,8 +331,15 @@ public sealed class UpdateRoundGradingValidator : AbstractValidator<UpdateRoundG
                 .LessThanOrEqualTo(10).WithMessage("Hệ số Phản biện tối đa là 10.");
             RuleFor(x => x.Input.DeviationThreshold).GreaterThan(0).WithMessage("Ngưỡng lệch điểm phải lớn hơn 0.")
                 .LessThanOrEqualTo(10).WithMessage("Ngưỡng lệch điểm tối đa là 10.");
+            RuleFor(x => x.Input.ExcellentMin).Must(BeGradeBound).WithMessage("Cận Xuất sắc phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
+            RuleFor(x => x.Input.GoodMin).Must(BeGradeBound).WithMessage("Cận Giỏi phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
+            RuleFor(x => x.Input.FairMin).Must(BeGradeBound).WithMessage("Cận Khá phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
+            RuleFor(x => x.Input.AverageMin).Must(BeGradeBound).WithMessage("Cận Trung bình phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
         });
     }
+
+    private static bool BeGradeBound(decimal? bound) =>
+        bound is not { } value || (value >= 0 && value <= 10 && decimal.Round(value, 2) == value);
 }
 
 public sealed class GetRoundsValidator : AbstractValidator<GetRoundsQuery>

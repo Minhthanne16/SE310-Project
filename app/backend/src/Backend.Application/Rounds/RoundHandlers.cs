@@ -85,7 +85,11 @@ internal static class RoundMapping
             WeightSecretary = round.GradingConfig.WeightSecretary,
             WeightSupervisor = round.GradingConfig.WeightSupervisor,
             WeightReviewer = round.GradingConfig.WeightReviewer,
-            DeviationThreshold = round.GradingConfig.DeviationThreshold
+            DeviationThreshold = round.GradingConfig.DeviationThreshold,
+            ExcellentMin = round.GradingConfig.ExcellentMin,
+            GoodMin = round.GradingConfig.GoodMin,
+            FairMin = round.GradingConfig.FairMin,
+            AverageMin = round.GradingConfig.AverageMin
         },
         TopicsPublishedAt = round.TopicsPublishedAt is { } published
             ? DateTime.SpecifyKind(published, DateTimeKind.Utc).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture)
@@ -194,7 +198,11 @@ internal static class RoundMapping
                 WeightSecretary = defaults.WeightSecretary,
                 WeightSupervisor = defaults.WeightSupervisor,
                 WeightReviewer = defaults.WeightReviewer,
-                DeviationThreshold = defaults.DeviationThreshold
+                DeviationThreshold = defaults.DeviationThreshold,
+                ExcellentMin = defaults.ExcellentMin,
+                GoodMin = defaults.GoodMin,
+                FairMin = defaults.FairMin,
+                AverageMin = defaults.AverageMin
             } : new RoundGradingConfig()),
             CopiedFromId = source?.Id
         };
@@ -715,6 +723,21 @@ public sealed class UpdateRoundGradingHandler(IRoundRepository repository, TimeP
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, "Đợt đã mở nên không sửa cấu hình điểm được nữa.");
 
         var input = request.Input;
+        // Cận không gửi lên thì giữ giá trị đang lưu, nên thứ tự phải kiểm trên bộ đã gộp.
+        var excellentMin = input.ExcellentMin ?? round.GradingConfig.ExcellentMin;
+        var goodMin = input.GoodMin ?? round.GradingConfig.GoodMin;
+        var fairMin = input.FairMin ?? round.GradingConfig.FairMin;
+        var averageMin = input.AverageMin ?? round.GradingConfig.AverageMin;
+        if (!(excellentMin > goodMin && goodMin > fairMin && fairMin > averageMin))
+        {
+            const string orderMessage = "Cận xếp loại phải giảm dần: Xuất sắc > Giỏi > Khá > Trung bình.";
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, orderMessage, [orderMessage]);
+        }
+
+        round.GradingConfig.ExcellentMin = excellentMin;
+        round.GradingConfig.GoodMin = goodMin;
+        round.GradingConfig.FairMin = fairMin;
+        round.GradingConfig.AverageMin = averageMin;
         round.GradingConfig.WeightChair = input.WeightChair;
         round.GradingConfig.WeightSecretary = input.WeightSecretary;
         round.GradingConfig.WeightSupervisor = input.WeightSupervisor;
@@ -734,6 +757,10 @@ public sealed class UpdateRoundGradingHandler(IRoundRepository repository, TimeP
                 WeightSupervisor = input.WeightSupervisor,
                 WeightReviewer = input.WeightReviewer,
                 DeviationThreshold = input.DeviationThreshold,
+                ExcellentMin = excellentMin,
+                GoodMin = goodMin,
+                FairMin = fairMin,
+                AverageMin = averageMin,
                 UpdatedAt = clock.GetUtcNow().UtcDateTime,
                 UpdatedById = request.ActorId
             }, cancellationToken);
@@ -758,7 +785,11 @@ public sealed class GetProgramDefaultsHandler(IRoundRepository repository)
             WeightSecretary = d?.WeightSecretary ?? 1,
             WeightSupervisor = d?.WeightSupervisor ?? 2,
             WeightReviewer = d?.WeightReviewer ?? 2,
-            DeviationThreshold = d?.DeviationThreshold ?? 2
+            DeviationThreshold = d?.DeviationThreshold ?? 2,
+            ExcellentMin = d?.ExcellentMin ?? 9,
+            GoodMin = d?.GoodMin ?? 8,
+            FairMin = d?.FairMin ?? 7,
+            AverageMin = d?.AverageMin ?? 5
         };
         return ApiResponse<ProgramRoundDefaultsDto>.Ok(dto);
     }

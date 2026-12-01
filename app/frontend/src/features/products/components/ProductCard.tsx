@@ -46,7 +46,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         >
           <h3
             style={{
-              fontSize: '1.1rem',
+              fontSize: 'var(--font-size-emphasis)',
               fontWeight: 600,
               color: 'var(--text-primary)',
             }}
@@ -58,7 +58,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: 4,
-              fontSize: '0.75rem',
+              fontSize: 'var(--font-size-caption)',
               padding: '2px 8px',
               borderRadius: 12,
               backgroundColor: product.isActive ? '#dcfce7' : '#f1f5f9',
@@ -77,7 +77,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         <p
           style={{
-            fontSize: '0.875rem',
+            fontSize: 'var(--font-size-body)',
             color: 'var(--text-secondary)',
             marginTop: 8,
             lineHeight: 1.5,
@@ -96,7 +96,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             alignItems: 'center',
             paddingTop: 12,
             borderTop: '1px solid var(--border)',
-            fontSize: '0.9rem',
+            fontSize: 'var(--font-size-body)',
           }}
         >
           <div
@@ -106,7 +106,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               gap: 6,
               color: '#16a34a',
               fontWeight: 600,
-              fontSize: '1.05rem',
+              fontSize: 'var(--font-size-emphasis)',
             }}
           >
             <Tag size={16} />
@@ -118,7 +118,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               alignItems: 'center',
               gap: 6,
               color: 'var(--text-secondary)',
-              fontSize: '0.85rem',
+              fontSize: 'var(--font-size-body)',
             }}
           >
             <Box size={16} />
@@ -139,7 +139,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <button
             onClick={() => onEdit(product)}
             className="btn btn-outline"
-            style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+            style={{ padding: '6px 12px', fontSize: 'var(--font-size-body)' }}
           >
             <Edit2 size={14} /> Sửa
           </button>
