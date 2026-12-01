@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<ICouncilRepository, CouncilRepository>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IScoreRepository, ScoreRepository>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IGoogleIdentityVerifier, GoogleIdentityVerifier>();
         services.Configure<EmailOptions>(configuration.GetSection("Email"));

@@ -49,6 +49,8 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
             RoundId = roundId, ActorUserId = actorId, Action = action, TargetUserId = target, Details = details, CreatedAt = now
         });
 
+    public void AddNotifications(IEnumerable<Notification> notifications) => context.Notifications.AddRange(notifications);
+
     public void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details) =>
         Audit(roundId, actorId, "MilestonesUpdated", now, details: details);
 

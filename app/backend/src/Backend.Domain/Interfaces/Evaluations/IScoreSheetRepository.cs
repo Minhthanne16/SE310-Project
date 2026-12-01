@@ -41,7 +41,17 @@ public sealed record ScoreSheetWrite(
     decimal? PreviousScore,
     IReadOnlyList<ScoreSheetItem> Items,
     string? LogDetail,
-    DateTime Now);
+    DateTime Now,
+    // P07-S02: chạy sau khi đã khóa dòng đề tài, nhận trạng thái hiện tại và các phiếu đã lưu (chưa có phiếu đang ghi);
+    // trả trạng thái mới, lịch sử, thông báo, hoặc lý do từ chối lưu.
+    Func<TopicStatus, IReadOnlyList<ScoreSheet>, ScoreFollowUp>? FollowUp = null);
+
+// Hệ quả của một lần lưu phiếu (PDR-049/066). Rejection khác null thì không lưu gì.
+public sealed record ScoreFollowUp(
+    string? Rejection,
+    TopicStatus? Status,
+    IReadOnlyList<TopicHistoryEntry> History,
+    IReadOnlyList<Notification> Notifications);
 
 public enum ScoreWriteOutcome
 {
@@ -55,7 +65,9 @@ public enum ScoreWriteOutcome
     // Phiếu vừa được người khác lưu (phiên bản khác với bản đang sửa).
     VersionConflict,
     // Mẫu phiếu đang gán cho vai trò vừa đổi.
-    TemplateChanged
+    TemplateChanged,
+    // FollowUp từ chối (điểm đang nhập lệch, PDR-066).
+    Rejected
 }
 
 public interface IScoreSheetRepository

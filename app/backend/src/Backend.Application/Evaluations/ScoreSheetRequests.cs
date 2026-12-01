@@ -1,5 +1,6 @@
 using Backend.Application.Reviewers;
 using Backend.Application.Rounds;
+using Backend.Application.Scores;
 using Backend.Application.Topics;
 using Backend.Domain.Entities;
 using Backend.Domain.Interfaces;
@@ -137,6 +138,12 @@ internal static class ScoreBoardBuilder
             TopicCode = ctx.Topic.Code,
             TopicStatus = TopicRules.Label(effective),
             LockedReason = ScoreSheetPolicy.TopicBlocker(effective),
+            Grading = new GradingWeightsDto
+            {
+                Chair = ctx.Round.GradingConfig.WeightChair, Secretary = ctx.Round.GradingConfig.WeightSecretary,
+                Supervisor = ctx.Round.GradingConfig.WeightSupervisor, Reviewer = ctx.Round.GradingConfig.WeightReviewer,
+                DeviationThreshold = ctx.Round.GradingConfig.DeviationThreshold
+            },
             Council = ctx.Council is { } c
                 ? new ScoreCouncilDto { Id = c.Id, Name = c.Name, Chair = Person(ctx, c.ChairId), Secretary = Person(ctx, c.SecretaryId) }
                 : null
@@ -280,6 +287,8 @@ public sealed class SaveScoreSheetHandler(IScoreSheetRepository repository, Time
         if (evaluation.Errors.Count > 0)
             return new(TopicResultStatus.Invalid, Common.ApiResponse<ScoreBoardDto>.Fail("Phiếu chưa hoàn tất", evaluation.Errors));
 
+        var now = clock.GetUtcNow().UtcDateTime;
+        string? rejection = null;
         var grader = ScoreSheetPolicy.GraderOf(ctx, role)!.Value;
         var chairEditing = role is ScoreRole.Chair or ScoreRole.Secretary && ctx.Council!.ChairId == request.ViewerId;
         var write = new ScoreSheetWrite(
@@ -289,7 +298,13 @@ public sealed class SaveScoreSheetHandler(IScoreSheetRepository repository, Time
             evaluation.Total, template.MaxScore, evaluation.Score, existing?.Score,
             evaluation.Items.Select(i => new ScoreSheetItem { SubCriterionId = i.ItemId, Score = i.Score!.Value }).ToList(),
             existing is null ? null : ChangeDetail(template, existing, evaluation.Items),
-            clock.GetUtcNow().UtcDateTime);
+            now,
+            (current, saved) =>
+            {
+                var result = ScoreFollowUps.Build(ctx, request.ViewerId, request.StudentId, role, evaluation.Score, current, saved, now);
+                rejection = result.Rejection;
+                return result;
+            });
 
         var outcome = await repository.SaveAsync(write, cancellationToken);
         if (outcome != ScoreWriteOutcome.Saved)
@@ -300,6 +315,7 @@ public sealed class SaveScoreSheetHandler(IScoreSheetRepository repository, Time
                 ScoreWriteOutcome.TopicLocked => Fail(TopicResultStatus.Conflict, await LockedMessageAsync(request.TopicId, today, cancellationToken)),
                 ScoreWriteOutcome.CouncilChanged => Fail(TopicResultStatus.Conflict, ScoreSheetPolicy.CouncilChangedMessage),
                 ScoreWriteOutcome.TemplateChanged => Fail(TopicResultStatus.Conflict, ScoreSheetPolicy.TemplateChangedMessage),
+                ScoreWriteOutcome.Rejected => Fail(TopicResultStatus.Conflict, rejection!),
                 _ => Fail(TopicResultStatus.Conflict, ScoreSheetPolicy.VersionConflictMessage)
             };
         }

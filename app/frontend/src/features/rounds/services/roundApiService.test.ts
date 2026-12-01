@@ -32,13 +32,21 @@ const failure = (message: string) => ({
   data: null,
 });
 
-it('returns an empty notice board without calling the backend', async () => {
-  const fetchMock = stubFetch();
+it('reads the notice board of the round from the notification posts API', async () => {
+  const fetchMock = stubFetch(200, {
+    success: true,
+    message: '',
+    data: { items: [], total: 0 },
+  });
   const page = await createApiRoundService().listNotifications({
     roundId: 'r 1',
+    source: 'mine',
+    limit: 5,
   });
   expect(page).toEqual({ items: [], total: 0 });
-  expect(fetchMock).not.toHaveBeenCalled();
+  expect(fetchMock.mock.calls[0][0]).toBe(
+    '/api/notifications/posts?roundId=r+1&source=mine&limit=5',
+  );
 });
 
 it('calls the round endpoints with the expected method, URL and body', async () => {

@@ -15,15 +15,18 @@ import {
   groupScoreRows,
   publishResultBlocker,
   remindDeviationBlocker,
-  scoreDeviations,
   thesisCell,
-  totalScore,
+  studentDeviations,
+  studentTotal,
 } from '@/features/topics/topicUtils';
+import type { RoundGrading } from '@/types/round';
 import type { ScoreRole, Topic } from '@/types/topic';
 
 interface TopicResultPanelProps {
   topic: Topic;
   topicService: TopicService;
+  // Hệ số và ngưỡng lệch của đợt (PDR-065).
+  grading: RoundGrading;
   // Đã hết hạn chốt bản cuối (công bố không cần nhóm chốt).
   finalLockClosed: boolean;
   // Đợt đã kết thúc: chỉ xem.
@@ -32,15 +35,27 @@ interface TopicResultPanelProps {
   onChanged: () => void | Promise<void>;
 }
 
-const COLUMNS: { role: ScoreRole; label: string; hint: string }[] = [
-  { role: 'CBHD', label: 'HD', hint: 'Hướng dẫn · hệ số 2' },
-  { role: 'CBPB', label: 'PB', hint: 'Phản biện · hệ số 2' },
-  { role: 'CTHĐ', label: 'CT', hint: 'Chủ tịch HĐ · hệ số 1' },
-  { role: 'TKHĐ', label: 'TK', hint: 'Thư ký HĐ · hệ số 1' },
+const COLUMNS: {
+  role: ScoreRole;
+  label: string;
+  name: string;
+  weight: keyof RoundGrading;
+}[] = [
+  { role: 'CBHD', label: 'HD', name: 'Hướng dẫn', weight: 'weightSupervisor' },
+  { role: 'CBPB', label: 'PB', name: 'Phản biện', weight: 'weightReviewer' },
+  { role: 'CTHĐ', label: 'CT', name: 'Chủ tịch HĐ', weight: 'weightChair' },
+  { role: 'TKHĐ', label: 'TK', name: 'Thư ký HĐ', weight: 'weightSecretary' },
 ];
 
-const defaultMessage = (t: Topic) =>
-  `Kính gửi thầy/cô,\nĐề tài ${t.code} “${t.title}” có điểm lệch từ 2 điểm trở lên giữa hội đồng và giảng viên hướng dẫn/phản biện. Nhờ thầy/cô xem lại phiếu và trao đổi với nhau, chỉnh phiếu nếu cần trước khi giáo vụ xác nhận kết quả.\nTrân trọng,\nGiáo vụ khoa`;
+// Số cấu hình (hệ số, ngưỡng) viết kiểu Việt, không thêm số 0 thừa: 1,5 / 2.
+const num = (n: number) => String(n).replace('.', ',');
+
+// Lời nhắc theo cách xét lệch của PDR-066 và ngưỡng hiện hành của đợt (PDR-065).
+export const defaultMessage = (t: Topic, grading: RoundGrading) =>
+  `Kính gửi thầy/cô,
+Đề tài ${t.code} “${t.title}” có điểm thành phần lệch từ ${num(grading.deviationThreshold)} điểm trở lên so với điểm khóa luận (trung bình có hệ số của đợt, chưa làm tròn). Nhờ thầy/cô xem lại phiếu và trao đổi với nhau, chỉnh phiếu nếu cần trước khi giáo vụ xác nhận kết quả.
+Trân trọng,
+Giáo vụ khoa`;
 
 const errorMessage = (err: unknown) =>
   err instanceof Error && err.message ? err.message : 'Không thực hiện được.';
@@ -51,13 +66,14 @@ const errorMessage = (err: unknown) =>
 export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
   topic,
   topicService,
+  grading,
   finalLockClosed,
   readOnly = false,
   onChanged,
 }) => {
   const [busy, setBusy] = useState(false);
   const [composing, setComposing] = useState(false);
-  const [message, setMessage] = useState(() => defaultMessage(topic));
+  const [message, setMessage] = useState(() => defaultMessage(topic, grading));
   const [unconfirming, setUnconfirming] = useState(false);
   const [reason, setReason] = useState('');
   const [publishing, setPublishing] = useState(false);
@@ -71,11 +87,11 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
   const students = topic.group.length || rows.length;
 
   const pairs = rows.flatMap((s) =>
-    scoreDeviations(s.scores).pairs.map((p) => ({
-      key: `${s.studentId}-${p.council}-${p.lecturer}`,
-      text: `${s.name}: ${p.council} ${formatComponentScore(
-        s.scores[p.council],
-      )} – ${p.lecturer} ${formatComponentScore(s.scores[p.lecturer])} (lệch ${formatScore(p.diff)})`,
+    studentDeviations(s).map((d) => ({
+      key: `${s.studentId}-${d.role}`,
+      text: `${s.name}: ${d.role} ${formatComponentScore(
+        s.scores[d.role],
+      )} lệch ${formatScore(d.diff)} so với điểm khóa luận`,
     })),
   );
 
@@ -129,7 +145,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
         return out.ok
           ? {
               ...out,
-              message: `Đã gửi nhắc cho ${recipients.length} giảng viên trong cặp lệch.`,
+              message: `Đã gửi nhắc cho ${recipients.length} giảng viên có điểm lệch.`,
             }
           : out;
       },
@@ -147,7 +163,11 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
             <tr>
               <th scope="col">Sinh viên</th>
               {COLUMNS.map((c) => (
-                <th key={c.role} scope="col" title={c.hint}>
+                <th
+                  key={c.role}
+                  scope="col"
+                  title={`${c.name} · hệ số ${num(grading[c.weight])}`}
+                >
                   {c.label}
                 </th>
               ))}
@@ -156,8 +176,8 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
           </thead>
           <tbody>
             {rows.map((s) => {
-              const dev = scoreDeviations(s.scores).roles;
-              const total = totalScore(s.scores);
+              const dev = new Set(studentDeviations(s).map((d) => d.role));
+              const total = studentTotal(s);
               return (
                 <tr key={s.studentId}>
                   <th scope="row">
@@ -209,14 +229,10 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
         </dl>
       </div>
 
-      <div
-        className="rnd-dev-box"
-        role="group"
-        aria-label="Cờ lệch điểm hội đồng"
-      >
-        <b>Cờ lệch điểm hội đồng (≥ 2 điểm)</b>
+      <div className="rnd-dev-box" role="group" aria-label="Cờ lệch điểm">
+        <b>Cờ lệch điểm (so với điểm khóa luận, theo ngưỡng của đợt)</b>
         {pairs.length === 0 ? (
-          <p>Không có cặp điểm lệch.</p>
+          <p>Không có điểm lệch.</p>
         ) : (
           <ul>
             {pairs.map((p) => (
@@ -357,7 +373,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
                 type="button"
                 className="rnd-btn rnd-btn-sm"
                 onClick={() => {
-                  setMessage(defaultMessage(topic));
+                  setMessage(defaultMessage(topic, grading));
                   setComposing(true);
                 }}
               >
@@ -380,7 +396,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
                 <b>Tiêu đề:</b> [Lệch điểm] {topic.code} · đề nghị xem lại phiếu
               </p>
               <p>
-                <b>Gửi đến {recipients.length} giảng viên trong cặp lệch:</b>{' '}
+                <b>Gửi đến {recipients.length} giảng viên có điểm lệch:</b>{' '}
                 {recipients.join(', ')}. Không gửi cho sinh viên.
               </p>
               <label htmlFor={`msg-${topic.id}`}>Nội dung</label>

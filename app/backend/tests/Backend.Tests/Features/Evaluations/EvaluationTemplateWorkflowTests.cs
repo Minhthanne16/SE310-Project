@@ -28,6 +28,7 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
         services.AddApplicationServices();
         services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(_connection));
         services.AddScoped<IEvaluationTemplateRepository, EvaluationTemplateRepository>();
+        services.AddScoped<IScoreRepository, ScoreRepository>();
         _provider = services.BuildServiceProvider();
         using var scope = _provider.CreateScope();
         scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();

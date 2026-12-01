@@ -34,6 +34,7 @@ public sealed class EvaluationAssignmentConcurrencyTests
         services.AddApplicationServices();
         services.AddDbContext<ApplicationDbContext>(o => o.UseNpgsql(connection));
         services.AddScoped<IEvaluationTemplateRepository, EvaluationTemplateRepository>();
+        services.AddScoped<IScoreRepository, ScoreRepository>();
         await using var provider = services.BuildServiceProvider();
 
         async Task<T> Send<T>(IRequest<T> request)

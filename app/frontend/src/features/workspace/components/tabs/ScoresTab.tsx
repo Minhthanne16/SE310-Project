@@ -10,7 +10,8 @@ import {
 } from '@/features/scores/services/scoreService';
 import { ROLE_LABEL, entryOf, formatScore } from '@/features/scores/scoreSheet';
 import type { OutlineViewerRole } from '@/types/outline';
-import type { ScoreBoard, ScoreRole } from '@/types/score';
+import type { ScoreBoard, ScoreRole, TopicResult } from '@/types/score';
+import { SCORE_ROLES } from '@/types/topic';
 import type { TopicDetailDto } from '@/types/topic';
 
 interface ScoresTabProps {
@@ -48,12 +49,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
 
           <div className="wsp-score-card-content">
             {isCompleted ? (
-              <div role="note" className="wsp-role-banner">
-                <span className="wsp-role-banner-text">
-                  Kết quả đã công bố. Bảng điểm chi tiết sẽ hiện ở đây khi hệ
-                  thống có phiếu điểm.
-                </span>
-              </div>
+              <StudentResultView topicId={topic.id} service={service} />
             ) : (
               <p>
                 Điểm hướng dẫn, phản biện, hội đồng và điểm tổng kết hiển thị
@@ -212,5 +208,66 @@ const StaffScores: React.FC<{
         </div>
       )}
     </div>
+  );
+};
+
+type ResultState =
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; result: TopicResult };
+
+// Sinh viên chỉ thấy dòng điểm của mình sau khi cả đề tài được công bố (P07-S03); máy chủ lọc theo người xem.
+const StudentResultView: React.FC<{
+  topicId: string;
+  service: ScoreService;
+}> = ({ topicId, service }) => {
+  const [state, setState] = useState<ResultState>({ kind: 'loading' });
+
+  useEffect(() => {
+    let alive = true;
+    service.getResult(topicId).then(
+      (result) => alive && setState({ kind: 'ready', result }),
+      (err: unknown) =>
+        alive &&
+        setState({
+          kind: 'error',
+          message:
+            err instanceof Error && err.message
+              ? err.message
+              : 'Không tải được kết quả.',
+        }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [service, topicId]);
+
+  if (state.kind === 'loading')
+    return (
+      <p role="status" className="app-muted">
+        Đang tải kết quả…
+      </p>
+    );
+  if (state.kind === 'error') return <p role="alert">{state.message}</p>;
+  const mine = state.result.students[0];
+  if (!mine) return <p>Chưa có điểm của bạn trong kết quả đã công bố.</p>;
+  return (
+    <dl className="wsp-member-scores-list" aria-label="Điểm của bạn">
+      {SCORE_ROLES.map((role) => (
+        <div key={role} className="wsp-member-score-row">
+          <dt className="wsp-member-score-name">{role}</dt>
+          <dd className="wsp-member-score-status">
+            {formatScore(mine.scores[role])}
+          </dd>
+        </div>
+      ))}
+      <div className="wsp-member-score-row">
+        <dt className="wsp-member-score-name">Điểm khóa luận</dt>
+        <dd className="wsp-member-score-status">
+          <b>{formatScore(mine.total)}</b>
+          {mine.grade ? ` · ${mine.grade}` : ''}
+        </dd>
+      </div>
+    </dl>
   );
 };

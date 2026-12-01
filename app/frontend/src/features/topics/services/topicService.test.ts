@@ -371,7 +371,7 @@ describe('results (PDR-049)', () => {
       'khong-co',
     ]);
     expect(out.map((o) => o.ok)).toEqual([false, false, false, false, false]);
-    expect(out[0].message).toContain('Còn cặp điểm lệch từ 2 điểm');
+    expect(out[0].message).toContain('Còn điểm lệch so với điểm khóa luận');
     expect(out[1].message).toContain('Chưa đủ điểm');
     expect(out[2].message).toContain('Đã xác nhận rồi');
     expect(out[3].message).toContain('Chưa có điểm');
@@ -453,7 +453,7 @@ describe('results (PDR-049)', () => {
     expect(out[0].ok).toBe(true);
     expect(out[0].message).toContain('Đã gửi nhắc cho');
     expect(out[1]).toMatchObject({ ok: false });
-    expect(out[1].message).toContain('Không có cặp điểm lệch');
+    expect(out[1].message).toContain('Không có điểm lệch');
     const t = await s.get(idOf('VB1-13'));
     expect(t.history[0]).toMatchObject({
       category: 'Điểm',

@@ -69,6 +69,11 @@ public class ThesisTopic : BaseEntity
     public string? IneligibleReason { get; set; }
     public DateTime? IneligibleAt { get; set; }
     public Guid? IneligibleById { get; set; }
+    // Lần xác nhận/công bố kết quả còn hiệu lực (PDR-049, PDR-005). Hủy xác nhận xóa dấu này; lần cũ ở lịch sử.
+    public DateTime? ResultConfirmedAt { get; set; }
+    public Guid? ResultConfirmedById { get; set; }
+    public DateTime? ResultPublishedAt { get; set; }
+    public Guid? ResultPublishedById { get; set; }
     public List<TopicHistoryEntry> History { get; set; } = [];
 
     public string Code => $"DT-{Number:000}";
@@ -94,4 +99,6 @@ public static class TopicHistoryCategories
     public const string Assignment = "Phân công";
     // Công bố, đổi, hủy, đính chính lịch bảo vệ (P06, PDR-063).
     public const string Defense = "Lịch bảo vệ";
+    // Nhập/sửa phiếu, xác nhận, hủy xác nhận, công bố kết quả, nhắc lệch điểm (P07).
+    public const string Score = "Điểm";
 }

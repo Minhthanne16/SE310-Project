@@ -48,6 +48,8 @@ public class TopicDto
     public bool ThesisWaitingException { get; set; }
     // Chỉ có ở danh sách đề tài của GVHD (/api/topics/mine); null ở nơi khác.
     public OutlineSummaryDto? Outline { get; set; }
+    // Điểm từng sinh viên (P07) cho Giáo vụ ở danh sách đề tài của đợt và chi tiết đề tài; null ở nơi khác.
+    public List<Backend.Application.Scores.StudentScoreRowDto>? Scores { get; set; }
 }
 
 public class OutlineSummaryDto

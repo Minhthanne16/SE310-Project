@@ -158,7 +158,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Quy tắc nghiệp vụ**
 
 - Prop `audience`: sv, gv, giaovu (nội dung khác nhau theo vai trò).
-- Ghi chú triển khai: chuông hiện ở thanh trên của cả ba vai trò, dùng API thật `GET /api/notifications/me`, `POST /api/notifications/read` theo [PDR-051](../decisions/PDR-051-ho-so-anh-dai-dien-va-chuong-thong-bao.md). Hiện chỉ sự kiện Mở đợt phát sinh thông báo; các sự kiện khác và thông báo gửi thủ công thuộc P08-S01.
+- Ghi chú triển khai: chuông hiện ở thanh trên của cả ba vai trò, dùng API thật `GET /api/notifications/me`, `POST /api/notifications/read` theo [PDR-051](../decisions/PDR-051-ho-so-anh-dai-dien-va-chuong-thong-bao.md). Cập nhật 2026-12-01 (P08-S01): thông báo phát sinh khi mở đợt, đổi ngày mốc của đợt đang diễn ra (theo "Thông báo cho" của mốc), ghi danh, xét đề xuất, đề cương/bài nộp, phân công phản biện, lịch hội đồng, lệch điểm, công bố kết quả và khi Giáo vụ/giảng viên gửi thủ công (kind `post`, mở thẳng tab Thông báo của đề tài khi bài gửi tới nhóm).
 
 ## Hồ sơ cá nhân
 - **Vai trò:** Chung (3 file theo vai trò)
@@ -492,6 +492,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 - Đăng lên Bảng thông báo, tab Thông báo của đề tài và chuông.
 - Xóa khỏi danh sách đã gửi chỉ tác động tới người gửi; người nhận vẫn xem được và lịch sử gửi được giữ theo [PDR-038](../decisions/PDR-038-an-thong-bao-da-gui-chi-voi-nguoi-gui.md).
+- Ghi chú triển khai (2026-12-01, P08-S01): `/gv/thong-bao/gui` chọn đợt đang diễn ra rồi chọn một, nhiều hoặc "Tất cả nhóm hướng dẫn" (chỉ nhóm mình hướng dẫn, máy chủ chặn nhóm khác). Lỗi thiếu tiêu đề/nội dung/nhóm hiện tại chỗ; gửi xong toast. "Tôi đã gửi" của đợt nêu phạm vi và số người nhận; "Ẩn" hỏi xác nhận "Ẩn khỏi danh sách đã gửi của bạn?" và nói rõ không thu hồi. Preset "Gửi cho một nhóm" từ Không gian đề tài chưa dựng. "Tôi đã gửi" hiện 20 bài mới nhất, nút "Tải thêm (n bài cũ hơn)" tải tiếp để ẩn được bài cũ (review PR #56).
 
 ## Danh sách đợt khóa luận
 - **Vai trò:** Giáo vụ
@@ -546,6 +547,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
   - **Thanh thao tác theo lô** khi chọn ≥ 1 đề tài: "Xác nhận (n)", "Công bố (n)", "Gửi nhắc lệch điểm (n)", "Bỏ chọn"; mỗi nút đếm số đề tài hợp lệ trong lựa chọn. Chạy xong hiện **báo cáo theo từng đề tài** (thành công / bị bỏ qua kèm lý do).
   - **Sau hạn đăng ký**, đề xuất `Bị từ chối` không hiện trong bảng và bộ lọc; ghi chú dưới bảng cho biết số đề xuất đã gỡ và vẫn xem được trong lịch sử đề tài. Tác vụ đóng hạn lưu đề tài `Đã đăng ký` thành `Đang thực hiện`; đề xuất `Chờ GV duyệt` tự chuyển `Đã hủy` và rời danh sách chờ, tất cả kèm lịch sử theo [PDR-064](../decisions/PDR-064-dong-dang-ky-va-luu-trang-thai-het-han.md).
   - Ghi chú triển khai frontend (2026-11-03): tab Đề tài đã dựng cột chọn, thanh thao tác theo lô, báo cáo theo từng đề tài và phần mở rộng inline theo canvas (`RoundTopicsTab.tsx`, `TopicResultPanel.tsx`). Chỉ chạy trên kho demo trong bộ nhớ (`topicService`, mất khi tải lại trang): `TopicService` thêm `confirmResults`, `unconfirmResult`, `publishResults`, `remindDeviations`; trạng thái chấm điểm suy ra từ phiếu bằng `gradingStatus` (`topicUtils.ts`) và được kiểm tra lại ở phía service khi xác nhận/công bố; việc gửi nhắc lệch điểm chỉ ghi lịch sử đề tài, chưa tạo thông báo thật. "Hạn chốt bản cuối" tạm hiểu là hết ngày kết thúc mốc "Chốt bản cuối · công bố" (xem `finalLockClosed`). Sau hạn đăng ký, `Đã đăng ký`/`Chờ GV duyệt` còn lưu trong dữ liệu mẫu chỉ được hiển thị là `Đang thực hiện` (hành vi mô phỏng cũ, chưa đáp ứng PDR-064). Dữ liệu mẫu VB1 có đủ các trạng thái chấm điểm dù mốc "Thời gian cho điểm" chưa tới (chỉ để minh họa). Endpoint đề xuất, chưa triển khai: `POST /api/topics/results/confirm`, `POST /api/topics/results/publish` (body `{ topicIds }`, trả kết quả từng đề tài), `POST /api/topics/{id}/results/unconfirm` (body `{ reason }`), `POST /api/topics/{id}/deviation-reminders`; backend phải tính lại trạng thái từ phiếu điểm, không tin trạng thái do giao diện gửi.
+  - Ghi chú triển khai (2026-12-01, P07-S03): `TopicService` của màn này gọi API thật `POST /api/topics/results/confirm`, `POST /api/topics/results/publish`, `POST /api/topics/results/remind` (body `{ topicIds, message? }`, trả kết quả từng đề tài) và `POST /api/topics/{id}/results/unconfirm` (body `{ reason }`); danh sách `/api/topics?roundId=` trả thêm `scores` từng sinh viên (điểm bốn vai trò, Điểm KL, điểm lệch kèm độ lệch do máy chủ tính theo hệ số/ngưỡng của đợt). Ô lệch và hộp "Cờ lệch điểm" theo PDR-066 (so với Điểm KL), không còn bốn cặp chéo; "Gửi thông báo" gửi người có điểm lệch, lệch hội đồng gửi cả Chủ tịch và Thư ký. Tiêu đề cột HD/PB/CT/TK ghi hệ số thực của đợt; lời nhắc soạn sẵn nêu ngưỡng lệch hiện hành của đợt và cách so với Điểm KL có hệ số, chưa làm tròn (review PR #55). Ghi chú kho demo (2026-11-03) ở trên chỉ còn đúng cho test.
 - Tab Đánh giá: chỉ tóm tắt ba thẻ (Phiếu đánh giá: đã gán n/3 vai trò; Phản biện: n/m đề tài đã có phản biện; Hội đồng bảo vệ: số hội đồng, số đề tài chưa xếp) và mở sang các trang riêng với bộ lọc đợt đang xem; thao tác chi tiết làm ở các trang đó.
 - Khi đợt đã mở (không còn Nháp), "Thông tin đợt" và "Số đề tài mỗi giảng viên nhận hướng dẫn" chỉ xem, có ghi chú; giáo vụ chỉ tiếp tục cập nhật các mốc thời gian (người dùng chốt 2026-11-02). Nút "Kết thúc đợt" ở đầu trang là nút chính (nền đen).
 - Cấu hình: 9 mốc, kiểm tra thứ tự mốc (trạng thái "Có mốc sai thứ tự"); cột "Thông báo cho" chọn được; công tắc "Cho nộp trễ" và hạn trễ riêng cho từng mốc Đề cương, Giữa kỳ, Cuối kỳ và Chốt bản cuối theo PDR-041/059.
@@ -768,6 +770,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Hành vi**
 
 - Cùng bố cục với GV-ThongBao; lỗi thiếu tiêu đề hoặc nội dung; danh sách đã gửi; xác nhận “Ẩn khỏi danh sách đã gửi của bạn”.
+- Ghi chú triển khai (2026-12-01, P08-S01): `/giao-vu/thong-bao/gui` chọn đợt đang diễn ra và phạm vi Tất cả sinh viên / Tất cả giảng viên / Tất cả người dùng của đợt (`POST /api/notifications/posts`, gửi lặp cùng mã không tạo bản trùng). Bảng thông báo ở Trang chủ đọc `GET /api/notifications/posts` với bộ lọc Tất cả / Từ giáo vụ / Tôi đã gửi.
 
 **Quy tắc nghiệp vụ**
 
@@ -807,7 +810,9 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
   - Quyền nhập lấy từ `canSave` của API, không lấy từ `viewerRole`, vì một GV có thể vừa phản biện vừa ngồi hội đồng. Lý do chưa nhập được (ví dụ "Nhóm chưa nộp báo cáo cuối kỳ") hiện bằng banner `role="note"`.
   - Đã xác nhận thì hiện "Giáo vụ đã xác nhận kết quả; phiếu không sửa được." và bỏ ô nhập.
   - Mỗi phiếu có dòng "người chấm · người nhập · thời điểm · mẫu" và lịch sử sửa mở rộng được. Thẻ cuối hiện bốn điểm thành phần từng Sinh viên kèm chip "Lệch" theo PDR-066.
-  - Chưa làm: nhận xét kèm phiếu, "Tải phiếu PDF", cảnh báo lệch trước khi lưu (P07-S02).
+  - Chưa làm: nhận xét kèm phiếu, "Tải phiếu PDF".
+  - Cập nhật P07-S02 (2026-12-01): khi phiếu đang nhập đủ hạng mục và cùng ba điểm đã lưu cho thấy điểm của chính phiếu này lệch so với Điểm KL (hệ số, ngưỡng của đợt lấy từ `grading` của API), thẻ hiện khối `role="alert"` "Điểm đang nhập lệch so với điểm khóa luận, chưa lưu được" kèm điểm lệch và ngưỡng, không gửi lưu; máy chủ cũng trả 409 với cùng điều kiện. Điểm người khác lệch thì vẫn lưu, gắn chip "Lệch" và báo người có điểm lệch.
+  - Cập nhật P07-S03 (2026-12-01): Sinh viên chỉ thấy khối "Điểm của bạn" (bốn điểm thành phần, Điểm khóa luận, xếp loại) khi đề tài Đã hoàn tất, đọc `GET /api/topics/{id}/results`; máy chủ chỉ trả dòng của chính sinh viên.
 
 **Quy tắc nghiệp vụ**
 

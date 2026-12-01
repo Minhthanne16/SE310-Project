@@ -1,5 +1,10 @@
 import { apiRequest } from '@/api/request';
-import type { ScoreBoard, ScoreRole, ScoreSheetInput } from '@/types/score';
+import type {
+  ScoreBoard,
+  ScoreRole,
+  ScoreSheetInput,
+  TopicResult,
+} from '@/types/score';
 
 export interface ScoreService {
   // 404 khi người xem không liên quan đề tài, 403 với Sinh viên (chỉ xem sau công bố).
@@ -11,6 +16,8 @@ export interface ScoreService {
     role: ScoreRole,
     input: ScoreSheetInput,
   ): Promise<ScoreBoard>;
+  // Kết quả đề tài; Sinh viên chỉ nhận dòng của mình sau công bố. 404 khi không liên quan.
+  getResult(topicId: string): Promise<TopicResult>;
 }
 
 const seg = encodeURIComponent;
@@ -24,6 +31,8 @@ export function createScoreService(): ScoreService {
         `/topics/${seg(topicId)}/score-sheets/${seg(studentId)}/${role}`,
         { method: 'PUT', body: JSON.stringify(input) },
       ),
+    getResult: (topicId) =>
+      apiRequest<TopicResult>(`/topics/${seg(topicId)}/results`),
   };
 }
 

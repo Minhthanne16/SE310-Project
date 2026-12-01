@@ -146,6 +146,8 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
                 services.AddSingleton<IUserRepository>(Users.Repository);
                 services.RemoveAll<IEvaluationTemplateRepository>();
                 services.AddScoped<IEvaluationTemplateRepository>(_ => new EvaluationTemplateRepository(new ApplicationDbContext(_options)));
+                services.RemoveAll<IScoreRepository>();
+                services.AddScoped<IScoreRepository>(_ => new ScoreRepository(new ApplicationDbContext(_options)));
             });
         }
 

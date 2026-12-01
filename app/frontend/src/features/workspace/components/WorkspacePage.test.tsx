@@ -378,7 +378,21 @@ describe('WorkspacePage', () => {
 
   it('chuyển tab bằng click chuột và đồng bộ query ?tab=', async () => {
     const service = createMockService();
-    render(<WorkspacePage topicId="top-1" service={service} />);
+    const noticeService = {
+      list: async () => ({ items: [], total: 0 }),
+      send: async () => {
+        throw new Error('not used');
+      },
+      hide: async () => {},
+      forTopic: async () => [],
+    };
+    render(
+      <WorkspacePage
+        topicId="top-1"
+        service={service}
+        noticeService={noticeService}
+      />,
+    );
 
     await screen.findByRole('heading', {
       level: 1,
@@ -404,7 +418,7 @@ describe('WorkspacePage', () => {
     expect(noticeTab).toHaveAttribute('aria-selected', 'true');
     expect(currentUrl()).toContain('tab=thong-bao');
     expect(
-      screen.getByText(/Chưa có thông báo cho đề tài này/),
+      await screen.findByText(/Chưa có thông báo cho đề tài này/),
     ).toBeInTheDocument();
 
     // Chuyển sang tab Điểm số
@@ -493,19 +507,28 @@ describe('WorkspacePage', () => {
     ).toBeInTheDocument();
   });
 
+  // Tab Điểm số: Sinh viên chưa công bố không gọi API điểm; service giả không dùng tới.
+  const emptyScores: ScoreService = {
+    get: vi.fn(),
+    save: vi.fn(),
+    getResult: vi.fn(),
+  };
+
   it('tab Điểm số: Sinh viên không thấy nhãn SINH VIÊN KHÔNG THẤY', async () => {
     setUrl('/de-tai/top-1?tab=diem-so');
     const service = createMockService({
       viewerRole: 'member',
     });
 
-    render(<WorkspacePage topicId="top-1" service={service} />);
+    render(
+      <WorkspacePage
+        topicId="top-1"
+        service={service}
+        scoreService={emptyScores}
+      />,
+    );
 
-    await screen.findByRole('heading', {
-      level: 1,
-      name: 'Hệ thống Quản lý Khóa luận Tốt nghiệp',
-    });
-
+    expect(await screen.findByText('Chưa công bố')).toBeInTheDocument();
     expect(screen.queryByText(/SINH VIÊN KHÔNG THẤY/i)).not.toBeInTheDocument();
   });
 
@@ -521,11 +544,19 @@ describe('WorkspacePage', () => {
         topicStatus: 'Đang thực hiện',
         lockedReason: null,
         council: null,
+        grading: {
+          chair: 1,
+          secretary: 1,
+          supervisor: 2,
+          reviewer: 2,
+          deviationThreshold: 2,
+        },
         students: [],
         templates: [],
         entries: [],
       }),
       save: vi.fn(),
+      getResult: vi.fn(),
     };
 
     render(
@@ -536,12 +567,9 @@ describe('WorkspacePage', () => {
       />,
     );
 
-    await screen.findByRole('heading', {
-      level: 1,
-      name: 'Hệ thống Quản lý Khóa luận Tốt nghiệp',
-    });
-
-    expect(screen.getByText(/SINH VIÊN KHÔNG THẤY/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/SINH VIÊN KHÔNG THẤY/i),
+    ).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { name: 'Chấm điểm hướng dẫn' }),
     ).toBeInTheDocument();

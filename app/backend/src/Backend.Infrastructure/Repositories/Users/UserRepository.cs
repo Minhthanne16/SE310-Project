@@ -90,8 +90,12 @@ public class UserRepository : IUserRepository
             .Select(g => g.RepresentativeId).Distinct().ToListAsync(cancellationToken);
         var revisionAuthors = await _context.RevisionRequests.Where(r => userIds.Contains(r.CreatedById))
             .Select(r => r.CreatedById).Distinct().ToListAsync(cancellationToken);
+        // Phiếu điểm (P07): người chấm và người nhập.
+        var graders = await _context.ScoreSheets.Where(s => userIds.Contains(s.GraderId) || userIds.Contains(s.EnteredById))
+            .Select(s => new[] { s.GraderId, s.EnteredById }).ToListAsync(cancellationToken);
         return recipients.Concat(senders).Concat(supervisors).Concat(members).Concat(submitters).Concat(reviewers)
-            .Concat(chairs).Concat(secretaries).Concat(participants).Concat(representatives).Concat(revisionAuthors).ToHashSet();
+            .Concat(chairs).Concat(secretaries).Concat(participants).Concat(representatives).Concat(revisionAuthors)
+            .Concat(graders.SelectMany(g => g).Where(userIds.Contains)).ToHashSet();
     }
 
     public async Task<IReadOnlySet<string>> GetExistingUserCodesAsync(IReadOnlyCollection<string> userCodes, CancellationToken cancellationToken = default)

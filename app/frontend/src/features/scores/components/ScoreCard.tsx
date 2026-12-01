@@ -7,6 +7,7 @@ import {
   ROLE_LABEL,
   type SheetDraft,
   checkSheet,
+  ownDeviation,
   criterionTotal,
   draftFromEntry,
   entryOf,
@@ -240,6 +241,23 @@ const ScoreSheetBody: React.FC<BodyProps> = ({
     ),
   );
   const hasInvalid = checks.some((c) => c && Object.keys(c.invalid).length > 0);
+  // PDR-066: cảnh báo ngay khi điểm đang nhập lệch so với Điểm KL; máy chủ cũng chặn lưu điểm này.
+  const deviations = board.students.flatMap((s, i) => {
+    const check = checks[i];
+    if (
+      !check ||
+      check.missing.length > 0 ||
+      Object.keys(check.invalid).length > 0
+    )
+      return [];
+    const score = toScale10(check.total, template.maxScore);
+    const diff = ownDeviation(board, s.id, role, score);
+    return diff === null
+      ? []
+      : [
+          `${board.students.length > 1 ? `${s.name}: ` : ''}${ROLE_LABEL[role]} ${formatScore(score)} lệch ${formatScore(diff)} so với điểm khóa luận (ngưỡng ${formatScore(board.grading.deviationThreshold)}).`,
+        ];
+  });
 
   const setValue = (studentId: string, itemId: string, value: string) =>
     setDrafts((prev) => ({
@@ -249,7 +267,7 @@ const ScoreSheetBody: React.FC<BodyProps> = ({
 
   const handleSave = async () => {
     setShowErrors(true);
-    if (missing.length > 0 || hasInvalid) return;
+    if (missing.length > 0 || hasInvalid || deviations.length > 0) return;
     setSaving(true);
     let latest = board;
     let saved = 0;
@@ -420,6 +438,22 @@ const ScoreSheetBody: React.FC<BodyProps> = ({
         <div role="alert" className="scr-errors">
           Có hạng mục vượt điểm tối đa hoặc sai định dạng. Sửa lại trước khi
           lưu.
+        </div>
+      )}
+
+      {deviations.length > 0 && (
+        <div role="alert" className="scr-errors">
+          <strong>
+            Điểm đang nhập lệch so với điểm khóa luận, chưa lưu được:
+          </strong>
+          <ul>
+            {deviations.map((d) => (
+              <li key={d}>{d}</li>
+            ))}
+          </ul>
+          <span>
+            Xem lại phiếu hoặc trao đổi với người chấm khác trước khi lưu.
+          </span>
         </div>
       )}
 

@@ -154,23 +154,20 @@ public class ScoreSheetRepository(ApplicationDbContext context) : IScoreSheetRep
             if (councilUpdated == 0) return ScoreWriteOutcome.CouncilChanged;
         }
 
-        // PDR-049: điểm đầu tiên chuyển đề tài sang `Đang cho điểm`.
-        var started = await context.ThesisTopics
-            .Where(t => t.Id == write.TopicId && (t.Status == TopicStatus.Registered || t.Status == TopicStatus.InProgress))
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(t => t.Status, TopicStatus.Grading)
-                .SetProperty(t => t.UpdatedAt, write.Now), cancellationToken);
-        if (started > 0)
+        // PDR-049/066: tính lại trạng thái, cờ lệch và thông báo từ phiếu đọc sau khi đã khóa dòng đề tài, nên hai phiếu lưu
+        // song song của cùng đề tài không tính trên dữ liệu cũ.
+        if (write.FollowUp is { } followUp)
         {
-            context.TopicHistoryEntries.Add(new TopicHistoryEntry
-            {
-                TopicId = write.TopicId,
-                ActorUserId = write.ActorId,
-                Category = TopicHistoryCategories.Status,
-                Action = "Bắt đầu cho điểm",
-                Detail = "Đang thực hiện → Đang cho điểm",
-                CreatedAt = write.Now
-            });
+            var current = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == write.TopicId)
+                .Select(t => t.Status).SingleAsync(cancellationToken);
+            var saved = await context.ScoreSheets.AsNoTracking().Where(s => s.TopicId == write.TopicId).ToListAsync(cancellationToken);
+            var result = followUp(current, saved);
+            if (result.Rejection is not null) return ScoreWriteOutcome.Rejected;
+            if (result.Status is { } next && next != current)
+                await context.ThesisTopics.Where(t => t.Id == write.TopicId && ScoringStatuses.Contains(t.Status))
+                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, next).SetProperty(t => t.UpdatedAt, write.Now), cancellationToken);
+            context.TopicHistoryEntries.AddRange(result.History);
+            context.Notifications.AddRange(result.Notifications);
         }
 
         Guid sheetId;

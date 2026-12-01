@@ -65,6 +65,38 @@ internal static class RoundMapping
         }).ToList();
     }
 
+    public static IReadOnlyList<Notification> MilestoneNotifications(ThesisRound round, IReadOnlyList<RoundMilestoneDto> before,
+        IReadOnlyList<RoundMilestoneDto> after, Guid? actorId, DateTime now)
+    {
+        static string Day(string iso) => RoundRules.TryParseDate(iso, out var d) ? d.ToString("dd/MM/yyyy") : "chưa đặt";
+        // Hạn nộp trễ (PDR-041) đi kèm khi mốc cho nộp trễ hoặc vừa tắt nộp trễ, để người nhận biết hạn mới.
+        static string Late(RoundMilestoneDto? old, RoundMilestoneDto now) =>
+            now.AllowLate == true ? $", nộp trễ đến {Day(now.LateEndDate)}"
+            : old?.AllowLate == true ? ", không còn nhận nộp trễ" : string.Empty;
+        var changed = after.Select(a => (Dto: a, Old: before.FirstOrDefault(b => b.Key == a.Key)))
+            .Where(x => x.Old is not { } b || b.StartDate != x.Dto.StartDate || b.EndDate != x.Dto.EndDate
+                || b.AllowLate != x.Dto.AllowLate || b.LateEndDate != x.Dto.LateEndDate)
+            .Select(x => (x.Dto, x.Old, Audience: round.Milestones.First(m => RoundRules.KeyName(m.Key) == x.Dto.Key).NotifyAudience))
+            .ToList();
+        var batch = Guid.NewGuid();
+        return round.Participants
+            .Select(p => (Participant: p, Lines: changed
+                .Where(c => c.Audience == NotifyAudience.All
+                    || (c.Audience == NotifyAudience.Students) == (p.Kind == ParticipantKind.Student))
+                .Select(c => $"“{c.Dto.Name}” {Day(c.Dto.StartDate)} – {Day(c.Dto.EndDate)}{Late(c.Old, c.Dto)}").ToList()))
+            .Where(x => x.Lines.Count > 0)
+            .Select(x => new Notification
+            {
+                BatchId = batch,
+                RecipientUserId = x.Participant.UserId,
+                SenderUserId = actorId,
+                Kind = NotificationKinds.Deadline,
+                Text = $"Đợt “{round.Name}” đổi mốc: {string.Join("; ", x.Lines)}.",
+                Href = x.Participant.Kind == ParticipantKind.Lecturer ? "/gv" : "/sv",
+                CreatedAt = now
+            }).ToList();
+    }
+
     // Đợt Nháp chỉ Giáo vụ thấy (docs/DESIGN/03); GV/SV thấy đợt đã mở mà mình có tên.
     public static bool CanView(ThesisRound round, Guid? viewerId) =>
         viewerId is not { } id || (round.Status != RoundStatus.Draft && round.Participants.Any(p => p.UserId == id));
@@ -364,8 +396,15 @@ public sealed class UpdateRoundMilestonesHandler(IRoundRepository repository, Ti
         var updated = RoundMapping.ToDto(round, today);
         var after = System.Text.Json.JsonSerializer.Serialize(updated.Milestones);
         if (before != after)
+        {
             repository.AuditMilestones(round.Id, request.ActorId, clock.GetUtcNow().UtcDateTime,
                 System.Text.Json.JsonSerializer.Serialize(new { Before = previous, After = updated.Milestones }));
+            // PDR-067 mục 5 (R49): đợt đã mở thì đổi ngày của mốc báo người tham gia theo "Thông báo cho" của mốc,
+            // lưu cùng lần với mốc; gửi lại y nguyên không có thay đổi nên không tạo thông báo trùng.
+            if (round.Status == RoundStatus.Running)
+                repository.AddNotifications(RoundMapping.MilestoneNotifications(round, previous, updated.Milestones, request.ActorId,
+                    clock.GetUtcNow().UtcDateTime));
+        }
         round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         await repository.SaveAsync(cancellationToken);
         return RoundResult<RoundDto>.Ok(updated, "Đã lưu cấu hình mốc");

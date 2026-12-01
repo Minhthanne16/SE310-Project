@@ -130,6 +130,13 @@ const makeBoard = ({
       chair: graders.Chair,
       secretary: graders.Secretary,
     },
+    grading: {
+      chair: 1,
+      secretary: 1,
+      supervisor: 2,
+      reviewer: 2,
+      deviationThreshold: 2,
+    },
     students: list,
     templates: [templates.Supervisor, templates.Reviewer, templates.Chair],
     entries,
@@ -141,6 +148,7 @@ const topic = { id: 'top-1', group: [] } as unknown as TopicDetailDto;
 const service = (board: ScoreBoard, saved?: ScoreBoard): ScoreService => ({
   get: vi.fn().mockResolvedValue(board),
   save: vi.fn().mockResolvedValue(saved ?? board),
+  getResult: vi.fn(),
 });
 
 const card = async (name: string) =>
@@ -292,6 +300,95 @@ describe('ScoresTab · phiếu chấm', () => {
     ).toBeInTheDocument();
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: /^Lưu/ })).toBeNull();
+  });
+
+  // PDR-066 (P07-S02): CBHD 8, CBPB 8, TKHĐ 7 đã lưu; CTHĐ 5 → Điểm KL 7,33, CTHĐ lệch 2,33 ≥ 2.
+  it('warns before saving a score that deviates and does not send it', async () => {
+    const svc = service(
+      makeBoard({
+        editable: ['Chair', 'Secretary'],
+        students: 1,
+        sheets: {
+          Supervisor: sheet('Supervisor', [2, 2, 4]),
+          Reviewer: sheet('Reviewer', [2, 2, 4]),
+          Secretary: sheet('Secretary', [2, 2, 3]),
+        },
+      }),
+    );
+    render(<ScoresTab topic={topic} viewerRole="council" service={svc} />);
+    const council = await card('Điểm hội đồng');
+    const enter = (values: string[]) =>
+      ['Phương pháp', 'Kết quả', 'Báo cáo'].forEach((label, i) =>
+        fireEvent.change(
+          within(council).getByLabelText(new RegExp(`^${label}, SV Một`)),
+          { target: { value: values[i] } },
+        ),
+      );
+
+    enter(['1', '1', '3']);
+
+    const alert = within(council).getByRole('alert');
+    expect(alert).toHaveTextContent(
+      'CTHĐ 5 lệch 2,33 so với điểm khóa luận (ngưỡng 2).',
+    );
+    fireEvent.click(
+      within(council).getByRole('button', { name: 'Lưu phiếu chủ tịch' }),
+    );
+    expect(svc.save).not.toHaveBeenCalled();
+
+    // CTHĐ 6,5 → Điểm KL 7,58, lệch 1,08: không cảnh báo, lưu được.
+    enter(['2', '1,5', '3']);
+    expect(within(council).queryByRole('alert')).toBeNull();
+    fireEvent.click(
+      within(council).getByRole('button', { name: 'Lưu phiếu chủ tịch' }),
+    );
+    await waitFor(() => expect(svc.save).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows a student only their own published result', async () => {
+    const svc = service(makeBoard());
+    vi.mocked(svc.getResult).mockResolvedValue({
+      topicId: 'top-1',
+      status: 'Đã hoàn tất',
+      config: {
+        chair: 1,
+        secretary: 1,
+        supervisor: 2,
+        reviewer: 2,
+        deviationThreshold: 2,
+      },
+      students: [
+        {
+          studentId: 'sv-1',
+          code: '22520001',
+          name: 'SV Một',
+          scores: { CTHĐ: 8, TKHĐ: 9, CBHD: 8, CBPB: 8.5 },
+          total: 8.33,
+          grade: 'Giỏi',
+          deviations: [],
+        },
+      ],
+      confirmedAt: null,
+      publishedAt: '2026-12-20T03:00:00Z',
+      confirmBlocker: null,
+      publishBlocker: null,
+    });
+    const published = { ...topic, status: 'Đã hoàn tất' } as TopicDetailDto;
+    render(<ScoresTab topic={published} viewerRole="member" service={svc} />);
+
+    const mine = await screen.findByLabelText('Điểm của bạn');
+    expect(mine).toHaveTextContent('CBPB8,5');
+    expect(mine).toHaveTextContent('Điểm khóa luận8,33 · Giỏi');
+    expect(svc.getResult).toHaveBeenCalledWith('top-1');
+    expect(svc.get).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for scores before the result is published', async () => {
+    const svc = service(makeBoard());
+    render(<ScoresTab topic={topic} viewerRole="member" service={svc} />);
+
+    expect(await screen.findByText('Chưa công bố')).toBeInTheDocument();
+    expect(svc.getResult).not.toHaveBeenCalled();
   });
 
   it('reports a failed save with a toast and keeps what was typed', async () => {

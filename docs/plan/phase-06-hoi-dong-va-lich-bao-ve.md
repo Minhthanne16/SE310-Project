@@ -21,6 +21,8 @@ Tạo hội đồng chủ tịch/thư ký, xếp đề tài vào lịch khả th
 
 **Dependencies:** `CP05`; PDR-020. OQ-032 đã chốt 2026-11-17 (cho phép GVPB ngồi hội đồng chấm cùng đề tài, [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md)).
 
+**Cập nhật 2026-12-01 (P07):** phiếu hội đồng đầu tiên đặt `DefenseCouncils.FirstScoredAt` bằng UPDATE có điều kiện (hội đồng còn công bố, người chấm còn là Chủ tịch/Thư ký) trong cùng transaction với phiếu (`ScoreSheetWorkflowTests.SecretaryEntersTwoSeparateCouncilSheetsOnTheSameTemplate`). Chưa thêm test tích hợp sửa/hủy/thay thành viên sau phiếu thật, nên các mục khóa sau điểm vẫn mở.
+
 **Ghi chú triển khai (2026-11-17):** đã làm theo [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md). Bằng chứng: `CouncilWorkflowTests` (SQLite), `CouncilApiTests` (HTTP), `CouncilBoardPage.test.tsx`. Khóa PDR-020 dựa trên `DefenseCouncils.FirstScoredAt`; P07 đặt dấu này cùng transaction với phiếu hội đồng đầu tiên.
 
 ## Step P06-S02 — Lịch và kiểm tra xung đột
