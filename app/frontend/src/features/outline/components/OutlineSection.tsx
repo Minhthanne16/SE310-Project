@@ -6,6 +6,7 @@ import { Download, FileText } from 'lucide-react';
 import '@/features/rounds/rounds.css';
 import '@/features/outline/outline.css';
 import { formatDate, formatDateTime } from '@/features/rounds/roundUtils';
+import { useDialogFocus } from '@/lib/useDialogFocus';
 import {
   OutlineNotFoundError,
   outlineFileError,
@@ -406,10 +407,13 @@ const ApproveDialog: React.FC<{
   onConfirm: () => void;
 }> = ({ version, busy, onCancel, onConfirm }) => {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => cancelRef.current?.focus(), []);
+  const dialogRef = useDialogFocus<HTMLDivElement>({
+    initialFocusRef: cancelRef,
+  });
   return (
     <div className="dialog-backdrop">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="otl-approve-title"

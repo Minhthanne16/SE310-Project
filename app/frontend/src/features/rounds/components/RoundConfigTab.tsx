@@ -536,7 +536,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                                 return (
                                   <button
                                     type="button"
-                                    className="rnd-btn-suggest"
+                                    className="app-button app-button-small rnd-btn-suggest"
                                     onClick={() =>
                                       patch(m.key, { startDate: suggested })
                                     }

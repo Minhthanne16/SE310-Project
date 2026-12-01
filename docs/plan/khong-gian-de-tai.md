@@ -386,7 +386,7 @@ Mỗi bước B **chỉ bắt đầu khi phase tương ứng đã có hợp đ�
 - [x] A9 Tab Thông báo (trống + `NoticeCard`) (`NoticeTab.tsx`)
 - [x] A10 Hủy ghi danh (`CancelRegistrationDialog.tsx`)
 - [x] A11 Điểm vào, điều hướng (cập nhật routes `/de-tai/[id]`, `/sv/de-tai` và nút "Mở không gian đề tài" tại `TopicDetailPage.tsx`)
-- [ ] A12 Kiểm tra, tài liệu (baseline lịch sử: `typecheck` 0 lỗi, `lint` 0 warnings, 324 backend tests passed, 501 frontend tests passed). Audit 29/11: PostgreSQL 492/492 và frontend 607/607 với 2 worker; còn R51 về token/vùng bấm, build production và visual/E2E chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
+- [ ] A12 Kiểm tra, tài liệu (baseline lịch sử: `typecheck` 0 lỗi, `lint` 0 warnings, 324 backend tests passed, 501 frontend tests passed). Audit 29/11: PostgreSQL 492/492 và frontend 607/607 với 2 worker; còn R51 về token/vùng bấm, build production và visual/E2E chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md). *(01/12, [PDR-072](../decisions/PDR-072-token-giao-dien-ba-lop.md): phần màu viết thẳng của R51 đã hết trong working tree chưa commit, lệnh kiểm tra màu ở `DESIGN.md` không in gì; `.rnd-btn-suggest` và `.rnd-check-label` đã đạt 40px; build production và visual/E2E chưa kiểm lại nên giữ chưa tick.)*
 - [x] A13 Nhận xét + checklist yêu cầu cho Giữa kỳ/Cuối kỳ (backend + frontend)
 - [ ] B1–B5: theo phase sau
 

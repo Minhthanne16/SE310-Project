@@ -1,83 +1,163 @@
 @import 'tailwindcss';
 
 /*
- * Bộ token QLKLTN. Nguồn chuẩn: docs/DESIGN.md (chi tiết ở docs/DESIGN/02).
- * Quy tắc: CSS mới dùng var(--…) ở đây, không viết mã hex trực tiếp.
+ * Bộ token QLKLTN, ba lớp. Nguồn chuẩn: docs/DESIGN.md (chi tiết ở docs/DESIGN/02).
+ * Quy tắc: CSS mới dùng var(--…) lớp ngữ nghĩa hoặc lớp thành phần, không viết
+ * mã màu trực tiếp và không dùng thẳng token --p-*.
  */
+
+/* === PRIMITIVE:START === */
+/* Lớp 1, nguyên thủy: chỉ giá trị thô, tiền tố --p- (Tailwind v4 giữ --color-*). */
 :root {
-  /* Trung tính */
-  --ink: #1a1a1a;
-  --ink-2: #3d3d3d;
-  --muted: #5c5c5c;
-  --muted-2: #737373;
-  --muted-3: #a3a3a3;
-  --line: #e5e5e5;
-  --line-soft: #f0f0ef;
-  --line-input: #d4d4d4;
-  --surface: #ffffff;
-  --surface-2: #f2f2f1;
-  --surface-3: #ebebea;
-  --canvas: #fafaf9;
-
-  /* Nhấn và liên kết */
-  --accent: #d4f26a;
-  --link: #1f5fbf;
-  --link-hover: #174a94;
-
-  /* Trạng thái: chờ xử lý, cần chú ý, nháp */
-  --warn-bg: #fef4e2;
-  --warn-line: #f0d9a8;
-  --warn-ink: #8a4b08;
-  --warn-ink-strong: #6b3a06;
-  /* Thành công, đã công bố */
-  --ok-bg: #ddf3d8;
-  --ok-bg-soft: #f1faee;
-  --ok-line: #bfe3b6;
-  --ok-ink: #2b6a1f;
-  /* Thông tin, đã đăng ký */
-  --info-bg: #e3ecfb;
-  --info-ink: #1f4fa0;
-  /* Đang thực hiện */
-  --doing-bg: #ede7fb;
-  --doing-ink: #5b3ba8;
-  /* Đã xác nhận */
-  --confirmed-bg: #e6f4f1;
-  --confirmed-ink: #1d5e52;
-  /* Nguy hiểm, lỗi, từ chối */
-  --danger-bg: #fdecea;
-  --danger-bg-soft: #fbeeec;
-  --danger-line: #e8b4ae;
-  --danger-ink: #a8281c;
-
-  /* Màu vai trò */
-  --role-student: #5b8def;
-  --role-lecturer: #9b7be8;
-  --role-affairs: #4fb286;
+  /* Màu */
+  --p-white: #ffffff;
+  --p-gray-50: #fafaf9;
+  --p-gray-100: #f2f2f1;
+  --p-gray-150: #f0f0ef;
+  --p-gray-200: #ebebea;
+  --p-gray-300: #e5e5e5;
+  --p-gray-400: #d4d4d4;
+  --p-gray-500: #a3a3a3;
+  --p-gray-600: #737373;
+  --p-gray-700: #5c5c5c;
+  --p-gray-800: #3d3d3d;
+  --p-gray-900: #1a1a1a;
+  --p-gray-900-a10: rgba(26, 26, 26, 0.1);
+  --p-gray-900-a12: rgba(26, 26, 26, 0.12);
+  --p-gray-900-a18: rgba(26, 26, 26, 0.18);
+  --p-gray-900-a40: rgba(26, 26, 26, 0.4);
+  --p-black-a05: rgb(0 0 0 / 0.05);
+  --p-black-a10: rgb(0 0 0 / 0.1);
+  --p-slate-100: #f1f5f9;
+  --p-lime-300: #d4f26a;
+  --p-lime-300-a33: rgba(212, 242, 106, 0.33);
+  --p-blue-100: #e3ecfb;
+  --p-blue-400: #5b8def;
+  --p-blue-600-a15: rgba(37, 99, 235, 0.15);
+  --p-blue-700: #1f5fbf;
+  --p-blue-750: #1f4fa0;
+  --p-blue-800: #174a94;
+  --p-amber-50: #fef4e2;
+  --p-amber-100: #fdf1d8;
+  --p-amber-200: #f0d9a8;
+  --p-amber-800: #8a4b08;
+  --p-amber-900: #6b3a06;
+  --p-green-50: #f1faee;
+  --p-green-100: #ddf3d8;
+  --p-green-200: #bfe3b6;
+  --p-green-800: #2b6a1f;
+  --p-violet-100: #ede7fb;
+  --p-violet-400: #9b7be8;
+  --p-violet-800: #5b3ba8;
+  --p-teal-50: #e6f4f1;
+  --p-teal-400: #4fb286;
+  --p-teal-800: #1d5e52;
+  --p-red-50: #fbeeec;
+  --p-red-100: #fdecea;
+  --p-red-200: #fecaca;
+  --p-red-300: #e8b4ae;
+  --p-red-800: #a8281c;
+  --p-red-900: #991b1b;
 
   /* Bo góc */
-  --radius-control-sm: 9px;
-  --radius-control: 10px;
-  --radius-block: 12px;
-  --radius-card: 14px;
-  --radius-pill: 999px;
+  --p-radius-6: 6px;
+  --p-radius-9: 9px;
+  --p-radius-10: 10px;
+  --p-radius-12: 12px;
+  --p-radius-14: 14px;
+  --p-radius-16: 16px;
+  --p-radius-999: 999px;
+
+  /* Kích thước */
+  --p-size-40: 40px;
+  --p-size-44: 44px;
+  --p-size-46: 46px;
+  --p-size-480: 480px;
+  --p-size-560: 560px;
+  --p-size-880: 880px;
+  --p-size-1240: 1240px;
+}
+/* === PRIMITIVE:END === */
+
+/* Lớp 2, ngữ nghĩa: tên theo mục đích, trỏ về lớp nguyên thủy. */
+:root {
+  /* Trung tính */
+  --ink: var(--p-gray-900);
+  --ink-2: var(--p-gray-800);
+  --muted: var(--p-gray-700);
+  --muted-2: var(--p-gray-600);
+  --muted-3: var(--p-gray-500);
+  --line: var(--p-gray-300);
+  --line-soft: var(--p-gray-150);
+  --line-input: var(--p-gray-400);
+  --surface: var(--p-white);
+  --surface-2: var(--p-gray-100);
+  --surface-3: var(--p-gray-200);
+  --canvas: var(--p-gray-50);
+
+  /* Nhấn và liên kết */
+  --accent: var(--p-lime-300);
+  --link: var(--p-blue-700);
+  --link-hover: var(--p-blue-800);
+  /* Nền cột tuần hiện tại trên Gantt */
+  --current-week-bg: var(--p-lime-300-a33);
+
+  /* Trạng thái: chờ xử lý, cần chú ý, nháp */
+  --warn-bg: var(--p-amber-50);
+  --warn-line: var(--p-amber-200);
+  --warn-ink: var(--p-amber-800);
+  --warn-ink-strong: var(--p-amber-900);
+  /* Nền chip chờ ở màn Báo cáo (đậm hơn --warn-bg) */
+  --submission-warn-bg: var(--p-amber-100);
+  /* Thành công, đã công bố */
+  --ok-bg: var(--p-green-100);
+  --ok-bg-soft: var(--p-green-50);
+  --ok-line: var(--p-green-200);
+  --ok-ink: var(--p-green-800);
+  /* Thông tin, đã đăng ký */
+  --info-bg: var(--p-blue-100);
+  --info-ink: var(--p-blue-750);
+  /* Đang thực hiện */
+  --doing-bg: var(--p-violet-100);
+  --doing-ink: var(--p-violet-800);
+  /* Đã xác nhận */
+  --confirmed-bg: var(--p-teal-50);
+  --confirmed-ink: var(--p-teal-800);
+  /* Nguy hiểm, lỗi, từ chối */
+  --danger-bg: var(--p-red-100);
+  --danger-bg-soft: var(--p-red-50);
+  --danger-line: var(--p-red-300);
+  --danger-ink: var(--p-red-800);
+
+  /* Màu vai trò */
+  --role-student: var(--p-blue-400);
+  --role-lecturer: var(--p-violet-400);
+  --role-affairs: var(--p-teal-400);
+
+  /* Bo góc */
+  --radius-control-sm: var(--p-radius-9);
+  --radius-control: var(--p-radius-10);
+  --radius-block: var(--p-radius-12);
+  --radius-card: var(--p-radius-14);
+  --radius-pill: var(--p-radius-999);
 
   /* Kích thước: vùng bấm tối thiểu 40px, hàng bấm được 44px */
-  --btn-h-sm: 40px;
-  --btn-h: 44px;
-  --btn-h-lg: 46px;
-  --field-h-sm: 40px;
-  --field-h: 44px;
-  --dialog-w: 480px;
-  --dialog-w-md: 560px;
-  --dialog-w-wide: 880px;
-  --page-max: 1240px;
+  --btn-h-sm: var(--p-size-40);
+  --btn-h: var(--p-size-44);
+  --btn-h-lg: var(--p-size-46);
+  --field-h-sm: var(--p-size-40);
+  --field-h: var(--p-size-44);
+  --dialog-w: var(--p-size-480);
+  --dialog-w-md: var(--p-size-560);
+  --dialog-w-wide: var(--p-size-880);
+  --page-max: var(--p-size-1240);
 
   /* Cao độ: thẻ không có bóng; chỉ menu nổi, popup, ngăn kéo */
-  --shadow-menu: 0 10px 28px rgba(26, 26, 26, 0.1);
-  --shadow-popup: 0 20px 48px rgba(26, 26, 26, 0.18);
-  --shadow-drawer: -12px 0 32px rgba(26, 26, 26, 0.18);
-  --focus-ring: 0 0 0 3px rgba(26, 26, 26, 0.12);
-  --overlay: rgba(26, 26, 26, 0.4);
+  --shadow-menu: 0 10px 28px var(--p-gray-900-a10);
+  --shadow-popup: 0 20px 48px var(--p-gray-900-a18);
+  --shadow-drawer: -12px 0 32px var(--p-gray-900-a18);
+  --focus-ring: 0 0 0 3px var(--p-gray-900-a12);
+  --overlay: var(--p-gray-900-a40);
 
   /* Phông (được nạp bằng next/font ở app/layout.tsx) */
   --font-sans:
@@ -99,13 +179,104 @@
   --text-secondary: var(--muted);
   --text-muted: var(--muted-2);
   --border: var(--line);
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --radius-sm: var(--p-radius-6);
+  --radius-md: var(--p-radius-10);
+  --radius-lg: var(--p-radius-16);
+  --shadow-sm: 0 1px 2px 0 var(--p-black-a05);
+  --shadow-md:
+    0 4px 6px -1px var(--p-black-a10), 0 2px 4px -2px var(--p-black-a10);
   --shadow-lg:
-    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    0 10px 15px -3px var(--p-black-a10), 0 4px 6px -4px var(--p-black-a10);
+  /* Màu chỉ phần Products cũ dùng */
+  --legacy-focus-tint: var(--p-blue-600-a15);
+  --legacy-hover-bg: var(--p-slate-100);
+  --legacy-error-line: var(--p-red-200);
+  --legacy-error-ink: var(--p-red-900);
+}
+
+/* Lớp 3, thành phần: chỉ cho thành phần dùng chung, trỏ về lớp ngữ nghĩa. */
+:root {
+  /* Nút: app-button, app-icon-button */
+  --button-bg: var(--surface);
+  --button-bg-hover: var(--surface-2);
+  --button-ink: var(--ink);
+  --button-line: var(--line-input);
+  --button-radius: var(--radius-control-sm);
+  --button-primary-bg: var(--ink);
+  --button-primary-bg-hover: var(--ink-2);
+  --button-primary-ink: var(--surface);
+  --button-danger-bg-hover: var(--danger-bg-soft);
+  --button-danger-ink: var(--danger-ink);
+  --button-danger-line: var(--danger-line);
+
+  /* Chip: app-chip */
+  --chip-bg: var(--surface-2);
+  --chip-ink: var(--ink-2);
+  --chip-muted-ink: var(--muted);
+  --chip-radius: var(--radius-pill);
+  --chip-ok-bg: var(--ok-bg);
+  --chip-ok-ink: var(--ok-ink);
+  --chip-warn-bg: var(--warn-bg);
+  --chip-warn-ink: var(--warn-ink);
+  --chip-info-bg: var(--info-bg);
+  --chip-info-ink: var(--info-ink);
+  --chip-danger-bg: var(--danger-bg);
+  --chip-danger-ink: var(--danger-ink);
+
+  /* Bảng: app-table */
+  --table-bg: var(--surface);
+  --table-line: var(--line);
+  --table-radius: var(--radius-card);
+  --table-head-bg: var(--canvas);
+  --table-head-ink: var(--muted);
+
+  /* Thẻ: app-card */
+  --card-bg: var(--surface);
+  --card-line: var(--line);
+  --card-radius: var(--radius-card);
+
+  /* Popup: dialog */
+  --dialog-bg: var(--surface);
+  --dialog-ink: var(--ink);
+  --dialog-radius: var(--radius-block);
+  --dialog-shadow: var(--shadow-popup);
+
+  /* Ngăn kéo: app-drawer */
+  --drawer-bg: var(--surface);
+  --drawer-line: var(--line);
+  --drawer-shadow: var(--shadow-drawer);
+
+  /* Trạng thái trống: status-state */
+  --empty-bg: var(--surface);
+  --empty-line: var(--line-input);
+  --empty-ink: var(--muted);
+  --empty-title-ink: var(--ink);
+  --empty-radius: var(--radius-card);
+
+  /* Ô nhập: app-select, app-search, vòng focus dùng chung */
+  --field-bg: var(--surface);
+  --field-ink: var(--ink);
+  --field-line: var(--line-input);
+  --field-line-focus: var(--ink);
+  --field-focus-ring: var(--focus-ring);
+  --field-radius: var(--radius-control);
+  --field-disabled-bg: var(--surface-2);
+  --field-disabled-ink: var(--muted);
+
+  /* Toast: app-toast */
+  --toast-bg: var(--surface);
+  --toast-ink: var(--ink);
+  --toast-line: var(--line);
+  --toast-radius: var(--radius-block);
+  --toast-shadow: var(--shadow-menu);
+  --toast-success-bg: var(--ok-bg-soft);
+  --toast-success-ink: var(--ok-ink);
+  --toast-success-line: var(--ok-line);
+  --toast-error-bg: var(--danger-bg);
+  --toast-error-ink: var(--danger-ink);
+  --toast-error-line: var(--danger-line);
+  --toast-action-ink: var(--link);
+  --toast-action-ink-hover: var(--link-hover);
 }
 
 * {
@@ -146,7 +317,7 @@ textarea {
 input:focus,
 textarea:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 0 0 3px var(--legacy-focus-tint);
 }
 
 .btn {
@@ -163,7 +334,7 @@ textarea:focus {
 
 .btn-primary {
   background-color: var(--primary);
-  color: white;
+  color: var(--surface);
 }
 .btn-primary:hover {
   background-color: var(--primary-hover);
@@ -172,16 +343,16 @@ textarea:focus {
 .btn-outline {
   border: 1px solid var(--border);
   color: var(--text-secondary);
-  background: white;
+  background: var(--surface);
 }
 .btn-outline:hover {
-  background-color: #f1f5f9;
+  background-color: var(--legacy-hover-bg);
   color: var(--text-primary);
 }
 
 .btn-danger {
   background-color: var(--danger);
-  color: white;
+  color: var(--surface);
 }
 .btn-danger:hover {
   background-color: var(--danger-hover);
@@ -225,8 +396,8 @@ textarea:focus {
 
 .error-banner {
   background-color: var(--danger-bg-soft);
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  border: 1px solid var(--legacy-error-line);
+  color: var(--legacy-error-ink);
   border-radius: var(--radius-md);
   padding: 14px;
   margin-bottom: 20px;
@@ -253,7 +424,7 @@ textarea:focus {
   color: var(--text-secondary);
 }
 .btn-icon:hover {
-  background-color: #f1f5f9;
+  background-color: var(--legacy-hover-bg);
   color: var(--text-primary);
 }
 
@@ -460,17 +631,17 @@ textarea:focus {
   height: var(--field-h);
   width: 100%;
   padding: 0 12px;
-  border: 1px solid var(--line-input);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
+  border: 1px solid var(--field-line);
+  border-radius: var(--field-radius);
+  background: var(--field-bg);
+  color: var(--field-ink);
   font-family: inherit;
   font-size: 15px;
 }
 
 .app-select:disabled {
-  background: var(--surface-2);
-  color: var(--muted);
+  background: var(--field-disabled-bg);
+  color: var(--field-disabled-ink);
 }
 
 .login-field input[readonly] {
@@ -587,8 +758,8 @@ textarea:focus {
 .app-shell input:focus,
 .app-select:focus,
 .dialog input:focus {
-  border-color: var(--ink);
-  box-shadow: var(--focus-ring);
+  border-color: var(--field-line-focus);
+  box-shadow: var(--field-focus-ring);
 }
 
 .login-page :is(a, button):focus-visible,
@@ -609,17 +780,17 @@ textarea:focus {
   align-items: flex-start;
   gap: 8px;
   padding: 28px;
-  border: 1px dashed var(--line-input);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--muted);
+  border: 1px dashed var(--empty-line);
+  border-radius: var(--empty-radius);
+  background: var(--empty-bg);
+  color: var(--empty-ink);
   max-width: 560px;
 }
 
 .status-state h2 {
   font-size: 17px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--empty-title-ink);
 }
 
 .status-state p {
@@ -805,26 +976,26 @@ textarea:focus {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 9px;
-  border: 1px solid var(--line-input);
-  background: var(--surface);
-  color: var(--ink);
+  border-radius: var(--button-radius);
+  border: 1px solid var(--button-line);
+  background: var(--button-bg);
+  color: var(--button-ink);
   font-size: 14px;
   font-weight: 600;
 }
 
 .app-button:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--button-bg-hover);
 }
 
 .app-button-primary {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--surface);
+  border-color: var(--button-primary-bg);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-ink);
 }
 
 .app-button-primary:hover:not(:disabled) {
-  background: var(--ink-2);
+  background: var(--button-primary-bg-hover);
 }
 
 .app-button:disabled {
@@ -834,12 +1005,12 @@ textarea:focus {
 
 /* Nút hành động nguy hiểm: xóa, vô hiệu hóa */
 .app-button-danger {
-  border-color: var(--danger-line);
-  color: var(--danger-ink);
+  border-color: var(--button-danger-line);
+  color: var(--button-danger-ink);
 }
 
 .app-button-danger:hover:not(:disabled) {
-  background: var(--danger-bg-soft);
+  background: var(--button-danger-bg-hover);
 }
 
 .app-button-small {
@@ -1015,27 +1186,27 @@ textarea:focus {
 .app-chip {
   display: inline-block;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--chip-radius);
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
-  background: var(--surface-2);
-  color: var(--ink-2);
+  background: var(--chip-bg);
+  color: var(--chip-ink);
 }
 
 .app-chip-active {
-  background: var(--ok-bg);
-  color: var(--ok-ink);
+  background: var(--chip-ok-bg);
+  color: var(--chip-ok-ink);
 }
 
 .app-chip-pending {
-  background: var(--warn-bg);
-  color: var(--warn-ink);
+  background: var(--chip-warn-bg);
+  color: var(--chip-warn-ink);
 }
 
 .app-chip-disabled {
-  background: var(--surface-2);
-  color: var(--muted);
+  background: var(--chip-bg);
+  color: var(--chip-muted-ink);
 }
 
 .account-menu-popup {
@@ -1184,9 +1355,9 @@ textarea:focus {
   flex-direction: column;
   gap: 18px;
   padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
+  border: 1px solid var(--card-line);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
 }
 
 .app-card-header {
@@ -1236,10 +1407,10 @@ textarea:focus {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   padding: 28px;
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-popup);
+  border-radius: var(--dialog-radius);
+  background: var(--dialog-bg);
+  color: var(--dialog-ink);
+  box-shadow: var(--dialog-shadow);
 }
 
 .dialog .login-heading h2 {
@@ -1326,8 +1497,8 @@ textarea:focus {
 .app-search input {
   height: 40px;
   padding: 0 14px 0 36px;
-  border: 1px solid var(--line-input);
-  border-radius: 10px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--field-radius);
   font-size: 15px;
 }
 
@@ -1338,9 +1509,9 @@ textarea:focus {
 
 .app-table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
+  border: 1px solid var(--table-line);
+  border-radius: var(--table-radius);
+  background: var(--table-bg);
 }
 
 .app-table {
@@ -1352,16 +1523,16 @@ textarea:focus {
 .app-table th,
 .app-table td {
   padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--table-line);
   text-align: left;
   vertical-align: top;
 }
 
 .app-table th {
-  background: var(--canvas);
+  background: var(--table-head-bg);
   font-size: 13px;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--table-head-ink);
 }
 
 .app-table tbody tr:last-child td {
@@ -1453,8 +1624,8 @@ textarea:focus {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  box-shadow: var(--shadow-drawer);
+  background: var(--drawer-bg);
+  box-shadow: var(--drawer-shadow);
 }
 
 .app-drawer-header,
@@ -1467,7 +1638,7 @@ textarea:focus {
 }
 
 .app-drawer-header {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--drawer-line);
 }
 
 .app-drawer-header h2 {
@@ -1476,7 +1647,7 @@ textarea:focus {
 }
 
 .app-drawer-footer {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--drawer-line);
 }
 
 .app-drawer-body {
@@ -1493,7 +1664,7 @@ textarea:focus {
   flex-direction: column;
   gap: 12px;
   padding-top: 20px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--drawer-line);
 }
 
 .app-drawer-section h3 {
@@ -1513,12 +1684,12 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
-  color: var(--ink);
+  border-radius: var(--button-radius);
+  color: var(--button-ink);
 }
 
 .app-icon-button:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--button-bg-hover);
 }
 
 @media (max-width: 900px) {
@@ -1566,13 +1737,13 @@ textarea:focus {
 
 /* Đợt khóa luận: thẻ đợt, Gantt, bảng thông báo, cấu hình, thêm người */
 .app-chip-info {
-  background: var(--info-bg);
-  color: var(--info-ink);
+  background: var(--chip-info-bg);
+  color: var(--chip-info-ink);
 }
 
 .app-chip-error {
-  background: var(--danger-bg);
-  color: var(--danger-ink);
+  background: var(--chip-danger-bg);
+  color: var(--chip-danger-ink);
 }
 
 .app-chip-row {
@@ -2640,26 +2811,26 @@ textarea:focus {
 div.app-toast {
   max-width: 440px;
   padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-block);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-menu);
+  border: 1px solid var(--toast-line);
+  border-radius: var(--toast-radius);
+  background: var(--toast-bg);
+  color: var(--toast-ink);
+  box-shadow: var(--toast-shadow);
   font-size: 14.5px;
   font-weight: 500;
   line-height: 1.5;
 }
 
 div.app-toast-success {
-  border-color: var(--ok-line);
-  background: var(--ok-bg-soft);
-  color: var(--ok-ink);
+  border-color: var(--toast-success-line);
+  background: var(--toast-success-bg);
+  color: var(--toast-success-ink);
 }
 
 div.app-toast-error {
-  border-color: var(--danger-line);
-  background: var(--danger-bg);
-  color: var(--danger-ink);
+  border-color: var(--toast-error-line);
+  background: var(--toast-error-bg);
+  color: var(--toast-error-ink);
 }
 
 .app-toast-action {
@@ -2669,11 +2840,11 @@ div.app-toast-error {
   padding: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--link);
+  color: var(--toast-action-ink);
   text-align: left;
 }
 
 .app-toast-action:hover {
-  color: var(--link-hover);
+  color: var(--toast-action-ink-hover);
   text-decoration: underline;
 }

@@ -8,6 +8,7 @@ docs/
 │   ├── 01-sitemap.md
 │   ├── 02-thiet-ke-dung-chung.md
 │   ├── 03-dac-ta-man-hinh.md
+│   ├── 04-dac-ta-thanh-phan.md
 │   └── Sitemap.png
 ├── architecture/
 │   ├── DOMAIN_MODEL.md
@@ -83,7 +84,8 @@ docs/
 │   ├── PDR-068-gv-gui-de-tai-kem-sinh-vien-giu-cho.md
 │   ├── PDR-069-so-sinh-vien-toi-da-moi-nhom.md
 │   ├── PDR-070-vai-tro-giang-vien-trong-dot.md
-│   └── PDR-071-trang-chu-giao-vu-va-giang-vien.md
+│   ├── PDR-071-trang-chu-giao-vu-va-giang-vien.md
+│   └── PDR-072-token-giao-dien-ba-lop.md
 ├── product/
 │   ├── GLOSSARY.md
 │   ├── ROLES.md

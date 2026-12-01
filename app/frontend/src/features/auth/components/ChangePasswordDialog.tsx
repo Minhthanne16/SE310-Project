@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, Circle } from 'lucide-react';
 import { getNewPasswordRules } from '@/features/auth/passwordRules';
 import type { AuthService } from '@/features/auth/services/authService';
+import { useDialogFocus } from '@/lib/useDialogFocus';
 
 interface ChangePasswordDialogProps {
   authService: AuthService;
@@ -33,8 +34,11 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({
   const savingRef = useRef(false);
   const firstFieldRef = useRef<HTMLInputElement>(null);
 
+  const dialogRef = useDialogFocus<HTMLDivElement>({
+    initialFocusRef: firstFieldRef,
+  });
+
   useEffect(() => {
-    firstFieldRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !savingRef.current) onClose();
     };
@@ -80,6 +84,7 @@ export const ChangePasswordDialog: React.FC<ChangePasswordDialogProps> = ({
   return (
     <div className="dialog-backdrop">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="change-password-title"

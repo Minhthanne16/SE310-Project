@@ -9,13 +9,13 @@
   margin: 0;
   font-size: 30px;
   font-weight: 700;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .sub-topic {
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
   padding: 20px;
   display: grid;
   gap: 6px;
@@ -24,7 +24,7 @@
 .sub-topic h2 {
   margin: 0;
   font-size: 18px;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .sub-panel {
@@ -33,9 +33,9 @@
 }
 
 .sub-kind {
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
   padding: 20px;
   display: grid;
   gap: 12px;
@@ -51,13 +51,13 @@
 .sub-kind-head h2 {
   margin: 0 4px 0 0;
   font-size: 18px;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .sub-muted {
   margin: 0;
   font-size: 13.5px;
-  color: #5c5c5c;
+  color: var(--muted);
 }
 
 .sub-chip {
@@ -67,23 +67,23 @@
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 600;
-  background: #f2f2f1;
-  color: #3d3d3d;
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
 
 .sub-chip-ok {
-  background: #ddf3d8;
-  color: #2b6a1f;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
 }
 
 .sub-chip-warn {
-  background: #fdf1d8;
-  color: #6b3a06;
+  background: var(--submission-warn-bg);
+  color: var(--warn-ink-strong);
 }
 
 .sub-chip-info {
-  background: #e3ecfb;
-  color: #1f4fa0;
+  background: var(--info-bg);
+  color: var(--info-ink);
 }
 
 .sub-form {
@@ -91,15 +91,15 @@
   gap: 12px;
   padding: 16px;
   border-radius: 12px;
-  background: #fafaf9;
-  border: 1px solid #e5e5e5;
+  background: var(--canvas);
+  border: 1px solid var(--line);
 }
 
 .sub-field {
   display: grid;
   gap: 6px;
   font-size: 14px;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .sub-field label {
@@ -111,27 +111,27 @@
 .sub-field textarea {
   min-height: 40px;
   padding: 8px 10px;
-  border: 1px solid #d4d4d4;
+  border: 1px solid var(--line-input);
   border-radius: 9px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .sub-field [aria-invalid='true'] {
-  border-color: #a8281c;
+  border-color: var(--danger-ink);
 }
 
 .sub-field input:focus-visible,
 .sub-field textarea:focus-visible,
 .sub-btn:focus-visible {
-  outline: 2px solid #1f5fbf;
+  outline: 2px solid var(--link);
   outline-offset: 2px;
 }
 
 .sub-error {
   font-size: 13.5px;
-  color: #a8281c;
+  color: var(--danger-ink);
 }
 
 .sub-banner {
@@ -144,24 +144,24 @@
   padding: 10px 14px;
   border-radius: 10px;
   font-size: 14px;
-  background: #f2f2f1;
-  color: #3d3d3d;
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
 
 .sub-banner-ok {
-  background: #ddf3d8;
-  color: #2b6a1f;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
 }
 
 .sub-banner-warn {
-  background: #fef4e2;
-  color: #8a4b08;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 
 .sub-banner-bad {
-  background: #fdecea;
-  border: 1px solid #e8b4ae;
-  color: #a8281c;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-line);
+  color: var(--danger-ink);
 }
 
 .sub-btn {
@@ -170,10 +170,10 @@
   justify-content: center;
   min-height: 40px;
   padding: 0 16px;
-  border: 1px solid #d4d4d4;
+  border: 1px solid var(--line-input);
   border-radius: 9px;
-  background: #fff;
-  color: #1a1a1a;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -182,9 +182,9 @@
 }
 
 .sub-btn-primary {
-  border-color: #1a1a1a;
-  background: #1a1a1a;
-  color: #fff;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
 }
 
 .sub-btn:disabled {
@@ -195,10 +195,10 @@
 .sub-empty {
   margin: 0;
   padding: 16px;
-  border: 1px dashed #d4d4d4;
+  border: 1px dashed var(--line-input);
   border-radius: 12px;
   font-size: 14px;
-  color: #5c5c5c;
+  color: var(--muted);
 }
 
 .sub-versions {
@@ -214,7 +214,7 @@
   gap: 4px 16px;
   align-items: center;
   padding: 12px 0;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--line);
 }
 
 .sub-version > :not(.sub-btn) {
@@ -232,7 +232,7 @@
   align-items: center;
   gap: 8px;
   font-size: 14.5px;
-  color: #1a1a1a;
+  color: var(--ink);
 }
 
 .sub-file {
@@ -243,7 +243,7 @@
 
 .sub-note {
   font-size: 14px;
-  color: #3d3d3d;
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
