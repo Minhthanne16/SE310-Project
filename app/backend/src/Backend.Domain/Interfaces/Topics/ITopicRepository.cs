@@ -13,6 +13,8 @@ public interface ITopicRepository
     // Gán Number tiếp theo của đợt rồi lưu; thử lại khi request khác vừa lấy cùng số.
     Task AddAsync(ThesisTopic topic, CancellationToken cancellationToken = default);
     Task SaveAsync(CancellationToken cancellationToken = default);
+    // Đọc lại đề tài đang theo dõi sau một câu UPDATE trực tiếp.
+    Task ReloadAsync(ThesisTopic topic, CancellationToken cancellationToken = default);
     Task DeleteAsync(ThesisTopic topic, CancellationToken cancellationToken = default);
     // Các cập nhật đề xuất đều có điều kiện PendingApproval để chặn đua với duyệt/từ chối/hủy.
     Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field, string description,

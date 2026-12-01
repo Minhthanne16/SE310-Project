@@ -246,6 +246,9 @@ public sealed class GetEvaluationAssignmentsValidator : AbstractValidator<GetEva
 
 internal static class EvaluationMapping
 {
+    public static async Task<bool> HasScoresAsync(IScoreRepository scores, string roundId, GradingRole role, CancellationToken cancellationToken) =>
+        Guid.TryParse(roundId, out var id) && await scores.AnyForRoundRoleAsync(id, role, cancellationToken);
+
     public const string NotFoundMessage = "Không tìm thấy mẫu phiếu.";
     public const string DuplicateNameMessage = "Tên mẫu phiếu đã tồn tại. Đặt tên khác.";
     public const string CannotTransitionMessage = "Mẫu đã đóng không chuyển về nháp.";
@@ -496,7 +499,7 @@ public sealed class GetEvaluationAssignmentsHandler(IEvaluationTemplateRepositor
     }
 }
 
-public sealed class AssignEvaluationTemplateHandler(IEvaluationTemplateRepository repository, TimeProvider clock)
+public sealed class AssignEvaluationTemplateHandler(IEvaluationTemplateRepository repository, IScoreRepository scores, TimeProvider clock)
     : IRequestHandler<AssignEvaluationTemplateCommand, EvaluationResult<EvaluationAssignmentDto>>
 {
     public Task<EvaluationResult<EvaluationAssignmentDto>> Handle(AssignEvaluationTemplateCommand request, CancellationToken cancellationToken)
@@ -510,11 +513,12 @@ public sealed class AssignEvaluationTemplateHandler(IEvaluationTemplateRepositor
             if (template.Status != EvaluationTemplateStatus.Active)
                 return EvaluationResult<EvaluationAssignmentDto>.Fail(EvaluationResultStatus.Invalid, "Chỉ gán được mẫu phiếu đang dùng.");
 
-            // Chưa có phiếu điểm trong hệ thống nên chưa chặn đổi mẫu đã có điểm nhập;
-            // khi có mô-đun chấm điểm phải kiểm tra tại đây.
             var assignment = await repository.GetAssignmentAsync(request.RoundId, role, cancellationToken);
             if (assignment?.TemplateId == template.Id)
                 return EvaluationResult<EvaluationAssignmentDto>.Ok(EvaluationMapping.ToDto(assignment, template.Name), "Đã gán mẫu phiếu");
+            // PDR-026: phiên bản mẫu của vai trò khóa từ phiếu điểm đầu tiên trong đợt (khóa chung với lúc lưu phiếu).
+            if (assignment is not null && await EvaluationMapping.HasScoresAsync(scores, request.RoundId, role, cancellationToken))
+                return EvaluationResult<EvaluationAssignmentDto>.Fail(EvaluationResultStatus.Conflict, Scores.ScoreRules.TemplateLockedMessage);
             var now = clock.GetUtcNow().UtcDateTime;
             if (assignment is null)
             {
@@ -531,7 +535,7 @@ public sealed class AssignEvaluationTemplateHandler(IEvaluationTemplateRepositor
     }
 }
 
-public sealed class UnassignEvaluationTemplateHandler(IEvaluationTemplateRepository repository, TimeProvider clock)
+public sealed class UnassignEvaluationTemplateHandler(IEvaluationTemplateRepository repository, IScoreRepository scores, TimeProvider clock)
     : IRequestHandler<UnassignEvaluationTemplateCommand, EvaluationResult<bool>>
 {
     public Task<EvaluationResult<bool>> Handle(UnassignEvaluationTemplateCommand request, CancellationToken cancellationToken)
@@ -542,6 +546,8 @@ public sealed class UnassignEvaluationTemplateHandler(IEvaluationTemplateReposit
             var assignment = await repository.GetAssignmentAsync(request.RoundId, role, cancellationToken);
             if (assignment is null)
                 return EvaluationResult<bool>.Fail(EvaluationResultStatus.NotFound, "Vai trò này chưa được gán mẫu phiếu.");
+            if (await EvaluationMapping.HasScoresAsync(scores, request.RoundId, role, cancellationToken))
+                return EvaluationResult<bool>.Fail(EvaluationResultStatus.Conflict, Scores.ScoreRules.TemplateLockedMessage);
             await repository.DeleteAssignmentAsync(assignment, clock.GetUtcNow().UtcDateTime, cancellationToken);
             return EvaluationResult<bool>.Ok(true, "Đã gỡ gán mẫu phiếu");
         }, cancellationToken);

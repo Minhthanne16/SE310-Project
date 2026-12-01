@@ -231,7 +231,7 @@ it('shows per-role scores, the weighted total and the formula note', async () =>
     'Điểm KL',
   ])
     expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
-  expect(screen.queryByText('Cờ lệch điểm hội đồng')).not.toBeInTheDocument();
+  expect(document.getElementById('tpc-dev-box')).not.toBeInTheDocument();
 });
 
 it('shows "Chưa đủ điểm" when a score is missing', async () => {
@@ -351,37 +351,30 @@ it('shows "Chờ duyệt" for an unapproved outline and an unpublished council',
 it('shows the deviation chip, flagged cells and box for a deviating topic', async () => {
   await renderDetail('t-vb1-25-02');
   expect(
-    screen.getByText('Lệch điểm ≥ 2', { selector: '.tpc-chip' }),
+    screen.getByText('Có điểm lệch', { selector: '.tpc-chip' }),
   ).toBeInTheDocument();
   tab('Điểm');
   const row = (await screen.findByText('Lý Thùy Dung')).closest('tr')!;
-  // CT 5,5 lệch HD 8,0 (2,5) và PB 7,5 (2,0); TK 6,0 lệch HD 8,0 (2,0).
+  // PDR-066: Điểm KL (5 + 7 + 16 + 16) / 6 = 7,33; chỉ CT 5 cách 2,33 nên lệch.
   const flagged = Array.from(row.querySelectorAll('td.tpc-score-dev')).map(
     (td) => td.textContent,
   );
-  expect(flagged).toEqual([
-    '8,0 (lệch ≥ 2)',
-    '7,5 (lệch ≥ 2)',
-    '5,5 (lệch ≥ 2)',
-    '6,0 (lệch ≥ 2)',
-  ]);
+  expect(flagged).toEqual(['5,0 (lệch)']);
   const flaggedCell = row.querySelector('td.tpc-score-dev')!;
   expect(flaggedCell).toHaveAttribute('aria-describedby', 'tpc-dev-box');
-  expect(document.getElementById('tpc-dev-box')).toHaveTextContent(
-    'Cờ lệch điểm hội đồng',
+  const box = document.getElementById('tpc-dev-box')!;
+  expect(box).toHaveTextContent('Cờ lệch điểm');
+  expect(box).toHaveTextContent(
+    'Lý Thùy Dung: CT 5,0 lệch 2,33 điểm so với điểm khóa luận',
   );
-  const box = screen.getByText('Cờ lệch điểm hội đồng').closest('div')!;
-  expect(box).toHaveTextContent('Lý Thùy Dung: CT 5,5 lệch HD 8,0 (2,5 điểm)');
-  expect(box).toHaveTextContent('Lý Thùy Dung: CT 5,5 lệch PB 7,5 (2,0 điểm)');
-  expect(box).toHaveTextContent('Lý Thùy Dung: TK 6,0 lệch HD 8,0 (2,0 điểm)');
-  expect(box).not.toHaveTextContent('TK 6,0 lệch PB');
+  expect(box).not.toHaveTextContent('TK 7,0 lệch');
 });
 
 it('hides the deviation chip, cells and box when no pair deviates', async () => {
   await renderDetail('t-vb1-25-01');
-  expect(screen.queryByText('Lệch điểm ≥ 2')).not.toBeInTheDocument();
+  expect(screen.queryByText('Có điểm lệch')).not.toBeInTheDocument();
   tab('Điểm');
   await screen.findByText('Đinh Công Minh');
   expect(document.querySelector('.tpc-score-dev')).toBeNull();
-  expect(screen.queryByText('Cờ lệch điểm hội đồng')).not.toBeInTheDocument();
+  expect(document.getElementById('tpc-dev-box')).not.toBeInTheDocument();
 });

@@ -16,6 +16,9 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         return await query.OrderBy(t => t.Number).ToListAsync(cancellationToken);
     }
 
+    public Task ReloadAsync(ThesisTopic topic, CancellationToken cancellationToken = default) =>
+        context.Entry(topic).ReloadAsync(cancellationToken);
+
     public Task<ThesisTopic?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         context.ThesisTopics.Include(t => t.Supervisor).Include(t => t.Reviewer).Include(t => t.History).AsSplitQuery()
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);

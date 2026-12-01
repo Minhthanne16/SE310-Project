@@ -492,19 +492,45 @@ describe('WorkspacePage', () => {
     ).toBeInTheDocument();
   });
 
+  // Tab Điểm số đọc /api/topics/{id}/scores; test dùng service giả chưa có phiếu nào.
+  const emptyScores = {
+    get: async () => ({
+      topicId: 'top-1',
+      status: 'Đang thực hiện',
+      config: {
+        chair: 1,
+        secretary: 1,
+        supervisor: 2,
+        reviewer: 2,
+        deviationThreshold: 2,
+      },
+      students: [],
+      roles: [],
+      confirmedAt: null,
+      publishedAt: null,
+      confirmBlocker: null,
+      publishBlocker: null,
+    }),
+    save: async () => {
+      throw new Error('not used');
+    },
+  };
+
   it('tab Điểm số: Sinh viên không thấy nhãn SINH VIÊN KHÔNG THẤY', async () => {
     setUrl('/de-tai/top-1?tab=diem-so');
     const service = createMockService({
       viewerRole: 'member',
     });
 
-    render(<WorkspacePage topicId="top-1" service={service} />);
+    render(
+      <WorkspacePage
+        topicId="top-1"
+        service={service}
+        scoreService={emptyScores}
+      />,
+    );
 
-    await screen.findByRole('heading', {
-      level: 1,
-      name: 'Hệ thống Quản lý Khóa luận Tốt nghiệp',
-    });
-
+    expect(await screen.findByText('Chưa công bố')).toBeInTheDocument();
     expect(screen.queryByText(/SINH VIÊN KHÔNG THẤY/i)).not.toBeInTheDocument();
   });
 
@@ -514,14 +540,17 @@ describe('WorkspacePage', () => {
       viewerRole: 'supervisor',
     });
 
-    render(<WorkspacePage topicId="top-1" service={service} />);
+    render(
+      <WorkspacePage
+        topicId="top-1"
+        service={service}
+        scoreService={emptyScores}
+      />,
+    );
 
-    await screen.findByRole('heading', {
-      level: 1,
-      name: 'Hệ thống Quản lý Khóa luận Tốt nghiệp',
-    });
-
-    expect(screen.getByText(/SINH VIÊN KHÔNG THẤY/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/SINH VIÊN KHÔNG THẤY/i),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Chấm điểm hướng dẫn' }),
     ).toBeInTheDocument();

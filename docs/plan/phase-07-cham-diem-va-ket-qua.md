@@ -9,61 +9,67 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [ROLES](../product/ROLES.md), [PDR-050](../decisions/PDR-050-bo-buoc-chu-tich-xac-nhan-diem.md), [PDR-022](../decisions/PDR-022-dieu-kien-nhap-diem-phan-bien.md), [PDR-023](../decisions/PDR-023-khoa-thay-giang-vien-phan-bien-sau-phieu.md), [PDR-024](../decisions/PDR-024-mau-hoi-dong-chung-phieu-diem-rieng.md), [PDR-035](../decisions/PDR-035-cong-diem-tieu-chi-cap-cuoi.md), [DESIGN — Không gian đề tài GV](../DESIGN/03-dac-ta-man-hinh.md#không-gian-đề-tài-góc-nhìn-giảng-viên), R03/R05.
 
 **Công việc:**
-- [ ] Thiết kế phiếu theo SV, vai trò chấm, người nhập và phiên bản mẫu; Thư ký nhập điểm CTHĐ và TKHĐ theo PDR-050 (thay PDR-006) và PDR-024 cho hai phiếu hội đồng độc lập cùng mẫu.
-- [ ] Khi lưu phiếu PB đầu tiên, đặt `ThesisTopic.ReviewerFirstScoredAt` bằng một câu UPDATE có điều kiện `ReviewerId = @me` trong cùng transaction với phiếu (dấu khóa PDR-023; xem [PDR-062](../decisions/PDR-062-phan-cong-phan-bien-mot-gvpb-moi-de-tai.md)); dùng `ReviewerRules.ScoreBlocker` cho điều kiện PDR-022.
-- [ ] Triển khai nhập/sửa điểm HD, PB, CTHĐ, TKHĐ theo quyền ngữ cảnh; chỉ cho nhập điểm PB sau báo cáo cuối kỳ theo PDR-022, khóa thay PB từ phiếu đầu tiên theo PDR-023; tính tổng điểm cấp cuối theo PDR-035.
-- [ ] Khóa sửa khi đã xác nhận theo quyết định; ghi mọi lần thay đổi điểm.
+- [x] Thiết kế phiếu theo SV, vai trò chấm, người nhập và phiên bản mẫu; Thư ký nhập điểm CTHĐ và TKHĐ theo PDR-050 (thay PDR-006) và PDR-024 cho hai phiếu hội đồng độc lập cùng mẫu.
+- [x] Khi lưu phiếu PB đầu tiên, đặt `ThesisTopic.ReviewerFirstScoredAt` bằng một câu UPDATE có điều kiện `ReviewerId = @me` trong cùng transaction với phiếu (dấu khóa PDR-023; xem [PDR-062](../decisions/PDR-062-phan-cong-phan-bien-mot-gvpb-moi-de-tai.md)); dùng `ReviewerRules.ScoreBlocker` cho điều kiện PDR-022.
+- [x] Triển khai nhập/sửa điểm HD, PB, CTHĐ, TKHĐ theo quyền ngữ cảnh; chỉ cho nhập điểm PB sau báo cáo cuối kỳ theo PDR-022, khóa thay PB từ phiếu đầu tiên theo PDR-023; tính tổng điểm cấp cuối theo PDR-035.
+- [x] Khóa sửa khi đã xác nhận theo quyết định; ghi mọi lần thay đổi điểm.
 
 **Acceptance criteria:**
-- [ ] Một nhóm 2 SV có thể có điểm khác nhau; thiếu hạng mục không lưu phiếu hoàn tất; người không được phân công không nhập điểm.
-- [ ] Phiếu phản biện bị chặn nếu chưa có báo cáo cuối kỳ; vẫn nhập được nếu thiếu báo cáo giữa kỳ hoặc chưa chốt bản cuối, khi các điều kiện khác hợp lệ.
-- [ ] Trên mỗi phiếu biết rõ ai chấm, ai nhập, thời điểm và bản mẫu dùng để chấm.
-- [ ] Với mỗi Sinh viên, phiếu CTHĐ và TKHĐ có thể có điểm khác nhau, tham chiếu cùng phiên bản mẫu hội đồng và không được gộp thành một phiếu.
-- [ ] Điểm phiếu bằng tổng điểm các tiêu chí cấp cuối đã chấm, trong khoảng 0–10; thiếu tiêu chí hoặc vượt mức làm phiếu chưa hợp lệ, tiêu chí cha không cộng trùng.
-- [ ] Thư ký nhập và sửa điểm CTHĐ, TKHĐ cho tới khi Giáo vụ xác nhận kết quả; Chủ tịch không có thao tác xác nhận hay trả lại; được sửa phiếu hội đồng khi có lệch điểm theo PDR-066 (cập nhật PDR-050).
+- [x] Một nhóm 2 SV có thể có điểm khác nhau; thiếu hạng mục không lưu phiếu hoàn tất; người không được phân công không nhập điểm.
+- [x] Phiếu phản biện bị chặn nếu chưa có báo cáo cuối kỳ; vẫn nhập được nếu thiếu báo cáo giữa kỳ hoặc chưa chốt bản cuối, khi các điều kiện khác hợp lệ.
+- [x] Trên mỗi phiếu biết rõ ai chấm, ai nhập, thời điểm và bản mẫu dùng để chấm.
+- [x] Với mỗi Sinh viên, phiếu CTHĐ và TKHĐ có thể có điểm khác nhau, tham chiếu cùng phiên bản mẫu hội đồng và không được gộp thành một phiếu.
+- [x] Điểm phiếu bằng tổng điểm các tiêu chí cấp cuối đã chấm, trong khoảng 0–10; thiếu tiêu chí hoặc vượt mức làm phiếu chưa hợp lệ, tiêu chí cha không cộng trùng.
+- [x] Thư ký nhập và sửa điểm CTHĐ, TKHĐ cho tới khi Giáo vụ xác nhận kết quả; Chủ tịch không có thao tác xác nhận hay trả lại; được sửa phiếu hội đồng khi có lệch điểm theo PDR-066 (cập nhật PDR-050).
 
 **Verification:** Test ma trận bốn thành phần điểm, nhóm 1 đến MaxGroupSize SV, thiếu điểm, quyền Chủ tịch sửa phiếu hội đồng khi lệch, quyền Thư ký nhập hai phiếu, sửa trước/sau khi Giáo vụ xác nhận, sai hội đồng và truy vết.
 
 **Dependencies:** `CP04`, `CP05`, `CP06`; PDR-050 cho quyền nhập điểm hội đồng; PDR-022/023 cho điểm và phân công PB.
+
+**Ghi nhận triển khai 2026-12-01 (nhánh `feat/cham-diem-ket-qua`):** bảng `ScoreSheets` (migration `AddScoreSheetsAndResults`, duy nhất theo đề tài–SV–vai trò, giữ `TemplateId`, `GraderId`, `EnteredById`, điểm từng tiêu chí cấp cuối), `PUT /api/topics/{id}/scores` (GV) và `GET /api/topics/{id}/scores` (theo quyền). Lưu phiếu khóa dòng đề tài (`FOR UPDATE`) cùng khóa chia sẻ của cặp (đợt, loại mẫu); dấu `ReviewerFirstScoredAt` và `DefenseCouncils.FirstScoredAt` đặt bằng UPDATE có điều kiện trong cùng transaction. Chủ tịch chỉ sửa phiếu hội đồng khi điểm hội đồng của SV đang lệch (PDR-066, đọc cùng BUSINESS_RULES). Mỗi lần nhập/sửa ghi lịch sử nhóm "Điểm" với giá trị cũ → mới. Gán/gỡ mẫu của vai trò đã có phiếu trong đợt bị từ chối (PDR-026). Frontend: tab Điểm số (`ScoresTab`, `ScoreSheetForm`) nhập theo tiêu chí cấp cuối, tự cộng, báo lệch trước khi lưu. Bằng chứng: `ScoreWorkflowTests`, `ScoreConcurrencyTests` (PostgreSQL 17), `ScoreApiTests`; backend 521/521 trên PostgreSQL 17 ngày 2026-12-01.
 
 ## Step P07-S02 — Tính điểm và cảnh báo
 
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [PDR-066](../decisions/PDR-066-lech-diem-so-voi-diem-khoa-luan.md) (thay PDR-007), [PDR-065](../decisions/PDR-065-cau-hinh-diem-theo-dot.md), [PDR-008](../decisions/PDR-008-lam-tron-diem-tong.md), R04/R09.
 
 **Công việc:**
-- [ ] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065.
-- [ ] Hiện thực xét lệch theo PDR-066: so từng điểm với điểm khóa luận có hệ số, ngưỡng theo đợt; cảnh báo trước khi lưu, chặn lưu khi điểm đang nhập lệch, lưu-gắn cờ-thông báo khi điểm người khác lệch; Giáo vụ không xác nhận được khi còn lệch.
-- [ ] Tổng hợp trạng thái từng SV và đề tài khi một thành viên thiếu phiếu.
+- [x] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065.
+- [x] Hiện thực xét lệch theo PDR-066: so từng điểm với điểm khóa luận có hệ số, ngưỡng theo đợt; cảnh báo trước khi lưu, chặn lưu khi điểm đang nhập lệch, lưu-gắn cờ-thông báo khi điểm người khác lệch; Giáo vụ không xác nhận được khi còn lệch.
+- [x] Tổng hợp trạng thái từng SV và đề tài khi một thành viên thiếu phiếu.
 
 **Acceptance criteria:**
-- [ ] Chỉ tính điểm tổng khi đủ bốn giá trị mỗi SV; cùng đầu vào cho cùng kết quả ở API/UI/xuất dữ liệu.
-- [ ] Mốc lệch ngay dưới và đúng bằng ngưỡng, hệ số khác mặc định, điểm đang nhập lệch so với điểm người khác lệch, cùng các giá trị làm tròn giữa và biên xếp loại được test bằng ví dụ đã chốt.
+- [ ] Chỉ tính điểm tổng khi đủ bốn giá trị mỗi SV; cùng đầu vào cho cùng kết quả ở API/UI/xuất dữ liệu. *(API và UI dùng cùng công thức/làm tròn, có test; còn mở vì xuất bảng điểm `grades.csv` vẫn trả 409 — thuộc P08-S02.)*
+- [x] Mốc lệch ngay dưới và đúng bằng ngưỡng, hệ số khác mặc định, điểm đang nhập lệch so với điểm người khác lệch, cùng các giá trị làm tròn giữa và biên xếp loại được test bằng ví dụ đã chốt.
 
 **Verification:** Unit test công thức và test tích hợp 1/2 SV, thiếu một phiếu, điểm 0/10, cảnh báo biên.
 
 **Dependencies:** `P07-S01`; PDR-008/049/065/066.
+
+**Ghi nhận 2026-12-01:** `ScoreRules` (backend) và `topicUtils.totalScore/scoreDeviations` (frontend) dùng hệ số, ngưỡng của đợt, làm tròn nửa lên; lệch so với Điểm KL chưa làm tròn (frontend bỏ bốn cặp chéo PDR-007). Biên 5,60/5,61 (lệch đúng 2,00/1,99), hệ số 1:1:1:1 với ngưỡng 1,5, ví dụ PDR-066, 7,125 → 7,13 có test ở `ScoreWorkflowTests` và `topicUtils.test.ts`; điểm đang nhập lệch bị chặn (409), điểm người khác lệch được lưu, gắn cờ, thông báo người có điểm lệch (lệch hội đồng gửi cả Chủ tịch và Thư ký).
 
 ## Step P07-S03 — Xác nhận, công bố và xem kết quả
 
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [WORKFLOWS — Chấm điểm](../requirements/WORKFLOWS.md), [PDR-049](../decisions/PDR-049-vong-doi-ket-qua-theo-nhom-de-tai.md), [PDR-011](../decisions/PDR-011-tham-quyen-xu-ly-nhom-chua-nop-ban-khoa-luan.md), [PDR-059](../decisions/PDR-059-chot-ban-khoa-luan-cuoi.md), [DESIGN — Kết quả](../DESIGN/03-dac-ta-man-hinh.md#kết-quả), R01/R02/R09.
 
 **Công việc:**
-- [ ] Áp dụng PDR-049 cho xác nhận/công bố **cả đề tài** khi mọi SV đủ bốn phiếu và không lệch điểm; lô báo cáo **từng đề tài**; giữ PDR-011 về Giáo vụ xử lý nhóm chưa có bản nào; áp dụng PDR-005 cho mở lại trước công bố.
-- [ ] Triển khai xác nhận/công bố từng đề tài và theo lô: chỉ xử lý đề tài đủ điều kiện, báo lý do từng đề tài bị bỏ qua; khóa sửa điểm cả nhóm khi đã xác nhận, cho Giáo vụ mở lại trước công bố với lý do/lịch sử, xác nhận lại rồi mới công bố.
-- [ ] Cập nhật trạng thái `Đã cho điểm`/`Đã hoàn tất` đúng quy tắc; chỉ SV liên quan thấy điểm sau công bố.
+- [x] Áp dụng PDR-049 cho xác nhận/công bố **cả đề tài** khi mọi SV đủ bốn phiếu và không lệch điểm; lô báo cáo **từng đề tài**; giữ PDR-011 về Giáo vụ xử lý nhóm chưa có bản nào; áp dụng PDR-005 cho mở lại trước công bố.
+- [x] Triển khai xác nhận/công bố từng đề tài và theo lô: chỉ xử lý đề tài đủ điều kiện, báo lý do từng đề tài bị bỏ qua; khóa sửa điểm cả nhóm khi đã xác nhận, cho Giáo vụ mở lại trước công bố với lý do/lịch sử, xác nhận lại rồi mới công bố.
+- [x] Cập nhật trạng thái `Đã cho điểm`/`Đã hoàn tất` đúng quy tắc; chỉ SV liên quan thấy điểm sau công bố.
 
 **Acceptance criteria:**
-- [ ] Không thể công bố đề tài chưa xác nhận hoặc trường hợp bản cuối không đủ điều kiện; lô hỗn hợp xử lý đề tài hợp lệ và trả báo cáo từng đề tài bị bỏ qua với lý do rõ.
-- [ ] Một SV thiếu phiếu chặn xác nhận/công bố **toàn bộ đề tài**; sau khi cả đề tài công bố, mỗi SV chỉ xem điểm của mình; Giáo vụ thấy lý do bị chặn.
-- [ ] Mở lại trước công bố ghi lý do và không xóa dấu vết điểm/xác nhận cũ; mở lại sau công bố bị từ chối.
-- [ ] Nhóm được Giáo vụ kết thúc `Không đủ điều kiện công bố` vì không nộp bản nào sau hạn bổ sung không xuất hiện như điểm không đạt, kết quả đã công bố hoặc đề tài `Đã hoàn tất`; lý do quyết định tra cứu được theo quyền.
+- [x] Không thể công bố đề tài chưa xác nhận hoặc trường hợp bản cuối không đủ điều kiện; lô hỗn hợp xử lý đề tài hợp lệ và trả báo cáo từng đề tài bị bỏ qua với lý do rõ.
+- [x] Một SV thiếu phiếu chặn xác nhận/công bố **toàn bộ đề tài**; sau khi cả đề tài công bố, mỗi SV chỉ xem điểm của mình; Giáo vụ thấy lý do bị chặn.
+- [x] Mở lại trước công bố ghi lý do và không xóa dấu vết điểm/xác nhận cũ; mở lại sau công bố bị từ chối.
+- [x] Nhóm được Giáo vụ kết thúc `Không đủ điều kiện công bố` vì không nộp bản nào sau hạn bổ sung không xuất hiện như điểm không đạt, kết quả đã công bố hoặc đề tài `Đã hoàn tất`; lý do quyết định tra cứu được theo quyền.
 
 **Verification:** Test trường hợp không có bản cuối, bản có nhưng chưa chốt, đủ/thiếu 4 phiếu, hai SV khác trạng thái, lô toàn hợp lệ/toàn không hợp lệ/hỗn hợp, thao tác lặp và sửa sau xác nhận.
+
+**Ghi nhận triển khai 2026-12-01:** `POST /api/topics/results/confirm|publish|remind` (body `{ topicIds, message? }`, trả kết quả từng đề tài) và `POST /api/topics/{id}/results/unconfirm` (`{ reason }`), chỉ Giáo vụ. Điều kiện tính lại từ phiếu trong khóa dòng đề tài; chuyển trạng thái bằng UPDATE có điều kiện nên thao tác lặp/đồng thời chỉ ghi một lần. Hủy xác nhận giữ lần xác nhận cũ và điểm trong lịch sử; sau công bố bị từ chối (PDR-005). Công bố cần bản khóa luận và đã chốt bản cuối hoặc đã hết hạn chốt (PDR-059), gửi thông báo cho SV của nhóm; SV chỉ thấy dòng điểm của mình sau công bố. Tab Đề tài của Chi tiết đợt dùng API thật thay kho demo. Bằng chứng: `ScoreWorkflowTests`, `ScoreConcurrencyTests` (PostgreSQL 17), `ScoreApiTests`; backend 521/521 trên PostgreSQL 17 ngày 2026-12-01; frontend `ScoresTab.test.tsx`, `RoundTopicsTab.test.tsx`, `topicUtils.test.ts` (614/614, 2 worker). Chưa kiểm thử E2E qua trình duyệt với DB test.
 
 **Dependencies:** `P07-S02`, `P04-S03`; PDR-005/011/049/059. OQ-031 đã chốt theo PDR-011: Giáo vụ có thể chuyển trực tiếp `Đã xác nhận` → `Không đủ điều kiện công bố` sau hạn bổ sung nếu không có bản Thesis, có lý do và lưu lịch sử; vẫn cần kiểm chứng API/DB trong G4/G7.
 
 ## Checkpoint CP07 — Kết quả đúng và có thể giải thích
 
-- [ ] Một đề tài 1 SV và một đề tài 2 SV đi hết luồng chấm → xác nhận → công bố.
+- [ ] Một đề tài 1 SV và một đề tài 2 SV đi hết luồng chấm → xác nhận → công bố. *(2026-12-01: đạt ở mức handler/HTTP với DB thật — `ScoreWorkflowTests`, `ScoreConcurrencyTests`; chưa chạy E2E qua giao diện trên môi trường test.)*
 - [ ] Công thức, cảnh báo, quyền xem/sửa và lịch sử có test với dữ liệu thực tế.
 - [ ] R01–R04/R09 đã chốt; không còn hai điều kiện công bố khác nhau giữa tài liệu và hệ thống.

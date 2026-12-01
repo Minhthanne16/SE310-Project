@@ -37,6 +37,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<DefenseSlot> DefenseSlots => Set<DefenseSlot>();
     public DbSet<DefenseCouncilLog> DefenseCouncilLogs => Set<DefenseCouncilLog>();
     public DbSet<ProgramRoundDefaults> ProgramRoundDefaults => Set<ProgramRoundDefaults>();
+    public DbSet<ScoreSheet> ScoreSheets => Set<ScoreSheet>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -353,6 +354,25 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Detail).HasMaxLength(8000);
             entity.HasIndex(e => new { e.CouncilId, e.CreatedAt });
             entity.HasOne<DefenseCouncil>().WithMany().HasForeignKey(e => e.CouncilId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Phiếu điểm theo sinh viên và vai trò (P07, PDR-024/035/050).
+        modelBuilder.Entity<ScoreSheet>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Role).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Score).HasPrecision(5, 2);
+            entity.Property(e => e.ItemsJson).IsRequired();
+            entity.Property(e => e.Comment).HasMaxLength(2000);
+            // Một phiếu cho mỗi (đề tài, sinh viên, vai trò), kể cả khi hai người lưu đồng thời.
+            entity.HasIndex(e => new { e.TopicId, e.StudentId, e.Role }).IsUnique();
+            entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.GraderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.EnteredById).OnDelete(DeleteBehavior.Restrict);
+            // Phiếu giữ phiên bản mẫu đã dùng nên không xóa được mẫu đó (PDR-025/027).
+            entity.HasOne<EvaluationTemplate>().WithMany().HasForeignKey(e => e.TemplateId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<PasswordResetToken>(entity =>

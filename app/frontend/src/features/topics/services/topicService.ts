@@ -42,7 +42,7 @@ export interface TopicService {
   // Công bố kết quả: đề tài Đã xác nhận và đã chốt bản cuối (hoặc hết hạn chốt
   // tính theo `today`, mặc định hôm nay của service) → Đã hoàn tất.
   publishResults(ids: string[], today?: string): Promise<ResultOutcome[]>;
-  // Nhắc các giảng viên trong cặp lệch xem lại phiếu (không gửi sinh viên).
+  // Nhắc người có điểm lệch (PDR-066) xem lại phiếu (không gửi sinh viên).
   remindDeviations(ids: string[], message?: string): Promise<ResultOutcome[]>;
 }
 

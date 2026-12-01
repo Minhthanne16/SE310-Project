@@ -683,3 +683,85 @@
   margin-top: 10px;
   margin-bottom: 0;
 }
+
+/* Phiếu điểm (P07): nhập theo tiêu chí cấp cuối, báo lệch trước khi lưu (PDR-035/066) */
+.wsp-score-role + .wsp-score-role {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.wsp-sheet {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-block);
+  background: var(--surface);
+}
+
+.wsp-sheet-head,
+.wsp-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.wsp-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.wsp-sheet-field {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.wsp-sheet-field input,
+.wsp-sheet-field textarea {
+  min-height: var(--field-h-sm);
+  padding: 8px 10px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-control-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.wsp-sheet-field input:focus-visible,
+.wsp-sheet-field textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.wsp-sheet-field [aria-invalid='true'] {
+  border-color: var(--danger-line);
+}
+
+.wsp-sheet-alert,
+.wsp-sheet-warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-control-sm);
+}
+
+.wsp-sheet-alert {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.wsp-sheet-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.wsp-score-dev {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  font-weight: 600;
+}

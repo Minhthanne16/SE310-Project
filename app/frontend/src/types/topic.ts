@@ -88,11 +88,30 @@ export interface TopicDefense {
 
 export type RoleScores = Record<ScoreRole, number | null>;
 
+export interface ScoreDeviation {
+  role: ScoreRole;
+  // |điểm − Điểm KL chưa làm tròn| (PDR-066), làm tròn hai chữ số.
+  diff: number;
+}
+
 export interface StudentScore {
   studentId: string;
   code: string;
   name: string;
   scores: RoleScores;
+  // Do máy chủ tính theo hệ số và ngưỡng của đợt (PDR-065/066); kho demo bỏ trống thì tự tính theo mặc định.
+  total?: number | null;
+  deviations?: ScoreDeviation[];
+}
+
+// Hàng điểm trong TopicDto (P07): khóa CTHĐ | TKHĐ | CBHD | CBPB.
+export interface StudentScoreRowDto {
+  studentId: string;
+  code: string;
+  name: string;
+  scores: Partial<Record<ScoreRole, number | null>>;
+  total: number | null;
+  deviations: ScoreDeviation[];
 }
 
 export interface TopicHistoryEntry {
@@ -201,6 +220,8 @@ export interface TopicDto {
   thesisWaitingException?: boolean;
   // Chỉ có ở /api/topics/mine (đề tài có nhóm của GVHD); null ở nơi khác.
   outline?: OutlineSummary | null;
+  // Chỉ Giáo vụ nhận (danh sách đề tài của đợt, chi tiết đề tài).
+  scores?: StudentScoreRowDto[] | null;
 }
 
 // Phiên bản bài nộp trong chi tiết đề tài (hiện có Đề cương), cũ trước.

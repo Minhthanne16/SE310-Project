@@ -269,18 +269,18 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G7.1 — Bốn phiếu điểm và luồng Chủ tịch/Thư ký
 
-- [ ] Nhập HD, PB, CTHĐ, TKHĐ theo từng SV và quyền bối cảnh; ghi snapshot mẫu, người nhập/chấm, lịch sử sửa và audit.
-- [ ] Thư ký nhập/sửa điểm CTHĐ và TKHĐ; Chủ tịch không có bước xác nhận hay trả lại nhưng được sửa phiếu hội đồng khi điểm lệch (PDR-050, PDR-066).
+- [x] Nhập HD, PB, CTHĐ, TKHĐ theo từng SV và quyền bối cảnh; ghi snapshot mẫu, người nhập/chấm, lịch sử sửa và audit. *(2026-12-01, P07-S01: `ScoreSheets`, `ScoresController`; `ScoreWorkflowTests`, `ScoreConcurrencyTests` (PostgreSQL 17), `ScoreApiTests`; backend 521/521 trên PostgreSQL 17 ngày 2026-12-01.)*
+- [x] Thư ký nhập/sửa điểm CTHĐ và TKHĐ; Chủ tịch không có bước xác nhận hay trả lại nhưng được sửa phiếu hội đồng khi điểm lệch (PDR-050, PDR-066). *(2026-12-01: Chủ tịch bị 403 khi chưa lệch, sửa được khi CTHĐ lệch — `ScoreWorkflowTests`.)*
 
 #### G7.2 — Công thức, cảnh báo và trạng thái đề tài
 
-- [ ] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008).
-- [ ] Khi đủ bốn điểm, so từng điểm với điểm khóa luận có hệ số; lệch từ ngưỡng của đợt trở lên thì cảnh báo trước khi lưu, chặn lưu nếu điểm đang nhập bị lệch, lưu-gắn cờ-thông báo nếu điểm của người khác bị lệch; chặn Giáo vụ xác nhận đề tài khi còn lệch (PDR-066, PDR-049).
+- [x] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008). *(2026-12-01: `ScoreRules.Final`, `ThesisGrade.Classify`; test 7,125 → 7,13 và hệ số khác mặc định.)*
+- [x] Khi đủ bốn điểm, so từng điểm với điểm khóa luận có hệ số; lệch từ ngưỡng của đợt trở lên thì cảnh báo trước khi lưu, chặn lưu nếu điểm đang nhập bị lệch, lưu-gắn cờ-thông báo nếu điểm của người khác bị lệch; chặn Giáo vụ xác nhận đề tài khi còn lệch (PDR-066, PDR-049). *(2026-12-01: biên 2,00/1,99, chặn/gắn cờ/thông báo, chặn xác nhận có test backend và frontend.)*
 
 #### G7.3 — Xác nhận/công bố đơn lẻ và theo lô
 
-- [ ] Xác nhận/công bố theo từng đề tài hoặc lô đề tài, báo lý do từng đề tài bỏ qua; hủy xác nhận trước công bố cần lý do/history và khóa sau công bố (PDR-049).
-- [ ] Không công bố khi thiếu điều kiện bản cuối; chỉ SV liên quan xem điểm sau công bố.
+- [x] Xác nhận/công bố theo từng đề tài hoặc lô đề tài, báo lý do từng đề tài bỏ qua; hủy xác nhận trước công bố cần lý do/history và khóa sau công bố (PDR-049). *(2026-12-01, P07-S03: `/api/topics/results/*`; lô hỗn hợp, lặp/đồng thời ghi một lần có test.)*
+- [x] Không công bố khi thiếu điều kiện bản cuối; chỉ SV liên quan xem điểm sau công bố. *(2026-12-01: không có bản/chưa chốt mà chưa hết hạn/Không đủ điều kiện công bố bị bỏ qua kèm lý do; SV chỉ nhận dòng của mình sau công bố.)*
 
 **Nghiệm thu:** Đề tài 2 SV có điểm riêng từng người nhưng dùng trạng thái xác nhận/công bố chung của đề tài; các mốc 1,99/2,00 và giá trị làm tròn giữa có test ở API/UI/export.
 
@@ -316,7 +316,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 ### Rà soát codebase ngày 2026-11-29 — tiến độ và điều kiện nghiệm thu
 
-Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **14/64 = 21,9%**. Tính cả phê duyệt: **14/68 = 20,6%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
+Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **20/64 = 31,3%** (cập nhật 2026-12-01 sau P07; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **20/68 = 29,4%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
 
 | Nhóm | Đã đánh dấu / tổng | Phần có thể chứng minh | Phần chưa đủ để nghiệm thu |
 | --- | ---: | --- | --- |
@@ -327,7 +327,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | G4 | 2/6 | Version đề cương và ngoại lệ có nền tảng | Race chốt bản, PDF thực, mốc thiếu, storage và E2E |
 | G5 | 0/4 | API/UI mẫu, lịch sử và phân công có nền tảng | Tổng điểm 10, version/legacy, snapshot, đúng vai trò và khóa phiếu thật |
 | G6 | 1/4 | Ràng buộc lịch và kiểm tra xung đột đã có test | PDR-070, khóa theo phiếu đầu tiên, E2E |
-| G7 | 0/6 | Màn hình điểm còn placeholder | Bốn phiếu, tính điểm, xác nhận, công bố |
+| G7 | 6/6 | Bốn phiếu, tính điểm/lệch theo đợt, xác nhận/hủy/công bố theo lô có API, test SQLite/PostgreSQL/HTTP và UI (2026-12-01) | Checkpoint G7 (E2E 1 SV/2 SV qua giao diện), nhất quán với xuất bảng điểm (P08-S02) |
 | G8 | 0/9 | Một số thông báo/audit theo module | Thông báo, báo cáo/export, E2E, migration, tải, release gate |
 
 **Ghi nhận lịch sử từ lượt rà soát trước — xem [audit hiện hành](AUDIT-2026-11-29.md) để biết các lỗi còn mở, cổng kiểm chứng và kết quả test mới.**

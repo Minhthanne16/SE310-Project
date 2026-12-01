@@ -10,6 +10,7 @@ import {
 } from '@/features/topics/services/topicService';
 import { filterTopics } from '@/features/topics/topicUtils';
 import type { Round } from '@/types/round';
+import { SCORE_ROLES } from '@/types/topic';
 import type {
   LecturerLoad,
   LecturerLoadDto,
@@ -18,6 +19,7 @@ import type {
   MyRegistration,
   ProposalInput,
   ProposalUpdateInput,
+  RoleScores,
   RoundTopicList,
   StudentProposals,
   TopicPerson,
@@ -65,8 +67,8 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-// TopicDto có phần đề tài (P03-S01), nhóm (P03-S02), đề cương (P04-S01), phản biện (P05-S02) và lịch bảo vệ
-// (P06, chỉ ở chi tiết); điểm chưa có API nên để trống (các màn hiển thị "chưa có").
+// TopicDto có phần đề tài (P03-S01), nhóm (P03-S02), đề cương (P04-S01), phản biện (P05-S02), lịch bảo vệ
+// (P06, chỉ ở chi tiết) và điểm từng sinh viên (P07, chỉ Giáo vụ nhận).
 export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
   return {
     id: dto.id,
@@ -100,7 +102,16 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
             note: s.note ?? '',
           }))
         : [],
-    scores: [],
+    scores: (dto.scores ?? []).map((row) => ({
+      studentId: row.studentId,
+      code: row.code,
+      name: row.name,
+      scores: Object.fromEntries(
+        SCORE_ROLES.map((role) => [role, row.scores[role] ?? null]),
+      ) as RoleScores,
+      total: row.total,
+      deviations: row.deviations,
+    })),
     history:
       'history' in dto
         ? dto.history.map((h) => ({
@@ -118,17 +129,8 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
 const toLoads = (loads: LecturerLoadDto[]): Record<string, LecturerLoad> =>
   Object.fromEntries(loads.map((l) => [l.lecturerId, { ...l }]));
 
-const notYet = (ids: string[]): ResultOutcome[] =>
-  ids.map((id) => ({
-    topicId: id,
-    code: id,
-    title: '',
-    ok: false,
-    message: 'Bỏ qua: chức năng kết quả chưa có API.',
-  }));
-
-// TopicService của các màn Giáo vụ trên /api/topics. Xác nhận/công bố kết quả thuộc
-// Phase 07 nên chưa có API; đề tài thật cũng chưa thể ở trạng thái chấm điểm.
+// TopicService của các màn Giáo vụ trên /api/topics. Xác nhận/công bố/nhắc lệch theo lô
+// trả kết quả từng đề tài (PDR-049); máy chủ tính lại điều kiện từ phiếu điểm.
 export function createApiTopicService(
   rounds: RoundService = defaultRoundService,
 ): TopicService {
@@ -171,10 +173,43 @@ export function createApiTopicService(
         .map((p) => ({ id: p.id, code: p.code, name: p.name }));
     },
 
-    confirmResults: async (ids) => notYet(ids),
-    unconfirmResult: async (id) => notYet([id])[0],
-    publishResults: async (ids) => notYet(ids),
-    remindDeviations: async (ids) => notYet(ids),
+    confirmResults: (ids) =>
+      call<ResultOutcome[]>(
+        '/topics/results/confirm',
+        json('POST', { topicIds: ids }),
+      ),
+
+    // 409 (đã công bố, chưa xác nhận) trả thành kết quả bị bỏ qua để màn hình hiện lý do.
+    async unconfirmResult(id, reason) {
+      try {
+        return await call<ResultOutcome>(
+          `/topics/${enc(id)}/results/unconfirm`,
+          json('POST', { reason }),
+        );
+      } catch (err: unknown) {
+        if (err instanceof TopicRuleError || err instanceof ApiError)
+          return {
+            topicId: id,
+            code: '',
+            title: '',
+            ok: false,
+            message: err.message,
+          };
+        throw err;
+      }
+    },
+
+    publishResults: (ids) =>
+      call<ResultOutcome[]>(
+        '/topics/results/publish',
+        json('POST', { topicIds: ids }),
+      ),
+
+    remindDeviations: (ids, message) =>
+      call<ResultOutcome[]>(
+        '/topics/results/remind',
+        json('POST', { topicIds: ids, message: message ?? null }),
+      ),
   };
 }
 

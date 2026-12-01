@@ -15,9 +15,9 @@ import {
   groupScoreRows,
   publishResultBlocker,
   remindDeviationBlocker,
-  scoreDeviations,
   thesisCell,
-  totalScore,
+  studentDeviations,
+  studentTotal,
 } from '@/features/topics/topicUtils';
 import type { ScoreRole, Topic } from '@/types/topic';
 
@@ -71,11 +71,11 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
   const students = topic.group.length || rows.length;
 
   const pairs = rows.flatMap((s) =>
-    scoreDeviations(s.scores).pairs.map((p) => ({
-      key: `${s.studentId}-${p.council}-${p.lecturer}`,
-      text: `${s.name}: ${p.council} ${formatComponentScore(
-        s.scores[p.council],
-      )} – ${p.lecturer} ${formatComponentScore(s.scores[p.lecturer])} (lệch ${formatScore(p.diff)})`,
+    studentDeviations(s).map((d) => ({
+      key: `${s.studentId}-${d.role}`,
+      text: `${s.name}: ${d.role} ${formatComponentScore(
+        s.scores[d.role],
+      )} lệch ${formatScore(d.diff)} so với điểm khóa luận`,
     })),
   );
 
@@ -129,7 +129,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
         return out.ok
           ? {
               ...out,
-              message: `Đã gửi nhắc cho ${recipients.length} giảng viên trong cặp lệch.`,
+              message: `Đã gửi nhắc cho ${recipients.length} giảng viên có điểm lệch.`,
             }
           : out;
       },
@@ -156,8 +156,8 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
           </thead>
           <tbody>
             {rows.map((s) => {
-              const dev = scoreDeviations(s.scores).roles;
-              const total = totalScore(s.scores);
+              const dev = new Set(studentDeviations(s).map((d) => d.role));
+              const total = studentTotal(s);
               return (
                 <tr key={s.studentId}>
                   <th scope="row">
@@ -209,14 +209,10 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
         </dl>
       </div>
 
-      <div
-        className="rnd-dev-box"
-        role="group"
-        aria-label="Cờ lệch điểm hội đồng"
-      >
-        <b>Cờ lệch điểm hội đồng (≥ 2 điểm)</b>
+      <div className="rnd-dev-box" role="group" aria-label="Cờ lệch điểm">
+        <b>Cờ lệch điểm (so với điểm khóa luận, theo ngưỡng của đợt)</b>
         {pairs.length === 0 ? (
-          <p>Không có cặp điểm lệch.</p>
+          <p>Không có điểm lệch.</p>
         ) : (
           <ul>
             {pairs.map((p) => (
@@ -380,7 +376,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
                 <b>Tiêu đề:</b> [Lệch điểm] {topic.code} · đề nghị xem lại phiếu
               </p>
               <p>
-                <b>Gửi đến {recipients.length} giảng viên trong cặp lệch:</b>{' '}
+                <b>Gửi đến {recipients.length} giảng viên có điểm lệch:</b>{' '}
                 {recipients.join(', ')}. Không gửi cho sinh viên.
               </p>
               <label htmlFor={`msg-${topic.id}`}>Nội dung</label>

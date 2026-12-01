@@ -243,10 +243,10 @@ const vb1: Body[] = [
       ['Đề cương', 32, false],
       ['Giữa kỳ', 49, false],
     ],
-    // Sinh viên đầu: Chủ tịch 5,5 lệch GVHD 8,0 (2,5 điểm) và GVPB 7,5 (2,0).
+    // Sinh viên đầu (ví dụ PDR-066): Điểm KL 7,33, Chủ tịch 5 lệch 2,33.
     scoreAt: 48,
     scores: [
-      [5.5, 7, 8, 7.5],
+      [5, 7, 8, 8],
       [8, 8, 8.5, 8],
     ],
   },
@@ -441,8 +441,8 @@ const old: Body[] = [
     council: 'Hội đồng 1',
     defense: HD1(2),
     subs: OLD_SUBS,
-    // Chủ tịch 5,5 lệch GV hướng dẫn 8,0 (2,5 điểm): ví dụ cờ lệch điểm.
-    scores: [[5.5, 6, 8, 7.5]],
+    // Chủ tịch 5 cách Điểm KL 7,33 tới 2,33 điểm: ví dụ cờ lệch điểm (PDR-066).
+    scores: [[5, 7, 8, 8]],
   },
   {
     title: 'Giải pháp cân bằng tải cho cụm web',

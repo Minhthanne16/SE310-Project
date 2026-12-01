@@ -6,6 +6,7 @@ using Backend.Application.Topics;
 using Backend.Domain.Entities;
 using Backend.Domain.Interfaces;
 using Backend.Infrastructure.Data;
+using Backend.Infrastructure.Repositories.Evaluations;
 using Backend.Infrastructure.Repositories.Rounds;
 using Backend.Infrastructure.Repositories.Submissions;
 using Backend.Infrastructure.Repositories.Topics;
@@ -42,6 +43,7 @@ public sealed class OutlineWorkflowTests : IDisposable
         services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(_connection));
         services.AddScoped<IRoundRepository, RoundRepository>();
         services.AddScoped<ITopicRepository, TopicRepository>();
+        services.AddScoped<IScoreRepository, ScoreRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IOutlineRepository, OutlineRepository>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
