@@ -142,6 +142,18 @@ public class EvaluationTemplateRepository(ApplicationDbContext context) : IEvalu
         return await sheets.AnyAsync(cancellationToken);
     }
 
+    public async Task<bool> IsRoundFinishedAsync(string roundId, CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(roundId, out var roundGuid)) return false;
+        if (context.Database.IsNpgsql())
+        {
+            await context.ThesisRounds.FromSqlInterpolated($"SELECT * FROM \"ThesisRounds\" WHERE \"Id\" = {roundGuid} FOR SHARE")
+                .AsNoTracking().Select(r => r.Id).ToListAsync(cancellationToken);
+        }
+        return await context.ThesisRounds.AsNoTracking()
+            .AnyAsync(r => r.Id == roundGuid && r.Status == RoundStatus.Finished, cancellationToken);
+    }
+
     private async Task EndAssignmentHistoryAsync(EvaluationTemplateAssignment assignment, DateTime now, CancellationToken cancellationToken)
     {
         var history = await context.EvaluationTemplateAssignmentHistory.SingleOrDefaultAsync(h =>

@@ -26,6 +26,9 @@ public interface IEvaluationTemplateRepository
     // Đợt đã có phiếu điểm dùng mẫu của vai trò này chưa (PDR-026). Gọi trong WithAssignmentLockAsync: phiếu điểm giữ khóa
     // chia sẻ cùng khóa này khi lưu nên không chen vào giữa lúc kiểm tra và đổi mẫu.
     Task<bool> HasScoreSheetsAsync(string roundId, GradingRole role, CancellationToken cancellationToken = default);
+    // Đợt đã kết thúc chưa. Gọi trong WithAssignmentLockAsync: giữ khóa chia sẻ trên dòng đợt tới khi giao dịch xong
+    // nên thao tác kết thúc đợt không chen vào giữa lúc kiểm tra và đổi mẫu.
+    Task<bool> IsRoundFinishedAsync(string roundId, CancellationToken cancellationToken = default);
 }
 
 public sealed class DuplicateEvaluationTemplateNameException(Exception? inner = null)

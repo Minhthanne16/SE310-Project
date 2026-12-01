@@ -22,7 +22,7 @@ public sealed record RoundResult<T>(RoundResultStatus Status, ApiResponse<T> Res
 public record GetRoundsQuery(string? Status, string? Program, string? Search, Guid? ViewerId = null) : IRequest<ApiResponse<IReadOnlyList<RoundDto>>>;
 public record GetRoundQuery(Guid Id, Guid? ViewerId = null) : IRequest<RoundResult<RoundDto>>;
 public record CreateRoundCommand(RoundInputDto Round) : IRequest<RoundResult<RoundDto>>;
-public record UpdateRoundCommand(Guid Id, RoundInfoDto Round) : IRequest<RoundResult<RoundDto>>;
+public record UpdateRoundCommand(Guid Id, RoundInfoDto Round, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record UpdateRoundGradingCommand(Guid Id, UpdateRoundGradingDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record GetProgramDefaultsQuery(string Program) : IRequest<ApiResponse<ProgramRoundDefaultsDto>>;
 public record UpdateRoundMilestonesCommand(Guid Id, RoundMilestonesInputDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
@@ -362,6 +362,8 @@ public sealed class UpdateRoundMilestonesValidator : AbstractValidator<UpdateRou
             RuleForEach(x => x.Input.Milestones).NotNull().WithMessage("Mốc không hợp lệ.").ChildRules(m =>
             {
                 m.RuleFor(i => i.Key).Must(k => RoundRules.TryParseKey(k, out _)).WithMessage(i => $"Khóa mốc không hợp lệ: {i.Key}.");
+                m.RuleFor(i => i.RemindDaysBefore).Must(d => d is null || ReminderRules.AllowedDays.Contains(d.Value))
+                    .WithMessage("Nhắc trước hạn chỉ nhận 1, 3, 7 ngày hoặc không nhắc (0).");
                 m.RuleFor(i => i.NotifyAudience).Must(a => RoundRules.TryParseAudience(a, out _))
                     .WithMessage("Đối tượng thông báo phải là Sinh viên, Giảng viên hoặc Tất cả.");
             });

@@ -102,7 +102,8 @@ internal static class RoundMapping
             EndDate = RoundRules.FormatDate(m.EndDate),
             NotifyAudience = RoundRules.Label(m.NotifyAudience),
             AllowLate = m.AllowLate,
-            LateEndDate = RoundRules.FormatDate(m.LateEndDate)
+            LateEndDate = RoundRules.FormatDate(m.LateEndDate),
+            RemindDaysBefore = m.RemindDaysBefore
         }).ToList(),
         LecturerIds = IdsOf(round, ParticipantKind.Lecturer),
         StudentIds = IdsOf(round, ParticipantKind.Student),
@@ -206,7 +207,8 @@ internal static class RoundMapping
             } : new RoundGradingConfig()),
             CopiedFromId = source?.Id
         };
-        // Đủ 9 mốc theo thứ tự cố định. Sao chép (PDR-034) chỉ lấy đối tượng thông báo và công tắc nộp trễ.
+        // Đủ 9 mốc theo thứ tự cố định. Sao chép (PDR-034, PDR-077) chỉ lấy đối tượng thông báo, số ngày
+        // nhắc trước hạn và công tắc nộp trễ.
         round.Milestones = RoundRules.OrderedKeys.Select(key =>
         {
             var old = source?.Milestones.FirstOrDefault(m => m.Key == key);
@@ -215,6 +217,7 @@ internal static class RoundMapping
                 RoundId = round.Id,
                 Key = key,
                 NotifyAudience = old?.NotifyAudience ?? NotifyAudience.All,
+                RemindDaysBefore = old?.RemindDaysBefore ?? ReminderRules.DefaultDays(key),
                 AllowLate = ThesisRound.HasLateToggle(key) ? old?.AllowLate ?? (key != MilestoneKey.Finalize) : null
             };
         }).ToList();
@@ -311,6 +314,9 @@ public sealed class UpdateRoundHandler(IRoundRepository repository, TimeProvider
         round.LecturerLoadMax = request.Round.LecturerLoadMax ?? round.LecturerLoadMax;
         round.MaxGroupSize = request.Round.MaxGroupSize ?? round.MaxGroupSize;
         round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        if (request.Round.SaveGroupSizeAsProgramDefault)
+            await repository.StageProgramGroupSizeAsync(round.Program, round.MaxGroupSize, request.ActorId,
+                clock.GetUtcNow().UtcDateTime, cancellationToken);
         try
         {
             await repository.SaveAsync(cancellationToken);
@@ -364,6 +370,7 @@ public sealed class UpdateRoundMilestonesHandler(IRoundRepository repository, Ti
             milestone.EndDate = RoundRules.TryParseDate(next.EndDate, out var end) ? end : null;
             milestone.NotifyAudience = audience;
             milestone.AllowLate = LateSwitch(milestone.Key);
+            milestone.RemindDaysBefore = next.RemindDaysBefore ?? milestone.RemindDaysBefore;
             milestone.LateEndDate = ThesisRound.HasLateToggle(milestone.Key) && RoundRules.TryParseDate(next.LateEndDate, out var lateEnd)
                 ? lateEnd
                 : null;
@@ -751,7 +758,6 @@ public sealed class UpdateRoundGradingHandler(IRoundRepository repository, TimeP
             await repository.SaveProgramDefaultsAsync(new ProgramRoundDefaults
             {
                 Program = round.Program,
-                MaxGroupSize = round.MaxGroupSize,
                 WeightChair = input.WeightChair,
                 WeightSecretary = input.WeightSecretary,
                 WeightSupervisor = input.WeightSupervisor,

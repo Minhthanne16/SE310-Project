@@ -246,7 +246,7 @@ const vb1: Body[] = [
     // Sinh viên đầu: Chủ tịch 5,5 lệch GVHD 8,0 (2,5 điểm) và GVPB 7,5 (2,0).
     scoreAt: 48,
     scores: [
-      [5.5, 7, 8, 7.5],
+      [5, 7, 8, 8],
       [8, 8, 8.5, 8],
     ],
   },

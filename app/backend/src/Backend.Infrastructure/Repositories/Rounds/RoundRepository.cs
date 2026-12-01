@@ -105,6 +105,29 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
             context.ChangeTracker.Clear();
             throw new DuplicateRoundNameException(ex);
         }
+        catch (DbUpdateException) when (_newDefaults is not null)
+        {
+            // Yêu cầu khác vừa tạo dòng mặc định đầu tiên của chương trình: cập nhật dòng đó rồi lưu lại.
+            if (!await AdoptExistingDefaultsAsync(cancellationToken)) throw;
+            await SaveAsync(cancellationToken);
+        }
+        _newDefaults = null;
+    }
+
+    // Dòng mặc định đang chờ thêm và cách chép giá trị của yêu cầu này sang dòng đã có.
+    private (ProgramRoundDefaults Row, Action<ProgramRoundDefaults> ApplyTo)? _newDefaults;
+
+    private async Task<bool> AdoptExistingDefaultsAsync(CancellationToken cancellationToken)
+    {
+        var (row, applyTo) = _newDefaults!.Value;
+        _newDefaults = null;
+        var existing = await context.ProgramRoundDefaults.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Program == row.Program, cancellationToken);
+        if (existing is null) return false;
+        context.Entry(row).State = EntityState.Detached;
+        context.ProgramRoundDefaults.Attach(existing);
+        applyTo(existing);
+        return true;
     }
 
     public async Task DeleteAsync(ThesisRound round, CancellationToken cancellationToken = default)
@@ -267,27 +290,53 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
     public Task<ProgramRoundDefaults?> GetProgramDefaultsAsync(string program, CancellationToken cancellationToken = default) =>
         context.ProgramRoundDefaults.FirstOrDefaultAsync(d => d.Program == program, cancellationToken);
 
+    public async Task StageProgramGroupSizeAsync(string program, int maxGroupSize, Guid? actorId, DateTime now,
+        CancellationToken cancellationToken = default)
+    {
+        void Apply(ProgramRoundDefaults target)
+        {
+            target.MaxGroupSize = maxGroupSize;
+            target.UpdatedAt = now;
+            target.UpdatedById = actorId;
+        }
+
+        var defaults = await context.ProgramRoundDefaults.FirstOrDefaultAsync(d => d.Program == program, cancellationToken);
+        if (defaults is null)
+        {
+            defaults = new ProgramRoundDefaults { Program = program };
+            context.ProgramRoundDefaults.Add(defaults);
+            _newDefaults = (defaults, Apply);
+        }
+        Apply(defaults);
+    }
+
     public async Task SaveProgramDefaultsAsync(ProgramRoundDefaults defaults, CancellationToken cancellationToken = default)
     {
+        // Chỉ chép cấu hình điểm; số sinh viên mỗi nhóm có đường lưu riêng (PDR-077).
+        void ApplyGrading(ProgramRoundDefaults target)
+        {
+            target.WeightChair = defaults.WeightChair;
+            target.WeightSecretary = defaults.WeightSecretary;
+            target.WeightSupervisor = defaults.WeightSupervisor;
+            target.WeightReviewer = defaults.WeightReviewer;
+            target.DeviationThreshold = defaults.DeviationThreshold;
+            target.ExcellentMin = defaults.ExcellentMin;
+            target.GoodMin = defaults.GoodMin;
+            target.FairMin = defaults.FairMin;
+            target.AverageMin = defaults.AverageMin;
+            target.UpdatedAt = defaults.UpdatedAt;
+            target.UpdatedById = defaults.UpdatedById;
+        }
+
         var existing = await context.ProgramRoundDefaults.FirstOrDefaultAsync(d => d.Program == defaults.Program, cancellationToken);
         if (existing is null)
         {
             context.ProgramRoundDefaults.Add(defaults);
+            _newDefaults = (defaults, ApplyGrading);
         }
         else
         {
-            existing.MaxGroupSize = defaults.MaxGroupSize;
-            existing.WeightChair = defaults.WeightChair;
-            existing.WeightSecretary = defaults.WeightSecretary;
-            existing.WeightSupervisor = defaults.WeightSupervisor;
-            existing.WeightReviewer = defaults.WeightReviewer;
-            existing.DeviationThreshold = defaults.DeviationThreshold;
-            existing.ExcellentMin = defaults.ExcellentMin;
-            existing.GoodMin = defaults.GoodMin;
-            existing.FairMin = defaults.FairMin;
-            existing.AverageMin = defaults.AverageMin;
-            existing.UpdatedAt = defaults.UpdatedAt;
-            existing.UpdatedById = defaults.UpdatedById;
+            ApplyGrading(existing);
         }
         await SaveAsync(cancellationToken);
     }

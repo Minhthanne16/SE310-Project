@@ -31,6 +31,7 @@ import {
 } from '@/features/rounds/services/roundService';
 import {
   NOTIFY_AUDIENCES,
+  REMIND_OPTIONS,
   ROUND_PROGRAMS,
   type Milestone,
   type NotifyAudience,
@@ -91,6 +92,8 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
   const [maxGroupSize, setMaxGroupSize] = useState<string>(
     String(round.maxGroupSize ?? 2),
   );
+  // "Lưu làm mặc định cho chương trình" của số sinh viên mỗi nhóm (PDR-077).
+  const [saveGroupDefault, setSaveGroupDefault] = useState(false);
   const [autofillStart, setAutofillStart] = useState<string>(
     round.milestones[0]?.startDate || '',
   );
@@ -121,6 +124,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     (program !== round.program ||
       cleanLabel !== round.periodLabel ||
       maxGroupSize !== String(round.maxGroupSize ?? 2) ||
+      saveGroupDefault ||
       loadDirty);
   const infoFields = validateRoundInput({
     name: `${program} · ${cleanLabel}`,
@@ -153,6 +157,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
       setProgram(round.program);
       setLabel(round.periodLabel);
       setMaxGroupSize(String(round.maxGroupSize ?? 2));
+      setSaveGroupDefault(false);
       setLoadMin(String(round.lecturerLoadMin));
       setLoadMax(String(round.lecturerLoadMax));
       setServerFields({});
@@ -198,11 +203,17 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
           program,
           periodLabel: cleanLabel,
           maxGroupSize: parsedGroupSize,
+          saveGroupSizeAsProgramDefault: saveGroupDefault,
           lecturerLoadMin: Number(loadMin),
           lecturerLoadMax: Number(loadMax),
         }),
       );
-      toast.success('Đã lưu thông tin đợt.');
+      toast.success(
+        saveGroupDefault
+          ? `Đã lưu thông tin đợt và mặc định số sinh viên mỗi nhóm cho chương trình ${updated.program}.`
+          : 'Đã lưu thông tin đợt.',
+      );
+      setSaveGroupDefault(false);
       infoEdit.finish();
       setProgram(updated.program);
       setLabel(updated.periodLabel);
@@ -250,11 +261,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
       const updated = await inOrder(() =>
         roundService.updateMilestones(round.id, draft),
       );
-      toast.success(
-        round.status === 'Nháp'
-          ? 'Đã lưu cấu hình. Đợt đang Nháp nên chưa gửi thông báo.'
-          : 'Đã lưu cấu hình. Giảng viên và sinh viên trong đợt nhận thông báo về các mốc đã đổi.',
-      );
+      toast.success('Đã lưu cấu hình mốc.');
       setDraft(updated.milestones);
       msEdit.finish();
       onSaved(updated);
@@ -481,6 +488,17 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
               {groupSizeError}
             </p>
           )}
+          {!infoLocked && (
+            <label className="rnd-check-label rnd-check-wrap">
+              <input
+                type="checkbox"
+                checked={saveGroupDefault}
+                disabled={!infoEdit.editing || infoSaving}
+                onChange={(e) => setSaveGroupDefault(e.target.checked)}
+              />
+              <span>Lưu làm mặc định cho chương trình {program}</span>
+            </label>
+          )}
         </div>
         {infoError && (
           <p role="alert" className="rnd-field-err">
@@ -503,14 +521,16 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                 Bắt đầu và kết thúc của mỗi mục tạo thành một thanh trên biểu đồ
                 tuần. Với đề cương, giữa kỳ và cuối kỳ: bật Cho nộp trễ thì quá
                 hạn thường sinh viên vẫn nộp được đến hạn nộp trễ và bài gắn
-                nhãn Nộp trễ; tắt thì hết hạn là khóa nộp.
+                nhãn Nộp trễ; tắt thì hết hạn là khóa nộp. Nhắc trước hạn gửi
+                một thông báo cho đối tượng ở cột Thông báo cho; giảng viên chỉ
+                nhận khi có vai trò ở mục đó (hướng dẫn, phản biện, hội đồng).
               </InfoTip>
               <ReadOnlyChip edit={msEdit} />
             </div>
             <EditActions
               edit={msEdit}
               label="mốc thời gian"
-              saveLabel="Lưu và thông báo thay đổi"
+              saveLabel="Lưu cấu hình mốc"
               saveDisabled={!dirty || invalid}
               saving={saving}
               describedBy={invalid ? 'save-why' : undefined}
@@ -564,6 +584,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                 <th scope="col">Mục</th>
                 <th scope="col">Bắt đầu</th>
                 <th scope="col">Kết thúc</th>
+                <th scope="col">Nhắc trước hạn</th>
                 <th scope="col">Nộp trễ</th>
                 <th scope="col">Thông báo cho</th>
               </tr>
@@ -628,6 +649,24 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                         onChange={(endDate) => patch(m.key, { endDate })}
                         {...invalidProps}
                       />
+                    </td>
+                    <td>
+                      <select
+                        aria-label={`Nhắc trước hạn ${m.name}`}
+                        value={m.remindDaysBefore ?? 0}
+                        disabled={!msEdit.editing}
+                        onChange={(e) =>
+                          patch(m.key, {
+                            remindDaysBefore: Number(e.target.value),
+                          })
+                        }
+                      >
+                        {REMIND_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td>
                       {m.allowLate === null ? (

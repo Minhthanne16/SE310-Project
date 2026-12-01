@@ -19,6 +19,11 @@ So bốn cặp chéo CTHĐ/TKHĐ với CBHD/CBPB không phản ánh đúng cách
 5. **Trạng thái và xác nhận:** giữ PDR-049: đủ bốn điểm mà còn điểm lệch thì đề tài ở `Có lệch điểm`; Giáo vụ không xác nhận được nhóm cho đến khi hết lệch. Hết lệch thì về `Đã cho điểm`. Giáo vụ vẫn gửi nhắc thủ công được; người nhận là người có điểm lệch, không gửi Sinh viên.
 6. **Quyền nhập điểm hội đồng:** Thư ký vẫn nhập CTHĐ và TKHĐ như PDR-050. Bổ sung: Chủ tịch được sửa phiếu hội đồng (CTHĐ và TKHĐ) của đề tài trong hội đồng mình; lịch sử ghi người sửa.
 
+## Nhắc thủ công (ghi chú 2026-12-01)
+
+- Mỗi người nhận tối đa một lần cho mỗi đề tài trong một ngày (giờ Việt Nam). Người đã được nhắc hôm nay không nhận lại và Giáo vụ được báo số người này; không còn ai để gửi thì trả 409. Dấu đã nhắc dùng chung bảng `ReminderDispatches` ([PDR-077](PDR-077-nhac-han-va-nhac-thu-cong-trong-dot.md)), lưu cùng giao dịch với thông báo và lịch sử.
+- Khi điểm hội đồng lệch, nhắc thủ công đang gửi cho cả Chủ tịch và Thư ký như mục 4 **(tạm, chờ người dùng xác nhận: [OQ-039](../OPEN_QUESTIONS.md)a)**.
+
 ## Hệ quả
 
 - Backend tính lệch từ điểm gốc và cấu hình của đợt, trả cùng kết quả cho phiếu, tab Đánh giá, trang Kết quả và Trang chủ.

@@ -38,6 +38,7 @@ public sealed class GroupRegistrationTests : IDisposable
         services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(_connection));
         services.AddScoped<IRoundRepository, RoundRepository>();
         services.AddScoped<ITopicRepository, TopicRepository>();
+        services.AddScoped<IResultRepository, Backend.Infrastructure.Repositories.Evaluations.ResultRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IOutlineRepository, OutlineRepository>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();

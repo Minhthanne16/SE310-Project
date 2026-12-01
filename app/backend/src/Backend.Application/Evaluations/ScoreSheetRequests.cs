@@ -289,7 +289,8 @@ public sealed class SaveScoreSheetHandler(IScoreSheetRepository repository, Time
             evaluation.Total, template.MaxScore, evaluation.Score, existing?.Score,
             evaluation.Items.Select(i => new ScoreSheetItem { SubCriterionId = i.ItemId, Score = i.Score!.Value }).ToList(),
             existing is null ? null : ChangeDetail(template, existing, evaluation.Items),
-            clock.GetUtcNow().UtcDateTime);
+            clock.GetUtcNow().UtcDateTime,
+            sheets => ResultRules.GradingStatus(ctx.Students.Select(s => s.Id).ToList(), sheets, ctx.Round.GradingConfig));
 
         var outcome = await repository.SaveAsync(write, cancellationToken);
         if (outcome != ScoreWriteOutcome.Saved)

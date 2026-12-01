@@ -39,6 +39,8 @@ public sealed class RoundMilestoneDto
     public bool? AllowLate { get; set; }
     // Hạn nộp trễ riêng của mốc (PDR-041), yyyy-MM-dd; chuỗi rỗng nghĩa là chưa đặt.
     public string LateEndDate { get; set; } = string.Empty;
+    // Nhắc trước hạn (PDR-077): 1, 3, 7 ngày; 0 = không nhắc.
+    public int RemindDaysBefore { get; set; }
 }
 
 // Chưa có bảng đề tài nên mọi số đều 0; khóa là 9 nhãn trạng thái đề tài của frontend.
@@ -73,6 +75,8 @@ public sealed class RoundInfoDto
     public int? LecturerLoadMax { get; set; }
     // PDR-069: Số SV tối đa mỗi nhóm (1..10, mặc định 2).
     public int? MaxGroupSize { get; set; }
+    // PDR-069: lưu số tối đa (giá trị sau khi cập nhật) làm mặc định của chương trình.
+    public bool SaveGroupSizeAsProgramDefault { get; set; }
 }
 
 public sealed class RoundGradingDto
@@ -132,6 +136,16 @@ public sealed class RoundMilestoneInputDto
     public bool? AllowLate { get; set; }
     // yyyy-MM-dd; null hoặc rỗng = không đặt hạn trễ.
     public string? LateEndDate { get; set; }
+    // 0, 1, 3, 7; null = giữ giá trị đang lưu.
+    public int? RemindDaysBefore { get; set; }
+}
+
+// Kết quả một lần Giáo vụ bấm nhắc (PDR-077).
+public sealed class ReminderResultDto
+{
+    public int Sent { get; set; }
+    // Người đã được nhắc cùng loại trong hôm nay nên không gửi lại.
+    public int AlreadyRemindedToday { get; set; }
 }
 
 public sealed class ParticipantDto

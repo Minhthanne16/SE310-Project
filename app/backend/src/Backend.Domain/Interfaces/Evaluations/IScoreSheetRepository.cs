@@ -41,7 +41,9 @@ public sealed record ScoreSheetWrite(
     decimal? PreviousScore,
     IReadOnlyList<ScoreSheetItem> Items,
     string? LogDetail,
-    DateTime Now);
+    DateTime Now,
+    // Trạng thái chấm điểm suy ra từ mọi phiếu của đề tài sau khi lưu (PDR-049): Grading, Graded hoặc Deviation.
+    Func<IReadOnlyCollection<ScoreSheet>, TopicStatus> GradingStatus);
 
 public enum ScoreWriteOutcome
 {

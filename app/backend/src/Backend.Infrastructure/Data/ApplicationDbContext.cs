@@ -33,6 +33,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<RevisionRequestLink> RevisionRequestLinks => Set<RevisionRequestLink>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ReminderDispatch> ReminderDispatches => Set<ReminderDispatch>();
     public DbSet<DefenseCouncil> DefenseCouncils => Set<DefenseCouncil>();
     public DbSet<DefenseSlot> DefenseSlots => Set<DefenseSlot>();
     public DbSet<DefenseCouncilLog> DefenseCouncilLogs => Set<DefenseCouncilLog>();
@@ -197,6 +198,16 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Details).HasColumnType("text");
             entity.HasIndex(e => new { e.RoundId, e.CreatedAt });
             entity.HasOne<ThesisRound>().WithMany().HasForeignKey(e => e.RoundId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReminderDispatch>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Key).IsRequired().HasMaxLength(64);
+            entity.HasIndex(e => new { e.RoundId, e.Key, e.DueDate, e.RecipientUserId }).IsUnique();
+            entity.HasIndex(e => e.RecipientUserId);
+            entity.HasOne<ThesisRound>().WithMany().HasForeignKey(e => e.RoundId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.RecipientUserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Notification>(entity =>

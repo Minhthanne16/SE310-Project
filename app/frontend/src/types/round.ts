@@ -99,6 +99,22 @@ export interface Milestone {
   // Hạn nộp trễ riêng của mốc (PDR-041), yyyy-MM-dd, sau endDate; rỗng hoặc
   // thiếu nghĩa là chưa đặt. Chỉ mở quyền nộp khi allowLate = true.
   lateEndDate?: string;
+  // Nhắc trước hạn (PDR-077): 1, 3, 7 ngày; 0 hoặc thiếu = không nhắc.
+  remindDaysBefore?: number;
+}
+
+export const REMIND_OPTIONS = [
+  { value: 1, label: '1 ngày' },
+  { value: 3, label: '3 ngày' },
+  { value: 7, label: '7 ngày' },
+  { value: 0, label: 'Không nhắc' },
+] as const;
+
+// POST /api/rounds/{id}/reminders/*: số người được nhắc và số người đã được
+// nhắc trong hôm nay nên không gửi lại.
+export interface ReminderResult {
+  sent: number;
+  alreadyRemindedToday: number;
 }
 
 export type MilestoneErrors = Partial<Record<MilestoneKey, string>>;
@@ -310,6 +326,8 @@ export interface RoundInput {
   lecturerLoadMin?: number;
   lecturerLoadMax?: number;
   maxGroupSize?: number;
+  // Lưu số tối đa làm mặc định cho chương trình (đợt tạo sau).
+  saveGroupSizeAsProgramDefault?: boolean;
 }
 
 export interface RoundFilters {

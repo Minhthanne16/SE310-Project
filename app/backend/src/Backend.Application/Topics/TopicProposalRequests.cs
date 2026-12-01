@@ -85,7 +85,10 @@ internal static class ProposalMapping
             Name = round.Name,
             Status = RoundRules.Label(round.Status)
         };
-        dto.History = History(topic, names);
+        // viewerIsSupervisor = false là sinh viên: ẩn mục loại Điểm.
+        dto.History = viewerIsSupervisor
+            ? History(topic, names)
+            : History(topic, names).Where(h => h.Category != TopicHistoryCategories.Score).ToList();
         return dto;
     }
 

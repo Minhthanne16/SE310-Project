@@ -33,9 +33,9 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [PDR-066](../decisions/PDR-066-lech-diem-so-voi-diem-khoa-luan.md) (thay PDR-007), [PDR-065](../decisions/PDR-065-cau-hinh-diem-theo-dot.md), [PDR-008](../decisions/PDR-008-lam-tron-diem-tong.md), R04/R09.
 
 **Công việc:**
-- [ ] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065. *(2026-12-01: cận xếp loại đã cấu hình theo đợt, `ThesisGrade.Classify` dùng cận của đợt, test trong `RoundGradingAndConfigTests`; còn thiếu việc tính và hiển thị điểm khóa luận kèm xếp loại trong luồng kết quả thật.)*
-- [ ] Hiện thực xét lệch theo PDR-066: so từng điểm với điểm khóa luận có hệ số, ngưỡng theo đợt; cảnh báo trước khi lưu, chặn lưu khi điểm đang nhập lệch, lưu-gắn cờ-thông báo khi điểm người khác lệch; Giáo vụ không xác nhận được khi còn lệch.
-- [ ] Tổng hợp trạng thái từng SV và đề tài khi một thành viên thiếu phiếu.
+- [x] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065. *(2026-12-01: cận xếp loại đã cấu hình theo đợt, `ThesisGrade.Classify` dùng cận của đợt, test trong `RoundGradingAndConfigTests`; còn thiếu việc tính và hiển thị điểm khóa luận kèm xếp loại trong luồng kết quả thật.)* *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): luồng kết quả thật tính và trả điểm kèm xếp loại: `ResultWorkflowTests.ResultDataUsesTheRoundWeightsThresholdAndGradeBounds`, `PublishNeedsAConfirmedTopicWithALockedThesisThenNotifiesOnlyTheGroup`, `RoundGradingAndConfigTests.ThesisScore_CalculatesWeightedScoreAndRoundsCorrectly`, `MyResult.test.tsx`. Sinh viên thấy xếp loại; bảng của Giáo vụ mới hiện điểm.)*
+- [ ] Hiện thực xét lệch theo PDR-066: so từng điểm với điểm khóa luận có hệ số, ngưỡng theo đợt; cảnh báo trước khi lưu, chặn lưu khi điểm đang nhập lệch, lưu-gắn cờ-thông báo khi điểm người khác lệch; Giáo vụ không xác nhận được khi còn lệch. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): đã có so lệch và chặn xác nhận; chưa có cảnh báo trước khi lưu, chặn lưu điểm đang nhập bị lệch, thông báo tự động.)*
+- [x] Tổng hợp trạng thái từng SV và đề tài khi một thành viên thiếu phiếu. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `ResultWorkflowTests.StatusFollowsTheSheetsOfEveryStudent`, `IncompleteGroupIsSkippedWithTheMissingSheetsAndABatchReportsEveryTopic` (nêu phiếu thiếu của từng SV).)*
 
 **Acceptance criteria:**
 - [ ] Chỉ tính điểm tổng khi đủ bốn giá trị mỗi SV; cùng đầu vào cho cùng kết quả ở API/UI/xuất dữ liệu.
@@ -50,19 +50,25 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [WORKFLOWS — Chấm điểm](../requirements/WORKFLOWS.md), [PDR-049](../decisions/PDR-049-vong-doi-ket-qua-theo-nhom-de-tai.md), [PDR-011](../decisions/PDR-011-tham-quyen-xu-ly-nhom-chua-nop-ban-khoa-luan.md), [PDR-059](../decisions/PDR-059-chot-ban-khoa-luan-cuoi.md), [DESIGN — Kết quả](../DESIGN/03-dac-ta-man-hinh.md#kết-quả), R01/R02/R09.
 
 **Công việc:**
-- [ ] Áp dụng PDR-049 cho xác nhận/công bố **cả đề tài** khi mọi SV đủ bốn phiếu và không lệch điểm; lô báo cáo **từng đề tài**; giữ PDR-011 về Giáo vụ xử lý nhóm chưa có bản nào; áp dụng PDR-005 cho mở lại trước công bố.
-- [ ] Triển khai xác nhận/công bố từng đề tài và theo lô: chỉ xử lý đề tài đủ điều kiện, báo lý do từng đề tài bị bỏ qua; khóa sửa điểm cả nhóm khi đã xác nhận, cho Giáo vụ mở lại trước công bố với lý do/lịch sử, xác nhận lại rồi mới công bố.
-- [ ] Cập nhật trạng thái `Đã cho điểm`/`Đã hoàn tất` đúng quy tắc; chỉ SV liên quan thấy điểm sau công bố.
+- [ ] Áp dụng PDR-049 cho xác nhận/công bố **cả đề tài** khi mọi SV đủ bốn phiếu và không lệch điểm; lô báo cáo **từng đề tài**; giữ PDR-011 về Giáo vụ xử lý nhóm chưa có bản nào; áp dụng PDR-005 cho mở lại trước công bố. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): quy tắc cả nhóm, lô và mở lại đã có test; chưa test chuyển `Đã xác nhận` → `Không đủ điều kiện công bố` (OQ-031/T40).)*
+- [ ] Triển khai xác nhận/công bố từng đề tài và theo lô: chỉ xử lý đề tài đủ điều kiện, báo lý do từng đề tài bị bỏ qua; khóa sửa điểm cả nhóm khi đã xác nhận, cho Giáo vụ mở lại trước công bố với lý do/lịch sử, xác nhận lại rồi mới công bố. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `ResultWorkflowTests`, `ResultApiTests` đạt; chưa chạy đồng thời trên PostgreSQL và chưa thử trên trình duyệt.)*
+- [ ] Cập nhật trạng thái `Đã cho điểm`/`Đã hoàn tất` đúng quy tắc; chỉ SV liên quan thấy điểm sau công bố. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): trạng thái đúng theo test, nhưng chưa đạt vế "chỉ SV liên quan thấy điểm sau công bố": xem lỗi lộ điểm ở ghi chú dưới.)*
 
 **Acceptance criteria:**
-- [ ] Không thể công bố đề tài chưa xác nhận hoặc trường hợp bản cuối không đủ điều kiện; lô hỗn hợp xử lý đề tài hợp lệ và trả báo cáo từng đề tài bị bỏ qua với lý do rõ.
-- [ ] Một SV thiếu phiếu chặn xác nhận/công bố **toàn bộ đề tài**; sau khi cả đề tài công bố, mỗi SV chỉ xem điểm của mình; Giáo vụ thấy lý do bị chặn.
-- [ ] Mở lại trước công bố ghi lý do và không xóa dấu vết điểm/xác nhận cũ; mở lại sau công bố bị từ chối.
+- [ ] Không thể công bố đề tài chưa xác nhận hoặc trường hợp bản cuối không đủ điều kiện; lô hỗn hợp xử lý đề tài hợp lệ và trả báo cáo từng đề tài bị bỏ qua với lý do rõ. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): chặn công bố đã có test; lô hỗn hợp mới test ở xác nhận, chưa test ở công bố.)*
+- [ ] Một SV thiếu phiếu chặn xác nhận/công bố **toàn bộ đề tài**; sau khi cả đề tài công bố, mỗi SV chỉ xem điểm của mình; Giáo vụ thấy lý do bị chặn. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): chưa đạt do lỗi lộ điểm qua lịch sử đề tài, xem ghi chú dưới.)* **Đã sửa 01/12: mục xác nhận/hủy xác nhận thuộc loại `Điểm`, API không trả loại này cho sinh viên; test `StudentsNeverSeeScoreHistoryOfTheirOwnProposal` (backend 545 đạt, 39 test PostgreSQL bỏ qua).** Mục vẫn mở vì chưa kiểm chứng UI→API→DB.
+- [x] Mở lại trước công bố ghi lý do và không xóa dấu vết điểm/xác nhận cũ; mở lại sau công bố bị từ chối. *(2026-12-01: `ResultWorkflowTests.ConfirmLocksTheSheetsAndUnconfirmNeedsAReasonAndKeepsHistory` và `PublishNeedsAConfirmedTopicWithALockedThesisThenNotifiesOnlyTheGroup` đạt trong `dotnet test`.)*
 - [ ] Nhóm được Giáo vụ kết thúc `Không đủ điều kiện công bố` vì không nộp bản nào sau hạn bổ sung không xuất hiện như điểm không đạt, kết quả đã công bố hoặc đề tài `Đã hoàn tất`; lý do quyết định tra cứu được theo quyền.
 
 **Verification:** Test trường hợp không có bản cuối, bản có nhưng chưa chốt, đủ/thiếu 4 phiếu, hai SV khác trạng thái, lô toàn hợp lệ/toàn không hợp lệ/hỗn hợp, thao tác lặp và sửa sau xác nhận.
 
+**Trạng thái (2026-12-01):** đã có backend (`ResultsController`, `ResultRules`, `ResultRepository`; không cần migration) và tab Đề tài, thẻ Kết quả của Sinh viên đã nối API. Test: `ResultWorkflowTests` (SQLite), `ResultApiTests` (quyền HTTP), test frontend. Còn thiếu để tick các mục khác: kiểm thử đồng thời trên PostgreSQL (xác nhận song song với sửa phiếu, công bố song song với hủy xác nhận), luồng UI→API→DB trên trình duyệt, trường hợp `Không đủ điều kiện công bố` ở góc nhìn kết quả. P07-S02 còn thiếu cảnh báo trước khi lưu, chặn lưu điểm đang nhập bị lệch và thông báo tự động; phần đã có: so lệch theo PDR-066 và chuyển `Đã cho điểm`/`Có lệch điểm`.
+
+**Sửa sau review (2026-12-01, chưa tick thêm):** lỗi ngoài dự kiến của một đề tài chỉ làm hỏng kết quả đề tài đó trong lô; nhắc lệch điểm tối đa một lần mỗi người, mỗi đề tài, mỗi ngày Việt Nam. Bằng chứng: `ResultWorkflowTests` (SQLite); chưa kiểm thử đồng thời trên PostgreSQL.
+
 **Dependencies:** `P07-S02`, `P04-S03`; PDR-005/011/049/059. OQ-031 đã chốt theo PDR-011: Giáo vụ có thể chuyển trực tiếp `Đã xác nhận` → `Không đủ điều kiện công bố` sau hạn bổ sung nếu không có bản Thesis, có lý do và lưu lịch sử; vẫn cần kiểm chứng API/DB trong G4/G7.
+
+**Lỗi P1 phát hiện khi đối chiếu 01/12/2026 (đọc mã, chưa tái hiện bằng test):** `ConfirmResultsCommand` ghi lịch sử đề tài "Xác nhận kết quả" kèm `Điểm KL: <MSSV>: <điểm>` của mọi thành viên (`ResultRequests.cs`). Sinh viên đọc được lịch sử này trước khi công bố qua `ListMyProposalsHandler` (`/sv/don-dang-ky` hiển thị lịch sử) và qua `GetTopicHandler` với đề tài do chính nhóm đề xuất. Trái BUSINESS_RULES (Sinh viên chỉ thấy điểm sau công bố) và PDR-049. **Đã sửa 01/12: mục xác nhận/hủy xác nhận thuộc loại `Điểm`, API không trả loại này cho sinh viên; test `StudentsNeverSeeScoreHistoryOfTheirOwnProposal` (backend 545 đạt, 39 test PostgreSQL bỏ qua).** Mục vẫn mở vì chưa kiểm chứng UI→API→DB.
 
 ## Checkpoint CP07 — Kết quả đúng và có thể giải thích
 

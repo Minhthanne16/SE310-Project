@@ -576,6 +576,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(TestConfiguration.Values));
             builder.ConfigureServices(services =>
             {
+                services.RemoveBackgroundJobs();
                 services.RemoveAll<IUserRepository>();
                 services.AddSingleton<IUserRepository>(Users.Repository);
                 // Đợt và đề tài dùng chung một DbContext mỗi request, như khi chạy thật.
@@ -586,6 +587,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
                 services.AddScoped<IRoundRepository, RoundRepository>();
                 services.RemoveAll<ITopicRepository>();
                 services.AddScoped<ITopicRepository, TopicRepository>();
+                services.AddScoped<IResultRepository, Backend.Infrastructure.Repositories.Evaluations.ResultRepository>();
                 services.RemoveAll<IGroupRepository>();
                 services.AddScoped<IGroupRepository, GroupRepository>();
                 services.RemoveAll<IDocumentStorage>();

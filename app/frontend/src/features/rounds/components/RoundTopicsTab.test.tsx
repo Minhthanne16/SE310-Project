@@ -72,7 +72,7 @@ const setup = async (
       props={{ roundService, topicService, downloadFile, onGoToConfig }}
     />,
   );
-  await screen.findByRole('table');
+  await screen.findByRole('table', { name: 'Danh sách đề tài' });
   return { roundService, downloadFile, onGoToConfig };
 };
 
@@ -360,7 +360,12 @@ it('still shows rejected proposals before the registration deadline', async () =
 
 it('has no selection or action columns when no topic has results', async () => {
   await setup(THS, '2026-08-10');
-  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  // Ô lọc của khối "Theo giảng viên" không phải cột chọn của bảng đề tài.
+  expect(
+    within(
+      screen.getByRole('table', { name: 'Danh sách đề tài' }),
+    ).queryByRole('checkbox'),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole('columnheader', { name: 'Thao tác' }),
   ).not.toBeInTheDocument();
@@ -397,7 +402,7 @@ it('selects rows, counts eligible topics per bulk action and reports mixed outco
   );
   expect(within(report).getAllByText('Thành công')).toHaveLength(1);
   expect(within(report).getAllByText('Bỏ qua')).toHaveLength(16);
-  expect(report).toHaveTextContent('Còn cặp điểm lệch từ 2 điểm');
+  expect(report).toHaveTextContent('Còn điểm lệch từ 2 điểm');
   expect(report).toHaveTextContent('Chưa đủ điểm');
   // Đề tài vừa xác nhận chuyển Đã xác nhận; lựa chọn được bỏ.
   expect(within(rowOf('VB1-08')).getByText('Đã xác nhận')).toBeInTheDocument();
@@ -449,12 +454,12 @@ it('expands a deviating topic inline with red cells, blocked confirm and a compo
     expect(
       within(grid).getByRole('columnheader', { name: h }),
     ).toBeInTheDocument();
-  // CTHĐ 5,5 lệch CBHD 8 và CBPB 7,5; hai ô lệch có lớp đỏ.
-  expect(grid.querySelectorAll('.rnd-score-dev')).toHaveLength(3);
+  // CTHĐ 5 lệch 2,33 so với Điểm KL 7,33; chỉ ô đó có lớp đỏ.
+  expect(grid.querySelectorAll('.rnd-score-dev')).toHaveLength(1);
   expect(
-    within(panel).getByText('Cờ lệch điểm hội đồng (≥ 2 điểm)'),
-  ).toBeVisible();
-  expect(panel).toHaveTextContent('CTHĐ 5,5 – CBHD 8,0 (lệch 2,50)');
+    within(panel).getByRole('group', { name: 'Cờ lệch điểm' }),
+  ).toHaveTextContent('(≥ 2 điểm so với Điểm KL)');
+  expect(panel).toHaveTextContent('CTHĐ 5,0 lệch 2,33 so với Điểm KL 7,33');
   expect(panel).toHaveTextContent('CBHD');
   expect(panel).toHaveTextContent('Khóa luận:');
 
@@ -463,7 +468,7 @@ it('expands a deviating topic inline with red cells, blocked confirm and a compo
   });
   expect(confirm).toBeDisabled();
   expect(panel).toHaveTextContent(
-    'Còn cặp điểm lệch từ 2 điểm. Giảng viên sửa phiếu hết lệch mới xác nhận được.',
+    'Còn điểm lệch từ 2 điểm so với Điểm KL. Giảng viên sửa phiếu hết lệch mới xác nhận được.',
   );
 
   fireEvent.click(within(panel).getByRole('button', { name: 'Gửi thông báo' }));
@@ -471,14 +476,14 @@ it('expands a deviating topic inline with red cells, blocked confirm and a compo
     name: 'Soạn thông báo lệch điểm',
   });
   expect(composer).toHaveTextContent('Không gửi cho sinh viên');
-  expect(composer).toHaveTextContent('Gửi đến 3 giảng viên trong cặp lệch');
+  expect(composer).toHaveTextContent('Gửi đến 2 giảng viên có điểm lệch');
   expect(
     (within(composer).getByRole('textbox') as HTMLTextAreaElement).value,
   ).toContain('VB1-13');
   fireEvent.click(within(composer).getByRole('button', { name: 'Gửi' }));
   expect(
     // Kết quả hiện bằng toast, nằm ngoài panel.
-    await screen.findByText(/Đã gửi nhắc cho 3 giảng viên/),
+    await screen.findByText(/Đã gửi nhắc cho 2 giảng viên/),
   ).toBeInTheDocument();
 
   fireEvent.click(toggle);
@@ -492,7 +497,7 @@ it('confirms a graded group from its panel and shows missing scores for an incom
     within(partial).getByRole('button', { name: 'Xác nhận kết quả' }),
   ).toBeDisabled();
   expect(partial).toHaveTextContent('Chưa đủ điểm. Thiếu CTHĐ, TKHĐ');
-  expect(partial).toHaveTextContent('Không có cặp điểm lệch.');
+  expect(partial).toHaveTextContent('Không có điểm lệch.');
 
   const ok = await expand('VB1-08');
   fireEvent.click(within(ok).getByRole('button', { name: 'Xác nhận kết quả' }));

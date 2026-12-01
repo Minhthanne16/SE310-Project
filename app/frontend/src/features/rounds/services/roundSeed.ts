@@ -28,6 +28,7 @@ export function buildMilestones(dates: DatePair[]): Milestone[] {
     endDate: dates[index]?.[1] ?? '',
     notifyAudience: 'Tất cả',
     allowLate: def.hasLateToggle ? def.key !== 'finalize' : null,
+    remindDaysBefore: def.key === 'final' ? 7 : 3,
     // PDR-041: mốc bật nộp trễ có hạn trễ riêng, ở dữ liệu mẫu là 3 ngày sau hạn thường.
     ...(def.hasLateToggle && def.key !== 'finalize' && dates[index]?.[1]
       ? { lateEndDate: addDays(dates[index]![1], 3) }

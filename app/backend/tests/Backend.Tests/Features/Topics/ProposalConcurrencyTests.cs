@@ -69,6 +69,7 @@ public sealed class ProposalConcurrencyTests
         });
         services.AddScoped<IRoundRepository, RoundRepository>();
         services.AddScoped<ITopicRepository, TopicRepository>();
+        services.AddScoped<IResultRepository, Backend.Infrastructure.Repositories.Evaluations.ResultRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
         await using var provider = services.BuildServiceProvider();
 

@@ -128,7 +128,7 @@ it('validates milestone order live and saves a valid configuration', async () =>
   expect(screen.getByLabelText('Bắt đầu Báo cáo giữa kỳ')).toBeDisabled();
   edit('mốc thời gian');
   let save = screen.getByRole('button', {
-    name: 'Lưu và thông báo thay đổi',
+    name: 'Lưu cấu hình mốc',
   });
   expect(save).toBeDisabled();
 
@@ -156,7 +156,7 @@ it('validates milestone order live and saves a valid configuration', async () =>
     '19/10/2026',
   );
   edit('mốc thời gian');
-  save = screen.getByRole('button', { name: 'Lưu và thông báo thay đổi' });
+  save = screen.getByRole('button', { name: 'Lưu cấu hình mốc' });
 
   fireEvent.change(screen.getByLabelText('Kết thúc Báo cáo giữa kỳ'), {
     target: { value: '2026-11-02' },
@@ -215,9 +215,7 @@ it('configures a separate thesis late deadline', async () => {
     screen.getByLabelText('Hạn nộp trễ Chốt bản cuối · công bố'),
     { target: { value: '2027-01-18' } },
   );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Lưu và thông báo thay đổi' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình mốc' }));
   await waitFor(async () => {
     const saved = await service.get('r-vb1-hk1');
     expect(saved.milestones.find((m) => m.key === 'finalize')).toMatchObject({
@@ -584,7 +582,7 @@ it('makes a finished round read-only', async () => {
   expect(screen.getByText(/nên chỉ xem/)).toBeInTheDocument();
   expect(screen.getByLabelText('Bắt đầu Đề cương')).toBeDisabled();
   expect(
-    screen.queryByRole('button', { name: 'Lưu và thông báo thay đổi' }),
+    screen.queryByRole('button', { name: 'Lưu cấu hình mốc' }),
   ).not.toBeInTheDocument();
   tab('Sinh viên');
   expect(

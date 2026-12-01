@@ -237,7 +237,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G5.2 — Phân công phản biện
 
 - [ ] Phân công sau duyệt đề cương; chặn GVHD tự phản biện; triển khai batch có báo cáo từng dòng (P05-S02, PDR-062; test workflow, API và PostgreSQL). *(Audit 29/11: ReviewerRules dùng IsSupervisor thay cho IsReviewer theo PDR-070. )*
-- [ ] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; P07-S01 (2026-12-01, PDR-072) đặt dấu khóa bằng UPDATE có điều kiện `ReviewerId = @me` cùng transaction với phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ; có test đồng thời PostgreSQL.)*
+- [x] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; P07-S01 (2026-12-01, PDR-072) đặt dấu khóa bằng UPDATE có điều kiện `ReviewerId = @me` cùng transaction với phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ; có test đồng thời PostgreSQL.)* *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `ScoreSheetWorkflowTests.FirstReviewerSheetLocksChangingTheReviewer`, `ReviewerWaitsForTheFinalReportButNotForMidtermOrFinalisedThesis`, `ReviewerAssignmentWorkflowTests.ChangeBeforeFirstScoreWritesHistoryAndNotifiesOldAndNewReviewerOnly`.)*
 
 **Checkpoint G5:** Danh sách phản biện cho GV lấy từ API thật, permissions và điều kiện PDR-021–023 có test.
 
@@ -274,13 +274,13 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G7.2 — Công thức, cảnh báo và trạng thái đề tài
 
-- [ ] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008).
+- [x] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008). *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `ResultWorkflowTests.ResultDataUsesTheRoundWeightsThresholdAndGradeBounds`, `RoundGradingAndConfigTests.ThesisScore_CalculatesWeightedScoreAndRoundsCorrectly`, `MyResult.test.tsx`.)*
 - [ ] Khi đủ bốn điểm, so từng điểm với điểm khóa luận có hệ số; lệch từ ngưỡng của đợt trở lên thì cảnh báo trước khi lưu, chặn lưu nếu điểm đang nhập bị lệch, lưu-gắn cờ-thông báo nếu điểm của người khác bị lệch; chặn Giáo vụ xác nhận đề tài khi còn lệch (PDR-066, PDR-049).
 
 #### G7.3 — Xác nhận/công bố đơn lẻ và theo lô
 
-- [ ] Xác nhận/công bố theo từng đề tài hoặc lô đề tài, báo lý do từng đề tài bỏ qua; hủy xác nhận trước công bố cần lý do/history và khóa sau công bố (PDR-049).
-- [ ] Không công bố khi thiếu điều kiện bản cuối; chỉ SV liên quan xem điểm sau công bố.
+- [ ] Xác nhận/công bố theo từng đề tài hoặc lô đề tài, báo lý do từng đề tài bỏ qua; hủy xác nhận trước công bố cần lý do/history và khóa sau công bố (PDR-049). *(2026-12-01: đã có API, UI và test SQLite/giao diện; còn kiểm thử đồng thời PostgreSQL và luồng trên trình duyệt.)*
+- [ ] Không công bố khi thiếu điều kiện bản cuối; chỉ SV liên quan xem điểm sau công bố. *(2026-12-01: đã có `publishBlocker` và `GET /api/topics/{id}/results/mine` kèm test; còn kiểm chứng UI→API→DB.)* *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): vế "chỉ SV liên quan xem điểm sau công bố" chưa đạt: lỗi lộ điểm qua lịch sử đề tài, xem Phase 07.)* **Đã sửa 01/12: mục xác nhận/hủy xác nhận thuộc loại `Điểm`, API không trả loại này cho sinh viên; test `StudentsNeverSeeScoreHistoryOfTheirOwnProposal` (backend 545 đạt, 39 test PostgreSQL bỏ qua).** Mục vẫn mở vì chưa kiểm chứng UI→API→DB.
 
 **Nghiệm thu:** Đề tài 2 SV có điểm riêng từng người nhưng dùng trạng thái xác nhận/công bố chung của đề tài; các mốc 1,99/2,00 và giá trị làm tròn giữa có test ở API/UI/export.
 
@@ -367,6 +367,26 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | Mẫu phiếu đánh giá | Tạo hoặc xem mẫu đã lưu, làm rõ giới hạn hiện tại của G5 | Tải lại danh mục và kiểm tra thông tin mẫu |
 
 **Bằng chứng lịch sử (trước lượt audit hiện hành):** `dotnet test Backend.sln --no-restore` **329 pass, 7 skip** (các ca PostgreSQL cần môi trường); frontend `npm.cmd run typecheck` **pass**, `npm.cmd run lint` **pass** (1 cảnh báo unused import), `npm.cmd test` **471 pass / 48 files**. `npm.cmd run build` **không thành công do mạng không tải được** Be Vietnam Pro/JetBrains Mono từ Google Fonts qua `next/font`. Đã phát hiện lệch `canCancel` so với quy tắc hủy sau khi nộp đề cương, nguy cơ race condition khi mở đồng thời hai đợt có chung SV, và các thao tác kết quả G7 còn stub. Đã sửa mô tả backlog G7 theo PDR-049/050. Chưa thực hiện E2E đầy đủ với PostgreSQL/MinIO/SMTP thật, migration lên DB test hoặc đánh giá an toàn triển khai; vì vậy **chưa đạt G8**.
+
+### Đồng bộ tiến độ ngày 2026-12-01 (số liệu hiện hành)
+
+Phạm vi: HEAD `ea20b0f` cùng thay đổi chưa commit (kết quả P07-S03, nhắc hạn PDR-077), so với audit 29/11 tại `fe57c8f`. Đối chiếu mã, test và hợp đồng bằng cách đọc; số lượt chạy dùng của phiên chính: `dotnet test` 544 đạt, 39 ca PostgreSQL bỏ qua; frontend 670/670, typecheck, lint, build đạt. Hai migration `AddRoundGradeBounds`, `AddMilestoneReminders` chưa áp database nào; chưa thử trên trình duyệt với backend thật. Phần mã không đổi từ audit chỉ kiểm lại chọn lọc, giữ trạng thái cũ.
+
+| Phase | Đã tick/tổng | Còn mở |
+| --- | ---: | ---: |
+| 00 | 12/18 | 6 |
+| 01 | 5/22 | 17 |
+| 02 | 9/25 | 16 |
+| 03 | 12/22 | 10 |
+| 04 | 14/23 | 9 |
+| 05 | 12/20 | 8 |
+| 06 | 14/21 | 7 |
+| 07 | 13/25 | 12 |
+| 08 | 0/20 | 20 |
+
+Phase 00–08: **91/196**. MVP G0–G8: **18/64** (G0 1/6, G1 3/9, G2 4/10, G3 3/10, G4 2/6, G5 1/4, G6 1/4, G7 3/6, G8 0/9). Chưa checkpoint nào mới đạt.
+
+**Ưu tiên P1 mới:** sinh viên đọc được Điểm khóa luận của cả nhóm trước khi công bố qua lịch sử đề tài ([Phase 07](phase-07-cham-diem-va-ket-qua.md)). P1 cũ còn thấy trong mã: R02, R03, R05, R07, R08, R13, R30, R41, R50. **Đã sửa 01/12: mục xác nhận/hủy xác nhận thuộc loại `Điểm`, API không trả loại này cho sinh viên; test `StudentsNeverSeeScoreHistoryOfTheirOwnProposal` (backend 545 đạt, 39 test PostgreSQL bỏ qua).** Mục vẫn mở vì chưa kiểm chứng UI→API→DB.
 
 ## 6. Chuẩn kiểm thử bắt buộc cho từng lát cắt
 

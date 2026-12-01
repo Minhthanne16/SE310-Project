@@ -60,7 +60,7 @@ const isTab = (value: string | null): value is RoundTab =>
 const BACK_HREF = '/giao-vu/dot';
 
 const GANTT_FOOTER =
-  'Mốc lấy từ cấu hình đợt. Hệ thống tự gửi thông báo cho đúng đối tượng khi một mục mở, trước hạn và khi hết hạn. Sửa mốc trong tab Cấu hình; thay đổi được thông báo cho giảng viên và sinh viên của đợt.';
+  'Mốc lấy từ cấu hình đợt. Khi đợt đang diễn ra, hệ thống gửi thông báo nhắc trước hạn cho đúng đối tượng theo số ngày đặt ở từng mục. Sửa mốc trong tab Cấu hình.';
 const GANTT_FOOTER_DONE =
   'Đợt đã kết thúc nên chỉ xem: không còn nút thao tác, không sửa mốc. Giảng viên và sinh viên vẫn xem được đợt.';
 
@@ -426,6 +426,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             kind="lecturer"
             round={round}
             roundService={roundService}
+            topicService={topicService}
             onChanged={setRound}
           />
         )}
@@ -435,6 +436,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             kind="student"
             round={round}
             roundService={roundService}
+            topicService={topicService}
             onChanged={setRound}
           />
         )}

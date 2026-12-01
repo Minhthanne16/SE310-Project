@@ -8,6 +8,11 @@ import {
   type ScoreService,
   scoreService,
 } from '@/features/scores/services/scoreService';
+import {
+  type MyResultService,
+  myResultService,
+} from '@/features/scores/services/resultService';
+import { MyResult } from '@/features/workspace/components/tabs/MyResult';
 import { ROLE_LABEL, entryOf, formatScore } from '@/features/scores/scoreSheet';
 import type { OutlineViewerRole } from '@/types/outline';
 import type { ScoreBoard, ScoreRole } from '@/types/score';
@@ -17,12 +22,14 @@ interface ScoresTabProps {
   topic: TopicDetailDto;
   viewerRole: OutlineViewerRole;
   service?: ScoreService;
+  resultService?: MyResultService;
 }
 
 export const ScoresTab: React.FC<ScoresTabProps> = ({
   topic,
   viewerRole,
   service = scoreService,
+  resultService = myResultService,
 }) => {
   const isStudent = viewerRole === 'member';
   const isCompleted = topic.status === 'Đã hoàn tất';
@@ -48,12 +55,7 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({
 
           <div className="wsp-score-card-content">
             {isCompleted ? (
-              <div role="note" className="wsp-role-banner">
-                <span className="wsp-role-banner-text">
-                  Kết quả đã công bố. Bảng điểm chi tiết sẽ hiện ở đây khi hệ
-                  thống có phiếu điểm.
-                </span>
-              </div>
+              <MyResult topicId={topic.id} service={resultService} />
             ) : (
               <p>
                 Điểm hướng dẫn, phản biện, hội đồng và điểm tổng kết hiển thị

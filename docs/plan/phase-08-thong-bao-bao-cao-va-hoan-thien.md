@@ -22,6 +22,8 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 
 **Dependencies:** `CP01`–`CP07`; PDR-038 đã chốt thao tác ẩn phía người gửi.
 
+**Ghi nhận triển khai 2026-12-01 — [PDR-077](../decisions/PDR-077-nhac-han-va-nhac-thu-cong-trong-dot.md) (chưa tick mục nào):** thêm nhắc trước hạn tự động và hai thao tác nhắc thủ công của Giáo vụ, lưu `ReminderDispatches` để không gửi lặp. Chưa có thông báo khi mốc mở, hết hạn, sửa mốc; chưa có gửi/ẩn thông báo thủ công (OQ-040).
+
 ## Step P08-S02 — Thống kê và xuất dữ liệu
 
 **Tham chiếu:** [FEATURE — Kết quả/Vận hành](../FEATURE.md), [DESIGN — Thống kê/Kết quả/Đề tài](../DESIGN/03-dac-ta-man-hinh.md).
@@ -67,6 +69,8 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 **Kiểm chứng bổ sung 30/11/2026 — R01:** Đã thêm dấu `;` cho raw SQL trong `AddThesisFinalization`; backend Release build đạt, script idempotent chạy hai lần trên PostgreSQL 17 test (`ON_ERROR_STOP=1`), đều exit 0; lịch sử có 26 migration. Chưa kiểm thử nâng cấp với dữ liệu cũ hoặc rollback. Giữ P08-S03 và CP08 chưa tick.
 
 **Kiểm chứng Neon 01/12/2026:** Branch thử nghiệm nâng cấp 4→26 migration đạt; đã tạo branch snapshot trước nâng cấp và áp lên `main` bằng kết nối direct. Đọc lại `__EFMigrationsHistory` trên `main`: 26 dòng, không pending. DB chưa có bản ghi `Products`/`Users`; chưa kiểm thử rollback hoặc luồng end-to-end, nên P08-S03 và CP08 vẫn mở.
+
+**Đối chiếu lại 01/12/2026 (chưa tick mục nào):** `dotnet test` 544 đạt, 39 ca PostgreSQL bỏ qua; frontend 670/670, typecheck, lint, build đạt. Kết quả đã lưu trong database nhưng `grades.csv` vẫn trả 409, phân bố điểm và `topicsScored`/`topicsWithDeviation` của Trang chủ vẫn trống. Điểm sửa chỉ nằm trong nhật ký phiếu, chưa vào lịch sử đề tài. `/giao-vu/ket-qua`, `/giao-vu/thong-bao/gui`, `/gv/thong-bao/gui`, `/gv/lich-su` vẫn là trang giữ chỗ, trong khi nhiều liên kết và câu hướng dẫn đang trỏ tới `/giao-vu/ket-qua`. Xem thêm lỗi lộ điểm ở [Phase 07](phase-07-cham-diem-va-ket-qua.md).
 
 ## Checkpoint CP08 — Hoàn thiện sản phẩm mục tiêu
 

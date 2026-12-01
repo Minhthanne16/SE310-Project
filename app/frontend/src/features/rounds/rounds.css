@@ -1429,6 +1429,73 @@
   padding: 16px 16px;
 }
 
+/* Cột "Đề tài" của sinh viên: giữ một dòng, bảng cuộn ngang khi thiếu chỗ. */
+.rnd-cell-nowrap {
+  white-space: nowrap;
+}
+
+/* Cột "Đề tài nhận / mức" và khối số đề tài giảng viên đã gửi (PDR-077). */
+.rnd-load-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rnd-load-flag {
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--warn-ink-strong);
+}
+
+.rnd-fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--btn-h-sm);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.rnd-fold > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rnd-fold > span b {
+  font-size: var(--font-size-body);
+}
+
+.rnd-fold[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.rnd-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rnd-fold-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rnd-fold-tools .rnd-check-label,
+.rnd-check-wrap {
+  white-space: normal;
+}
+
 .rnd-person {
   display: flex;
   flex-direction: column;

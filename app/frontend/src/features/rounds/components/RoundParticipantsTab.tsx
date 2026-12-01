@@ -17,7 +17,21 @@ import {
 } from '@/features/rounds/components/AddParticipantsDialog';
 import { LecturerRoleImportDialog } from '@/features/rounds/components/LecturerRoleImportDialog';
 import { RoundModal } from '@/features/rounds/components/RoundModal';
-import { studentNoun } from '@/features/rounds/roundUtils';
+import {
+  acceptedCount,
+  heldTopic,
+  loadFlag,
+  loadRange,
+  rejectedProposal,
+} from '@/features/rounds/peopleTopics';
+import { registrationClosed, studentNoun } from '@/features/rounds/roundUtils';
+import { TopicStatusChip } from '@/features/topics/components/TopicChips';
+import {
+  topicService as defaultTopicService,
+  type TopicService,
+} from '@/features/topics/services/topicService';
+import { displayStatus } from '@/features/topics/topicUtils';
+import type { Topic } from '@/types/topic';
 import type { RoundService } from '@/features/rounds/services/roundService';
 import type {
   AccountStatus,
@@ -43,6 +57,7 @@ interface RoundParticipantsTabProps {
   kind: ParticipantKind;
   round: Round;
   roundService: RoundService;
+  topicService?: TopicService;
   onChanged: (round: Round) => void;
 }
 
@@ -65,6 +80,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
   kind,
   round,
   roundService,
+  topicService = defaultTopicService,
   onChanged,
 }) => {
   const isStudent = kind === 'student';
@@ -102,6 +118,61 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
   const [busy, setBusy] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // Đề tài của đợt cho các cột đề tài; null khi đang tải hoặc tải lỗi.
+  const [topics, setTopics] = useState<Topic[] | null>(null);
+  const [topicsFailed, setTopicsFailed] = useState(false);
+  const [topicsReload, setTopicsReload] = useState(0);
+  const [reminding, setReminding] = useState(false);
+  const [reminded, setReminded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setTopics(null);
+    setTopicsFailed(false);
+    topicService
+      .list({ roundId: round.id })
+      .then((result) => {
+        if (!cancelled) setTopics(result.items);
+      })
+      .catch(() => {
+        if (!cancelled) setTopicsFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [topicService, round.id, topicsReload]);
+
+  const registrationOver =
+    round.topicsPublishedAt !== null &&
+    registrationClosed(round, roundService.today);
+  const unassignedCount =
+    isStudent && topics
+      ? // Như máy chủ: tài khoản vô hiệu hóa không được nhắc.
+        round.studentIds.filter(
+          (id) =>
+            !heldTopic(topics, id) &&
+            everyone.find((p) => p.id === id)?.accountStatus !== 'Vô hiệu hóa',
+        ).length
+      : 0;
+  const pendingCell = topicsFailed ? '—' : '…';
+
+  const remindUnassigned = async () => {
+    if (reminding) return;
+    setReminding(true);
+    try {
+      const result = await roundService.remindUnassignedStudents(round.id);
+      setReminded(true);
+      toast.success(`Đã gửi nhắc cho ${result.sent} ${noun} chưa có đề tài.`);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không gửi được nhắc. Thử lại sau.',
+      );
+    } finally {
+      setReminding(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -301,6 +372,24 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
           />
         )}
         <InfoTip label="Giải thích danh sách ghi danh">{NOTES[kind]}</InfoTip>
+        {isStudent && round.status === 'Đang diễn ra' && (
+          <button
+            type="button"
+            className="app-button"
+            disabled={reminding || reminded || unassignedCount === 0}
+            aria-busy={reminding}
+            title={
+              reminded
+                ? 'Đã nhắc hôm nay.'
+                : topics && unassignedCount === 0
+                  ? `Không còn ${noun} chưa có đề tài.`
+                  : undefined
+            }
+            onClick={() => void remindUnassigned()}
+          >
+            Nhắc {noun} chưa có đề tài
+          </button>
+        )}
         {!readOnly && (
           <>
             {!isStudent && (
@@ -336,6 +425,19 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
           </>
         )}
       </div>
+
+      {topicsFailed && (
+        <div role="alert" className="rnd-strip rnd-strip-red">
+          <p>Không tải được đề tài của đợt nên chưa hiện cột đề tài.</p>
+          <button
+            type="button"
+            className="app-button"
+            onClick={() => setTopicsReload((n) => n + 1)}
+          >
+            Tải lại đề tài
+          </button>
+        </div>
+      )}
 
       {peopleError ? (
         <section className="status-state" role="alert">
@@ -378,6 +480,14 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
                 <th scope="col">{heading}</th>
                 <th scope="col">{unitLabel}</th>
                 {!isStudent && <th scope="col">Vai trò trong đợt</th>}
+                {!isStudent && <th scope="col">Đề tài nhận / mức</th>}
+                {isStudent && (
+                  <th scope="col" className="rnd-cell-nowrap">
+                    Đề tài
+                  </th>
+                )}
+                {isStudent && <th scope="col">Đăng ký</th>}
+                {isStudent && <th scope="col">Trạng thái đề tài</th>}
                 <th scope="col">Tài khoản</th>
                 <th scope="col">Trạng thái</th>
                 {!readOnly && <th scope="col">Thao tác</th>}
@@ -388,6 +498,18 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
                 const blocker = round.removalBlockers?.[p.id];
                 const locked = Boolean(blocker) || isLocked(p);
                 const role = !isStudent ? draftRole(p.id) : null;
+                const held =
+                  isStudent && topics ? heldTopic(topics, p.id) : undefined;
+                // Mức và cờ theo vai trò đã lưu, không theo bản nháp.
+                const supervises =
+                  !isStudent && getLecturerRole(p.id).isSupervisor;
+                const count =
+                  !isStudent && topics ? acceptedCount(topics, p.id) : null;
+                const range = supervises ? loadRange(round) : '';
+                const flag =
+                  supervises && count !== null && round.status !== 'Nháp'
+                    ? loadFlag(count, round)
+                    : null;
                 return (
                   <tr key={p.id}>
                     <td>
@@ -448,6 +570,68 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
                           </label>
                         </div>
                       </td>
+                    )}
+                    {!isStudent && (
+                      <td>
+                        <span className="rnd-load-cell">
+                          <span>
+                            {count === null
+                              ? pendingCell
+                              : range
+                                ? `${count} / ${range}`
+                                : count}
+                          </span>
+                          {flag && (
+                            <span className="rnd-load-flag">{flag}</span>
+                          )}
+                        </span>
+                      </td>
+                    )}
+                    {isStudent && (
+                      <>
+                        <td className="rnd-cell-nowrap">
+                          {!topics
+                            ? pendingCell
+                            : held
+                              ? `${held.code} · ${
+                                  held.status === 'Chờ GV duyệt'
+                                    ? 'đề xuất'
+                                    : held.group.length > 1
+                                      ? `nhóm ${held.group.length} người`
+                                      : '1 người'
+                                }`
+                              : rejectedProposal(topics, p.id)
+                                ? 'Đề xuất bị từ chối'
+                                : 'Chưa đăng ký'}
+                        </td>
+                        <td>
+                          {!topics
+                            ? pendingCell
+                            : held
+                              ? 'Trong hạn'
+                              : round.topicsPublishedAt === null
+                                ? '—'
+                                : registrationOver
+                                  ? 'Hết hạn đăng ký'
+                                  : 'Trong hạn'}
+                        </td>
+                        <td>
+                          {!topics ? (
+                            pendingCell
+                          ) : held ? (
+                            <TopicStatusChip
+                              status={displayStatus(
+                                held.status,
+                                registrationOver,
+                              )}
+                            />
+                          ) : (
+                            <span className="app-chip app-chip-pending">
+                              Chưa có đề tài
+                            </span>
+                          )}
+                        </td>
+                      </>
                     )}
                     <td>
                       <span

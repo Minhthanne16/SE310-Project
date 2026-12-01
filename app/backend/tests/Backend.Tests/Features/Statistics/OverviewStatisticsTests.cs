@@ -33,6 +33,7 @@ public sealed class OverviewStatisticsTests : IDisposable
         services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(_connection));
         services.AddScoped<IRoundRepository, RoundRepository>();
         services.AddScoped<ITopicRepository, TopicRepository>();
+        services.AddScoped<IResultRepository, Backend.Infrastructure.Repositories.Evaluations.ResultRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IReviewerRepository, ReviewerRepository>();
         services.AddScoped<ICouncilRepository, CouncilRepository>();

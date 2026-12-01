@@ -142,6 +142,7 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(TestConfiguration.Values));
             builder.ConfigureServices(services =>
             {
+                services.RemoveBackgroundJobs();
                 services.RemoveAll<IUserRepository>();
                 services.AddSingleton<IUserRepository>(Users.Repository);
                 services.RemoveAll<IEvaluationTemplateRepository>();

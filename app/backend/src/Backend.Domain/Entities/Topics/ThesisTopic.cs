@@ -92,6 +92,8 @@ public static class TopicHistoryCategories
     public const string Group = "Nhóm";
     public const string Submission = "Bài nộp";
     public const string Assignment = "Phân công";
+    // Nhắc lệch điểm (PDR-066).
+    public const string Score = "Điểm";
     // Công bố, đổi, hủy, đính chính lịch bảo vệ (P06, PDR-063).
     public const string Defense = "Lịch bảo vệ";
 }

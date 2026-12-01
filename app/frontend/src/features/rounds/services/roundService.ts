@@ -12,6 +12,7 @@ import type {
   Participant,
   ParticipantCheck,
   ParticipantKind,
+  ReminderResult,
   Round,
   RoundFilters,
   RoundInput,
@@ -125,6 +126,10 @@ export interface RoundService {
   // đợt); không hoàn tác. Ném RoundRuleError khi đợt không Đang diễn ra, chưa
   // có đề tài, đã công bố hoặc đã hết hạn đăng ký (không phụ thuộc hạn GV gửi).
   markTopicsPublished(id: string): Promise<Round>;
+  // Nhắc thủ công (PDR-077): máy chủ tự tính người nhận, mỗi người tối đa một
+  // lần mỗi ngày. Ném RoundRuleError khi không còn ai để nhắc hoặc ngoài hạn.
+  remindUnassignedStudents(id: string): Promise<ReminderResult>;
+  remindLecturersBelowMin(id: string): Promise<ReminderResult>;
 }
 
 // Ứng dụng luôn dùng API thật (roundApiService.ts). Kho trong bộ nhớ dành cho

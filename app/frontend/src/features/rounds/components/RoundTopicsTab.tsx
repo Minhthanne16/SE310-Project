@@ -7,6 +7,8 @@ import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { Download, Search } from 'lucide-react';
 import '@/features/rounds/rounds.css';
+import { LecturerSubmissionsBlock } from '@/features/rounds/components/LecturerSubmissionsBlock';
+import { heldTopic } from '@/features/rounds/peopleTopics';
 import {
   finalLockClosed,
   formatDate,
@@ -190,14 +192,13 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
       return;
     }
     let cancelled = false;
-    const grouped = new Set(topics.flatMap((t) => t.group.map((m) => m.id)));
     roundService
       .listParticipants('student')
       .then((people) => {
         if (cancelled) return;
         setUnassigned(
           people.filter(
-            (p) => round.studentIds.includes(p.id) && !grouped.has(p.id),
+            (p) => round.studentIds.includes(p.id) && !heldTopic(topics, p.id),
           ),
         );
       })
@@ -275,12 +276,19 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
     setConfirmingPublish(false);
     try {
       const ids = selectedTopics.map((t) => t.id);
-      const outcomes =
+      const received =
         action === 'confirm'
           ? await topicService.confirmResults(ids)
           : action === 'publish'
             ? await topicService.publishResults(ids)
             : await topicService.remindDeviations(ids);
+      // Đề tài bị từ chối ở thao tác đơn không kèm mã: lấy từ dòng đã chọn.
+      const outcomes = received.map((o) => {
+        const topic = selectedTopics.find((t) => t.id === o.topicId);
+        return o.code || !topic
+          ? o
+          : { ...o, code: topic.code, title: topic.title };
+      });
       const ok = outcomes.filter((o) => o.ok).length;
       setReport({
         title: `${BULK_LABEL[action]}: ${ok} thành công, ${outcomes.length - ok} bị bỏ qua`,
@@ -530,6 +538,14 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
         </div>
       )}
 
+      {round.status !== 'Nháp' && topics !== null && (
+        <LecturerSubmissionsBlock
+          round={round}
+          topics={topics}
+          roundService={roundService}
+        />
+      )}
+
       {unassigned !== null && unassigned.length > 0 && (
         <div
           role="note"
@@ -659,7 +675,10 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
       )}
 
       <div className="rnd-people-box">
-        <table className="rnd-table rnd-table-topics">
+        <table
+          className="rnd-table rnd-table-topics"
+          aria-label="Danh sách đề tài"
+        >
           <thead>
             <tr>
               {hasResults && !finishedRound && (

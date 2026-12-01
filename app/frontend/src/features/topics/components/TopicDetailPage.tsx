@@ -19,9 +19,11 @@ import {
   formatComponentScore,
   formatDefenseStart,
   formatScore,
-  scoreDeviations,
+  formulaText,
+  rowDeviations,
+  rowTotal,
+  thresholdText,
   timeOf,
-  totalScore,
 } from '@/features/topics/topicUtils';
 import { useUrlParam } from '@/lib/useUrlParam';
 import {
@@ -97,7 +99,7 @@ function progressSteps(topic: Topic): Step[] {
   };
   const graded =
     topic.scores.length > 0 &&
-    topic.scores.every((s) => totalScore(s.scores) !== null);
+    topic.scores.every((s) => rowTotal(s, topic.grading) !== null);
   return [
     {
       name: 'Đăng ký',
@@ -262,9 +264,13 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
       : topic.history.filter((h) => h.category === c).length;
   const deviations = topic.scores.map((s) => ({
     score: s,
-    ...scoreDeviations(s.scores),
+    items: rowDeviations(s, topic.grading),
   }));
-  const hasDeviation = deviations.some((d) => d.pairs.length > 0);
+  const hasDeviation = deviations.some((d) => d.items.length > 0);
+  const hasScore = topic.scores.some((s) =>
+    Object.values(s.scores).some((value) => value !== null),
+  );
+  const threshold = thresholdText(topic.grading);
   const steps = progressSteps(topic);
   const docGroups = DOC_GROUPS.map((g) => ({
     ...g,
@@ -286,7 +292,9 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
           <div className="tpc-meta">
             <TopicStatusChip status={topic.status} />
             {hasDeviation && (
-              <span className="tpc-chip tpc-chip-deviation">Lệch điểm ≥ 2</span>
+              <span className="tpc-chip tpc-chip-deviation">
+                Lệch điểm ≥ {threshold}
+              </span>
             )}
             <span>
               {topic.code} ·{' '}
@@ -513,17 +521,17 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
 
         {tab === 'diem' && (
           <>
-            {topic.scores.length === 0 ? (
+            {!hasScore ? (
               <p className="app-muted">Chưa có phiếu điểm nào.</p>
             ) : (
               <>
                 <div className="app-title-row">
                   <span className="app-info-caption">Cách tính điểm</span>
                   <InfoTip label="Giải thích cách tính điểm">
-                    Điểm khóa luận = (CT + TK + HD × 2 + PB × 2) / 6, thang 10,
-                    làm tròn hai chữ số; chỉ tính khi đủ bốn phiếu. Kết quả chưa
-                    xác nhận: giảng viên vẫn sửa được điểm, mọi lần sửa được ghi
-                    ở tab Lịch sử.
+                    Điểm khóa luận = {formulaText(topic.grading)}, thang 10, làm
+                    tròn hai chữ số; chỉ tính khi đủ bốn phiếu. Kết quả chưa xác
+                    nhận: giảng viên vẫn sửa được điểm, mọi lần sửa được ghi ở
+                    tab Lịch sử.
                   </InfoTip>
                 </div>
                 <div className="tpc-scores">
@@ -539,8 +547,9 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {deviations.map(({ score: s, roles }) => {
-                        const total = totalScore(s.scores);
+                      {deviations.map(({ score: s, items }) => {
+                        const total = rowTotal(s, topic.grading);
+                        const roles = new Set(items.map((d) => d.role));
                         const cell = (role: ScoreRole) =>
                           roles.has(role) ? (
                             <td
@@ -550,7 +559,7 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                               {formatComponentScore(s.scores[role])}
                               <span className="tpc-visually-hidden">
                                 {' '}
-                                (lệch ≥ 2)
+                                (lệch ≥ {threshold})
                               </span>
                             </td>
                           ) : (
@@ -589,15 +598,14 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
             )}
             {hasDeviation && (
               <div id="tpc-dev-box" className="tpc-dev-box" role="note">
-                <strong>Cờ lệch điểm hội đồng</strong>
-                {deviations.flatMap(({ score: s, pairs }) =>
-                  pairs.map((p) => (
-                    <span key={`${s.studentId}-${p.council}-${p.lecturer}`}>
-                      {s.name}: {ROLE_SHORT[p.council]}{' '}
-                      {formatComponentScore(s.scores[p.council])} lệch{' '}
-                      {ROLE_SHORT[p.lecturer]}{' '}
-                      {formatComponentScore(s.scores[p.lecturer])} (
-                      {formatComponentScore(p.diff)} điểm)
+                <strong>Cờ lệch điểm</strong>
+                {deviations.flatMap(({ score: s, items }) =>
+                  items.map((d) => (
+                    <span key={`${s.studentId}-${d.role}`}>
+                      {s.name}: {ROLE_SHORT[d.role]}{' '}
+                      {formatComponentScore(s.scores[d.role])} lệch{' '}
+                      {formatScore(d.diff)} điểm so với Điểm KL{' '}
+                      {formatScore(rowTotal(s, topic.grading))}
                     </span>
                   )),
                 )}

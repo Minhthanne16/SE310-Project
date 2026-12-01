@@ -659,6 +659,42 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.ToTable("ProgramRoundDefaults");
                 });
 
+            modelBuilder.Entity("Backend.Domain.Entities.ReminderDispatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoundId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientUserId");
+
+                    b.HasIndex("RoundId", "Key", "DueDate", "RecipientUserId")
+                        .IsUnique();
+
+                    b.ToTable("ReminderDispatches");
+                });
+
             modelBuilder.Entity("Backend.Domain.Entities.RevisionRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -788,6 +824,9 @@ namespace Backend.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<int>("RemindDaysBefore")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("RoundId")
                         .HasColumnType("uuid");
@@ -1653,6 +1692,21 @@ namespace Backend.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("UpdatedBy");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.ReminderDispatch", b =>
+                {
+                    b.HasOne("Backend.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Domain.Entities.ThesisRound", null)
+                        .WithMany()
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.RevisionRequest", b =>

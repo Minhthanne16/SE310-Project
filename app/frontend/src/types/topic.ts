@@ -88,11 +88,75 @@ export interface TopicDefense {
 
 export type RoleScores = Record<ScoreRole, number | null>;
 
+export interface ScoreDeviation {
+  role: ScoreRole;
+  // |điểm thành phần − Điểm KL chưa làm tròn|, hai chữ số.
+  diff: number;
+}
+
 export interface StudentScore {
   studentId: string;
   code: string;
   name: string;
   scores: RoleScores;
+  // Máy chủ tính theo cấu hình đợt; kho demo bỏ trống và tính ở topicUtils.
+  total?: number | null;
+  grade?: string | null;
+  deviations?: ScoreDeviation[];
+}
+
+// Hệ số và ngưỡng lệch của đợt (PDR-065, PDR-066).
+export interface GradingRules {
+  weightChair: number;
+  weightSecretary: number;
+  weightSupervisor: number;
+  weightReviewer: number;
+  deviationThreshold: number;
+}
+
+// Điều kiện xác nhận/công bố/nhắc do máy chủ tính; null = làm được.
+export interface TopicResultState {
+  confirmBlocker: string | null;
+  publishBlocker: string | null;
+  remindBlocker: string | null;
+  reminderRecipients: string[];
+  chair: string | null;
+  secretary: string | null;
+}
+
+// Điểm thang 10; null = chưa có phiếu.
+export interface StudentScoresDto {
+  chair: number | null;
+  secretary: number | null;
+  supervisor: number | null;
+  reviewer: number | null;
+  total: number | null;
+  grade: string | null;
+}
+
+export type ApiScoreRole = 'Chair' | 'Secretary' | 'Supervisor' | 'Reviewer';
+
+// TopicDto.result (chỉ Giáo vụ, đề tài đã có nhóm).
+export interface TopicResultDto extends GradingRules {
+  chair: TopicPerson | null;
+  secretary: TopicPerson | null;
+  students: (StudentScoresDto & {
+    studentId: string;
+    code: string;
+    name: string;
+    deviations: { role: ApiScoreRole; difference: number }[];
+  })[];
+  reminderRecipients: string[];
+  confirmBlocker: string | null;
+  publishBlocker: string | null;
+  remindBlocker: string | null;
+}
+
+// GET /api/topics/{id}/results/mine.
+export interface MyResultDto {
+  topicId: string;
+  published: boolean;
+  result: StudentScoresDto | null;
 }
 
 export interface TopicHistoryEntry {
@@ -131,8 +195,12 @@ export interface Topic {
   // Phiên bản cũ trước, mới sau.
   submissions: TopicSubmission[];
   scores: StudentScore[];
+  grading?: GradingRules;
+  result?: TopicResultState;
   // Mới nhất trước.
   history: TopicHistoryEntry[];
+  // Thời điểm tạo (ISO, UTC); kho demo có thể bỏ trống.
+  createdAt?: string;
 }
 
 export interface TopicFilters {
@@ -203,6 +271,8 @@ export interface TopicDto {
   outline?: OutlineSummary | null;
   // Tên hội đồng; chỉ có ở danh sách đề tài của đợt (Giáo vụ).
   council?: string | null;
+  // Điểm và điều kiện xử lý kết quả; chỉ Giáo vụ nhận.
+  result?: TopicResultDto | null;
 }
 
 // Phiên bản bài nộp trong chi tiết đề tài (hiện có Đề cương), cũ trước.

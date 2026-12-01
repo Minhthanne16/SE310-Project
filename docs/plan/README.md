@@ -4,6 +4,8 @@ Kế hoạch triển khai tổng hợp có thứ tự phụ thuộc, baseline hi
 
 **Trạng thái audit hiện hành (29/11/2026):** [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) ghi tiến độ có bằng chứng, phát hiện, câu hỏi mở và điều kiện production. Các số liệu lịch sử ở plan không thay thế kết quả audit hiện hành.
 
+**Đồng bộ tiến độ mới nhất (01/12/2026):** xem mục cùng tên trong [MVP-COMPLETION-PLAN.md](MVP-COMPLETION-PLAN.md); audit 29/11 giữ làm số liệu lịch sử.
+
 ## Cách dùng
 
 Đây là lộ trình **đề xuất**, không phải quyết định thay thế yêu cầu. Mỗi phase có bước, công việc, tiêu chí nghiệm thu, cách kiểm chứng và phụ thuộc theo cấu trúc tham khảo. `REVIEW.md` ghi các điểm cần thảo luận; kết luận trong đó chưa tự trở thành quy tắc nghiệp vụ. Trước khi làm một bước, đọc lại `docs/CONTENT.md`, `docs/OPEN_QUESTIONS.md` và nguồn được dẫn ở bước đó. Câu hỏi mở liên quan phải được chốt, cập nhật tài liệu yêu cầu/quyết định, rồi mới code hành vi phụ thuộc.

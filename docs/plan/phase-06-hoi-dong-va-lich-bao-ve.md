@@ -61,6 +61,8 @@ Tạo hội đồng chủ tịch/thư ký, xếp đề tài vào lịch khả th
 
 **Dependencies:** `P06-S02`; nền thông báo `P01-S03` và Phase 08 khi hoàn thiện kênh gửi.
 
+**Đối chiếu lại 01/12/2026 (chưa tick thêm):** phiếu hội đồng thật đặt `FirstScoredAt` (`ScoreSheetWorkflowTests.SecretaryEntersTwoSeparateCouncilSheetsOnTheSameTemplate`) và cờ này khóa thay người/hủy lịch (`CouncilWorkflowTests.MembersCanBeReplacedBeforeAnyScoreButNotAfter`, `CancellingAfterAScoreIsBlocked`, `CorrectionsAreOnlyForScoredSchedulesAndKeepTheOriginal`). Hai nửa được kiểm riêng: các test khóa tự đặt cờ, chưa có test nào nối phiếu thật rồi thử đổi/sửa/hủy; ca đua PostgreSQL bị bỏ qua. Công bố lịch vẫn không kiểm mốc bảo vệ trống (R50); ứng viên hội đồng vẫn lọc theo vai trò Hướng dẫn (`CouncilRules.MemberProblem`, R02).
+
 ## Checkpoint CP06 — Lịch bảo vệ có thể sử dụng
 
 - [ ] Hội đồng, đề tài, người và phòng không vi phạm bất biến đã chốt. *(Ràng buộc database và test đồng thời PostgreSQL đạt 2026-11-17.)* *(Audit 29/11: CouncilRules.MemberProblem dùng IsSupervisor thay vì IsCommittee, trái PDR-070.)*

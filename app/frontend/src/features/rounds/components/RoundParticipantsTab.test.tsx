@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import toast from 'react-hot-toast';
 import { createRoundService } from '@/features/rounds/services/roundDemoService';
+import { createTopicService } from '@/features/topics/services/topicDemoService';
 import { RoundParticipantsTab } from './RoundParticipantsTab';
 import type { Round } from '@/types/round';
 
@@ -249,6 +250,7 @@ describe('RoundParticipantsTab - tải danh sách', () => {
         kind="student"
         round={round}
         roundService={service}
+        topicService={createTopicService()}
         onChanged={() => {}}
       />,
     );

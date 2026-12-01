@@ -329,3 +329,94 @@ it('splits registration errors into member and rule errors', async () => {
   fail(404, 'Không tìm thấy đề tài.');
   await expect(service.cancel('t1')).rejects.toBeInstanceOf(TopicNotFoundError);
 });
+
+it('maps the server result block to scores, round grading and blockers', async () => {
+  ok(
+    dto({
+      status: 'Có lệch điểm',
+      result: {
+        weightChair: 1,
+        weightSecretary: 1,
+        weightSupervisor: 2,
+        weightReviewer: 2,
+        deviationThreshold: 2,
+        chair: { id: 'c', code: 'GV3', name: 'GV Chủ tịch' },
+        secretary: null,
+        students: [
+          {
+            studentId: 's1',
+            code: '22520001',
+            name: 'SV Một',
+            chair: 5,
+            secretary: 7,
+            supervisor: 8,
+            reviewer: 8,
+            total: 7.33,
+            grade: 'Khá',
+            deviations: [{ role: 'Chair', difference: 2.33 }],
+          },
+        ],
+        reminderRecipients: ['GV Chủ tịch'],
+        confirmBlocker: 'Còn điểm lệch.',
+        publishBlocker: 'Chưa xác nhận.',
+        remindBlocker: null,
+      },
+    }),
+  );
+  const topic = await createApiTopicService(rounds).get('t1');
+  expect(topic.scores[0]).toMatchObject({
+    scores: { CTHĐ: 5, TKHĐ: 7, CBHD: 8, CBPB: 8 },
+    total: 7.33,
+    deviations: [{ role: 'CTHĐ', diff: 2.33 }],
+  });
+  expect(topic.grading?.deviationThreshold).toBe(2);
+  expect(topic.result).toMatchObject({
+    confirmBlocker: 'Còn điểm lệch.',
+    remindBlocker: null,
+    chair: 'GV Chủ tịch',
+    secretary: null,
+  });
+});
+
+it('posts batch confirm and publish with the topic ids', async () => {
+  for (const [action, path] of [
+    ['confirmResults', '/api/topics/results/confirm'],
+    ['publishResults', '/api/topics/results/publish'],
+  ] as const) {
+    const fetchMock = ok([
+      { topicId: 't1', code: 'DT-001', title: 'A', ok: true, message: 'Xong' },
+    ]);
+    const out = await createApiTopicService(rounds)[action](['t1']);
+    expect(sent(fetchMock)).toEqual({
+      url: path,
+      method: 'POST',
+      body: { topicIds: ['t1'] },
+    });
+    expect(out[0].ok).toBe(true);
+  }
+});
+
+it('turns a rejected unconfirm or reminder into a skipped outcome', async () => {
+  const fail = { success: false, message: 'Đã công bố.', data: null };
+  let fetchMock = stubFetch(409, fail);
+  const service = createApiTopicService(rounds);
+  expect(await service.unconfirmResult('t1', 'Sai điểm')).toMatchObject({
+    topicId: 't1',
+    ok: false,
+    message: 'Đã công bố.',
+  });
+  expect(sent(fetchMock)).toEqual({
+    url: '/api/topics/t1/results/unconfirm',
+    method: 'POST',
+    body: { reason: 'Sai điểm' },
+  });
+
+  fetchMock = stubFetch(409, fail);
+  const [reminder] = await service.remindDeviations(['t1'], '  ');
+  expect(sent(fetchMock)).toEqual({
+    url: '/api/topics/t1/deviation-reminders',
+    method: 'POST',
+    body: { message: null },
+  });
+  expect(reminder.message).toBe('Bỏ qua: Đã công bố.');
+});

@@ -87,6 +87,7 @@ public class ScoreSheetRepository(ApplicationDbContext context) : IScoreSheetRep
         try
         {
             await context.SaveChangesAsync(cancellationToken);
+            await UpdateGradingStatusAsync(write, cancellationToken);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
             || ex.InnerException?.Message.Contains("UNIQUE constraint failed", StringComparison.Ordinal) == true)
@@ -99,6 +100,36 @@ public class ScoreSheetRepository(ApplicationDbContext context) : IScoreSheetRep
         await transaction.CommitAsync(cancellationToken);
         return ScoreWriteOutcome.Saved;
     }
+
+    // PDR-049: đủ bốn điểm cho mọi SV thì Đã cho điểm hoặc Có lệch điểm. Chạy sau câu UPDATE giữ khóa dòng đề tài nên hai
+    // phiếu lưu song song không cùng bỏ sót phiếu của nhau.
+    private async Task UpdateGradingStatusAsync(ScoreSheetWrite write, CancellationToken cancellationToken)
+    {
+        var sheets = await context.ScoreSheets.AsNoTracking().Where(s => s.TopicId == write.TopicId).ToListAsync(cancellationToken);
+        var next = write.GradingStatus(sheets);
+        var current = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == write.TopicId)
+            .Select(t => t.Status).SingleAsync(cancellationToken);
+        if (current == next || current is not (TopicStatus.Grading or TopicStatus.Graded or TopicStatus.Deviation)) return;
+        await context.ThesisTopics.Where(t => t.Id == write.TopicId)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, next).SetProperty(t => t.UpdatedAt, write.Now), cancellationToken);
+        context.TopicHistoryEntries.Add(new TopicHistoryEntry
+        {
+            TopicId = write.TopicId,
+            ActorUserId = write.ActorId,
+            Category = TopicHistoryCategories.Status,
+            Action = "Cập nhật trạng thái chấm điểm",
+            Detail = $"{GradingLabel(current)} → {GradingLabel(next)}",
+            CreatedAt = write.Now
+        });
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static string GradingLabel(TopicStatus status) => status switch
+    {
+        TopicStatus.Graded => "Đã cho điểm",
+        TopicStatus.Deviation => "Có lệch điểm",
+        _ => "Đang cho điểm"
+    };
 
     private async Task<ScoreWriteOutcome> WriteAsync(ScoreSheetWrite write, CancellationToken cancellationToken)
     {

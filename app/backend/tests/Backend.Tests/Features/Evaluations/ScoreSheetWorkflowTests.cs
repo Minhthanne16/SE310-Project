@@ -315,6 +315,32 @@ public sealed class ScoreSheetWorkflowTests : IDisposable
     }
 
     [Fact]
+    public async Task FinishedRoundRejectsAssigningAndUnassigningTemplates()
+    {
+        var w = await NewWorld();
+        Guid otherId = default;
+        await Db(async db =>
+        {
+            var other = NewTemplate($"Mẫu khác {Guid.NewGuid():N}");
+            db.EvaluationTemplates.Add(other);
+            (await db.ThesisRounds.SingleAsync()).Status = RoundStatus.Finished;
+            await db.SaveChangesAsync();
+            otherId = other.Id;
+        });
+        var current = w.Templates[GradingRole.Reviewer].Id;
+
+        var swap = await Send(new AssignEvaluationTemplateCommand(w.RoundKey, "Reviewer", otherId));
+        var same = await Send(new AssignEvaluationTemplateCommand(w.RoundKey, "Reviewer", current));
+        var unassign = await Send(new UnassignEvaluationTemplateCommand(w.RoundKey, "Reviewer"));
+
+        Assert.All(new[] { swap.Status, same.Status, unassign.Status }, s => Assert.Equal(EvaluationResultStatus.Conflict, s));
+        Assert.Equal("Đợt đã kết thúc nên không gán hoặc gỡ mẫu phiếu được.", swap.Response.Message);
+        Assert.Equal(swap.Response.Message, unassign.Response.Message);
+        Assert.Equal(current, await Read(db => db.EvaluationTemplateAssignments
+            .Where(a => a.Role == GradingRole.Reviewer).Select(a => a.TemplateId).SingleAsync()));
+    }
+
+    [Fact]
     public async Task FirstSheetOfARoleLocksTheTemplateVersionOfThatRoleOnly()
     {
         var w = await NewWorld();
