@@ -20,7 +20,7 @@ public interface ITopicRepository
     Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field, string description,
         string? requirements, DateTime now, TopicHistoryEntry history, CancellationToken cancellationToken = default);
     Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
-        TopicHistoryEntry history, CancellationToken cancellationToken = default);
+        TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null);
     Task<IReadOnlyDictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     // Lượt bảo vệ có hiệu lực của đề tài (PDR-016) kèm hội đồng, Chủ tịch, Thư ký; null khi chưa xếp hoặc hội đồng đã hủy.
     Task<DefenseSlot?> GetActiveDefenseAsync(Guid topicId, CancellationToken cancellationToken = default);

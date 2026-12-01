@@ -8,4 +8,15 @@ public interface INotificationRepository
     Task<IReadOnlyList<Notification>> ListForRecipientAsync(Guid recipientId, int limit, CancellationToken cancellationToken = default);
     // Chỉ đổi dòng của chính người nhận còn chưa đọc; id của người khác bị bỏ qua. Trả số dòng đã đổi.
     Task<int> MarkReadAsync(Guid recipientId, IReadOnlyCollection<Guid> ids, DateTime readAt, CancellationToken cancellationToken = default);
+
+    // Bài gửi thủ công kèm người gửi, không theo dõi thay đổi.
+    Task<NotificationPost?> GetPostAsync(Guid id, CancellationToken cancellationToken = default);
+    // Lưu bài gửi và các dòng người nhận trong một lần; false khi Id đã có (gửi lặp/đồng thời), không lưu gì.
+    Task<bool> AddPostAsync(NotificationPost post, IReadOnlyCollection<Notification> rows, CancellationToken cancellationToken = default);
+    // Bài của đợt mà người xem nhận được, hoặc do người xem gửi và chưa ẩn; mới nhất trước.
+    Task<IReadOnlyList<NotificationPost>> ListPostsAsync(Guid roundId, Guid viewerId, CancellationToken cancellationToken = default);
+    // Bài có người nhận thuộc nhóm của đề tài; mới nhất trước.
+    Task<IReadOnlyList<NotificationPost>> ListPostsForTopicAsync(Guid topicId, CancellationToken cancellationToken = default);
+    // Ẩn khỏi "Tôi đã gửi" của chính người gửi (PDR-038); lặp lại không đổi thời điểm ẩn đầu tiên.
+    Task HidePostAsync(Guid postId, Guid senderId, DateTime now, CancellationToken cancellationToken = default);
 }

@@ -156,7 +156,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Quy tắc nghiệp vụ**
 
 - Prop `audience`: sv, gv, giaovu (nội dung khác nhau theo vai trò).
-- Ghi chú triển khai: chuông hiện ở thanh trên của cả ba vai trò, dùng API thật `GET /api/notifications/me`, `POST /api/notifications/read` theo [PDR-051](../decisions/PDR-051-ho-so-anh-dai-dien-va-chuong-thong-bao.md). Hiện chỉ sự kiện Mở đợt phát sinh thông báo; các sự kiện khác và thông báo gửi thủ công thuộc P08-S01.
+- Ghi chú triển khai: chuông hiện ở thanh trên của cả ba vai trò, dùng API thật `GET /api/notifications/me`, `POST /api/notifications/read` theo [PDR-051](../decisions/PDR-051-ho-so-anh-dai-dien-va-chuong-thong-bao.md). Cập nhật 2026-12-01 (P08-S01): thông báo phát sinh khi mở đợt, đổi ngày mốc của đợt đang diễn ra (theo "Thông báo cho" của mốc), ghi danh, xét đề xuất, đề cương/bài nộp, phân công phản biện, lịch hội đồng, lệch điểm, công bố kết quả và khi Giáo vụ/giảng viên gửi thủ công (kind `post`, mở thẳng tab Thông báo của đề tài khi bài gửi tới nhóm).
 
 ## Hồ sơ cá nhân
 - **Vai trò:** Chung (3 file theo vai trò)
@@ -490,6 +490,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 - Đăng lên Bảng thông báo, tab Thông báo của đề tài và chuông.
 - Xóa khỏi danh sách đã gửi chỉ tác động tới người gửi; người nhận vẫn xem được và lịch sử gửi được giữ theo [PDR-038](../decisions/PDR-038-an-thong-bao-da-gui-chi-voi-nguoi-gui.md).
+- Ghi chú triển khai (2026-12-01, P08-S01): `/gv/thong-bao/gui` chọn đợt đang diễn ra rồi chọn một, nhiều hoặc "Tất cả nhóm hướng dẫn" (chỉ nhóm mình hướng dẫn, máy chủ chặn nhóm khác). Lỗi thiếu tiêu đề/nội dung/nhóm hiện tại chỗ; gửi xong toast. "Tôi đã gửi" của đợt nêu phạm vi và số người nhận; "Ẩn" hỏi xác nhận "Ẩn khỏi danh sách đã gửi của bạn?" và nói rõ không thu hồi. Preset "Gửi cho một nhóm" từ Không gian đề tài chưa dựng.
 
 ## Danh sách đợt khóa luận
 - **Vai trò:** Giáo vụ
@@ -767,6 +768,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Hành vi**
 
 - Cùng bố cục với GV-ThongBao; lỗi thiếu tiêu đề hoặc nội dung; danh sách đã gửi; xác nhận “Ẩn khỏi danh sách đã gửi của bạn”.
+- Ghi chú triển khai (2026-12-01, P08-S01): `/giao-vu/thong-bao/gui` chọn đợt đang diễn ra và phạm vi Tất cả sinh viên / Tất cả giảng viên / Tất cả người dùng của đợt (`POST /api/notifications/posts`, gửi lặp cùng mã không tạo bản trùng). Bảng thông báo ở Trang chủ đọc `GET /api/notifications/posts` với bộ lọc Tất cả / Từ giáo vụ / Tôi đã gửi.
 
 **Quy tắc nghiệp vụ**
 

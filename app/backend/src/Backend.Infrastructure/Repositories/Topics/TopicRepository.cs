@@ -81,7 +81,7 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
     }
 
     public async Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
-        TopicHistoryEntry history, CancellationToken cancellationToken = default)
+        TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var updated = await context.ThesisTopics
@@ -91,6 +91,7 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         if (updated == 0) return false;
 
         context.TopicHistoryEntries.Add(history);
+        if (notifications is not null) context.Notifications.AddRange(notifications);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;

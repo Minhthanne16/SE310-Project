@@ -9,18 +9,20 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 **Tham chiếu:** [FEATURE — Vận hành](../FEATURE.md), [BUSINESS_RULES — Truy vết](../requirements/BUSINESS_RULES.md), [DESIGN — Chuông/Gửi thông báo](../DESIGN/03-dac-ta-man-hinh.md), [PDR-038](../decisions/PDR-038-an-thong-bao-da-gui-chi-voi-nguoi-gui.md), R14.
 
 **Công việc:**
-- [ ] Chốt ai gửi/nhận và phạm vi nhóm/đợt; áp dụng PDR-038 cho thao tác ẩn thông báo đã gửi, tách bảng thông báo và trạng thái đọc của từng người nhận.
-- [ ] Triển khai thông báo thủ công và sự kiện nghiệp vụ quan trọng, gồm sửa mốc đợt (PDR-067/R49); đảm bảo gửi/lưu không tạo bản trùng khi thao tác lặp.
-- [ ] Cung cấp chuông, danh sách, đánh dấu đã đọc; lịch sử đề tài lọc theo nhóm, bài nộp, phân công, điểm.
+- [x] Chốt ai gửi/nhận và phạm vi nhóm/đợt; áp dụng PDR-038 cho thao tác ẩn thông báo đã gửi, tách bảng thông báo và trạng thái đọc của từng người nhận.
+- [x] Triển khai thông báo thủ công và sự kiện nghiệp vụ quan trọng, gồm sửa mốc đợt (PDR-067/R49); đảm bảo gửi/lưu không tạo bản trùng khi thao tác lặp.
+- [x] Cung cấp chuông, danh sách, đánh dấu đã đọc; lịch sử đề tài lọc theo nhóm, bài nộp, phân công, điểm.
 
 **Acceptance criteria:**
-- [ ] SV chỉ thấy thông báo đúng đợt/nhóm; GV chỉ gửi cho nhóm mình hướng dẫn; Giáo vụ gửi đúng phạm vi đã chọn.
-- [ ] Ẩn thông báo đã gửi làm mục đó biến mất khỏi “Tôi đã gửi” của chính người gửi, nhưng người nhận vẫn xem được từ các nơi được phép, trạng thái đã đọc và lịch sử gửi không đổi; người khác không ẩn hộ được.
-- [ ] Mốc đăng ký, duyệt, phân công, đổi điểm, xác nhận và công bố có lịch sử đọc được với người/thời điểm/nội dung.
+- [x] SV chỉ thấy thông báo đúng đợt/nhóm; GV chỉ gửi cho nhóm mình hướng dẫn; Giáo vụ gửi đúng phạm vi đã chọn.
+- [x] Ẩn thông báo đã gửi làm mục đó biến mất khỏi “Tôi đã gửi” của chính người gửi, nhưng người nhận vẫn xem được từ các nơi được phép, trạng thái đã đọc và lịch sử gửi không đổi; người khác không ẩn hộ được.
+- [x] Mốc đăng ký, duyệt, phân công, đổi điểm, xác nhận và công bố có lịch sử đọc được với người/thời điểm/nội dung.
 
 **Verification:** Test quyền người gửi/người nhận, thao tác gửi lặp, đánh dấu đã đọc và truy vết từ một đề tài mẫu.
 
 **Dependencies:** `CP01`–`CP07`; PDR-038 đã chốt thao tác ẩn phía người gửi.
+
+**Ghi nhận triển khai 2026-12-01 (nhánh `feat/thong-bao-lich-su`, xếp trên `feat/cham-diem-ket-qua`):** bảng `NotificationPosts` (migration `AddNotificationPosts`) giữ nội dung gốc, phạm vi, số người nhận và dấu ẩn phía người gửi; mỗi người nhận vẫn một dòng `Notifications` với trạng thái đọc riêng và `TopicId` của nhóm. `POST /api/notifications/posts` (Id do máy khách sinh, gửi lặp trả lại bài cũ): Giáo vụ gửi sinh viên/giảng viên/cả hai của đợt đang diễn ra, giảng viên chỉ gửi nhóm mình hướng dẫn (403 khi chọn nhóm khác). `GET /api/notifications/posts?roundId=&source=all|giaovu|mine` cho Bảng thông báo, `POST /api/notifications/posts/{id}/hide` chỉ người gửi (người khác 404), `GET /api/topics/{id}/notices` cho tab Thông báo của đề tài. Sự kiện mới: đổi ngày mốc khi đợt đang diễn ra báo theo "Thông báo cho" của mốc trong cùng lần lưu, lưu y nguyên không gửi lại (R49); GV chấp nhận/từ chối đề xuất báo nhóm cùng transaction. Các sự kiện đã có từ trước: mở đợt, ghi danh (thành viên được thêm), đề cương/bài nộp (nhận xét, yêu cầu, duyệt), phân công phản biện, lịch hội đồng, lệch điểm và công bố kết quả (P07). Lịch sử đề tài lọc theo nhóm Trạng thái/Nhóm/Bài nộp/Phân công/Lịch bảo vệ/Điểm ở Chi tiết đề tài của Giáo vụ; ghi danh, duyệt đề cương, phân công, nhập/sửa điểm, xác nhận và công bố có test lịch sử (`GroupRegistrationTests`, `OutlineWorkflowTests`, `ReviewerAssignmentWorkflowTests`, `ScoreWorkflowTests`). Frontend: trang `/giao-vu/thong-bao/gui`, `/gv/thong-bao/gui` (soạn, Tôi đã gửi, hộp xác nhận "Ẩn khỏi danh sách đã gửi của bạn"), Bảng thông báo Trang chủ và tab Thông báo của Không gian đề tài dùng API thật. Bằng chứng: `NoticeWorkflowTests`, `NotificationApiTests`, `TopicWorkflowTests` (backend 527/527 trên PostgreSQL 17 ngày 2026-12-01); frontend `SendNoticePage.test.tsx`, `roundApiService.test.ts`, `WorkspacePage.test.tsx`. Chưa kiểm thử E2E qua trình duyệt.
 
 ## Step P08-S02 — Thống kê và xuất dữ liệu
 

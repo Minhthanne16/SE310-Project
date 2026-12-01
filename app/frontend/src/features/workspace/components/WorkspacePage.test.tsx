@@ -377,7 +377,21 @@ describe('WorkspacePage', () => {
 
   it('chuyển tab bằng click chuột và đồng bộ query ?tab=', async () => {
     const service = createMockService();
-    render(<WorkspacePage topicId="top-1" service={service} />);
+    const noticeService = {
+      list: async () => ({ items: [], total: 0 }),
+      send: async () => {
+        throw new Error('not used');
+      },
+      hide: async () => {},
+      forTopic: async () => [],
+    };
+    render(
+      <WorkspacePage
+        topicId="top-1"
+        service={service}
+        noticeService={noticeService}
+      />,
+    );
 
     await screen.findByRole('heading', {
       level: 1,
@@ -403,7 +417,7 @@ describe('WorkspacePage', () => {
     expect(noticeTab).toHaveAttribute('aria-selected', 'true');
     expect(currentUrl()).toContain('tab=thong-bao');
     expect(
-      screen.getByText(/Chưa có thông báo cho đề tài này/),
+      await screen.findByText(/Chưa có thông báo cho đề tài này/),
     ).toBeInTheDocument();
 
     // Chuyển sang tab Điểm số

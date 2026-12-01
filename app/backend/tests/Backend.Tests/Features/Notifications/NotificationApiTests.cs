@@ -163,6 +163,23 @@ public sealed class NotificationApiTests : IClassFixture<NotificationApiTests.Fa
         CreatedAt = createdAt
     };
 
+    // P08-S01: gửi/ẩn chỉ cho Giáo vụ và giảng viên; mọi route cần đăng nhập (PDR-002).
+    [Fact]
+    public async Task NoticeEndpointsRequireLoginAndOnlyStaffOrLecturersSend()
+    {
+        var id = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync($"/api/notifications/posts?roundId={id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync($"/api/topics/{id}/notices")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync("/api/notifications/posts", new { id })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsync($"/api/notifications/posts/{id}/hide", null)).StatusCode);
+
+        var (_, student) = await SignIn(UserRole.Student);
+        var send = await Send(HttpMethod.Post, "/api/notifications/posts", student, new { id, roundId = id, audience = "all", title = "x", body = "y" });
+        Assert.Equal(HttpStatusCode.Forbidden, send.StatusCode);
+        Assert.False((await ReadJson(send)).GetProperty("success").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, $"/api/notifications/posts/{id}/hide", student)).StatusCode);
+    }
+
     private async Task<(Guid Id, string Cookie)> SignIn(UserRole role)
     {
         var email = _factory.Users.Add(role, Password, mustChange: false, code: null);
