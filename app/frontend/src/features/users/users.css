@@ -421,8 +421,6 @@ tr.usr-row-new td {
   gap: 12px;
 }
 
-
-
 /* Lớp phủ: ngăn kéo z 50, hộp thoại xác nhận z 60 */
 .usr-overlay {
   position: fixed;

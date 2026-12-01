@@ -230,8 +230,6 @@
   color: var(--info-ink);
 }
 
-
-
 .tpc-tablebox {
   overflow-x: auto;
   border: 1px solid var(--line);

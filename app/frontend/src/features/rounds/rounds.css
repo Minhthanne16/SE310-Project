@@ -477,8 +477,6 @@
   color: var(--ink);
 }
 
-
-
 /* Chip trạng thái */
 .rnd-pill {
   display: inline-block;
@@ -2174,7 +2172,6 @@ button.rnd-link {
 
 /* PDR-070: Vai trò giảng viên trong đợt */
 
-
 .rnd-roles-cell {
   display: flex;
   flex-direction: column;
@@ -2361,8 +2358,6 @@ button.rnd-link {
 .rnd-input-hint-row input {
   width: 100px;
 }
-
-
 
 .rnd-example-box {
   padding: var(--space-3, 12px) var(--space-4, 16px);
