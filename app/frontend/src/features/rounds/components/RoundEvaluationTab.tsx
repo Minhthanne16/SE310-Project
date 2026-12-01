@@ -49,6 +49,8 @@ export const RoundEvaluationTab: React.FC<RoundEvaluationTabProps> = ({
   onChanged = () => {},
 }) => {
   const searchParams = useSearchParams();
+  // Backend coi đợt Nháp như không tồn tại với phản biện và hội đồng.
+  const isDraft = round.status === 'Nháp';
   const initialMuc =
     (searchParams?.get('muc') as EvalSectionKey) || 'cau-hinh-diem';
   const [activeSection, setActiveSection] = useState<EvalSectionKey>(
@@ -119,7 +121,18 @@ export const RoundEvaluationTab: React.FC<RoundEvaluationTabProps> = ({
           />
         )}
 
-        {activeSection === 'phan-bien' && (
+        {isDraft &&
+          (activeSection === 'phan-bien' || activeSection === 'hoi-dong') && (
+            <div role="note" className="rnd-note rnd-note-info">
+              Đợt còn ở trạng thái Nháp nên chưa có đề tài để{' '}
+              {activeSection === 'phan-bien'
+                ? 'phân công phản biện'
+                : 'xếp hội đồng'}
+              . Mở đợt, đến khi đề tài đủ điều kiện thì quay lại mục này.
+            </div>
+          )}
+
+        {!isDraft && activeSection === 'phan-bien' && (
           <ReviewerPanel
             mode="edit"
             roundId={round.id}
@@ -128,7 +141,7 @@ export const RoundEvaluationTab: React.FC<RoundEvaluationTabProps> = ({
           />
         )}
 
-        {activeSection === 'hoi-dong' && (
+        {!isDraft && activeSection === 'hoi-dong' && (
           <CouncilPanel
             mode="edit"
             roundId={round.id}

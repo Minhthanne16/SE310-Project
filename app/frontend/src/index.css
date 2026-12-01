@@ -1,83 +1,157 @@
 @import 'tailwindcss';
 
 /*
- * Bộ token QLKLTN. Nguồn chuẩn: docs/DESIGN.md (chi tiết ở docs/DESIGN/02).
- * Quy tắc: CSS mới dùng var(--…) ở đây, không viết mã hex trực tiếp.
+ * Bộ token QLKLTN, ba lớp. Nguồn chuẩn: docs/DESIGN.md (chi tiết ở docs/DESIGN/02).
+ * Quy tắc: CSS mới dùng var(--…) lớp ngữ nghĩa hoặc lớp thành phần, không viết
+ * mã màu trực tiếp và không dùng thẳng token --p-*.
  */
+
+/* === PRIMITIVE:START === */
+/* Lớp 1, nguyên thủy: chỉ giá trị thô, tiền tố --p- (Tailwind v4 giữ --color-*). */
 :root {
-  /* Trung tính */
-  --ink: #1a1a1a;
-  --ink-2: #3d3d3d;
-  --muted: #5c5c5c;
-  --muted-2: #737373;
-  --muted-3: #a3a3a3;
-  --line: #e5e5e5;
-  --line-soft: #f0f0ef;
-  --line-input: #d4d4d4;
-  --surface: #ffffff;
-  --surface-2: #f2f2f1;
-  --surface-3: #ebebea;
-  --canvas: #fafaf9;
-
-  /* Nhấn và liên kết */
-  --accent: #d4f26a;
-  --link: #1f5fbf;
-  --link-hover: #174a94;
-
-  /* Trạng thái: chờ xử lý, cần chú ý, nháp */
-  --warn-bg: #fef4e2;
-  --warn-line: #f0d9a8;
-  --warn-ink: #8a4b08;
-  --warn-ink-strong: #6b3a06;
-  /* Thành công, đã công bố */
-  --ok-bg: #ddf3d8;
-  --ok-bg-soft: #f1faee;
-  --ok-line: #bfe3b6;
-  --ok-ink: #2b6a1f;
-  /* Thông tin, đã đăng ký */
-  --info-bg: #e3ecfb;
-  --info-ink: #1f4fa0;
-  /* Đang thực hiện */
-  --doing-bg: #ede7fb;
-  --doing-ink: #5b3ba8;
-  /* Đã xác nhận */
-  --confirmed-bg: #e6f4f1;
-  --confirmed-ink: #1d5e52;
-  /* Nguy hiểm, lỗi, từ chối */
-  --danger-bg: #fdecea;
-  --danger-bg-soft: #fbeeec;
-  --danger-line: #e8b4ae;
-  --danger-ink: #a8281c;
-
-  /* Màu vai trò */
-  --role-student: #5b8def;
-  --role-lecturer: #9b7be8;
-  --role-affairs: #4fb286;
+  /* Màu */
+  --p-white: #ffffff;
+  --p-gray-50: #fafaf9;
+  --p-gray-100: #f2f2f1;
+  --p-gray-150: #f0f0ef;
+  --p-gray-200: #ebebea;
+  --p-gray-300: #e5e5e5;
+  --p-gray-400: #d4d4d4;
+  --p-gray-500: #a3a3a3;
+  --p-gray-600: #737373;
+  --p-gray-700: #5c5c5c;
+  --p-gray-800: #3d3d3d;
+  --p-gray-900: #1a1a1a;
+  --p-gray-900-a10: rgba(26, 26, 26, 0.1);
+  --p-gray-900-a12: rgba(26, 26, 26, 0.12);
+  --p-gray-900-a18: rgba(26, 26, 26, 0.18);
+  --p-gray-900-a40: rgba(26, 26, 26, 0.4);
+  --p-black-a05: rgb(0 0 0 / 0.05);
+  --p-black-a10: rgb(0 0 0 / 0.1);
+  --p-slate-100: #f1f5f9;
+  --p-lime-300: #d4f26a;
+  --p-lime-300-a33: rgba(212, 242, 106, 0.33);
+  --p-blue-100: #e3ecfb;
+  --p-blue-400: #5b8def;
+  --p-blue-600-a15: rgba(37, 99, 235, 0.15);
+  --p-blue-700: #1f5fbf;
+  --p-blue-750: #1f4fa0;
+  --p-blue-800: #174a94;
+  --p-amber-50: #fef4e2;
+  --p-amber-200: #f0d9a8;
+  --p-amber-800: #8a4b08;
+  --p-amber-900: #6b3a06;
+  --p-green-50: #f1faee;
+  --p-green-100: #ddf3d8;
+  --p-green-200: #bfe3b6;
+  --p-green-800: #2b6a1f;
+  --p-violet-100: #ede7fb;
+  --p-violet-400: #9b7be8;
+  --p-violet-800: #5b3ba8;
+  --p-teal-50: #e6f4f1;
+  --p-teal-400: #4fb286;
+  --p-teal-800: #1d5e52;
+  --p-red-50: #fbeeec;
+  --p-red-100: #fdecea;
+  --p-red-200: #fecaca;
+  --p-red-300: #e8b4ae;
+  --p-red-800: #a8281c;
+  --p-red-900: #991b1b;
 
   /* Bo góc */
-  --radius-control-sm: 9px;
-  --radius-control: 10px;
-  --radius-block: 12px;
-  --radius-card: 14px;
-  --radius-pill: 999px;
+  --p-radius-8: 8px;
+  --p-radius-12: 12px;
+  --p-radius-16: 16px;
+  --p-radius-999: 999px;
+
+  /* Kích thước */
+  --p-size-40: 40px;
+  --p-size-44: 44px;
+  --p-size-48: 48px;
+  --p-size-480: 480px;
+  --p-size-560: 560px;
+  --p-size-880: 880px;
+  --p-size-1240: 1240px;
+}
+/* === PRIMITIVE:END === */
+
+/* Lớp 2, ngữ nghĩa: tên theo mục đích, trỏ về lớp nguyên thủy. */
+:root {
+  /* Trung tính */
+  --ink: var(--p-gray-900);
+  --ink-2: var(--p-gray-800);
+  --muted: var(--p-gray-700);
+  --muted-2: var(--p-gray-600);
+  --muted-3: var(--p-gray-500);
+  --line: var(--p-gray-300);
+  --line-soft: var(--p-gray-150);
+  --line-input: var(--p-gray-400);
+  --surface: var(--p-white);
+  --surface-2: var(--p-gray-100);
+  --surface-3: var(--p-gray-200);
+  --canvas: var(--p-gray-50);
+
+  /* Nhấn và liên kết */
+  --accent: var(--p-lime-300);
+  --link: var(--p-blue-700);
+  --link-hover: var(--p-blue-800);
+  /* Nền cột tuần hiện tại trên Gantt */
+  --current-week-bg: var(--p-lime-300-a33);
+
+  /* Trạng thái: chờ xử lý, cần chú ý, nháp */
+  --warn-bg: var(--p-amber-50);
+  --warn-line: var(--p-amber-200);
+  --warn-ink: var(--p-amber-800);
+  --warn-ink-strong: var(--p-amber-900);
+  /* Thành công, đã công bố */
+  --ok-bg: var(--p-green-100);
+  --ok-bg-soft: var(--p-green-50);
+  --ok-line: var(--p-green-200);
+  --ok-ink: var(--p-green-800);
+  /* Thông tin, đã đăng ký */
+  --info-bg: var(--p-blue-100);
+  --info-ink: var(--p-blue-750);
+  /* Đang thực hiện */
+  --doing-bg: var(--p-violet-100);
+  --doing-ink: var(--p-violet-800);
+  /* Đã xác nhận */
+  --confirmed-bg: var(--p-teal-50);
+  --confirmed-ink: var(--p-teal-800);
+  /* Nguy hiểm, lỗi, từ chối */
+  --danger-bg: var(--p-red-100);
+  --danger-bg-soft: var(--p-red-50);
+  --danger-line: var(--p-red-300);
+  --danger-ink: var(--p-red-800);
+
+  /* Màu vai trò */
+  --role-student: var(--p-blue-400);
+  --role-lecturer: var(--p-violet-400);
+  --role-affairs: var(--p-teal-400);
+
+  /* Bo góc */
+  --radius-control-sm: var(--p-radius-8);
+  --radius-control: var(--p-radius-8);
+  --radius-block: var(--p-radius-12);
+  --radius-card: var(--p-radius-16);
+  --radius-pill: var(--p-radius-999);
 
   /* Kích thước: vùng bấm tối thiểu 40px, hàng bấm được 44px */
-  --btn-h-sm: 40px;
-  --btn-h: 44px;
-  --btn-h-lg: 46px;
-  --field-h-sm: 40px;
-  --field-h: 44px;
-  --dialog-w: 480px;
-  --dialog-w-md: 560px;
-  --dialog-w-wide: 880px;
-  --page-max: 1240px;
+  --btn-h-sm: var(--p-size-40);
+  --btn-h: var(--p-size-44);
+  --btn-h-lg: var(--p-size-48);
+  --field-h-sm: var(--p-size-40);
+  --field-h: var(--p-size-44);
+  --dialog-w: var(--p-size-480);
+  --dialog-w-md: var(--p-size-560);
+  --dialog-w-wide: var(--p-size-880);
+  --page-max: var(--p-size-1240);
 
   /* Cao độ: thẻ không có bóng; chỉ menu nổi, popup, ngăn kéo */
-  --shadow-menu: 0 10px 28px rgba(26, 26, 26, 0.1);
-  --shadow-popup: 0 20px 48px rgba(26, 26, 26, 0.18);
-  --shadow-drawer: -12px 0 32px rgba(26, 26, 26, 0.18);
-  --focus-ring: 0 0 0 3px rgba(26, 26, 26, 0.12);
-  --overlay: rgba(26, 26, 26, 0.4);
+  --shadow-menu: 0 10px 28px var(--p-gray-900-a10);
+  --shadow-popup: 0 20px 48px var(--p-gray-900-a18);
+  --shadow-drawer: -12px 0 32px var(--p-gray-900-a18);
+  --focus-ring: 0 0 0 3px var(--p-gray-900-a12);
+  --overlay: var(--p-gray-900-a40);
 
   /* Phông (được nạp bằng next/font ở app/layout.tsx) */
   --font-sans:
@@ -99,13 +173,105 @@
   --text-secondary: var(--muted);
   --text-muted: var(--muted-2);
   --border: var(--line);
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --radius-sm: var(--p-radius-8);
+  --radius-md: var(--p-radius-8);
+  --radius-lg: var(--p-radius-16);
+  --shadow-sm: 0 1px 2px 0 var(--p-black-a05);
+  --shadow-md:
+    0 4px 6px -1px var(--p-black-a10), 0 2px 4px -2px var(--p-black-a10);
   --shadow-lg:
-    0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    0 10px 15px -3px var(--p-black-a10), 0 4px 6px -4px var(--p-black-a10);
+  /* Màu chỉ phần Products cũ dùng */
+  --legacy-focus-tint: var(--p-blue-600-a15);
+  --legacy-hover-bg: var(--p-slate-100);
+  --legacy-error-line: var(--p-red-200);
+  --legacy-error-ink: var(--p-red-900);
+}
+
+/* Lớp 3, thành phần: chỉ cho thành phần dùng chung, trỏ về lớp ngữ nghĩa. */
+:root {
+  /* Nút: app-button, app-icon-button */
+  --button-bg: var(--surface);
+  --button-bg-hover: var(--surface-2);
+  --button-ink: var(--ink);
+  --button-line: var(--line-input);
+  --button-radius: var(--radius-control-sm);
+  --button-primary-bg: var(--ink);
+  --button-primary-bg-hover: var(--ink-2);
+  --button-primary-ink: var(--surface);
+  --button-danger-bg-hover: var(--danger-bg-soft);
+  --button-danger-ink: var(--danger-ink);
+  --button-danger-line: var(--danger-line);
+
+  /* Chip: app-chip */
+  --chip-bg: var(--surface-2);
+  --chip-ink: var(--ink-2);
+  --chip-muted-ink: var(--muted);
+  --chip-radius: var(--radius-pill);
+  --chip-ok-bg: var(--ok-bg);
+  --chip-ok-ink: var(--ok-ink);
+  --chip-warn-bg: var(--warn-bg);
+  --chip-warn-ink: var(--warn-ink);
+  --chip-info-bg: var(--info-bg);
+  --chip-info-ink: var(--info-ink);
+  --chip-danger-bg: var(--danger-bg);
+  --chip-danger-ink: var(--danger-ink);
+
+  /* Bảng: app-table */
+  --table-bg: var(--surface);
+  --table-line: var(--line);
+  --table-radius: var(--radius-card);
+  --table-head-bg: var(--canvas);
+  --table-head-ink: var(--muted);
+
+  /* Thẻ: app-card */
+  --card-bg: var(--surface);
+  --card-line: var(--line);
+  --card-radius: var(--radius-card);
+
+  /* Popup: dialog */
+  --dialog-bg: var(--surface);
+  --dialog-ink: var(--ink);
+  --dialog-radius: var(--radius-block);
+  --dialog-shadow: var(--shadow-popup);
+
+  /* Ngăn kéo: app-drawer */
+  --drawer-bg: var(--surface);
+  --drawer-line: var(--line);
+  --drawer-shadow: var(--shadow-drawer);
+
+  /* Trạng thái trống: status-state */
+  --empty-bg: var(--surface);
+  --empty-line: var(--line-input);
+  --empty-ink: var(--muted);
+  --empty-title-ink: var(--ink);
+  --empty-radius: var(--radius-card);
+
+  /* Ô nhập: app-select, app-search, vòng focus dùng chung */
+  --field-bg: var(--surface);
+  --field-ink: var(--ink);
+  --field-line: var(--line-input);
+  --field-line-focus: var(--ink);
+  --field-focus-ring: var(--focus-ring);
+  --field-line-error: var(--danger-ink);
+  --field-radius: var(--radius-control);
+  --field-disabled-bg: var(--surface-2);
+  --field-disabled-ink: var(--muted);
+
+  /* Toast: app-toast */
+  --toast-bg: var(--surface);
+  --toast-ink: var(--ink);
+  --toast-line: var(--line);
+  --toast-radius: var(--radius-block);
+  --toast-shadow: var(--shadow-menu);
+  --toast-success-bg: var(--ok-bg-soft);
+  --toast-success-ink: var(--ok-ink);
+  --toast-success-line: var(--ok-line);
+  --toast-error-bg: var(--danger-bg);
+  --toast-error-ink: var(--danger-ink);
+  --toast-error-line: var(--danger-line);
+  --toast-action-ink: var(--link);
+  --toast-action-ink-hover: var(--link-hover);
 }
 
 * {
@@ -137,16 +303,33 @@ textarea {
   padding: 8px 12px;
   outline: none;
   width: 100%;
-  font-size: 0.95rem;
+  font-size: 16px;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
 }
 
-input:focus,
-textarea:focus {
+input:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  box-shadow: 0 0 0 3px var(--legacy-focus-tint);
+}
+
+textarea:focus {
+  border-color: var(--field-line-focus);
+  box-shadow: var(--field-focus-ring);
+}
+
+textarea[aria-invalid='true'],
+.app-shell textarea[aria-invalid='true'],
+.dialog textarea[aria-invalid='true'] {
+  border-color: var(--field-line-error);
+}
+
+textarea:disabled,
+.app-shell textarea:disabled,
+.dialog textarea:disabled {
+  background: var(--field-disabled-bg);
+  color: var(--field-disabled-ink);
 }
 
 .btn {
@@ -156,14 +339,14 @@ textarea:focus {
   gap: 8px;
   padding: 8px 16px;
   font-weight: 500;
-  font-size: 0.9rem;
+  font-size: 16px;
   border-radius: var(--radius-sm);
   transition: all 0.15s ease;
 }
 
 .btn-primary {
   background-color: var(--primary);
-  color: white;
+  color: var(--surface);
 }
 .btn-primary:hover {
   background-color: var(--primary-hover);
@@ -172,16 +355,16 @@ textarea:focus {
 .btn-outline {
   border: 1px solid var(--border);
   color: var(--text-secondary);
-  background: white;
+  background: var(--surface);
 }
 .btn-outline:hover {
-  background-color: #f1f5f9;
+  background-color: var(--legacy-hover-bg);
   color: var(--text-primary);
 }
 
 .btn-danger {
   background-color: var(--danger);
-  color: white;
+  color: var(--surface);
 }
 .btn-danger:hover {
   background-color: var(--danger-hover);
@@ -189,7 +372,7 @@ textarea:focus {
 
 .btn-danger-ghost {
   color: var(--danger);
-  padding: 6px;
+  padding: 8px;
   border-radius: var(--radius-sm);
 }
 
@@ -204,7 +387,7 @@ textarea:focus {
 .product-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 18px;
+  gap: 20px;
 }
 
 .search-box {
@@ -220,25 +403,25 @@ textarea:focus {
 .search-box svg {
   position: absolute;
   left: 12px;
-  top: 10px;
+  top: 12px;
 }
 
 .error-banner {
   background-color: var(--danger-bg-soft);
-  border: 1px solid #fecaca;
-  color: #991b1b;
+  border: 1px solid var(--legacy-error-line);
+  color: var(--legacy-error-ink);
   border-radius: var(--radius-md);
-  padding: 14px;
+  padding: 16px;
   margin-bottom: 20px;
   display: flex;
-  gap: 10px;
+  gap: 12px;
 }
 
 .empty-state {
   background-color: var(--surface);
   border: 1px dashed var(--border);
   border-radius: var(--radius-lg);
-  padding: 50px 20px;
+  padding: 52px 20px;
   text-align: center;
   color: var(--text-secondary);
 }
@@ -248,12 +431,12 @@ textarea:focus {
 }
 
 .btn-icon {
-  padding: 6px;
+  padding: 8px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
 }
 .btn-icon:hover {
-  background-color: #f1f5f9;
+  background-color: var(--legacy-hover-bg);
   color: var(--text-primary);
 }
 
@@ -281,7 +464,7 @@ textarea:focus {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--surface);
 }
@@ -289,7 +472,7 @@ textarea:focus {
 .login-brand-logo span {
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--login-accent);
   color: var(--ink);
   display: flex;
@@ -307,7 +490,7 @@ textarea:focus {
 }
 
 .login-brand-copy h1 {
-  font-size: 46px;
+  font-size: 48px;
   line-height: 1.1;
   font-weight: 700;
   color: var(--surface);
@@ -319,13 +502,13 @@ textarea:focus {
 }
 
 .login-brand-copy p {
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.6;
   color: var(--muted-3);
 }
 
 .login-brand-footer {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted-3);
 }
 
@@ -342,7 +525,7 @@ textarea:focus {
   max-width: 400px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
 
 .login-heading {
@@ -352,21 +535,21 @@ textarea:focus {
 }
 
 .login-heading h2 {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
 }
 
 .login-heading p {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
   color: var(--muted);
 }
 
 .login-badge {
   align-self: flex-start;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
   background: var(--warn-bg);
   color: var(--warn-ink);
@@ -374,14 +557,14 @@ textarea:focus {
 
 .login-error {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border-radius: 8px;
   background: var(--danger-bg);
   border: 1px solid var(--danger-line);
   color: var(--danger-ink);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   font-weight: 500;
 }
@@ -398,7 +581,7 @@ textarea:focus {
 }
 
 .login-field label {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -410,7 +593,7 @@ textarea:focus {
 
 .login-field-row a,
 .login-switch button {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--link);
   text-decoration: none;
@@ -422,7 +605,7 @@ textarea:focus {
 }
 
 .login-link-button {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--link);
   min-height: 40px;
@@ -438,17 +621,17 @@ textarea:focus {
 }
 
 .login-hint {
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
 }
 
 .login-field input {
-  height: 46px;
-  padding: 0 14px;
+  height: 48px;
+  padding: 0 16px;
   border: 1px solid var(--line-input);
-  border-radius: 10px;
-  font-size: 15px;
+  border-radius: 8px;
+  font-size: 16px;
 }
 
 .login-field input[aria-invalid='true'] {
@@ -460,17 +643,22 @@ textarea:focus {
   height: var(--field-h);
   width: 100%;
   padding: 0 12px;
-  border: 1px solid var(--line-input);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
+  border: 1px solid var(--field-line);
+  border-radius: var(--field-radius);
+  background: var(--field-bg);
+  color: var(--field-ink);
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px;
+}
+
+.app-select[aria-invalid='true'],
+.app-date input[aria-invalid='true'] {
+  border-color: var(--field-line-error);
 }
 
 .app-select:disabled {
-  background: var(--surface-2);
-  color: var(--muted);
+  background: var(--field-disabled-bg);
+  color: var(--field-disabled-ink);
 }
 
 .login-field input[readonly] {
@@ -480,7 +668,7 @@ textarea:focus {
 
 .login-submit {
   height: 48px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--ink);
   color: var(--surface);
   font-size: 16px;
@@ -493,10 +681,10 @@ textarea:focus {
 }
 
 .login-note {
-  padding: 14px 16px;
-  border-radius: 10px;
+  padding: 16px 16px;
+  border-radius: 8px;
   background: var(--canvas);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.55;
   color: var(--ink-2);
 }
@@ -505,14 +693,14 @@ textarea:focus {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .login-rules li {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted-2);
 }
 
@@ -521,7 +709,7 @@ textarea:focus {
 }
 
 .login-switch {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
 }
 
@@ -545,7 +733,7 @@ textarea:focus {
 }
 
 .login-field-error {
-  font-size: 13.5px;
+  font-size: 12px;
   color: var(--danger-ink);
 }
 
@@ -567,8 +755,8 @@ textarea:focus {
 
 .login-password-toggle {
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 4px;
+  right: 4px;
   width: 40px;
   height: 40px;
   border-radius: 8px;
@@ -587,8 +775,8 @@ textarea:focus {
 .app-shell input:focus,
 .app-select:focus,
 .dialog input:focus {
-  border-color: var(--ink);
-  box-shadow: var(--focus-ring);
+  border-color: var(--field-line-focus);
+  box-shadow: var(--field-focus-ring);
 }
 
 .login-page :is(a, button):focus-visible,
@@ -609,27 +797,27 @@ textarea:focus {
   align-items: flex-start;
   gap: 8px;
   padding: 28px;
-  border: 1px dashed var(--line-input);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--muted);
+  border: 1px dashed var(--empty-line);
+  border-radius: var(--empty-radius);
+  background: var(--empty-bg);
+  color: var(--empty-ink);
   max-width: 560px;
 }
 
 .status-state h2 {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--empty-title-ink);
 }
 
 .status-state p {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
 }
 
 .status-state-action {
-  margin-top: 6px;
-  font-size: 14px;
+  margin-top: 8px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--link);
   text-decoration: none;
@@ -670,13 +858,13 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 22px;
+  gap: 24px;
 }
 
 .status-page-art {
   display: flex;
   align-items: flex-end;
-  gap: 14px;
+  gap: 16px;
 }
 
 .status-page-code {
@@ -693,7 +881,7 @@ textarea:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--accent);
   color: var(--ink);
 }
@@ -706,7 +894,7 @@ textarea:focus {
 }
 
 .status-page h1 {
-  margin-top: -10px;
+  margin-top: -12px;
   font-size: 32px;
   line-height: 1.25;
   font-weight: 700;
@@ -721,24 +909,24 @@ textarea:focus {
 .status-page-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   margin-top: 4px;
 }
 
 .status-page-back,
 .status-page-home {
-  min-height: 46px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border-radius: 10px;
-  font-size: 15px;
+  border-radius: 8px;
+  font-size: 16px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .status-page-back {
-  padding: 0 18px;
+  padding: 0 20px;
   border: 1px solid var(--line-input);
   background: var(--surface);
   color: var(--ink);
@@ -764,7 +952,7 @@ textarea:focus {
     font-size: 88px;
   }
   .status-page h1 {
-    font-size: 26px;
+    font-size: 28px;
   }
 }
 
@@ -775,11 +963,11 @@ textarea:focus {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 16px;
   padding: 24px;
   background: var(--canvas);
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: 16px;
   text-align: center;
 }
 
@@ -805,26 +993,26 @@ textarea:focus {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 9px;
-  border: 1px solid var(--line-input);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 14px;
+  border-radius: var(--button-radius);
+  border: 1px solid var(--button-line);
+  background: var(--button-bg);
+  color: var(--button-ink);
+  font-size: 16px;
   font-weight: 600;
 }
 
 .app-button:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--button-bg-hover);
 }
 
 .app-button-primary {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--surface);
+  border-color: var(--button-primary-bg);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-ink);
 }
 
 .app-button-primary:hover:not(:disabled) {
-  background: var(--ink-2);
+  background: var(--button-primary-bg-hover);
 }
 
 .app-button:disabled {
@@ -834,12 +1022,12 @@ textarea:focus {
 
 /* Nút hành động nguy hiểm: xóa, vô hiệu hóa */
 .app-button-danger {
-  border-color: var(--danger-line);
-  color: var(--danger-ink);
+  border-color: var(--button-danger-line);
+  color: var(--button-danger-ink);
 }
 
 .app-button-danger:hover:not(:disabled) {
-  background: var(--danger-bg-soft);
+  background: var(--button-danger-bg-hover);
 }
 
 .app-button-small {
@@ -855,7 +1043,7 @@ textarea:focus {
 }
 
 .app-sidebar {
-  width: 232px;
+  width: 256px;
   flex: none;
   position: sticky;
   top: 0;
@@ -864,7 +1052,7 @@ textarea:focus {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
   padding: 20px 12px;
   border-right: 1px solid var(--line);
   background: var(--surface);
@@ -873,7 +1061,7 @@ textarea:focus {
 .app-logo {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 0 8px;
   font-size: 16px;
   font-weight: 700;
@@ -884,12 +1072,12 @@ textarea:focus {
 .app-logo span {
   width: 36px;
   height: 36px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
 }
 
@@ -897,7 +1085,7 @@ textarea:focus {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
 
 .app-nav ul {
@@ -908,8 +1096,8 @@ textarea:focus {
 }
 
 .app-nav-title {
-  padding: 0 12px 6px;
-  font-size: 11px;
+  padding: 0 12px 8px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -923,7 +1111,7 @@ textarea:focus {
   gap: 12px;
   padding: 0 12px;
   border-radius: 8px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   color: var(--ink);
   text-decoration: none;
@@ -951,9 +1139,9 @@ textarea:focus {
   min-height: 52px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: 8px;
   text-align: left;
   color: var(--muted);
 }
@@ -972,7 +1160,7 @@ textarea:focus {
 }
 
 .account-card-text strong {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -980,14 +1168,14 @@ textarea:focus {
 }
 
 .avatar {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex: none;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -1014,28 +1202,28 @@ textarea:focus {
 /* Nhãn vai trò và trạng thái trong bảng người dùng */
 .app-chip {
   display: inline-block;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12.5px;
+  padding: 4px 12px;
+  border-radius: var(--chip-radius);
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  background: var(--surface-2);
-  color: var(--ink-2);
+  background: var(--chip-bg);
+  color: var(--chip-ink);
 }
 
 .app-chip-active {
-  background: var(--ok-bg);
-  color: var(--ok-ink);
+  background: var(--chip-ok-bg);
+  color: var(--chip-ok-ink);
 }
 
 .app-chip-pending {
-  background: var(--warn-bg);
-  color: var(--warn-ink);
+  background: var(--chip-warn-bg);
+  color: var(--chip-warn-ink);
 }
 
 .app-chip-disabled {
-  background: var(--surface-2);
-  color: var(--muted);
+  background: var(--chip-bg);
+  color: var(--chip-muted-ink);
 }
 
 .account-menu-popup {
@@ -1044,7 +1232,7 @@ textarea:focus {
   right: 0;
   bottom: calc(100% + 8px);
   z-index: 30;
-  padding: 6px;
+  padding: 8px;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -1058,10 +1246,10 @@ textarea:focus {
   min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
+  gap: 12px;
+  padding: 0 12px;
   border-radius: 8px;
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 500;
   color: var(--ink);
   text-decoration: none;
@@ -1075,9 +1263,9 @@ textarea:focus {
 .account-menu-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-bottom: 4px;
-  padding: 10px 10px 12px;
+  padding: 12px 12px 12px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1089,7 +1277,7 @@ textarea:focus {
 }
 
 .account-menu-head-text strong {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -1097,7 +1285,7 @@ textarea:focus {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1119,7 +1307,7 @@ textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 32px;
+  padding: 12px 32px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1136,7 +1324,7 @@ textarea:focus {
 }
 
 .app-topbar-title {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
 }
 
@@ -1145,11 +1333,120 @@ textarea:focus {
   width: 40px;
   height: 40px;
   flex: none;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid var(--line-input);
   align-items: center;
   justify-content: center;
   color: var(--ink);
+}
+
+/* Ghi chú trạng thái cần ở lại trên màn (ví dụ lý do không sửa được). */
+.rnd-note-info {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  background: var(--info-bg);
+  color: var(--info-ink);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Dòng giải thích gói vào nút ⓘ cạnh tiêu đề (components/ui/InfoTip). */
+.app-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.app-title-row > h1,
+.app-title-row > h2,
+.app-title-row > h3 {
+  margin: 0;
+}
+
+.app-info-caption {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.app-info-tip {
+  display: inline-flex;
+  flex: none;
+}
+
+.app-info-tip-button {
+  color: var(--muted);
+}
+
+.app-info-pop {
+  position: fixed;
+  z-index: 60;
+  padding-top: 4px;
+  visibility: hidden;
+}
+
+.app-info-pop.is-open {
+  visibility: visible;
+}
+
+.app-info-pop-box {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-block);
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+
+.app-info-pop-box a {
+  font-weight: 600;
+  color: var(--link);
+  text-decoration: underline;
+}
+
+.app-info-pop-line {
+  display: block;
+  margin-top: 8px;
+}
+
+/* Dòng tiêu đề của mục sửa được (components/ui/EditMode): chip trạng thái
+   cạnh tiêu đề, bộ nút Chỉnh sửa / Hủy, Lưu ở cuối dòng. */
+.app-edit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.app-edit-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-edit-title h2 {
+  margin: 0;
+}
+
+.app-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-menu-toggle:hover {
+  background: var(--button-bg-hover);
 }
 
 .app-content {
@@ -1164,29 +1461,29 @@ textarea:focus {
 .app-page-heading {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .app-page-heading h1 {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1.2;
 }
 
 .app-page-heading p,
 .app-muted {
-  font-size: 15px;
+  font-size: 16px;
   color: var(--muted);
 }
 
 .app-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
   padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
+  border: 1px solid var(--card-line);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
 }
 
 .app-card-header {
@@ -1198,7 +1495,7 @@ textarea:focus {
 }
 
 .app-card-header h2 {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 700;
 }
 
@@ -1236,20 +1533,20 @@ textarea:focus {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   padding: 28px;
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-popup);
+  border-radius: var(--dialog-radius);
+  background: var(--dialog-bg);
+  color: var(--dialog-ink);
+  box-shadow: var(--dialog-shadow);
 }
 
 .dialog .login-heading h2 {
-  font-size: 22px;
+  font-size: 24px;
 }
 
 .dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 12px;
 }
 
 /* Hộp thoại có nút an toàn bên trái, nút hành động bên phải */
@@ -1264,26 +1561,26 @@ textarea:focus {
 .app-choice-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   border: none;
 }
 
 .app-choice-group legend {
   margin-bottom: 8px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .app-choice {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 15px;
+  gap: 12px;
+  font-size: 16px;
 }
 
 .app-choice input {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 /* Quản lý người dùng: thanh công cụ, bảng, phân trang, ngăn kéo */
@@ -1298,13 +1595,13 @@ textarea:focus {
 .app-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   flex: 1;
 }
 
 .app-filters .app-select {
   width: auto;
-  min-width: 170px;
+  min-width: 172px;
   height: 40px;
 }
 
@@ -1325,47 +1622,104 @@ textarea:focus {
 
 .app-search input {
   height: 40px;
-  padding: 0 14px 0 36px;
-  border: 1px solid var(--line-input);
-  border-radius: 10px;
-  font-size: 15px;
+  padding: 0 16px 0 36px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--field-radius);
+  font-size: 16px;
 }
 
 .app-toolbar-actions {
   display: flex;
-  gap: 10px;
+  gap: 12px;
 }
 
 .app-table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
+  border: 1px solid var(--table-line);
+  border-radius: var(--table-radius);
+  background: var(--table-bg);
 }
 
 .app-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .app-table th,
 .app-table td {
   padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--table-line);
   text-align: left;
   vertical-align: top;
 }
 
 .app-table th {
-  background: var(--canvas);
-  font-size: 13px;
+  background: var(--table-head-bg);
+  font-size: 16px;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--table-head-ink);
 }
 
 .app-table tbody tr:last-child td {
   border-bottom: none;
+}
+
+.data-table-bare {
+  overflow-x: auto;
+}
+
+.data-table-fixed {
+  table-layout: fixed;
+}
+
+.data-table th,
+.data-table td {
+  padding-left: 12px;
+  padding-right: 12px;
+  vertical-align: middle;
+}
+
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 16px;
+}
+
+.data-table th:last-child,
+.data-table td:last-child {
+  padding-right: 16px;
+}
+
+.data-table tbody tr {
+  height: 56px;
+}
+
+.data-table .data-table-start {
+  text-align: left;
+}
+
+.data-table .data-table-center {
+  text-align: center;
+}
+
+.data-table .data-table-end {
+  text-align: right;
+}
+
+.data-table-last-end td:last-child {
+  text-align: right;
+}
+
+.data-table-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.data-table-sub {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .app-visually-hidden {
@@ -1411,7 +1765,7 @@ textarea:focus {
   margin-left: -40px;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -1453,8 +1807,8 @@ textarea:focus {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
-  box-shadow: var(--shadow-drawer);
+  background: var(--drawer-bg);
+  box-shadow: var(--drawer-shadow);
 }
 
 .app-drawer-header,
@@ -1462,12 +1816,12 @@ textarea:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 18px 24px;
+  gap: 12px;
+  padding: 20px 24px;
 }
 
 .app-drawer-header {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--drawer-line);
 }
 
 .app-drawer-header h2 {
@@ -1476,7 +1830,7 @@ textarea:focus {
 }
 
 .app-drawer-footer {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--drawer-line);
 }
 
 .app-drawer-body {
@@ -1493,18 +1847,18 @@ textarea:focus {
   flex-direction: column;
   gap: 12px;
   padding-top: 20px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--drawer-line);
 }
 
 .app-drawer-section h3 {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 
 .app-drawer-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 
 .app-icon-button {
@@ -1513,12 +1867,17 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
-  color: var(--ink);
+  border-radius: var(--button-radius);
+  color: var(--button-ink);
 }
 
 .app-icon-button:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--button-bg-hover);
+}
+
+.app-icon-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @media (max-width: 900px) {
@@ -1546,7 +1905,7 @@ textarea:focus {
     display: inline-flex;
   }
   .app-topbar {
-    padding: 10px 16px;
+    padding: 12px 16px;
   }
   .app-content {
     padding: 24px 16px 40px;
@@ -1566,13 +1925,13 @@ textarea:focus {
 
 /* Đợt khóa luận: thẻ đợt, Gantt, bảng thông báo, cấu hình, thêm người */
 .app-chip-info {
-  background: var(--info-bg);
-  color: var(--info-ink);
+  background: var(--chip-info-bg);
+  color: var(--chip-info-ink);
 }
 
 .app-chip-error {
-  background: var(--danger-bg);
-  color: var(--danger-ink);
+  background: var(--chip-danger-bg);
+  color: var(--chip-danger-ink);
 }
 
 .app-chip-row {
@@ -1606,8 +1965,8 @@ textarea:focus {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  gap: 8px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--link);
   text-decoration: none;
@@ -1627,10 +1986,19 @@ textarea:focus {
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 9px;
-  font-size: 14px;
+  border-radius: 8px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--muted);
+}
+
+.app-segmented button:hover:not(:disabled):not([aria-pressed='true']) {
+  color: var(--ink);
+}
+
+.app-segmented button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .app-segmented button[aria-pressed='true'] {
@@ -1652,10 +2020,10 @@ textarea:focus {
 .round-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 22px 24px;
+  gap: 16px;
+  padding: 24px 24px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -1677,7 +2045,7 @@ textarea:focus {
 .round-card-top {
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .round-card-program {
@@ -1689,9 +2057,9 @@ textarea:focus {
 }
 
 .round-card-status {
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1722,24 +2090,24 @@ textarea:focus {
 }
 
 .round-card-week {
-  font-size: 13.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .round-card-progress {
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .round-card-now {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-2);
 }
 
 .progress-bar {
   display: block;
-  height: 6px;
+  height: 8px;
   border-radius: 999px;
   background: var(--line);
   overflow: hidden;
@@ -1754,9 +2122,9 @@ textarea:focus {
 .round-card-foot {
   flex-direction: column;
   gap: 8px;
-  padding-top: 14px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink-2);
 }
 
@@ -1786,8 +2154,8 @@ textarea:focus {
 
 .round-card-open {
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  gap: 8px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--link);
 }
@@ -1808,7 +2176,7 @@ textarea:focus {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .home-attention-item {
@@ -1826,7 +2194,7 @@ textarea:focus {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 
 .home-attention-chip {
@@ -1847,8 +2215,8 @@ textarea:focus {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
-  font-size: 13px;
+  gap: 8px 8px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 
@@ -1864,7 +2232,7 @@ textarea:focus {
 }
 
 .home-note {
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -1874,11 +2242,11 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--line-input);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--ink);
 }
@@ -1891,12 +2259,12 @@ textarea:focus {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
 }
 
 .home-period-chip {
-  padding: 6px 12px;
+  padding: 8px 12px;
   border-radius: 999px;
   background: var(--surface-2);
   font-weight: 600;
@@ -1904,7 +2272,7 @@ textarea:focus {
 }
 
 .home-period-hint {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1913,17 +2281,17 @@ textarea:focus {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .todo-card {
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px 20px;
+  gap: 12px;
+  padding: 20px 20px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   color: var(--ink);
   text-decoration: none;
@@ -1952,11 +2320,11 @@ textarea:focus {
 }
 
 .todo-card-when {
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
   background: var(--warn-bg);
   color: var(--warn-ink);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1972,7 +2340,7 @@ textarea:focus {
 }
 
 .todo-card-sub {
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.45;
   color: var(--muted);
 }
@@ -1983,7 +2351,7 @@ textarea:focus {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
 }
 
@@ -1993,7 +2361,7 @@ textarea:focus {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 24px 14px;
+  padding: 20px 24px 16px;
 }
 
 .notice-header-text {
@@ -2008,7 +2376,7 @@ textarea:focus {
 }
 
 .notice-header-text span {
-  font-size: 13.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2016,7 +2384,7 @@ textarea:focus {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .notice-search {
@@ -2027,7 +2395,7 @@ textarea:focus {
   gap: 8px;
   padding: 0 12px;
   border: 1px solid var(--line-input);
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--muted-2);
 }
 
@@ -2039,7 +2407,7 @@ textarea:focus {
   border: 0;
   border-radius: 0;
   background: transparent;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink);
 }
 
@@ -2058,10 +2426,10 @@ textarea:focus {
   align-items: center;
   gap: 8px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--ink);
   color: var(--surface);
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
   text-decoration: none;
 }
@@ -2076,7 +2444,7 @@ textarea:focus {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 0 24px 14px;
+  margin: 0 24px 16px;
   padding: 4px;
   border-radius: 12px;
   background: var(--surface-2);
@@ -2084,10 +2452,10 @@ textarea:focus {
 
 .notice-tabs button {
   min-height: var(--btn-h-sm);
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 9px;
-  font-size: 13.5px;
+  border-radius: 8px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink);
 }
@@ -2115,7 +2483,7 @@ textarea:focus {
   width: 100%;
   min-height: 44px;
   display: flex;
-  gap: 14px;
+  gap: 16px;
   padding: 16px 24px;
   text-align: left;
   color: var(--ink);
@@ -2131,11 +2499,11 @@ textarea:focus {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .notice-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
 }
@@ -2145,7 +2513,7 @@ textarea:focus {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2181,7 +2549,7 @@ textarea:focus {
 }
 
 .notice-excerpt {
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--ink-2);
   display: -webkit-box;
@@ -2191,8 +2559,8 @@ textarea:focus {
 }
 
 .notice-body {
-  padding: 0 24px 18px 78px;
-  font-size: 14.5px;
+  padding: 0 24px 20px 80px;
+  font-size: 16px;
   line-height: 1.65;
   white-space: pre-line;
 }
@@ -2201,7 +2569,7 @@ textarea:focus {
   padding: 32px 24px;
   border-top: 1px solid var(--line);
   text-align: center;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
 }
 
@@ -2212,7 +2580,7 @@ textarea:focus {
 .notice-more {
   min-height: 48px;
   background: var(--canvas);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--link);
 }
@@ -2250,7 +2618,7 @@ textarea:focus {
 
 .app-config-hint {
   display: block;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--muted-2);
 }
@@ -2262,8 +2630,8 @@ textarea:focus {
 }
 
 .app-switch input {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
 }
 
 /* Mẫu phiếu đánh giá (artboard GiaoVu-PhieuDanhGia) */
@@ -2280,27 +2648,27 @@ textarea:focus {
 
 .eval-breadcrumb,
 .eval-small {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .eval-assign-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
+  gap: 8px;
+  padding: 16px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--canvas);
 }
 
 .eval-assign-card label {
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .eval-assign-card .app-select {
   height: var(--field-h-sm);
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 .eval-editor-fields {
@@ -2317,13 +2685,13 @@ textarea:focus {
 .eval-cell {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
 .eval-field label,
 .eval-label {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -2334,16 +2702,16 @@ textarea:focus {
 
 .eval-field input {
   height: 44px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .eval-note {
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface-2);
   color: var(--ink-2);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -2356,22 +2724,22 @@ textarea:focus {
 .eval-table {
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .eval-grid {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 120px 44px;
   align-items: start;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 12px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
 }
 
 .eval-grid-head {
   border-top: 0;
   background: var(--canvas);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -2381,7 +2749,7 @@ textarea:focus {
 }
 
 .eval-grid-sub {
-  padding: 6px 14px;
+  padding: 8px 16px;
   border-top-color: var(--line-soft);
 }
 
@@ -2391,7 +2759,7 @@ textarea:focus {
 }
 
 .eval-no-sub {
-  padding-left: 14px;
+  padding-left: 16px;
   font-weight: 400;
   color: var(--muted);
 }
@@ -2403,7 +2771,7 @@ textarea:focus {
   width: 40px;
   height: 40px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -2419,7 +2787,7 @@ textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 14px 10px 92px;
+  padding: 4px 16px 12px 92px;
 }
 
 .eval-link-button {
@@ -2429,14 +2797,14 @@ textarea:focus {
   background: transparent;
   color: var(--link);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .eval-check-ok,
 .eval-check-bad {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .eval-check-ok {
@@ -2450,11 +2818,11 @@ textarea:focus {
 }
 
 .eval-field-error {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .eval-summary {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .eval-table-footer {
@@ -2463,7 +2831,7 @@ textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -2476,7 +2844,7 @@ textarea:focus {
 }
 
 .eval-total {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -2488,12 +2856,12 @@ textarea:focus {
 
 .eval-preview-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 80px 110px 110px;
-  gap: 10px;
-  padding: 10px 14px;
+  grid-template-columns: minmax(0, 1fr) 80px 112px 112px;
+  gap: 12px;
+  padding: 12px 16px;
   border: 1px dashed var(--line-input);
-  border-radius: 10px;
-  font-size: 14px;
+  border-radius: 8px;
+  font-size: 16px;
   color: var(--muted);
 }
 
@@ -2503,8 +2871,8 @@ textarea:focus {
 }
 
 .eval-section {
-  gap: 14px;
-  padding: 20px 22px;
+  gap: 16px;
+  padding: 20px 24px;
 }
 
 .eval-section-head {
@@ -2516,7 +2884,7 @@ textarea:focus {
 }
 
 .eval-section-head h2 {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -2532,7 +2900,7 @@ textarea:focus {
 .eval-round-name {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font-weight: 600;
 }
 
@@ -2584,7 +2952,7 @@ textarea:focus {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .eval-drawer-footer {
@@ -2599,12 +2967,12 @@ textarea:focus {
 
 .eval-save-hint {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 
 .eval-assign-round {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -2622,17 +2990,17 @@ textarea:focus {
 @media (max-width: 720px) {
   .eval-grid {
     grid-template-columns: 40px minmax(0, 1fr) 76px 36px;
-    gap: 6px;
-    padding-inline: 10px;
+    gap: 8px;
+    padding-inline: 12px;
   }
 
   .eval-criterion-footer {
-    padding-left: 10px;
+    padding-left: 12px;
   }
 
   .eval-preview-grid {
     grid-template-columns: minmax(0, 1fr) 52px 64px 64px;
-    font-size: 13px;
+    font-size: 12px;
   }
 }
 
@@ -2640,40 +3008,40 @@ textarea:focus {
 div.app-toast {
   max-width: 440px;
   padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-block);
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: var(--shadow-menu);
-  font-size: 14.5px;
+  border: 1px solid var(--toast-line);
+  border-radius: var(--toast-radius);
+  background: var(--toast-bg);
+  color: var(--toast-ink);
+  box-shadow: var(--toast-shadow);
+  font-size: 16px;
   font-weight: 500;
   line-height: 1.5;
 }
 
 div.app-toast-success {
-  border-color: var(--ok-line);
-  background: var(--ok-bg-soft);
-  color: var(--ok-ink);
+  border-color: var(--toast-success-line);
+  background: var(--toast-success-bg);
+  color: var(--toast-success-ink);
 }
 
 div.app-toast-error {
-  border-color: var(--danger-line);
-  background: var(--danger-bg);
-  color: var(--danger-ink);
+  border-color: var(--toast-error-line);
+  background: var(--toast-error-bg);
+  color: var(--toast-error-ink);
 }
 
 .app-toast-action {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
   min-height: var(--btn-h-sm);
   padding: 0;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
-  color: var(--link);
+  color: var(--toast-action-ink);
   text-align: left;
 }
 
 .app-toast-action:hover {
-  color: var(--link-hover);
+  color: var(--toast-action-ink-hover);
   text-decoration: underline;
 }

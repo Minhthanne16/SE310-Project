@@ -4,7 +4,7 @@
 .usr-page {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
   width: 100%;
   max-width: 1240px;
 }
@@ -25,7 +25,7 @@
 
 .usr-head h1 {
   margin: 0;
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -33,13 +33,13 @@
 .usr-head p {
   margin: 0;
   max-width: 48rem;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--muted);
 }
 
 .usr-head-actions {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -52,11 +52,11 @@
   min-height: var(--btn-h);
   padding: 0 16px;
   border: 1px solid var(--line-input);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -75,7 +75,7 @@
 }
 
 .usr-btn-primary {
-  padding: 0 18px;
+  padding: 0 20px;
   border-color: var(--ink);
   background: var(--ink);
   color: var(--surface);
@@ -122,15 +122,15 @@
 .usr-btn-sm {
   min-height: var(--btn-h-sm);
   padding: 0 12px;
-  border-radius: 9px;
-  font-size: 13.5px;
+  border-radius: 8px;
+  font-size: 12px;
 }
 
 .usr-btn-xs {
   min-height: var(--btn-h-sm);
   padding: 0 12px;
-  border-radius: 9px;
-  font-size: 13.5px;
+  border-radius: 8px;
+  font-size: 12px;
 }
 
 .usr-close {
@@ -141,7 +141,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--surface-2);
   color: var(--ink);
   cursor: pointer;
@@ -154,28 +154,28 @@
 /* Thẻ số liệu */
 .usr-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(192px, 1fr));
   gap: 12px;
 }
 
 .usr-stat {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px 18px;
+  gap: 8px;
+  padding: 16px 20px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
 }
 
 .usr-stat-label {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--muted);
 }
 
 .usr-stat-value {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -209,13 +209,13 @@
 
 .usr-tab {
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -228,7 +228,7 @@
 
 .usr-filter-right {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   align-items: center;
 }
@@ -238,10 +238,10 @@
   align-items: center;
   gap: 8px;
   height: 44px;
-  min-width: 280px;
+  min-width: 320px;
   padding: 0 12px;
   border: 1px solid var(--line-input);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   box-sizing: border-box;
   color: var(--muted-2);
@@ -261,68 +261,35 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 .usr-select {
   height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line-input);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 /* Bảng người dùng */
 .usr-table-box {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   overflow: hidden;
   background: var(--surface);
 }
 
 .usr-table-scroll {
+  /* Giữ nhãn ẩn (position: absolute) nằm trong khung cuộn. */
+  position: relative;
   overflow-x: auto;
 }
 
-.usr-table {
-  width: 100%;
-  min-width: 960px;
-  border-collapse: collapse;
-}
-
-.usr-table th {
-  padding: 12px 10px;
-  background: var(--canvas);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.usr-table td {
-  padding: 14px 10px;
-  border-top: 1px solid var(--line);
-  color: var(--ink-2);
-  font-size: 14px;
-  vertical-align: middle;
-}
-
-.usr-table th:first-child,
-.usr-table td:first-child {
-  padding-left: 20px;
-}
-
-.usr-table th:last-child,
-.usr-table td:last-child {
-  padding-right: 20px;
-  text-align: right;
-}
-
-.usr-table tr.usr-row-new td {
+tr.usr-row-new td {
   background: var(--ok-bg-soft);
 }
 
@@ -341,7 +308,7 @@
 
 .usr-name {
   color: var(--ink);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -351,7 +318,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .usr-me {
@@ -366,11 +333,11 @@
 
 .usr-role {
   display: inline-block;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -395,7 +362,7 @@
   align-items: center;
   gap: 8px;
   border-radius: 999px;
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -418,7 +385,7 @@
 }
 
 .usr-status-disabled {
-  padding: 4px 10px;
+  padding: 4px 12px;
   background: var(--surface-2);
   color: var(--muted);
 }
@@ -432,7 +399,7 @@
   border-top: 1px solid var(--line);
   text-align: center;
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 16px;
 }
 
 .usr-table-foot {
@@ -445,20 +412,13 @@
   border-top: 1px solid var(--line);
   background: var(--canvas);
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 12px;
 }
 
 .usr-pager {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.usr-footnote {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
+  gap: 12px;
 }
 
 /* Lớp phủ: ngăn kéo z 50, hộp thoại xác nhận z 60 */
@@ -490,7 +450,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-drawer);
@@ -500,7 +460,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .usr-modal {
@@ -520,7 +480,7 @@
 
 .usr-modal-sm {
   max-width: 460px;
-  gap: 14px;
+  gap: 16px;
 }
 
 .usr-modal-md {
@@ -529,8 +489,8 @@
 
 .usr-modal-lg {
   max-width: 760px;
-  padding: 26px;
-  gap: 18px;
+  padding: 28px;
+  gap: 20px;
 }
 
 .usr-dialog-head {
@@ -543,19 +503,19 @@
 .usr-dialog-title {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .usr-dialog-title h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
 }
 
 .usr-dialog-title p,
 .usr-dialog-title span {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
 }
 
@@ -566,13 +526,13 @@
 }
 
 .usr-who {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
 }
 
 .usr-text {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 16px;
   line-height: 1.55;
   color: var(--ink-2);
 }
@@ -585,20 +545,20 @@
 }
 
 .usr-modal-foot {
-  padding-top: 14px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
 /* Hộp ghi chú / cảnh báo trong ngăn kéo */
 .usr-note {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
-  padding: 12px 14px;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border-radius: 8px;
   background: var(--surface-2);
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -613,11 +573,11 @@
 
 .usr-alert {
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--danger-bg);
   border: 1px solid var(--danger-line);
   color: var(--danger-ink);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -625,7 +585,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 0;
   background: var(--danger-bg);
   color: var(--danger-ink);
@@ -646,7 +606,7 @@
 .usr-roles legend {
   margin-bottom: 8px;
   padding: 0;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -658,14 +618,14 @@
 
 .usr-role-btn {
   flex: 1 1 140px;
-  min-height: 46px;
-  padding: 0 14px;
+  min-height: 48px;
+  padding: 0 16px;
   border: 1px solid var(--line-input);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -687,13 +647,13 @@
 .usr-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 14px;
+  gap: 16px;
 }
 
 .usr-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -702,21 +662,21 @@
 }
 
 .usr-field label {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .usr-input {
   width: 100%;
-  height: 46px;
+  height: 48px;
   padding: 0 12px;
   border: 1px solid var(--line-input);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--surface);
   box-sizing: border-box;
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
 }
 
@@ -734,14 +694,14 @@
 
 .usr-field-error {
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--danger-ink);
 }
 
 .usr-field-hint {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -750,7 +710,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   padding-top: 16px;
   border-top: 1px solid var(--line);
@@ -770,17 +730,17 @@
   flex-basis: 100%;
   order: 3;
   margin: 0;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted-2);
 }
 
 .usr-data-list {
   margin: 0;
-  padding: 10px 14px 10px 30px;
-  border-radius: 10px;
+  padding: 12px 16px 12px 32px;
+  border-radius: 8px;
   background: var(--warn-bg);
   color: var(--warn-ink-strong);
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -807,7 +767,7 @@
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--line-input);
   border-radius: 12px;
   background: var(--surface);
@@ -816,7 +776,7 @@
 
 .usr-radio:has(input:checked) {
   border: 2px solid var(--ink);
-  padding: 11px 13px;
+  padding: 12px 12px;
   background: var(--canvas);
 }
 
@@ -828,8 +788,8 @@
 .usr-radio input {
   appearance: none;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   margin: 2px 0 0;
   border: 1.5px solid var(--muted-3);
   border-radius: 999px;
@@ -848,12 +808,12 @@
 }
 
 .usr-radio-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .usr-radio-desc {
-  font-size: 13.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -879,8 +839,8 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13.5px;
+  gap: 8px;
+  font-size: 12px;
 }
 
 .usr-rules li {
@@ -893,8 +853,8 @@
 .usr-rules li::before {
   content: '';
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 999px;
   background: var(--line-input);
 }
@@ -912,10 +872,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 32px 20px;
   border: 1.5px dashed var(--muted-3);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--canvas);
   text-align: center;
   color: var(--muted);
@@ -937,13 +897,13 @@
 }
 
 .usr-drop-hint {
-  font-size: 13.5px;
+  font-size: 12px;
 }
 
 .usr-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .usr-section-head {
@@ -955,20 +915,20 @@
 }
 
 .usr-section-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .usr-text-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--link);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -985,11 +945,11 @@
 
 .usr-col {
   display: grid;
-  grid-template-columns: 170px 90px 1fr;
+  grid-template-columns: 172px 92px 1fr;
   gap: 12px;
-  padding: 9px 14px;
+  padding: 8px 16px;
   align-items: baseline;
-  font-size: 13.5px;
+  font-size: 12px;
 }
 
 .usr-col + .usr-col {
@@ -998,7 +958,7 @@
 
 .usr-col-key {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -1023,7 +983,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
 }
@@ -1044,33 +1004,33 @@
 .usr-file-name {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .usr-file-meta {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .usr-summary {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 12px;
 }
 
 .usr-summary-card {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 12px;
   background: var(--ok-bg-soft);
   color: var(--ok-ink);
 }
 
 .usr-summary-card span:first-child {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1102,18 +1062,18 @@
 }
 
 .usr-err-table th {
-  padding: 9px 14px;
+  padding: 8px 16px;
   background: var(--canvas);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 16px;
   font-weight: 600;
   text-align: left;
 }
 
 .usr-err-table td {
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-top: 1px solid var(--line);
-  font-size: 13.5px;
+  font-size: 12px;
   vertical-align: baseline;
 }
 
@@ -1129,7 +1089,7 @@
 }
 
 .usr-hint-small {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -1194,9 +1154,9 @@
 /* Lịch sử thao tác trong ngăn Sửa người dùng */
 .usr-history {
   border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 0 14px;
-  font-size: 13.5px;
+  border-radius: 8px;
+  padding: 0 16px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 
@@ -1225,7 +1185,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
   max-height: 280px;
@@ -1247,12 +1207,12 @@
 .usr-history-head time,
 .usr-history-actor {
   color: var(--muted-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .usr-history-list ul {
   margin: 4px 0 0;
-  padding-left: 18px;
+  padding-left: 20px;
   overflow-wrap: anywhere;
 }
 
@@ -1277,7 +1237,7 @@
 
 .usr-format-label {
   flex-basis: 100%;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--ink);
 }

@@ -99,7 +99,7 @@ export const CouncilDrawer: React.FC<CouncilDrawerProps> = ({
             onClick={onClose}
             disabled={busy}
           >
-            <X size={18} aria-hidden="true" />
+            <X size={20} aria-hidden="true" />
           </button>
         </header>
 

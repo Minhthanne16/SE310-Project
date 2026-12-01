@@ -50,12 +50,14 @@ describe('RoundParticipantsTab - Lecturer Roles (PDR-070)', () => {
     // Filter by role: Click "Hội đồng"
     const committeeFilter = screen.getByRole('button', { name: 'Hội đồng' });
     fireEvent.click(committeeFilter);
-    expect(committeeFilter).toHaveClass('rnd-btn-primary');
+    expect(committeeFilter).toHaveAttribute('aria-pressed', 'true');
 
     // Filter by role: Click "Tất cả"
     const allFilter = screen.getByRole('button', { name: 'Tất cả' });
     fireEvent.click(allFilter);
-    expect(allFilter).toHaveClass('rnd-btn-primary');
+    expect(allFilter).toHaveAttribute('aria-pressed', 'true');
+    expect(committeeFilter).toHaveAttribute('aria-pressed', 'false');
+    expect(allFilter.parentElement).toHaveClass('app-segmented');
 
     // Click "Nhập vai trò từ Excel" button
     const importBtn = screen.getByRole('button', {
@@ -77,10 +79,20 @@ describe('RoundParticipantsTab - Lecturer Roles (PDR-070)', () => {
       }),
     ).not.toBeInTheDocument();
 
+    // Chỉ xem: ô vai trò bị khóa cho tới khi bấm Chỉnh sửa.
+    expect(checkboxes[1]).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Chỉnh sửa vai trò giảng viên' }),
+    );
+
     // Toggle Reviewer role for first lecturer
     const reviewerCheckbox = checkboxes[1]; // first row: 0=supervisor, 1=reviewer, 2=committee
     expect(reviewerCheckbox).toBeChecked();
+    const update = vi.spyOn(service, 'updateLecturerRoles');
     fireEvent.click(reviewerCheckbox);
+    // Mới vào bản nháp, chưa gửi.
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu vai trò' }));
 
     await waitFor(() => {
       expect(onChanged).toHaveBeenCalled();
@@ -122,6 +134,9 @@ describe('RoundParticipantsTab - Lecturer Roles (PDR-070)', () => {
     await screen.findByRole('table');
 
     // Find the supervisor checkbox for this lecturer and uncheck it
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Chỉnh sửa vai trò giảng viên' }),
+    );
     const checkboxes = screen.getAllByRole('checkbox');
     const supervisorCheckbox = checkboxes[0]; // first checkbox of the first row
     expect(supervisorCheckbox).toBeChecked();
@@ -134,4 +149,91 @@ describe('RoundParticipantsTab - Lecturer Roles (PDR-070)', () => {
     );
     expect(onChanged).not.toHaveBeenCalled();
   });
+});
+
+it('keeps only the failed lecturer in the draft and stays in edit mode', async () => {
+  const service = createRoundService();
+  const rounds = await service.list();
+  const round = rounds.find((r) => r.id === 'r-vb1-hk1')!;
+  const onChanged = vi.fn();
+  const update = vi
+    .spyOn(service, 'updateLecturerRoles')
+    .mockResolvedValueOnce(round)
+    .mockRejectedValueOnce(new Error('Đang bận'));
+  render(
+    <>
+      <RoundParticipantsTab
+        kind="lecturer"
+        round={round}
+        roundService={service}
+        onChanged={onChanged}
+      />
+    </>,
+  );
+  await screen.findByRole('table');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Chỉnh sửa vai trò giảng viên' }),
+  );
+  const boxes = screen.getAllByRole('checkbox');
+  fireEvent.click(boxes[1]);
+  fireEvent.click(boxes[4]);
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu vai trò' }));
+
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringMatching(/Chưa lưu được vai trò của: .*Đang bận/),
+    ),
+  );
+  expect(update).toHaveBeenCalledTimes(2);
+  expect(onChanged).toHaveBeenCalledWith(round);
+  expect(
+    screen.getByText(/^1 giảng viên có thay đổi chưa lưu\./),
+  ).toBeInTheDocument();
+});
+
+const editRoles = async () => {
+  const service = createRoundService();
+  const round = (await service.list()).find((r) => r.id === 'r-vb1-hk1')!;
+  const props = {
+    kind: 'lecturer' as const,
+    roundService: service,
+    onChanged: vi.fn(),
+  };
+  const view = render(<RoundParticipantsTab {...props} round={round} />);
+  await screen.findByRole('table');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Chỉnh sửa vai trò giảng viên' }),
+  );
+  return { service, round, props, view };
+};
+
+it('locks the roles again when the round finishes during editing', async () => {
+  const { round, props, view } = await editRoles();
+  view.rerender(
+    <RoundParticipantsTab
+      {...props}
+      round={{ ...round, status: 'Đã kết thúc' }}
+    />,
+  );
+  for (const box of screen.getAllByRole('checkbox')) expect(box).toBeDisabled();
+});
+
+it('blocks the Excel import while roles are unsaved and drops a removed lecturer from the draft', async () => {
+  const { service, round, props } = await editRoles();
+  vi.spyOn(service, 'removeParticipant').mockResolvedValue(round);
+  const importButton = screen.getByRole('button', {
+    name: 'Nhập vai trò từ Excel',
+  });
+  const remove = screen
+    .getAllByRole('button', { name: /^Gỡ .* khỏi đợt$/ })
+    .find((b) => !(b as HTMLButtonElement).disabled)!;
+  fireEvent.click(
+    remove.closest('tr')!.querySelectorAll('input[type="checkbox"]')[1],
+  );
+  expect(importButton).toBeDisabled();
+  fireEvent.click(remove);
+  fireEvent.click(screen.getByRole('button', { name: 'Gỡ khỏi đợt' }));
+  await waitFor(() => expect(props.onChanged).toHaveBeenCalled());
+  expect(screen.queryByText(/thay đổi chưa lưu/)).not.toBeInTheDocument();
+  expect(importButton).toBeEnabled();
 });

@@ -117,7 +117,7 @@ export const DateInput: React.FC<DateInputProps> = ({
             }
             onClick={openPicker}
           >
-            <CalendarDays size={18} strokeWidth={1.8} aria-hidden="true" />
+            <CalendarDays size={20} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </>
       )}

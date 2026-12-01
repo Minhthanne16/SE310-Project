@@ -12,6 +12,15 @@ import {
 } from '@/features/councils/services/councilService';
 import { formatDateTime } from '@/features/rounds/roundUtils';
 import type { CouncilSlot, MyCouncil, MyCouncils } from '@/types/council';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const DEFENSE_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Đề tài · Nhóm' },
+  { key: 'c1', header: 'Giờ bảo vệ' },
+  { key: 'c2', header: 'Khóa luận' },
+  { key: 'c3', header: 'Điểm hội đồng' },
+  { key: 'c4', header: 'Thao tác', hideHeader: true, align: 'end' },
+];
 
 interface LecturerCouncilPageProps {
   service?: Pick<CouncilService, 'mine'>;
@@ -189,60 +198,45 @@ const CouncilBlock: React.FC<{ council: MyCouncil }> = ({ council }) => {
       {council.slots.length === 0 ? (
         <p className="app-muted">Hội đồng chưa có đề tài.</p>
       ) : (
-        <div className="app-table-scroll">
-          <table className="app-table">
-            <thead>
-              <tr>
-                <th scope="col">Đề tài · Nhóm</th>
-                <th scope="col">Giờ bảo vệ</th>
-                <th scope="col">Khóa luận</th>
-                <th scope="col">Điểm hội đồng</th>
-                <th scope="col">
-                  <span className="app-visually-hidden">Thao tác</span>
-                </th>
+        <DataTable columns={DEFENSE_COLUMNS}>
+          {council.slots.map((slot) => {
+            const thesis = thesisText(slot);
+            return (
+              <tr key={slot.id}>
+                <td>
+                  <span className="cnc-slot-title">{slot.title}</span>
+                  <span className="cnc-slot-meta">{`${slot.code} · ${groupText(slot.group)}`}</span>
+                </td>
+                <td className="cnc-nowrap">
+                  <span className="cnc-slot-title">{`${slot.start}–${slot.end}`}</span>
+                  <span className="cnc-slot-meta">{`Thứ tự ${slot.order}`}</span>
+                </td>
+                <td>
+                  <span className={thesis.chip}>{thesis.label}</span>
+                  <span className="cnc-slot-meta">{thesis.sub}</span>
+                </td>
+                <td>
+                  <span className="app-chip app-chip-pending">
+                    {chair ? 'Thư ký chưa nhập' : 'Chưa nhập điểm'}
+                  </span>
+                </td>
+                <td>
+                  {cancelled ? (
+                    <span className="app-muted">—</span>
+                  ) : (
+                    <Link
+                      href={`/de-tai/${encodeURIComponent(slot.topicId)}`}
+                      className="app-button app-button-small"
+                      aria-label={`Mở ${slot.code} ${slot.title}`}
+                    >
+                      Mở
+                    </Link>
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {council.slots.map((slot) => {
-                const thesis = thesisText(slot);
-                return (
-                  <tr key={slot.id}>
-                    <td>
-                      <span className="cnc-slot-title">{slot.title}</span>
-                      <span className="cnc-slot-meta">{`${slot.code} · ${groupText(slot.group)}`}</span>
-                    </td>
-                    <td className="cnc-nowrap">
-                      <span className="cnc-slot-title">{`${slot.start}–${slot.end}`}</span>
-                      <span className="cnc-slot-meta">{`Thứ tự ${slot.order}`}</span>
-                    </td>
-                    <td>
-                      <span className={thesis.chip}>{thesis.label}</span>
-                      <span className="cnc-slot-meta">{thesis.sub}</span>
-                    </td>
-                    <td>
-                      <span className="app-chip app-chip-pending">
-                        {chair ? 'Thư ký chưa nhập' : 'Chưa nhập điểm'}
-                      </span>
-                    </td>
-                    <td>
-                      {cancelled ? (
-                        <span className="app-muted">—</span>
-                      ) : (
-                        <Link
-                          href={`/de-tai/${encodeURIComponent(slot.topicId)}`}
-                          className="app-button app-button-small"
-                          aria-label={`Mở ${slot.code} ${slot.title}`}
-                        >
-                          Mở
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+            );
+          })}
+        </DataTable>
       )}
     </section>
   );

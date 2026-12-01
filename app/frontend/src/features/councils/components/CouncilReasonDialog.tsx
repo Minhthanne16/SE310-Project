@@ -137,7 +137,7 @@ export const CouncilReasonDialog: React.FC<CouncilReasonDialogProps> = ({
           </div>
           {error && (
             <div role="alert" className="login-error">
-              <AlertCircle size={18} />
+              <AlertCircle size={20} />
               <span>{error}</span>
             </div>
           )}

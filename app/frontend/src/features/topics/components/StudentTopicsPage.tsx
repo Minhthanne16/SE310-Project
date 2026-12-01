@@ -13,6 +13,15 @@ import {
 } from '@/features/topics/services/topicApiService';
 import type { Round } from '@/types/round';
 import type { MyRegistration, RoundTopicList } from '@/types/topic';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const STUDENT_TOPIC_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Đề tài' },
+  { key: 'c1', header: 'GV hướng dẫn' },
+  { key: 'c2', header: 'Lĩnh vực' },
+  { key: 'c3', header: 'Trạng thái' },
+  { key: 'c4', header: 'Thao tác', hideHeader: true, align: 'end' },
+];
 
 interface StudentTopicsPageProps {
   service?: StudentTopicService;
@@ -224,61 +233,48 @@ export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
         </section>
       ) : (
         <div className="tpc-tablebox">
-          <table
-            className="tpc-table tpc-table-compact"
+          <DataTable
+            framed={false}
+            minWidth={600}
             aria-label="Danh sách đề tài"
+            columns={STUDENT_TOPIC_COLUMNS}
           >
-            <thead>
-              <tr>
-                <th scope="col">Đề tài</th>
-                <th scope="col">GV hướng dẫn</th>
-                <th scope="col">Lĩnh vực</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">
-                  <span className="app-visually-hidden">Thao tác</span>
-                </th>
+            {items.map((topic) => (
+              <tr key={topic.id}>
+                <td>
+                  <details>
+                    <summary className="tpc-cell-title">
+                      <strong>{topic.title}</strong>
+                      <span className="tpc-sub">{topic.code}</span>
+                    </summary>
+                    <dl className="tpc-topic-detail">
+                      <dt>Mô tả</dt>
+                      <dd>{topic.description}</dd>
+                      <dt>Yêu cầu</dt>
+                      <dd>{topic.requirements || 'Không có yêu cầu riêng.'}</dd>
+                    </dl>
+                  </details>
+                </td>
+                <td>{topic.supervisor.name}</td>
+                <td>{topic.field}</td>
+                <td>
+                  <TopicStatusChip status={topic.status} />
+                  {state.mine?.topic?.id === topic.id && (
+                    <span className="tpc-rep">Nhóm bạn</span>
+                  )}
+                </td>
+                <td>
+                  <Link
+                    href={`/sv/dang-ky/${topic.id}`}
+                    className="tpc-btn tpc-btn-sm"
+                    aria-label={`Xem chi tiết ${topic.code}`}
+                  >
+                    Chi tiết
+                  </Link>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {items.map((topic) => (
-                <tr key={topic.id}>
-                  <td>
-                    <details>
-                      <summary className="tpc-cell-title">
-                        <strong>{topic.title}</strong>
-                        <span className="tpc-sub">{topic.code}</span>
-                      </summary>
-                      <dl className="tpc-topic-detail">
-                        <dt>Mô tả</dt>
-                        <dd>{topic.description}</dd>
-                        <dt>Yêu cầu</dt>
-                        <dd>
-                          {topic.requirements || 'Không có yêu cầu riêng.'}
-                        </dd>
-                      </dl>
-                    </details>
-                  </td>
-                  <td>{topic.supervisor.name}</td>
-                  <td>{topic.field}</td>
-                  <td>
-                    <TopicStatusChip status={topic.status} />
-                    {state.mine?.topic?.id === topic.id && (
-                      <span className="tpc-rep">Nhóm bạn</span>
-                    )}
-                  </td>
-                  <td>
-                    <Link
-                      href={`/sv/dang-ky/${topic.id}`}
-                      className="tpc-btn tpc-btn-sm"
-                      aria-label={`Xem chi tiết ${topic.code}`}
-                    >
-                      Chi tiết
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </DataTable>
         </div>
       )}
     </div>

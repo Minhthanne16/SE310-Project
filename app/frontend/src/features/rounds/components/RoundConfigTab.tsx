@@ -1,7 +1,12 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { InfoTip } from '@/components/ui/InfoTip';
+import {
+  EditActions,
+  ReadOnlyChip,
+  useEditMode,
+} from '@/components/ui/EditMode';
+import React, { useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { DateInput } from '@/components/ui/DateInput';
 import '@/features/rounds/rounds.css';
@@ -37,8 +42,6 @@ interface RoundConfigTabProps {
   round: Round;
   roundService: RoundService;
   onSaved: (round: Round) => void;
-  // Báo cho trang cha khi có thay đổi chưa lưu (để hỏi trước khi rời tab).
-  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const AUDIENCE_LABEL: Record<NotifyAudience, string> = {
@@ -72,7 +75,6 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
   round,
   roundService,
   onSaved,
-  onDirtyChange,
 }) => {
   const readOnly = round.status === 'Đã kết thúc';
   // Đợt đã mở (đang diễn ra hoặc đã kết thúc): thông tin đợt và mức đề tài không
@@ -143,29 +145,79 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
   );
   const weekOne = roundSpan(round.milestones)?.start ?? '';
 
-  const anyDirty = dirty || infoDirty || loadDirty;
-  useEffect(() => {
-    onDirtyChange?.(anyDirty);
-    return () => onDirtyChange?.(false);
-  }, [anyDirty, onDirtyChange]);
+  const infoEdit = useEditMode({
+    dirty: infoDirty,
+    onSave: () => saveInfo(),
+    onDiscard: () => {
+      setProgram(round.program);
+      setLabel(round.periodLabel);
+      setMaxGroupSize(String(round.maxGroupSize ?? 2));
+      setServerFields({});
+      setInfoError(null);
+    },
+  });
+  const loadEdit = useEditMode({
+    dirty: loadDirty,
+    onSave: () => saveLoad(),
+    onDiscard: () => {
+      setLoadMin(String(round.lecturerLoadMin));
+      setLoadMax(String(round.lecturerLoadMax));
+      setLoadSaveError(null);
+    },
+  });
+  // Đợt Nháp còn trống mốc thì mở sẵn chế độ sửa; lưu xong về chỉ xem.
+  const msEdit = useEditMode({
+    initial:
+      round.status === 'Nháp' &&
+      round.milestones.every((m) => !m.startDate && !m.endDate),
+    dirty,
+    onSave: () => save(),
+    onDiscard: () => {
+      setDraft(round.milestones);
+      setSaveError(null);
+    },
+  });
+
+  // Bản đợt mới nhất đã lưu: lưu hai mục liền nhau không được gửi lại tên cũ.
+  const latestRound = useRef(round);
+  latestRound.current = round;
+  // Các lệnh lưu của tab chạy lần lượt: API đợt ghi đè cả tên, chương trình.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const inOrder = (job: () => Promise<Round>) => {
+    const run = queue.current.then(async () => {
+      const updated = await job();
+      latestRound.current = updated;
+      return updated;
+    });
+    queue.current = run.catch(() => undefined);
+    return run;
+  };
 
   const saveInfo = async () => {
-    if (infoSaving || infoInvalid || !infoDirty) return;
+    if (!infoDirty) return true;
+    if (infoSaving || infoInvalid) {
+      toast.error('Chưa lưu được. Sửa các mục báo lỗi trước.');
+      return false;
+    }
     setInfoSaving(true);
     setInfoError(null);
     setServerFields({});
     try {
-      const updated = await roundService.update(round.id, {
-        name: `${program} · ${cleanLabel}`,
-        program,
-        periodLabel: cleanLabel,
-        maxGroupSize: parsedGroupSize,
-      });
+      const updated = await inOrder(() =>
+        roundService.update(round.id, {
+          name: `${program} · ${cleanLabel}`,
+          program,
+          periodLabel: cleanLabel,
+          maxGroupSize: parsedGroupSize,
+        }),
+      );
       toast.success('Đã lưu thông tin đợt.');
+      infoEdit.finish();
       setProgram(updated.program);
       setLabel(updated.periodLabel);
       setMaxGroupSize(String(updated.maxGroupSize ?? 2));
       onSaved(updated);
+      return true;
     } catch (err: unknown) {
       if (err instanceof DuplicateRoundNameError)
         setServerFields({ periodLabel: err.message });
@@ -179,24 +231,33 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     } finally {
       setInfoSaving(false);
     }
+    return false;
   };
 
   const saveLoad = async () => {
-    if (loadSaving || loadError || !loadDirty) return;
+    if (!loadDirty) return true;
+    if (loadSaving || loadError) {
+      toast.error('Chưa lưu được. Sửa các mục báo lỗi trước.');
+      return false;
+    }
     setLoadSaving(true);
     setLoadSaveError(null);
     try {
-      const updated = await roundService.update(round.id, {
-        name: round.name,
-        program: round.program,
-        periodLabel: round.periodLabel,
-        lecturerLoadMin: Number(loadMin),
-        lecturerLoadMax: Number(loadMax),
-      });
+      const updated = await inOrder(() =>
+        roundService.update(round.id, {
+          name: latestRound.current.name,
+          program: latestRound.current.program,
+          periodLabel: latestRound.current.periodLabel,
+          lecturerLoadMin: Number(loadMin),
+          lecturerLoadMax: Number(loadMax),
+        }),
+      );
       toast.success('Đã lưu số đề tài mỗi giảng viên.');
+      loadEdit.finish();
       setLoadMin(String(updated.lecturerLoadMin));
       setLoadMax(String(updated.lecturerLoadMax));
       onSaved(updated);
+      return true;
     } catch (err: unknown) {
       setLoadSaveError(
         err instanceof RoundValidationError
@@ -208,6 +269,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     } finally {
       setLoadSaving(false);
     }
+    return false;
   };
 
   const patch = (key: Milestone['key'], change: Partial<Milestone>) => {
@@ -218,18 +280,26 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
   };
 
   const save = async () => {
-    if (saving || invalid || !dirty) return;
+    if (!dirty) return true;
+    if (saving || invalid) {
+      toast.error('Chưa lưu được. Sửa các mục báo lỗi trước.');
+      return false;
+    }
     setSaving(true);
     setSaveError(null);
     try {
-      const updated = await roundService.updateMilestones(round.id, draft);
+      const updated = await inOrder(() =>
+        roundService.updateMilestones(round.id, draft),
+      );
       toast.success(
         round.status === 'Nháp'
           ? 'Đã lưu cấu hình. Đợt đang Nháp nên chưa gửi thông báo.'
           : 'Đã lưu cấu hình. Giảng viên và sinh viên trong đợt nhận thông báo về các mốc đã đổi.',
       );
       setDraft(updated.milestones);
+      msEdit.finish();
       onSaved(updated);
+      return true;
     } catch (err: unknown) {
       setSaveError(
         err instanceof MilestoneOrderError
@@ -241,6 +311,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     } finally {
       setSaving(false);
     }
+    return false;
   };
 
   const handleAutofill = () => {
@@ -265,8 +336,32 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
 
   return (
     <div className="rnd-panel">
-      <section className="rnd-section" aria-labelledby="round-info-title">
-        <h2 id="round-info-title">Thông tin đợt</h2>
+      <section
+        ref={infoEdit.areaRef}
+        className="rnd-section"
+        aria-labelledby="round-info-title"
+      >
+        <div className="app-edit-head">
+          <div className="app-edit-title">
+            <h2 id="round-info-title">Thông tin đợt</h2>
+            <InfoTip label="Giải thích thông tin đợt">
+              Ngày bắt đầu tuần 1 là thứ Hai của tuần chứa mốc sớm nhất; đổi
+              bằng cách sửa ngày các mốc bên dưới. Tối thiểu luôn là 1 sinh viên
+              (sinh viên có thể làm việc một mình hoặc theo nhóm đến tối đa quy
+              định).
+            </InfoTip>
+            {!infoLocked && <ReadOnlyChip edit={infoEdit} />}
+          </div>
+          {!infoLocked && (
+            <EditActions
+              edit={infoEdit}
+              label="thông tin đợt"
+              saveLabel="Lưu thông tin đợt"
+              saveDisabled={!infoDirty || infoInvalid}
+              saving={infoSaving}
+            />
+          )}
+        </div>
         {infoLocked && (
           <p className="rnd-note rnd-note-warn">
             Đợt đã mở nên không chỉnh sửa mục này nữa. Giáo vụ chỉ tiếp tục cập
@@ -278,7 +373,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
             Chương trình
             <select
               className="rnd-select"
-              disabled={infoLocked || infoSaving}
+              disabled={!infoEdit.editing || infoSaving}
               value={infoLocked ? round.program : program}
               onChange={(e) => {
                 setProgram(e.target.value as RoundProgram);
@@ -299,7 +394,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
               id="round-info-label"
               type="text"
               className="rnd-input"
-              disabled={infoLocked || infoSaving}
+              disabled={!infoEdit.editing || infoSaving}
               value={infoLocked ? round.periodLabel : label}
               aria-invalid={labelError ? true : undefined}
               aria-describedby={
@@ -336,7 +431,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
               max={10}
               step={1}
               inputMode="numeric"
-              disabled={infoLocked || infoSaving}
+              disabled={!infoEdit.editing || infoSaving}
               value={infoLocked ? (round.maxGroupSize ?? 2) : maxGroupSize}
               aria-invalid={groupSizeError ? true : undefined}
               aria-describedby={
@@ -355,33 +450,43 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
             )}
           </div>
         </div>
-        <p className="rnd-hint">
-          Ngày bắt đầu tuần 1 là thứ Hai của tuần chứa mốc sớm nhất; đổi bằng
-          cách sửa ngày các mốc bên dưới. Tối thiểu luôn là 1 sinh viên (sinh
-          viên có thể làm việc một mình hoặc theo nhóm đến tối đa quy định).
-        </p>
-        {!infoLocked && (
-          <div className="rnd-info-actions">
-            {infoError && (
-              <b role="alert" className="rnd-save-why">
-                {infoError}
-              </b>
-            )}
-            <button
-              type="button"
-              className="rnd-btn rnd-btn-primary"
-              disabled={!infoDirty || infoInvalid || infoSaving}
-              aria-busy={infoSaving}
-              onClick={() => void saveInfo()}
-            >
-              {infoSaving ? 'Đang lưu...' : 'Lưu thông tin đợt'}
-            </button>
-          </div>
+        {infoError && (
+          <p role="alert" className="rnd-field-err">
+            {infoError}
+          </p>
         )}
+        {infoEdit.confirm}
       </section>
 
-      <section className="rnd-section" aria-labelledby="round-load-title">
-        <h2 id="round-load-title">Số đề tài mỗi giảng viên nhận hướng dẫn</h2>
+      <section
+        ref={loadEdit.areaRef}
+        className="rnd-section"
+        aria-labelledby="round-load-title"
+      >
+        <div className="app-edit-head">
+          <div className="app-edit-title">
+            <h2 id="round-load-title">
+              Số đề tài mỗi giảng viên nhận hướng dẫn
+            </h2>
+            <InfoTip label="Giải thích số đề tài mỗi giảng viên">
+              Tính cả đề tài giảng viên gửi và đề tài sinh viên đề xuất đã được
+              giảng viên chấp nhận. Hai mức chỉ để cảnh báo: dưới tối thiểu khi
+              hết hạn gửi đề tài, vượt tối đa khi chấp nhận hoặc khi có nhóm
+              đăng ký; không chặn thao tác nào. Giá trị 0 nghĩa là chưa đặt mức
+              nên chưa cảnh báo.
+            </InfoTip>
+            {!infoLocked && <ReadOnlyChip edit={loadEdit} />}
+          </div>
+          {!infoLocked && (
+            <EditActions
+              edit={loadEdit}
+              label="số đề tài mỗi giảng viên"
+              saveLabel="Lưu số đề tài"
+              saveDisabled={!loadDirty || !!loadError}
+              saving={loadSaving}
+            />
+          )}
+        </div>
         {infoLocked && (
           <p className="rnd-note rnd-note-warn">
             Đợt đã mở nên không chỉnh sửa mục này nữa. Giáo vụ chỉ tiếp tục cập
@@ -399,6 +504,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
               step={1}
               inputMode="numeric"
               readOnly={infoLocked}
+              disabled={!loadEdit.editing || loadSaving}
               aria-invalid={loadError ? true : undefined}
               aria-describedby={loadError ? 'round-load-error' : undefined}
               value={loadMin}
@@ -418,6 +524,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
               step={1}
               inputMode="numeric"
               readOnly={infoLocked}
+              disabled={!loadEdit.editing || loadSaving}
               aria-invalid={loadError ? true : undefined}
               aria-describedby={loadError ? 'round-load-error' : undefined}
               value={loadMax}
@@ -428,49 +535,52 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
             />
           </label>
         </div>
-        <p className="rnd-hint">
-          Tính cả đề tài giảng viên gửi và đề tài sinh viên đề xuất đã được
-          giảng viên chấp nhận. Hai mức chỉ để cảnh báo: dưới tối thiểu khi hết
-          hạn gửi đề tài, vượt tối đa khi chấp nhận hoặc khi có nhóm đăng ký;
-          không chặn thao tác nào. Giá trị 0 nghĩa là chưa đặt mức nên chưa cảnh
-          báo.
-        </p>
         {!infoLocked && (loadError || loadSaveError) && (
           <p id="round-load-error" className="rnd-field-err" role="alert">
             {loadError ?? loadSaveError}
           </p>
         )}
-        {!infoLocked && (
-          <div className="rnd-info-actions">
-            <button
-              type="button"
-              className="rnd-btn rnd-btn-primary"
-              disabled={!loadDirty || !!loadError || loadSaving}
-              aria-busy={loadSaving}
-              onClick={() => void saveLoad()}
-            >
-              {loadSaving ? 'Đang lưu...' : 'Lưu số đề tài'}
-            </button>
-          </div>
-        )}
+        {loadEdit.confirm}
       </section>
 
       <section
+        ref={msEdit.areaRef}
         className="rnd-section rnd-section-flush"
         aria-labelledby="round-config-title"
       >
         <div className="rnd-section-head">
-          <h2 id="round-config-title">Mốc thời gian</h2>
-          <p>
-            Bắt đầu và kết thúc của mỗi mục tạo thành một thanh trên biểu đồ
-            tuần. Thông báo cho chỉ gửi đến giảng viên có vai trò ở mục đó
-            (GVHD, GVPB, hội đồng). Với đề cương, giữa kỳ và cuối kỳ: bật Cho
-            nộp trễ thì quá hạn sinh viên vẫn nộp được và bài nộp gắn nhãn Nộp
-            trễ; tắt thì hết hạn là khóa nộp. Thời hạn nộp trễ chưa được quy
-            định.
-          </p>
+          <div className="app-edit-head">
+            <div className="app-edit-title">
+              <h2 id="round-config-title">Mốc thời gian</h2>
+              {!readOnly && <ReadOnlyChip edit={msEdit} />}
+            </div>
+            {!readOnly && (
+              <EditActions
+                edit={msEdit}
+                label="mốc thời gian"
+                saveLabel="Lưu và thông báo thay đổi"
+                saveDisabled={!dirty || invalid}
+                saving={saving}
+                describedBy={invalid ? 'save-why' : undefined}
+              />
+            )}
+          </div>
         </div>
-        {!readOnly && (
+        {(invalid && msEdit.editing) || saveError ? (
+          <p className="rnd-save-note">
+            {invalid && (
+              <b id="save-why" className="rnd-save-why">
+                Chưa lưu được: còn {errorCount} mốc sai thứ tự.
+              </b>
+            )}
+            {saveError && (
+              <b role="alert" className="rnd-save-why">
+                {saveError}
+              </b>
+            )}
+          </p>
+        ) : null}
+        {msEdit.editing && (
           <div className="rnd-autofill-bar">
             <label className="rnd-label">
               Ngày bắt đầu đợt
@@ -512,23 +622,12 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                     <th scope="row">
                       <span className="rnd-ms-name">
                         <span>{m.name}</span>
-                        {m.key === 'grading' && (
-                          <span className="rnd-ms-hint">
-                            Chỉ để nhắc, không khóa phiếu chấm.
-                          </span>
-                        )}
-                        {m.key === 'finalize' && (
-                          <span className="rnd-ms-hint">
-                            Bản khóa luận; hạn bổ sung riêng của nhóm ưu tiên
-                            hạn trễ chung.
-                          </span>
-                        )}
                         {error && (
                           <>
                             <span id={errorId} className="rnd-ms-err">
                               {error}
                             </span>
-                            {!readOnly &&
+                            {msEdit.editing &&
                               (() => {
                                 const suggested = suggestStart(draft, index);
                                 if (!suggested || suggested === m.startDate)
@@ -536,7 +635,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                                 return (
                                   <button
                                     type="button"
-                                    className="rnd-btn-suggest"
+                                    className="app-button app-button-small rnd-btn-suggest"
                                     onClick={() =>
                                       patch(m.key, { startDate: suggested })
                                     }
@@ -554,7 +653,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                         className="rnd-date"
                         aria-label={`Bắt đầu ${m.name}`}
                         value={m.startDate}
-                        disabled={readOnly}
+                        disabled={!msEdit.editing}
                         onChange={(startDate) => patch(m.key, { startDate })}
                         {...invalidProps}
                       />
@@ -564,7 +663,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                         className="rnd-date"
                         aria-label={`Kết thúc ${m.name}`}
                         value={m.endDate}
-                        disabled={readOnly}
+                        disabled={!msEdit.editing}
                         onChange={(endDate) => patch(m.key, { endDate })}
                         {...invalidProps}
                       />
@@ -586,7 +685,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                             role="switch"
                             aria-label={`Cho nộp trễ ${m.name}`}
                             checked={m.allowLate}
-                            disabled={readOnly}
+                            disabled={!msEdit.editing}
                             onChange={(e) =>
                               patch(m.key, { allowLate: e.target.checked })
                             }
@@ -602,7 +701,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                             aria-label={`Hạn nộp trễ ${m.name}`}
                             value={m.lateEndDate ?? ''}
                             min={m.endDate || undefined}
-                            disabled={readOnly}
+                            disabled={!msEdit.editing}
                             onChange={(lateEndDate) =>
                               patch(m.key, { lateEndDate })
                             }
@@ -620,7 +719,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                       <select
                         aria-label={`Thông báo cho ${m.name}`}
                         value={m.notifyAudience}
-                        disabled={readOnly}
+                        disabled={!msEdit.editing}
                         onChange={(e) =>
                           patch(m.key, {
                             notifyAudience: e.target.value as NotifyAudience,
@@ -658,51 +757,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
         </div>
       </section>
 
-      {!readOnly && (
-        <section className="rnd-save-bar" aria-label="Lưu cấu hình">
-          <span>
-            {invalid && (
-              <b id="save-why" className="rnd-save-why">
-                Chưa lưu được: còn {errorCount} mốc sai thứ tự.
-              </b>
-            )}
-            {saveError && (
-              <b role="alert" className="rnd-save-why">
-                {saveError}
-              </b>
-            )}
-            Mẫu phiếu đánh giá cho hướng dẫn, phản biện và hội đồng được gán
-            trong{' '}
-            <Link className="rnd-link" href="/giao-vu/phieu-danh-gia">
-              Phiếu đánh giá
-            </Link>
-            .
-          </span>
-          <span className="rnd-actions">
-            <button
-              type="button"
-              className="rnd-btn"
-              disabled={!dirty || saving}
-              onClick={() => {
-                setDraft(round.milestones);
-                setSaveError(null);
-              }}
-            >
-              Hủy thay đổi
-            </button>
-            <button
-              type="button"
-              className="rnd-btn rnd-btn-primary"
-              disabled={!dirty || invalid || saving}
-              aria-busy={saving}
-              aria-describedby={invalid ? 'save-why' : undefined}
-              onClick={() => void save()}
-            >
-              {saving ? 'Đang lưu...' : 'Lưu và thông báo thay đổi'}
-            </button>
-          </span>
-        </section>
-      )}
+      {msEdit.confirm}
     </div>
   );
 };

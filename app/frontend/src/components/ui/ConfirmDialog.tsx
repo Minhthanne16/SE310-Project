@@ -64,7 +64,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           </div>
           {error && (
             <div role="alert" className="login-error">
-              <AlertCircle size={18} />
+              <AlertCircle size={20} />
               <span>{error}</span>
             </div>
           )}

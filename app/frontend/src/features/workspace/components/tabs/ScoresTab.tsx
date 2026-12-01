@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useCallback, useEffect, useState } from 'react';
 import '@/features/scores/scores.css';
 import { ScoreCard } from '@/features/scores/components/ScoreCard';
@@ -162,9 +163,15 @@ const StaffScores: React.FC<{
           ))}
 
           <section className="app-card wsp-total-scores-card">
-            <h2 className="wsp-score-card-title">
-              Bốn điểm thành phần · theo từng sinh viên
-            </h2>
+            <div className="app-title-row">
+              <h2 className="wsp-score-card-title">
+                Bốn điểm thành phần · theo từng sinh viên
+              </h2>
+              <InfoTip label="Giải thích công thức điểm">
+                Điểm khóa luận tính theo hệ số cấu hình của đợt, chỉ khi đủ 4
+                điểm.
+              </InfoTip>
+            </div>
             <div className="wsp-member-scores-list">
               {state.board.students.length > 0 ? (
                 state.board.students.map((student) => (
@@ -197,10 +204,6 @@ const StaffScores: React.FC<{
                 <p className="wsp-score-card-content">Chưa có sinh viên.</p>
               )}
             </div>
-            <p className="wsp-formula-note">
-              Điểm khóa luận tính theo hệ số cấu hình của đợt, chỉ khi đủ 4
-              điểm.
-            </p>
           </section>
         </div>
       )}

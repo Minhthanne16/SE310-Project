@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
@@ -131,7 +132,15 @@ export const RoundListPage: React.FC<RoundListPageProps> = ({
     <div className="rnd-stack">
       <div className="rnd-head">
         <div className="rnd-head-text">
-          <h1 className="rnd-title">Đợt khóa luận</h1>
+          <div className="app-title-row">
+            <h1 className="rnd-title">Đợt khóa luận</h1>
+            <InfoTip label="Giải thích trạng thái đợt">
+              Đợt Nháp chỉ giáo vụ thấy; bấm Mở đợt (ở danh sách hoặc trang chi
+              tiết) để gửi thông báo cho giảng viên và sinh viên có tên. Khi mọi
+              đề tài đã công bố kết quả, bấm Kết thúc đợt ở trang chi tiết; đợt
+              Đã kết thúc chỉ xem, không sửa mốc hay danh sách.
+            </InfoTip>
+          </div>
           <p className="rnd-lead">
             Các đợt của mọi chương trình. Bấm vào một đợt để xem tiến độ, cấu
             hình mốc và ghi danh giảng viên, sinh viên.
@@ -310,7 +319,7 @@ export const RoundListPage: React.FC<RoundListPageProps> = ({
                             href={`/giao-vu/dot/${round.id}`}
                             aria-label={`Mở chi tiết ${round.name}`}
                           >
-                            <ChevronRight size={18} aria-hidden="true" />
+                            <ChevronRight size={20} aria-hidden="true" />
                           </Link>
                         )}
                       </span>
@@ -360,13 +369,6 @@ export const RoundListPage: React.FC<RoundListPageProps> = ({
           </nav>
         </div>
       )}
-
-      <p className="rnd-foot">
-        Đợt Nháp chỉ giáo vụ thấy; bấm Mở đợt (ở danh sách hoặc trang chi tiết)
-        để gửi thông báo cho giảng viên và sinh viên có tên. Khi mọi đề tài đã
-        công bố kết quả, bấm Kết thúc đợt ở trang chi tiết; đợt Đã kết thúc chỉ
-        xem, không sửa mốc hay danh sách.
-      </p>
 
       {creating && (
         <CreateRoundDialog
