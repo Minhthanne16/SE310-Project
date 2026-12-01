@@ -1,7 +1,7 @@
-# PDR-073 · Đưa giá trị giao diện về lưới 4px
+# PDR-074 · Đưa giá trị giao diện về lưới 4px
 
 - Trạng thái: đã chốt (2026-12-01), theo yêu cầu của người dùng.
-- Liên quan: [DESIGN.md](../DESIGN.md), [PDR-072](PDR-072-token-giao-dien-ba-lop.md), OQ-027, OQ-034, OQ-035, OQ-036.
+- Liên quan: [DESIGN.md](../DESIGN.md), [PDR-073](PDR-073-token-giao-dien-ba-lop.md), OQ-027, OQ-035, OQ-036, OQ-037.
 
 ## Bối cảnh
 

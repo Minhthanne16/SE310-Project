@@ -85,9 +85,10 @@ docs/
 │   ├── PDR-069-so-sinh-vien-toi-da-moi-nhom.md
 │   ├── PDR-070-vai-tro-giang-vien-trong-dot.md
 │   ├── PDR-071-trang-chu-giao-vu-va-giang-vien.md
-│   ├── PDR-072-token-giao-dien-ba-lop.md
-│   ├── PDR-073-luoi-4px.md
-│   └── PDR-074-che-do-chi-xem-va-chinh-sua.md
+│   ├── PDR-072-phieu-diem-theo-sinh-vien.md
+│   ├── PDR-073-token-giao-dien-ba-lop.md
+│   ├── PDR-074-luoi-4px.md
+│   └── PDR-075-che-do-chi-xem-va-chinh-sua.md
 ├── product/
 │   ├── GLOSSARY.md
 │   ├── ROLES.md

@@ -50,7 +50,7 @@ const serviceReadyToFinish = (id: string) =>
 const tab = (name: string) =>
   fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }));
 
-// Mục sửa được mở ở chế độ chỉ xem (PDR-074).
+// Mục sửa được mở ở chế độ chỉ xem (PDR-075).
 const edit = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name: `Chỉnh sửa ${name}` }));
 

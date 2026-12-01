@@ -45,7 +45,7 @@ Tiền tố B1–B8 trong tiêu đề artboard là bước khóa luận. Canvas 
 
 ### Token ba lớp
 
-Theo [PDR-072](decisions/PDR-072-token-giao-dien-ba-lop.md), `index.css` chia token thành ba khối `:root`:
+Theo [PDR-073](decisions/PDR-073-token-giao-dien-ba-lop.md), `index.css` chia token thành ba khối `:root`:
 
 | Lớp | Tên | Chứa gì | Ai được dùng |
 | --- | --- | --- | --- |
@@ -139,7 +139,7 @@ Thẻ: viền 1px `--line`, nền `--surface`, **không bóng**. Khoảng cách,
 
 ## Lưới 4px
 
-Theo [PDR-073](decisions/PDR-073-luoi-4px.md): `font-size`, khoảng cách (`padding`, `margin`, `gap`), kích thước, vị trí, bo góc và cỡ biểu tượng đều là **bội số của 4**.
+Theo [PDR-074](decisions/PDR-074-luoi-4px.md): `font-size`, khoảng cách (`padding`, `margin`, `gap`), kích thước, vị trí, bo góc và cỡ biểu tượng đều là **bội số của 4**.
 
 - Bo góc: nút, ô nhập 8; khối, popup 12; thẻ 16; viên thuốc 999.
 - Ngoại lệ: 1px và 2px (viền, đường kẻ, viền focus, khe rất hẹp); bóng đổ; `letter-spacing`; điều kiện `@media`.
@@ -177,7 +177,7 @@ Mỗi tính năng còn có bộ lớp riêng (`rnd-` đợt, `tpc-` đề tài, 
 
 ## Chế độ chỉ xem và chỉnh sửa (bắt buộc cho mọi thao tác CRUD)
 
-Theo [PDR-074](decisions/PDR-074-che-do-chi-xem-va-chinh-sua.md). Áp cho mọi mục **sửa dữ liệu đã có**, kể cả màn làm sau này.
+Theo [PDR-075](decisions/PDR-075-che-do-chi-xem-va-chinh-sua.md). Áp cho mọi mục **sửa dữ liệu đã có**, kể cả màn làm sau này.
 
 | Tình huống | Làm thế nào |
 | --- | --- |

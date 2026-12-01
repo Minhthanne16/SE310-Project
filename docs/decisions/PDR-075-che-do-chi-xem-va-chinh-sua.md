@@ -1,4 +1,4 @@
-# PDR-074 · Chế độ chỉ xem và chỉnh sửa
+# PDR-075 · Chế độ chỉ xem và chỉnh sửa
 
 - Trạng thái: đã chốt (2026-12-01), theo yêu cầu của người dùng.
 - Liên quan: [DESIGN.md](../DESIGN.md#chế-độ-chỉ-xem-và-chỉnh-sửa-bắt-buộc-cho-mọi-thao-tác-crud), [PDR-056](PDR-056-thong-bao-thao-tac-bang-toast.md), [plan](../plan/che-do-xem-va-chinh-sua.md).

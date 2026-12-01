@@ -117,7 +117,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
     );
   };
 
-  // Đổi vai trò vào bản nháp; chỉ gửi khi bấm Lưu (PDR-074).
+  // Đổi vai trò vào bản nháp; chỉ gửi khi bấm Lưu (PDR-075).
   const draftRole = (userId: string) =>
     roleDraft[userId] ?? getLecturerRole(userId);
 

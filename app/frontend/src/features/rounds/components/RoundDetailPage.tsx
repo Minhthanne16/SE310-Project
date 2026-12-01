@@ -188,7 +188,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
     if (next < 0) return;
     e.preventDefault();
     const id = tabs[next].id;
-    // Đi qua click để lớp hỏi lưu của EditMode chặn được (PDR-074).
+    // Đi qua click để lớp hỏi lưu của EditMode chặn được (PDR-075).
     tabRefs.current[id]?.click();
     tabRefs.current[id]?.focus();
   };

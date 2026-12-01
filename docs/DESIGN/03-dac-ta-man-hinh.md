@@ -4,7 +4,7 @@ Mỗi mục: route gợi ý, trạng thái cần dựng (lấy từ prop trên c
 
 Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV duyệt, Đã đăng ký, Bị từ chối; không có Chờ Khoa duyệt hoặc WITHDRAWN. Riêng **đề xuất** bị nhóm hủy khi còn Chờ GV duyệt được giữ với trạng thái Đã hủy trong lịch sử theo PDR-012. Quyền kiểm tra ở backend.
 
-> Từ 2026-12-01 ([PDR-074](../decisions/PDR-074-che-do-chi-xem-va-chinh-sua.md)): các mục sửa dữ liệu (cấu hình đợt, cấu hình điểm, vai trò giảng viên, phân công phản biện) mở ở chế độ chỉ xem, bấm **Chỉnh sửa** mới nhập được. Khi mô tả bên dưới hoặc canvas cho sửa ngay, quy tắc này được ưu tiên.
+> Từ 2026-12-01 ([PDR-075](../decisions/PDR-075-che-do-chi-xem-va-chinh-sua.md)): các mục sửa dữ liệu (cấu hình đợt, cấu hình điểm, vai trò giảng viên, phân công phản biện) mở ở chế độ chỉ xem, bấm **Chỉnh sửa** mới nhập được. Khi mô tả bên dưới hoặc canvas cho sửa ngay, quy tắc này được ưu tiên.
 
 ## Mục lục
 
@@ -443,7 +443,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 - Lọc Tất cả, Chưa chấm; nút "Mở · cho điểm" vào Không gian đề tài: xem đề cương, bản nộp, nhập phiếu chấm phản biện; nhận xét phản biện không bắt buộc, lưu riêng.
 - Trạng thái trống: Chưa được phân công.
-- Ghi chú triển khai (2026-11-17; không có artboard `GV-PhanBien` trong repo; API `GET /api/reviewer-assignments/mine`): chọn đợt khi GV phản biện ở nhiều đợt; bảng Mã, Đề tài, Nhóm, GVHD, Ngày phân công, Trạng thái (Chưa chấm, Chưa đủ điều kiện chấm kèm lý do như "Nhóm chưa nộp báo cáo cuối kỳ", Đã chấm từ P07) và nút "Mở" vào `/de-tai/[id]` ở chế độ chỉ xem (vai trò `reviewer`). Nút "Mở · cho điểm" và phiếu chấm thuộc P07.
+- Ghi chú triển khai (2026-11-17; không có artboard `GV-PhanBien` trong repo; API `GET /api/reviewer-assignments/mine`): chọn đợt khi GV phản biện ở nhiều đợt; bảng Mã, Đề tài, Nhóm, GVHD, Ngày phân công, Trạng thái (Chưa chấm, Chưa đủ điều kiện chấm kèm lý do như "Nhóm chưa nộp báo cáo cuối kỳ", Đã chấm từ P07) và nút "Mở" vào `/de-tai/[id]` ở chế độ chỉ xem (vai trò `reviewer`). Nút "Mở · cho điểm" và phiếu chấm thuộc P07. Cập nhật 2026-12-01 (P07-S01, [PDR-072](../decisions/PDR-072-phieu-diem-theo-sinh-vien.md)): trạng thái `Đã chấm` khi mọi Sinh viên của nhóm có phiếu phản biện; phiếu nhập trong tab Điểm số của Không gian đề tài.
 
 **Quy tắc nghiệp vụ**
 
@@ -800,6 +800,14 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Chấm điểm: lỗi bỏ trống hạng mục; trạng thái "kết quả đã xác nhận, không sửa được".
 - Với `gvRole` Chủ tịch hội đồng, hiện điểm CTHĐ và TKHĐ Thư ký đã nhập ở chế độ chỉ xem (PDR-050).
 - Tab Điểm số: GV thấy điểm đã lưu của các vai trò khác.
+- Ghi chú triển khai (2026-12-01, P07-S01, [PDR-072](../decisions/PDR-072-phieu-diem-theo-sinh-vien.md)):
+  - Tab Điểm số dùng `GET /api/topics/{id}/score-sheets` và có ba thẻ: Chấm điểm hướng dẫn, Chấm điểm phản biện, Điểm hội đồng. Thẻ Điểm hội đồng có công tắc "Phiếu chủ tịch / Phiếu thư ký".
+  - Mỗi thẻ là bảng "Tiêu chí chung · hạng mục con" × "Tối đa" × một cột cho từng Sinh viên. Ô nhập đặt ở hạng mục cấp cuối, tổng tiêu chí và tổng phiếu tự cộng.
+  - Bấm "Lưu điểm" (hoặc "Lưu phiếu chủ tịch" / "Lưu phiếu thư ký") thì lưu từng Sinh viên có thay đổi. Thiếu hạng mục thì hiện khối "Chưa lưu được điểm. Còn n hạng mục bỏ trống" và tô đỏ ô trống. Kết quả lưu báo bằng toast.
+  - Quyền nhập lấy từ `canSave` của API, không lấy từ `viewerRole`, vì một GV có thể vừa phản biện vừa ngồi hội đồng. Lý do chưa nhập được (ví dụ "Nhóm chưa nộp báo cáo cuối kỳ") hiện bằng banner `role="note"`.
+  - Đã xác nhận thì hiện "Giáo vụ đã xác nhận kết quả; phiếu không sửa được." và bỏ ô nhập.
+  - Mỗi phiếu có dòng "người chấm · người nhập · thời điểm · mẫu" và lịch sử sửa mở rộng được. Thẻ cuối hiện bốn điểm thành phần từng Sinh viên kèm chip "Lệch" theo PDR-066.
+  - Chưa làm: nhận xét kèm phiếu, "Tải phiếu PDF", cảnh báo lệch trước khi lưu (P07-S02).
 
 **Quy tắc nghiệp vụ**
 

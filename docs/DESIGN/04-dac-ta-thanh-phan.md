@@ -1,6 +1,6 @@
 # 04 · Đặc tả thành phần dùng chung
 
-Đặc tả các thành phần `app-*`, `dialog`, `status-state` và toast **đúng như CSS và TSX đang có** (đối chiếu ngày 2026-12-01, sau [PDR-073](../decisions/PDR-073-luoi-4px.md)). Tệp này không thiết kế thêm: trạng thái nào CSS chưa viết thì ghi **chưa định nghĩa**, và gom ở [mục Khoảng trống](#khoảng-trống). Khi lệch với mã, mã đúng; sửa tệp này trong cùng thay đổi.
+Đặc tả các thành phần `app-*`, `dialog`, `status-state` và toast **đúng như CSS và TSX đang có** (đối chiếu ngày 2026-12-01, sau [PDR-074](../decisions/PDR-074-luoi-4px.md)). Tệp này không thiết kế thêm: trạng thái nào CSS chưa viết thì ghi **chưa định nghĩa**, và gom ở [mục Khoảng trống](#khoảng-trống). Khi lệch với mã, mã đúng; sửa tệp này trong cùng thay đổi.
 
 Đọc [../DESIGN.md](../DESIGN.md) trước (quy tắc, token ba lớp). Lớp CSS nằm ở `app/frontend/src/index.css`; thành phần React ở `app/frontend/src/components/ui/`.
 
@@ -330,9 +330,9 @@ Vì chưa có màn nào dùng, kiểu và truy cập của các lớp này chưa
 
 ## Khoảng trống
 
-Ghi nhận, chưa quyết định cách xử lý. Câu hỏi thiết kế nằm ở [OQ-034](../OPEN_QUESTIONS.md).
+Ghi nhận, chưa quyết định cách xử lý. Câu hỏi thiết kế nằm ở [OQ-035](../OPEN_QUESTIONS.md).
 
-**Trạng thái chưa định nghĩa** ([OQ-034](../OPEN_QUESTIONS.md))
+**Trạng thái chưa định nghĩa** ([OQ-035](../OPEN_QUESTIONS.md))
 
 1. Không thành phần nào có `:active`.
 2. Chưa có lớp ô chữ dùng chung; `input` ngoài các vùng ứng dụng vẫn theo kiểu Products cũ (viền `--primary`, bóng `--legacy-focus-tint`).

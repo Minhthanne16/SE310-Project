@@ -4,14 +4,14 @@ Các giá trị lấy trực tiếp từ mã canvas (đếm tần suất sử d�
 
 ## Token: phông, màu, bo góc, kích thước
 
-Bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md) (nguồn chuẩn là các khối `:root` trong `app/frontend/src/index.css`, chia ba lớp nguyên thủy, ngữ nghĩa, thành phần theo [PDR-072](../decisions/PDR-072-token-giao-dien-ba-lop.md)). Đặc tả từng thành phần dùng chung ở [04-dac-ta-thanh-phan.md](04-dac-ta-thanh-phan.md). Tệp này không chép lại để hai nơi không lệch nhau; chỉ ghi những gì canvas có mà `DESIGN.md` chưa có.
+Bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md) (nguồn chuẩn là các khối `:root` trong `app/frontend/src/index.css`, chia ba lớp nguyên thủy, ngữ nghĩa, thành phần theo [PDR-073](../decisions/PDR-073-token-giao-dien-ba-lop.md)). Đặc tả từng thành phần dùng chung ở [04-dac-ta-thanh-phan.md](04-dac-ta-thanh-phan.md). Tệp này không chép lại để hai nơi không lệch nhau; chỉ ghi những gì canvas có mà `DESIGN.md` chưa có.
 
 - **Phông:** Be Vietnam Pro 400/500/600/700/800 cho toàn bộ giao diện (`next/font/google`, subset `vietnamese`); JetBrains Mono 400/500 chỉ cho nhãn phụ (mã, route, tên tệp, số hiệu).
 - **Màu vai trò** (chấm nhận diện trên sơ đồ): Sinh viên `#5B8DEF`, Giảng viên `#9B7BE8`, Giáo vụ `#4FB286`. Avatar chữ viết tắt: Sinh viên cặp `info`, Giảng viên cặp `doing`, Giáo vụ cặp `ok`.
 - **Màu nhấn đổi được** trong canvas: `--accent` `#D4F26A`, hoặc `#A7E3A0`, `#FFD66B`, `#9CC4FF`.
 - **Chỉ có ở canvas, chưa là token:** bo góc 8px (mục menu, nút nhỏ) và 16px (khối ngoài); cỡ chữ 38px (tiêu đề sơ đồ, không dùng trong ứng dụng).
-- **Biến thể màu lệch trong canvas** (nền cảnh báo `#FDF1D8` hoặc `#FEF4E2`, chữ `#6B3A06` hoặc `#8A4B08`, nền nguy hiểm `#FDECEA` hoặc `#FBE9E7`...) đã gộp về một giá trị cho mỗi ý nghĩa trong `:root`; xem mục "Điểm cần thống nhất". Từ 2026-12-01 `#FDF1D8` cũng gộp vào `--warn-bg` ([PDR-073](../decisions/PDR-073-luoi-4px.md)).
-- Chiều cao tối thiểu chạm: **40px** nút và ô nhập, **44px** mục menu và hàng bấm được, thanh trên 64px. Thẻ viền 1px, không bóng; chỉ menu nổi, popup, ngăn kéo có bóng. Nội dung trang `max-width: 1240px`, căn trái; khoảng cách theo lưới 4px ([PDR-073](../decisions/PDR-073-luoi-4px.md)), lề trang `32px 40px 56px`, giữa các khối 20px, giữa mục menu 2px. Các số dưới đây trong tệp này đã theo lưới 4px; số trên canvas có thể còn cũ.
+- **Biến thể màu lệch trong canvas** (nền cảnh báo `#FDF1D8` hoặc `#FEF4E2`, chữ `#6B3A06` hoặc `#8A4B08`, nền nguy hiểm `#FDECEA` hoặc `#FBE9E7`...) đã gộp về một giá trị cho mỗi ý nghĩa trong `:root`; xem mục "Điểm cần thống nhất". Từ 2026-12-01 `#FDF1D8` cũng gộp vào `--warn-bg` ([PDR-074](../decisions/PDR-074-luoi-4px.md)).
+- Chiều cao tối thiểu chạm: **40px** nút và ô nhập, **44px** mục menu và hàng bấm được, thanh trên 64px. Thẻ viền 1px, không bóng; chỉ menu nổi, popup, ngăn kéo có bóng. Nội dung trang `max-width: 1240px`, căn trái; khoảng cách theo lưới 4px ([PDR-074](../decisions/PDR-074-luoi-4px.md)), lề trang `32px 40px 56px`, giữa các khối 20px, giữa mục menu 2px. Các số dưới đây trong tệp này đã theo lưới 4px; số trên canvas có thể còn cũ.
 
 ## Khung trang (App shell)
 
@@ -68,6 +68,6 @@ Bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md) (nguồn chuẩ
 
 > Quy tắc làm việc và bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md). Tệp này giữ giá trị gốc từ canvas.
 
-1. **Bộ token.** Đã làm (2026-11-09): `:root` trong `app/frontend/src/index.css` có đủ token theo bảng ở `DESIGN.md` (tên đề xuất trước đây tương ứng `--ink`, `--line`, `--surface-2`...; trạng thái dùng cặp `--warn-*`, `--ok-*`, `--info-*`, `--doing-*`, `--confirmed-*`, `--danger-*`), phông nạp bằng `next/font`. Các biến thể màu lệch trong code cũ đã gộp về một giá trị cho mỗi ý nghĩa (nền cảnh báo `#fef4e2`, nền nguy hiểm `#fdecea`, viền nguy hiểm `#e8b4ae`, nền thành công `#ddf3d8` và `#f1faee` cho banner). Token cũ của Products giữ làm bí danh. Nền `#fdf1d8` còn sót ở màn Báo cáo đã gộp vào `--warn-bg` ngày 2026-12-01 ([OQ-036](../OPEN_QUESTIONS.md)).
+1. **Bộ token.** Đã làm (2026-11-09): `:root` trong `app/frontend/src/index.css` có đủ token theo bảng ở `DESIGN.md` (tên đề xuất trước đây tương ứng `--ink`, `--line`, `--surface-2`...; trạng thái dùng cặp `--warn-*`, `--ok-*`, `--info-*`, `--doing-*`, `--confirmed-*`, `--danger-*`), phông nạp bằng `next/font`. Các biến thể màu lệch trong code cũ đã gộp về một giá trị cho mỗi ý nghĩa (nền cảnh báo `#fef4e2`, nền nguy hiểm `#fdecea`, viền nguy hiểm `#e8b4ae`, nền thành công `#ddf3d8` và `#f1faee` cho banner). Token cũ của Products giữ làm bí danh. Nền `#fdf1d8` còn sót ở màn Báo cáo đã gộp vào `--warn-bg` ngày 2026-12-01 ([OQ-037](../OPEN_QUESTIONS.md)).
 2. **Biểu tượng.** Canvas dùng bộ nét 1.8; repo có `lucide-react` cùng phong cách, dùng luôn thay vì chép SVG.
 3. **Thông báo thao tác.** Đã chốt 2026-11-09 ([PDR-056](../decisions/PDR-056-thong-bao-thao-tac-bang-toast.md), đóng OQ-021): toast cho kết quả sau thao tác CRUD; banner chỉ cho ghi chú cần ở lại; lỗi theo ô và lỗi trong form/popup giữ tại chỗ.

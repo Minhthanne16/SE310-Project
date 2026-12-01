@@ -112,7 +112,7 @@ const renderPage = async (
     />,
   );
   await screen.findByRole('table');
-  // Mở chế độ sửa (PDR-074).
+  // Mở chế độ sửa (PDR-075).
   if (!startEditing) return;
   fireEvent.click(
     screen.getByRole('button', { name: 'Chỉnh sửa phân công phản biện' }),
@@ -163,7 +163,7 @@ it('selects the round from ?dot= and updates the URL when the round changes', as
   await renderPage(service, false);
 
   expect(service.list).toHaveBeenCalledWith('r2');
-  // Đợt đã kết thúc: không có nút Chỉnh sửa (PDR-074).
+  // Đợt đã kết thúc: không có nút Chỉnh sửa (PDR-075).
   expect(screen.queryByRole('button', { name: /^Chỉnh sửa/ })).toBeNull();
   expect(selectOf('DT-001')).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Đợt'), { target: { value: 'r1' } });

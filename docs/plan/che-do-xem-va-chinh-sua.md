@@ -1,6 +1,6 @@
 # Plan · Chế độ xem và nút "Chỉnh sửa" cho các mục nhập liệu
 
-Lập ngày 2026-12-01. Trạng thái: **đã làm theo [PDR-074](../decisions/PDR-074-che-do-chi-xem-va-chinh-sua.md)**. Chốt ở mục 5: cả bốn đề xuất; chip "Chế độ chỉ xem" cạnh tiêu đề (thay băng đã thử trước), nút cùng dòng tiêu đề, hỏi lưu khi bấm sang chỗ khác. Chưa làm: chặn nút Quay lại của trình duyệt.
+Lập ngày 2026-12-01. Trạng thái: **đã làm theo [PDR-075](../decisions/PDR-075-che-do-chi-xem-va-chinh-sua.md)**. Chốt ở mục 5: cả bốn đề xuất; chip "Chế độ chỉ xem" cạnh tiêu đề (thay băng đã thử trước), nút cùng dòng tiêu đề, hỏi lưu khi bấm sang chỗ khác. Chưa làm: chặn nút Quay lại của trình duyệt.
 
 ## 1. Vấn đề
 

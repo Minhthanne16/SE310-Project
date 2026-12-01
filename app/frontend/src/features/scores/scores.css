@@ -1,0 +1,150 @@
+/* Phiếu chấm điểm (P07-S01) trong tab Điểm số của Không gian đề tài. Chỉ dùng token của :root. */
+
+.scr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 12px;
+  color: var(--muted);
+}
+
+.scr-meta strong {
+  color: var(--ink-2);
+}
+
+.scr-switch {
+  margin-bottom: 12px;
+}
+
+.scr-note {
+  margin-bottom: 12px;
+}
+
+.scr-table th[scope='row'] {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.scr-table .scr-criterion th,
+.scr-table .scr-criterion td {
+  background: var(--canvas);
+  font-weight: 700;
+}
+
+.scr-table .scr-item {
+  padding-left: 32px;
+}
+
+.scr-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.app-table th.scr-num,
+.app-table td.scr-num {
+  text-align: right;
+}
+
+.scr-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.scr-input {
+  width: 96px;
+  height: var(--field-h-sm);
+  padding: 0 12px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-control-sm);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: right;
+}
+
+.scr-input:focus {
+  border-color: var(--ink);
+  box-shadow: var(--focus-ring);
+}
+
+.scr-input[aria-invalid='true'] {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+}
+
+.scr-field-error {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--danger-ink);
+  white-space: normal;
+}
+
+.scr-total th,
+.scr-total td {
+  background: var(--ok-bg-soft);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.scr-errors {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-control);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.scr-errors ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.scr-trace {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.scr-history summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.scr-history ol {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+}
+
+.scr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.scr-save-note {
+  max-width: 28rem;
+}
+
+.scr-member-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  justify-content: flex-end;
+}

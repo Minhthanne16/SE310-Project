@@ -5,7 +5,7 @@ import { Pencil } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useDialogFocus } from '@/lib/useDialogFocus';
 
-// Chế độ chỉ xem / chỉnh sửa cho mục sửa dữ liệu đã có (PDR-074).
+// Chế độ chỉ xem / chỉnh sửa cho mục sửa dữ liệu đã có (PDR-075).
 
 const FIRST_FIELD =
   'input:not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]):not([readonly])';
