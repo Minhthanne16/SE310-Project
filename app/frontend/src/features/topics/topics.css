@@ -230,11 +230,7 @@
   color: var(--info-ink);
 }
 
-.tpc-foot {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
+
 
 .tpc-tablebox {
   overflow-x: auto;
@@ -430,8 +426,10 @@
 }
 
 .tpc-pager {
-  min-width: 1060px;
+  position: sticky;
+  left: 0;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -867,7 +865,7 @@
   padding: 12px 20px;
   background: var(--canvas);
   text-align: center;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--muted);
 }

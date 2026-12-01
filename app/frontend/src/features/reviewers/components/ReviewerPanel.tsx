@@ -192,14 +192,14 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
         ]),
     { key: 'topic', header: 'Đề tài · Nhóm' },
     { key: 'supervisor', header: 'GVHD', width: '160px' },
-    { key: 'condition', header: 'Điều kiện', width: '170px' },
+    { key: 'condition', header: 'Điều kiện', width: '172px' },
     { key: 'reviewer', header: 'GV phản biện', width: '280px' },
     ...(isViewOnly
       ? [
           {
             key: 'action',
             header: 'Thao tác',
-            width: '150px',
+            width: '152px',
             align: 'end' as const,
             hideHeader: true,
           },

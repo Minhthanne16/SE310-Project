@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
@@ -266,7 +267,14 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
   return (
     <div className="rnd-panel">
       <section className="rnd-section" aria-labelledby="round-info-title">
-        <h2 id="round-info-title">Thông tin đợt</h2>
+        <div className="app-title-row">
+          <h2 id="round-info-title">Thông tin đợt</h2>
+          <InfoTip label="Giải thích thông tin đợt">
+            Ngày bắt đầu tuần 1 là thứ Hai của tuần chứa mốc sớm nhất; đổi bằng
+            cách sửa ngày các mốc bên dưới. Tối thiểu luôn là 1 sinh viên (sinh
+            viên có thể làm việc một mình hoặc theo nhóm đến tối đa quy định).
+          </InfoTip>
+        </div>
         {infoLocked && (
           <p className="rnd-note rnd-note-warn">
             Đợt đã mở nên không chỉnh sửa mục này nữa. Giáo vụ chỉ tiếp tục cập
@@ -355,11 +363,6 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
             )}
           </div>
         </div>
-        <p className="rnd-hint">
-          Ngày bắt đầu tuần 1 là thứ Hai của tuần chứa mốc sớm nhất; đổi bằng
-          cách sửa ngày các mốc bên dưới. Tối thiểu luôn là 1 sinh viên (sinh
-          viên có thể làm việc một mình hoặc theo nhóm đến tối đa quy định).
-        </p>
         {!infoLocked && (
           <div className="rnd-info-actions">
             {infoError && (
@@ -381,7 +384,16 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
       </section>
 
       <section className="rnd-section" aria-labelledby="round-load-title">
-        <h2 id="round-load-title">Số đề tài mỗi giảng viên nhận hướng dẫn</h2>
+        <div className="app-title-row">
+          <h2 id="round-load-title">Số đề tài mỗi giảng viên nhận hướng dẫn</h2>
+          <InfoTip label="Giải thích số đề tài mỗi giảng viên">
+            Tính cả đề tài giảng viên gửi và đề tài sinh viên đề xuất đã được
+            giảng viên chấp nhận. Hai mức chỉ để cảnh báo: dưới tối thiểu khi
+            hết hạn gửi đề tài, vượt tối đa khi chấp nhận hoặc khi có nhóm đăng
+            ký; không chặn thao tác nào. Giá trị 0 nghĩa là chưa đặt mức nên
+            chưa cảnh báo.
+          </InfoTip>
+        </div>
         {infoLocked && (
           <p className="rnd-note rnd-note-warn">
             Đợt đã mở nên không chỉnh sửa mục này nữa. Giáo vụ chỉ tiếp tục cập
@@ -428,13 +440,6 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
             />
           </label>
         </div>
-        <p className="rnd-hint">
-          Tính cả đề tài giảng viên gửi và đề tài sinh viên đề xuất đã được
-          giảng viên chấp nhận. Hai mức chỉ để cảnh báo: dưới tối thiểu khi hết
-          hạn gửi đề tài, vượt tối đa khi chấp nhận hoặc khi có nhóm đăng ký;
-          không chặn thao tác nào. Giá trị 0 nghĩa là chưa đặt mức nên chưa cảnh
-          báo.
-        </p>
         {!infoLocked && (loadError || loadSaveError) && (
           <p id="round-load-error" className="rnd-field-err" role="alert">
             {loadError ?? loadSaveError}

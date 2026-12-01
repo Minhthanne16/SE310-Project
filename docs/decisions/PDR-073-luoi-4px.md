@@ -17,6 +17,8 @@ CSS đã dựng và canvas dùng nhiều giá trị lẻ (13, 13.5, 14.5, 15px; 
 6. Gộp nền `#fdf1d8` vào `--warn-bg`.
 7. Do chữ to hơn: sidebar rộng 256px (trước 232px), cột tuần của Gantt rộng tối thiểu 40px và cuộn ngang.
 
+8. Bổ sung cùng ngày theo phản hồi của người dùng: tiêu đề bảng 16px; dòng mô tả gói vào `InfoTip` (nút ⓘ cạnh tiêu đề), thay cho khối nền info đã thử trước đó; bộ lọc vai trò ở tab Giảng viên dùng `app-segmented`.
+
 ## Hệ quả
 
 - Giao diện thay đổi thấy được: chữ nội dung, bảng, nút to hơn; chữ chip và chú thích nhỏ đi một chút.

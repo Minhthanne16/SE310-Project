@@ -91,7 +91,6 @@ Thay cho các giá trị trước đây viết thẳng trong CSS.
 | Token | Trỏ về | Dùng |
 | --- | --- | --- |
 | `--current-week-bg` | `--p-lime-300-a33` (`--accent` mờ 33%) | nền cột tuần hiện tại trên Gantt |
-| `--submission-warn-bg` | `--p-amber-100` (`#fdf1d8`) | nền chip chờ ở màn Báo cáo; khác `--warn-bg`, xem [OQ-036](OPEN_QUESTIONS.md) |
 | `--legacy-focus-tint` | `--p-blue-600-a15` | quy tắc `input`/`textarea` chung kiểu Products cũ |
 | `--legacy-hover-bg` | `--p-slate-100` | chỉ phần Products cũ |
 | `--legacy-error-line` | `--p-red-200` | chỉ phần Products cũ |
@@ -134,6 +133,9 @@ Thẻ: viền 1px `--line`, nền `--surface`, **không bóng**. Khoảng cách,
 
 **Mọi `font-size` theo thang 4px:** 12 (chip, nhãn, chú thích), 16 (nội dung, bảng, nút, ô nhập, menu, tên đối tượng nhỏ), 20, 24, 28, 32 (h1 trang), và 36, 48 trở lên cho chữ trang trí. Không dùng cỡ lẻ.
 
+- Tiêu đề cột của bảng: 16px đậm, không dùng 12px.
+- Tiêu đề khối 20px đậm 700, nhãn ô nhập 16px đậm 600; các tab cùng một trang phải dùng cùng bộ cỡ này.
+- 12px chỉ cho chip, nhãn phụ ngắn và nội dung trong ô nổi `InfoTip`; không dùng cho đoạn mô tả nằm thẳng trên trang.
 
 ## Lưới 4px
 
@@ -143,6 +145,15 @@ Theo [PDR-073](decisions/PDR-073-luoi-4px.md): `font-size`, khoảng cách (`pad
 - Ngoại lệ: 1px và 2px (viền, đường kẻ, viền focus, khe rất hẹp); bóng đổ; `letter-spacing`; điều kiện `@media`.
 - Canvas Claude Design và `DESIGN/03` còn ghi số cũ; số theo lưới ở `index.css` được ưu tiên.
 
+## Bố cục cần giữ
+
+- Sidebar rộng 256px.
+- `DataTable`: đệm ngang ô 12px, hai mép 16px; `minWidth` không vượt 928px nếu bảng phải vừa màn 1280px.
+- Khung cuộn ngang của bảng có `position: relative`, nếu không nhãn `app-visually-hidden` thoát ra ngoài làm cả trang cuộn ngang trên điện thoại.
+- Số viết trong TSX phải khớp CSS: cột tuần Gantt 40px (`RoundGantt.tsx` và `.rnd-gantt-row`).
+- Chữ trên nút và nhãn ô tick không xuống dòng; nhiều ô tick trong một ô bảng thì xếp dọc.
+- Ô ngày trong bảng rộng tối thiểu 156px để không cắt `dd/mm/yyyy`.
+
 ## Thành phần dùng chung
 
 Đang có sẵn trong `index.css`; **dùng lại, không viết bản thứ tư.** Chi tiết biến thể, kích thước, trạng thái, truy cập và chỗ chưa định nghĩa: [DESIGN/04](DESIGN/04-dac-ta-thanh-phan.md).
@@ -151,8 +162,10 @@ Theo [PDR-073](decisions/PDR-073-luoi-4px.md): `font-size`, khoảng cách (`pad
 | --- | --- | --- |
 | Nút | `app-button`, `-primary`, `-danger`, `-small` | chính: nền `--ink`; phụ: nền trắng viền `--line-input`; nguy hiểm: chữ `--danger-ink` viền `--danger-line` |
 | Chip trạng thái | `app-chip` + `-info`, `-error`, `-active`, `-pending`... | 12px, đậm 600, padding 4×12, bo tròn |
-| Dải lọc | `app-segmented` (`aria-pressed`) | |
-| Bảng | `app-table-scroll` + `app-table` | tiêu đề 12px `--muted`, cuộn ngang khi hẹp |
+| Dải lọc | `app-segmented` (`aria-pressed`) | mọi bộ lọc chọn một giá trị (ví dụ lọc vai trò giảng viên); không dùng nút chức năng để làm bộ lọc |
+| Bảng | `app-table-scroll` + `app-table` | tiêu đề 16px `--muted`, cuộn ngang khi hẹp |
+| Giải thích, mô tả phụ | `InfoTip` (`components/ui/InfoTip`) | nút ⓘ cạnh tiêu đề (bọc bằng `app-title-row`); mở khi rê chuột, focus hoặc chạm, Escape đóng. Không đặt đoạn giải thích dài thẳng lên trang |
+| Ghi chú trạng thái | `rnd-note-info` | ghi chú cần thấy ngay, ví dụ lý do không sửa được; nền `--info-bg` |
 | Popup xác nhận | `dialog-backdrop` + `dialog` (`dialog-medium`, `dialog-wide`, `dialog-actions-split`) | nút an toàn bên trái, nút nguy hiểm bên phải, nhãn nút nói rõ hành động |
 | Ngăn kéo | `app-drawer-backdrop` + `app-drawer` | form thêm/sửa |
 | Thông báo kết quả thao tác | `toast.success(...)` / `toast.error(...)` từ `react-hot-toast`; nơi hiện là `AppToaster` (đã gắn trong `AppShell`) | xem mục "Thông báo" bên dưới |
@@ -170,6 +183,7 @@ Theo [PDR-056](decisions/PDR-056-thong-bao-thao-tac-bang-toast.md):
 | --- | --- | --- |
 | Kết quả sau thao tác thêm, sửa, xóa, gửi, công bố, tải tệp (thành công, hoặc cả thao tác thất bại) | **toast** | "Đã lưu đề tài.", "Đã xóa tài khoản GV0001." |
 | Ghi chú cần ở lại khi người dùng làm việc | **banner** `role="note"` | dải giai đoạn của đợt, cảnh báo GV vượt mức, lý do nút bị khóa |
+| Giải thích cách tính, quy tắc, chú thích đọc khi cần | **`InfoTip`** cạnh tiêu đề | công thức điểm, quy tắc làm tròn, ý nghĩa trạng thái đợt |
 | Lỗi theo ô, lỗi chặn trong form, popup, ngăn kéo | **tại chỗ** `role="alert"`, `aria-invalid`, `aria-describedby` | "Mã sinh viên không hợp lệ" |
 
 Toast tự tắt sau 5 giây (lỗi 8 giây). Cần nút đi kèm thì dùng lớp `app-toast-action` (xem nhập người dùng). Không tự dựng kiểu báo thứ ba. Khi viết test, tìm nội dung toast bằng `screen`; `vitest.setup.ts` đã gắn sẵn `AppToaster`.

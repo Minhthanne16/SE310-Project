@@ -48,15 +48,15 @@ const errorText = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
 const COUNCIL_COLUMNS: DataTableColumn[] = [
-  { key: 'name', header: 'Tên hội đồng', width: '170px' },
+  { key: 'name', header: 'Tên hội đồng', width: '172px' },
   { key: 'when', header: 'Ngày, giờ, phòng' },
   { key: 'people', header: 'Chủ tịch · Thư ký', width: '220px' },
-  { key: 'count', header: 'Số đề tài', width: '110px' },
-  { key: 'status', header: 'Trạng thái', width: '130px' },
+  { key: 'count', header: 'Số đề tài', width: '112px' },
+  { key: 'status', header: 'Trạng thái', width: '132px' },
   {
     key: 'action',
     header: 'Thao tác',
-    width: '150px',
+    width: '152px',
     align: 'end',
     hideHeader: true,
   },

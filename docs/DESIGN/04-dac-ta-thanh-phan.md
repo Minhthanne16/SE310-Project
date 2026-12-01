@@ -87,7 +87,7 @@
 </div>
 ```
 
-**Token và kích thước:** khung cuộn ngang, viền 1px `--table-line` (`--line`), bo `--table-radius` (`--radius-card`, 16px), nền `--table-bg`. Bảng rộng 100%, chữ 16px; ô đệm 12×16, căn trái, `vertical-align: top`, kẻ dưới 1px `--table-line` (hàng cuối bỏ kẻ). Tiêu đề nền `--table-head-bg` (`--canvas`), chữ `--table-head-ink` (`--muted`) 12px đậm 700.
+**Token và kích thước:** khung cuộn ngang, viền 1px `--table-line` (`--line`), bo `--table-radius` (`--radius-card`, 16px), nền `--table-bg`. Bảng rộng 100%, chữ 16px; ô đệm 12×16 (`data-table`: ngang 12px, hai mép 16px), căn trái, `vertical-align: top`, kẻ dưới 1px `--table-line` (hàng cuối bỏ kẻ). Tiêu đề nền `--table-head-bg` (`--canvas`), chữ `--table-head-ink` (`--muted`) 16px đậm 700.
 
 | Trạng thái | Kiểu |
 | --- | --- |
@@ -272,6 +272,19 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 - Trong trang: `<p role="status" class="app-muted">Đang tải …</p>`.
 - Lỗi tải: `<section class="status-state" role="alert">`.
 - Skeleton: chưa định nghĩa.
+
+## Giải thích: `InfoTip`
+
+`<InfoTip label="Giải thích …">nội dung</InfoTip>`, đặt cạnh tiêu đề trong `<div class="app-title-row">` (không đặt bên trong thẻ tiêu đề).
+
+| Phần | Kiểu |
+| --- | --- |
+| Nút | `app-icon-button` 40×40, biểu tượng `Info` 20, màu `--muted`; hover và focus theo `app-icon-button` |
+| Ô nổi | rộng tối đa 360px, cách mép màn 16px, `position: fixed`; nền `--surface`, viền `--line`, bo `--radius-block`, bóng `--shadow-menu`, chữ 12px `--ink-2` |
+| Mở | rê chuột, focus bàn phím, chạm |
+| Đóng | rời chuột, mất focus, bấm ra ngoài, Escape, cuộn trang |
+
+**Truy cập:** nút có `aria-label`, `aria-expanded`, `aria-describedby` trỏ tới nội dung `role="tooltip"`. Không dùng cho lỗi, cảnh báo hay lý do nút bị khóa.
 
 ## Khung trang
 

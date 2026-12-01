@@ -50,12 +50,14 @@ describe('RoundParticipantsTab - Lecturer Roles (PDR-070)', () => {
     // Filter by role: Click "Hội đồng"
     const committeeFilter = screen.getByRole('button', { name: 'Hội đồng' });
     fireEvent.click(committeeFilter);
-    expect(committeeFilter).toHaveClass('rnd-btn-primary');
+    expect(committeeFilter).toHaveAttribute('aria-pressed', 'true');
 
     // Filter by role: Click "Tất cả"
     const allFilter = screen.getByRole('button', { name: 'Tất cả' });
     fireEvent.click(allFilter);
-    expect(allFilter).toHaveClass('rnd-btn-primary');
+    expect(allFilter).toHaveAttribute('aria-pressed', 'true');
+    expect(committeeFilter).toHaveAttribute('aria-pressed', 'false');
+    expect(allFilter.parentElement).toHaveClass('app-segmented');
 
     // Click "Nhập vai trò từ Excel" button
     const importBtn = screen.getByRole('button', {

@@ -238,7 +238,7 @@
   align-items: center;
   gap: 8px;
   height: 44px;
-  min-width: 280px;
+  min-width: 320px;
   padding: 0 12px;
   border: 1px solid var(--line-input);
   border-radius: 8px;
@@ -284,6 +284,8 @@
 }
 
 .usr-table-scroll {
+  /* Giữ nhãn ẩn (position: absolute) nằm trong khung cuộn. */
+  position: relative;
   overflow-x: auto;
 }
 
@@ -419,12 +421,7 @@ tr.usr-row-new td {
   gap: 12px;
 }
 
-.usr-footnote {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
-}
+
 
 /* Lớp phủ: ngăn kéo z 50, hộp thoại xác nhận z 60 */
 .usr-overlay {
@@ -1070,7 +1067,7 @@ tr.usr-row-new td {
   padding: 8px 16px;
   background: var(--canvas);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   text-align: left;
 }

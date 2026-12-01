@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
@@ -231,7 +232,20 @@ export const TopicListPage: React.FC<TopicListPageProps> = ({
 
       <div className="tpc-head">
         <div className="tpc-head-text">
-          <h1>Đề tài</h1>
+          <div className="app-title-row">
+            <h1>Đề tài</h1>
+            <InfoTip label="Giải thích danh sách đề tài">
+              Bấm tên đề tài để xem chi tiết và lịch sử. Xác nhận và công bố kết
+              quả ở trang <Link href="/giao-vu/ket-qua">Kết quả</Link>.
+              <span className="app-info-pop-line">
+                Khóa luận: Chưa nộp, Đã nộp (kèm số phiên bản) hoặc Chốt bản
+                cuối. Cờ cam là cảnh báo giảng viên nhận vượt hoặc chưa đạt số
+                đề tài tối thiểu, tối đa của đợt; chỉ để theo dõi, không chặn
+                đăng ký. Công bố kết quả đồng thời hoàn tất khóa luận (nhóm đã
+                chốt bản cuối, hoặc hết hạn nộp thì lấy bản mới nhất).
+              </span>
+            </InfoTip>
+          </div>
           <p>{INTRO}</p>
         </div>
       </div>
@@ -291,11 +305,6 @@ export const TopicListPage: React.FC<TopicListPageProps> = ({
         ))}
       </div>
 
-      <p className="tpc-hint">
-        Bấm tên đề tài để xem chi tiết và lịch sử. Xác nhận và công bố kết quả ở
-        trang <Link href="/giao-vu/ket-qua">Kết quả</Link>.
-      </p>
-
       {loadError ? (
         <section className="status-state" role="alert">
           <h2>Không tải được danh sách</h2>
@@ -314,11 +323,7 @@ export const TopicListPage: React.FC<TopicListPageProps> = ({
         </p>
       ) : (
         <div className="tpc-tablebox" aria-busy={loading}>
-          <DataTable
-            framed={false}
-            minWidth={1060}
-            columns={TOPIC_LIST_COLUMNS}
-          >
+          <DataTable framed={false} minWidth={928} columns={TOPIC_LIST_COLUMNS}>
             {visible.map((topic) => {
               const load = current.loads[topic.supervisor.id];
               const kl = thesisCell(topic);
@@ -442,14 +447,6 @@ export const TopicListPage: React.FC<TopicListPageProps> = ({
           )}
         </div>
       )}
-
-      <p className="tpc-foot">
-        Khóa luận: Chưa nộp, Đã nộp (kèm số phiên bản) hoặc Chốt bản cuối. Cờ
-        cam là cảnh báo giảng viên nhận vượt hoặc chưa đạt số đề tài tối thiểu,
-        tối đa của đợt; chỉ để theo dõi, không chặn đăng ký. Công bố kết quả
-        đồng thời hoàn tất khóa luận (nhóm đã chốt bản cuối, hoặc hết hạn nộp
-        thì lấy bản mới nhất).
-      </p>
     </div>
   );
 };

@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -15,7 +16,7 @@ import type { RoundService } from '@/features/rounds/services/roundService';
 
 const SAMPLE_COLUMNS: DataTableColumn[] = [
   { key: 'role', header: 'Vai trò', width: '44%' },
-  { key: 'score', header: 'Điểm', width: '90px' },
+  { key: 'score', header: 'Điểm', width: '92px' },
   { key: 'note', header: 'Nhận xét' },
 ];
 
@@ -144,13 +145,15 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
           className="app-card rnd-grading-card"
           aria-labelledby="weights-heading"
         >
-          <h3 id="weights-heading" className="rnd-section-title">
-            Hệ số tính điểm khóa luận
-          </h3>
-          <p className="app-muted rnd-section-desc">
-            Điểm tổng kết khóa luận được tính bằng trung bình có trọng số của 4
-            điểm thành phần. Mỗi hệ số từ 0.1 đến 10.
-          </p>
+          <div className="app-title-row">
+            <h3 id="weights-heading" className="rnd-section-title">
+              Hệ số tính điểm khóa luận
+            </h3>
+            <InfoTip label="Giải thích hệ số tính điểm">
+              Điểm tổng kết khóa luận được tính bằng trung bình có trọng số của
+              4 điểm thành phần. Mỗi hệ số từ 0.1 đến 10.
+            </InfoTip>
+          </div>
 
           <div className="rnd-fields-row">
             <div className="rnd-field">
@@ -214,9 +217,15 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
           className="app-card rnd-grading-card"
           aria-labelledby="threshold-heading"
         >
-          <h3 id="threshold-heading" className="rnd-section-title">
-            Ngưỡng lệch điểm
-          </h3>
+          <div className="app-title-row">
+            <h3 id="threshold-heading" className="rnd-section-title">
+              Ngưỡng lệch điểm
+            </h3>
+            <InfoTip label="Giải thích ngưỡng lệch điểm">
+              Đề tài có điểm thành phần lệch so với điểm KL từ{' '}
+              {deviationThreshold} điểm trở lên sẽ được gắn cờ.
+            </InfoTip>
+          </div>
           <div className="rnd-field rnd-field-single">
             <label htmlFor="dev-thresh">Ngưỡng lệch điểm cần chú ý</label>
             <div className="rnd-input-hint-row">
@@ -232,10 +241,6 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                   setDeviationThreshold(parseFloat(e.target.value))
                 }
               />
-              <span className="app-muted">
-                (Đề tài có điểm thành phần lệch so với điểm KL từ{' '}
-                {deviationThreshold} điểm trở lên sẽ được gắn cờ)
-              </span>
             </div>
           </div>
 
@@ -279,17 +284,15 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
           className="app-card rnd-grading-info"
           aria-labelledby="rules-heading"
         >
-          <h3 id="rules-heading" className="rnd-section-title">
-            Quy định chấm & Xếp loại
-          </h3>
-          <div className="rnd-rule-item">
-            <b>Quy tắc làm tròn:</b>
-            <p>
-              Điểm khóa luận được làm tròn đến 2 chữ số thập phân theo quy tắc
-              làm tròn nửa lên (Round half up).
-            </p>
+          <div className="app-title-row">
+            <h3 id="rules-heading" className="rnd-section-title">
+              Quy định chấm & Xếp loại
+            </h3>
+            <InfoTip label="Giải thích quy tắc làm tròn">
+              <b>Quy tắc làm tròn:</b> Điểm khóa luận được làm tròn đến 2 chữ số
+              thập phân theo quy tắc làm tròn nửa lên (Round half up).
+            </InfoTip>
           </div>
-
           <div className="rnd-rule-item">
             <b>Bảng xếp loại khóa luận tốt nghiệp:</b>
             <DataTable

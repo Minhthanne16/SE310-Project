@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React from 'react';
 import type { OutlineViewerRole } from '@/types/outline';
 import type { TopicDetailDto } from '@/types/topic';
@@ -105,9 +106,14 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({ topic, viewerRole }) => {
         </section>
 
         <section className="app-card wsp-total-scores-card">
-          <h2 className="wsp-score-card-title">
-            Điểm khóa luận (tạm tính) · theo từng sinh viên
-          </h2>
+          <div className="app-title-row">
+            <h2 className="wsp-score-card-title">
+              Điểm khóa luận (tạm tính) · theo từng sinh viên
+            </h2>
+            <InfoTip label="Giải thích công thức điểm">
+              (CTHĐ + TKHĐ + CBHD×2 + CBPB×2) / 6 · chỉ tính khi đủ 4 điểm
+            </InfoTip>
+          </div>
           <div className="wsp-member-scores-list">
             {topic.group && topic.group.length > 0 ? (
               topic.group.map((m) => (
@@ -122,9 +128,6 @@ export const ScoresTab: React.FC<ScoresTabProps> = ({ topic, viewerRole }) => {
               <p className="wsp-score-card-content">Chưa có sinh viên.</p>
             )}
           </div>
-          <p className="wsp-formula-note">
-            (CTHĐ + TKHĐ + CBHD×2 + CBPB×2) / 6 · chỉ tính khi đủ 4 điểm
-          </p>
         </section>
       </div>
     </div>

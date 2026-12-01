@@ -66,6 +66,7 @@
   cursor: pointer;
   text-decoration: none;
   box-sizing: border-box;
+  white-space: nowrap;
 }
 
 .rnd-btn:disabled {
@@ -311,7 +312,7 @@
 
 .rnd-cols-head {
   background: var(--canvas);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -476,12 +477,7 @@
   color: var(--ink);
 }
 
-.rnd-foot {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
-}
+
 
 /* Chip trạng thái */
 .rnd-pill {
@@ -618,7 +614,7 @@
   margin: 0;
   padding: 12px 12px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1.5;
 }
 
@@ -677,7 +673,7 @@
 
 .rnd-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -840,7 +836,7 @@
 .rnd-pick-head {
   padding: 12px 16px;
   background: var(--canvas);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--muted);
 }
@@ -921,7 +917,7 @@
 .rnd-prev th {
   padding: 12px 16px;
   background: var(--canvas);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   text-align: left;
   color: var(--muted);
@@ -1135,7 +1131,7 @@
 .rnd-section-head p {
   margin: 0;
   max-width: 52rem;
-  font-size: 12px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -1147,6 +1143,8 @@
 }
 
 .rnd-table-scroll {
+  /* Giữ nhãn ẩn (position: absolute) nằm trong khung cuộn. */
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1159,7 +1157,7 @@
 .rnd-table th {
   padding: 12px 16px;
   background: var(--canvas);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
   text-align: left;
   color: var(--muted);
@@ -1190,6 +1188,11 @@
 
 .rnd-table-ms td {
   padding: 8px 12px;
+}
+
+/* Đủ chỗ cho dd/mm/yyyy cỡ 16px và nút lịch; hẹp hơn thì bảng cuộn ngang. */
+.rnd-table-ms .rnd-date {
+  min-width: 156px;
 }
 
 .rnd-table-ms tbody th {
@@ -2170,23 +2173,20 @@ button.rnd-link {
 }
 
 /* PDR-070: Vai trò giảng viên trong đợt */
-.rnd-role-filters {
-  display: flex;
-  gap: var(--space-2, 8px);
-  flex-wrap: wrap;
-}
+
 
 .rnd-roles-cell {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .rnd-check-label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 16px;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
   min-height: var(--btn-h-sm);
@@ -2293,22 +2293,20 @@ button.rnd-link {
 
 .rnd-grading-card,
 .rnd-grading-info {
-  padding: var(--space-4, 16px);
+  padding: 24px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-card);
 }
 
 .rnd-section-title {
-  font-size: 16px;
-  font-weight: 600;
-  margin: 0 0 var(--space-1, 4px);
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0 0 12px;
   color: var(--ink);
 }
 
 .rnd-section-desc {
-  font-size: 12px;
-  color: var(--muted);
   margin: 0 0 var(--space-4, 16px);
 }
 
@@ -2326,18 +2324,19 @@ button.rnd-link {
 }
 
 .rnd-field label {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .rnd-field input {
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 8px);
+  padding: 0 16px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-control);
   font-size: 16px;
   background: var(--surface);
   color: var(--ink);
+  height: 44px;
 }
 
 .rnd-field-single {
@@ -2355,9 +2354,7 @@ button.rnd-link {
   width: 100px;
 }
 
-.rnd-input-hint-row span {
-  font-size: 12px;
-}
+
 
 .rnd-example-box {
   padding: var(--space-3, 12px) var(--space-4, 16px);
@@ -2369,13 +2366,13 @@ button.rnd-link {
 
 .rnd-example-box h4 {
   margin: 0 0 var(--space-1, 4px);
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .rnd-example-box p {
   margin: var(--space-1, 4px) 0;
-  font-size: 12px;
+  font-size: 16px;
   color: var(--ink);
 }
 
@@ -2387,7 +2384,7 @@ button.rnd-link {
   background: var(--surface-3);
   padding: 2px 4px;
   border-radius: var(--radius-xs, 4px);
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .rnd-grading-actions {
@@ -2402,7 +2399,7 @@ button.rnd-link {
 
 .rnd-rule-item {
   margin-bottom: var(--space-4, 16px);
-  font-size: 12px;
+  font-size: 16px;
 }
 
 .rnd-rule-item b {
@@ -2413,7 +2410,6 @@ button.rnd-link {
 
 .rnd-rule-item p {
   margin: 0;
-  color: var(--muted);
 }
 
 .rnd-templates-section {
@@ -2561,4 +2557,9 @@ button.rnd-link {
 .rnd-sample-table tbody tr.rnd-sample-bad td,
 .rnd-sample-table tbody tr.rnd-sample-bad th {
   background: var(--danger-bg-soft);
+}
+
+.rnd-grading-card > .app-title-row,
+.rnd-grading-info > .app-title-row {
+  margin-bottom: 12px;
 }

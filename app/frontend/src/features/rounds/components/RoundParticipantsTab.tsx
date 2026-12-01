@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Search } from 'lucide-react';
@@ -210,40 +211,41 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
         </div>
         {!isStudent && (
           <div
-            className="rnd-role-filters"
+            className="app-segmented"
             role="group"
             aria-label="Lọc theo vai trò"
           >
             <button
               type="button"
-              className={`rnd-btn ${roleFilter === 'all' ? 'rnd-btn-primary' : ''}`}
+              aria-pressed={roleFilter === 'all'}
               onClick={() => setRoleFilter('all')}
             >
               Tất cả
             </button>
             <button
               type="button"
-              className={`rnd-btn ${roleFilter === 'supervisor' ? 'rnd-btn-primary' : ''}`}
+              aria-pressed={roleFilter === 'supervisor'}
               onClick={() => setRoleFilter('supervisor')}
             >
               Hướng dẫn
             </button>
             <button
               type="button"
-              className={`rnd-btn ${roleFilter === 'reviewer' ? 'rnd-btn-primary' : ''}`}
+              aria-pressed={roleFilter === 'reviewer'}
               onClick={() => setRoleFilter('reviewer')}
             >
               Phản biện
             </button>
             <button
               type="button"
-              className={`rnd-btn ${roleFilter === 'committee' ? 'rnd-btn-primary' : ''}`}
+              aria-pressed={roleFilter === 'committee'}
               onClick={() => setRoleFilter('committee')}
             >
               Hội đồng
             </button>
           </div>
         )}
+        <InfoTip label="Giải thích danh sách ghi danh">{NOTES[kind]}</InfoTip>
         {!readOnly && (
           <>
             {!isStudent && (
@@ -420,7 +422,6 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
           </table>
         </div>
       )}
-      <p className="rnd-foot">{NOTES[kind]}</p>
 
       {adding && (
         <AddParticipantsDialog

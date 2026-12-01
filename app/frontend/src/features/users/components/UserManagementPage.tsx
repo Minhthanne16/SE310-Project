@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import '@/features/users/users.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -268,7 +269,14 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
     <div className="usr-page">
       <div className="usr-head">
         <div className="usr-head-text">
-          <h1>Người dùng</h1>
+          <div className="app-title-row">
+            <h1>Người dùng</h1>
+            <InfoTip label="Giải thích quản lý tài khoản">
+              Tài khoản đã có dữ liệu (đề tài, phiếu chấm, bài nộp) không xóa
+              được, chỉ vô hiệu hóa; tài khoản đã vô hiệu hóa có thể kích hoạt
+              lại trong màn hình Sửa. Mã người dùng và email không được trùng.
+            </InfoTip>
+          </div>
           <p>
             Tài khoản sinh viên, giảng viên và giáo vụ. Giáo vụ tạo tài khoản
             trước khi ghi danh vào đợt; mật khẩu ban đầu là mã người dùng và
@@ -393,7 +401,7 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
           <div className="usr-table-scroll">
             <DataTable
               framed={false}
-              minWidth={960}
+              minWidth={928}
               aria-label="Danh sách người dùng"
               columns={USER_COLUMNS}
             >
@@ -481,12 +489,6 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
           </nav>
         </div>
       )}
-
-      <p className="usr-footnote">
-        Tài khoản đã có dữ liệu (đề tài, phiếu chấm, bài nộp) không xóa được,
-        chỉ vô hiệu hóa; tài khoản đã vô hiệu hóa có thể kích hoạt lại trong màn
-        hình Sửa. Mã người dùng và email không được trùng.
-      </p>
 
       {drawer && (drawer.mode === 'create' || editingUser) && (
         <UserFormDrawer

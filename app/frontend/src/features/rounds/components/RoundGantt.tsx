@@ -113,7 +113,7 @@ export const RoundGantt: React.FC<RoundGanttProps> = ({
           className="rnd-gantt-grid"
           style={
             {
-              minWidth: 280 + weeks * 34,
+              minWidth: 280 + weeks * 40,
               '--rnd-weeks': weeks,
             } as React.CSSProperties
           }
