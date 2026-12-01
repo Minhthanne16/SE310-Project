@@ -39,7 +39,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      // Bấm trong hộp thoại (hỏi lưu) không đóng menu, để còn đi tiếp được.
+      const el = e.target as Element;
+      if (el.closest?.('.dialog-backdrop')) return;
+      if (!rootRef.current?.contains(el)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -82,20 +85,21 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
             className="account-menu-item"
             onClick={() => setOpen(false)}
           >
-            <UserRound size={18} aria-hidden="true" />
+            <UserRound size={20} aria-hidden="true" />
             Xem hồ sơ
           </Link>
           <button
             type="button"
             role="menuitem"
             className="account-menu-item account-menu-item-danger"
+            data-leaves-edit
             disabled={loggingOut}
             onClick={() => {
               setOpen(false);
               onLogout();
             }}
           >
-            <LogOut size={18} aria-hidden="true" />
+            <LogOut size={20} aria-hidden="true" />
             {loggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
           </button>
         </div>

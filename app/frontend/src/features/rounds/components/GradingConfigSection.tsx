@@ -1,8 +1,15 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
+import {
+  EditActions,
+  ReadOnlyChip,
+  useEditMode,
+} from '@/components/ui/EditMode';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import {
   calculateWeightedScore,
   classifyScore,
@@ -11,6 +18,17 @@ import {
   type UpdateRoundGradingInput,
 } from '@/types/round';
 import type { RoundService } from '@/features/rounds/services/roundService';
+
+const SAMPLE_COLUMNS: DataTableColumn[] = [
+  { key: 'role', header: 'Vai trò', width: '44%' },
+  { key: 'score', header: 'Điểm', width: '92px' },
+  { key: 'note', header: 'Nhận xét' },
+];
+
+const TIER_COLUMNS: DataTableColumn[] = [
+  { key: 'range', header: 'Mức điểm', width: '50%' },
+  { key: 'grade', header: 'Xếp loại' },
+];
 
 interface GradingConfigSectionProps {
   round: Round;
@@ -68,13 +86,57 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
     weightReviewer: isValidWeight(weightReviewer) ? weightReviewer : 2,
   });
   const exampleGrade = classifyScore(exampleScore);
+  const sampleThreshold = isValidThreshold(deviationThreshold)
+    ? deviationThreshold
+    : 2;
+  const sampleRows = [
+    { role: 'Chủ tịch hội đồng', score: sampleScores.chair },
+    { role: 'Thư ký hội đồng', score: sampleScores.secretary },
+    { role: 'GV hướng dẫn', score: sampleScores.supervisor },
+    { role: 'GV phản biện', score: sampleScores.reviewer },
+  ].map((r) => ({
+    ...r,
+    bad: Math.abs(r.score - exampleScore) >= sampleThreshold,
+  }));
+
+  const saved = {
+    chair: round.grading?.weightChair ?? 1,
+    secretary: round.grading?.weightSecretary ?? 1,
+    supervisor: round.grading?.weightSupervisor ?? 2,
+    reviewer: round.grading?.weightReviewer ?? 2,
+    threshold: round.grading?.deviationThreshold ?? 2.0,
+  };
+  const dirty =
+    weightChair !== saved.chair ||
+    weightSecretary !== saved.secretary ||
+    weightSupervisor !== saved.supervisor ||
+    weightReviewer !== saved.reviewer ||
+    deviationThreshold !== saved.threshold ||
+    saveAsDefault;
+  const edit = useEditMode({
+    canEdit: isDraft,
+    dirty,
+    onSave: () => handleSave(false),
+    onDiscard: () => {
+      setWeightChair(saved.chair);
+      setWeightSecretary(saved.secretary);
+      setWeightSupervisor(saved.supervisor);
+      setWeightReviewer(saved.reviewer);
+      setDeviationThreshold(saved.threshold);
+      setSaveAsDefault(false);
+    },
+  });
 
   const handleSave = async (confirmedDefault = false) => {
-    if (!formValid || saving || !isDraft) return;
+    if (saving || !isDraft) return false;
+    if (!formValid) {
+      toast.error('Chưa lưu được. Sửa các hệ số không hợp lệ trước.');
+      return false;
+    }
 
     if (saveAsDefault && !confirmedDefault) {
       setConfirmingDefault(true);
-      return;
+      return false;
     }
 
     setSaving(true);
@@ -88,12 +150,24 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
         saveAsProgramDefault: saveAsDefault,
       };
       const updated = await roundService.saveGrading(round.id, input);
+      // Lấy giá trị máy chủ đã lưu để bản nháp không còn khác.
+      const stored = updated.grading;
+      if (stored) {
+        setWeightChair(stored.weightChair);
+        setWeightSecretary(stored.weightSecretary);
+        setWeightSupervisor(stored.weightSupervisor);
+        setWeightReviewer(stored.weightReviewer);
+        setDeviationThreshold(stored.deviationThreshold);
+      }
+      edit.finish();
+      setSaveAsDefault(false);
       toast.success(
         saveAsDefault
           ? `Đã lưu cấu hình điểm và cập nhật mặc định cho chương trình ${round.program}.`
           : 'Đã lưu cấu hình điểm của đợt.',
       );
       onChanged(updated);
+      return true;
     } catch (err: unknown) {
       const msg =
         err instanceof Error && err.message
@@ -104,10 +178,15 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
       setSaving(false);
       setConfirmingDefault(false);
     }
+    return false;
   };
 
   return (
-    <div className="rnd-grading-section" aria-label="Cấu hình điểm">
+    <div
+      ref={edit.areaRef}
+      className="rnd-grading-section"
+      aria-label="Cấu hình điểm"
+    >
       {!isDraft && (
         <div role="note" className="rnd-note rnd-note-info">
           Đợt đã mở, không sửa cấu hình điểm. Cấu hình điểm chỉ được sửa khi đợt
@@ -115,18 +194,36 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
         </div>
       )}
 
+      <div className="app-edit-head">
+        <div className="app-edit-title">
+          <h2 className="rnd-eval-title">Cấu hình điểm</h2>
+          {isDraft && <ReadOnlyChip edit={edit} />}
+        </div>
+        {isDraft && (
+          <EditActions
+            edit={edit}
+            label="cấu hình điểm"
+            saveLabel="Lưu cấu hình điểm"
+            saveDisabled={!dirty || !formValid}
+            saving={saving}
+          />
+        )}
+      </div>
+
       <div className="rnd-grading-grid">
         <section
           className="app-card rnd-grading-card"
           aria-labelledby="weights-heading"
         >
-          <h3 id="weights-heading" className="rnd-section-title">
-            Hệ số tính điểm khóa luận
-          </h3>
-          <p className="app-muted rnd-section-desc">
-            Điểm tổng kết khóa luận được tính bằng trung bình có trọng số của 4
-            điểm thành phần. Mỗi hệ số từ 0.1 đến 10.
-          </p>
+          <div className="app-title-row">
+            <h3 id="weights-heading" className="rnd-section-title">
+              Hệ số tính điểm khóa luận
+            </h3>
+            <InfoTip label="Giải thích hệ số tính điểm">
+              Điểm tổng kết khóa luận được tính bằng trung bình có trọng số của
+              4 điểm thành phần. Mỗi hệ số từ 0.1 đến 10.
+            </InfoTip>
+          </div>
 
           <div className="rnd-fields-row">
             <div className="rnd-field">
@@ -137,7 +234,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={weightChair}
                 onChange={(e) => setWeightChair(parseFloat(e.target.value))}
               />
@@ -150,7 +247,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={weightSecretary}
                 onChange={(e) => setWeightSecretary(parseFloat(e.target.value))}
               />
@@ -163,7 +260,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={weightSupervisor}
                 onChange={(e) =>
                   setWeightSupervisor(parseFloat(e.target.value))
@@ -178,13 +275,27 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={weightReviewer}
                 onChange={(e) => setWeightReviewer(parseFloat(e.target.value))}
               />
             </div>
           </div>
+        </section>
 
+        <section
+          className="app-card rnd-grading-card"
+          aria-labelledby="threshold-heading"
+        >
+          <div className="app-title-row">
+            <h3 id="threshold-heading" className="rnd-section-title">
+              Ngưỡng lệch điểm
+            </h3>
+            <InfoTip label="Giải thích ngưỡng lệch điểm">
+              Đề tài có điểm thành phần lệch so với điểm KL từ{' '}
+              {deviationThreshold} điểm trở lên sẽ được gắn cờ.
+            </InfoTip>
+          </div>
           <div className="rnd-field rnd-field-single">
             <label htmlFor="dev-thresh">Ngưỡng lệch điểm cần chú ý</label>
             <div className="rnd-input-hint-row">
@@ -194,25 +305,38 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
                 min="0.1"
                 max="10"
                 step="0.5"
-                disabled={!isDraft || saving}
+                disabled={!edit.editing || saving}
                 value={deviationThreshold}
                 onChange={(e) =>
                   setDeviationThreshold(parseFloat(e.target.value))
                 }
               />
-              <span className="app-muted">
-                (Đề tài có điểm thành phần lệch so với điểm KL từ{' '}
-                {deviationThreshold} điểm trở lên sẽ được gắn cờ)
-              </span>
             </div>
           </div>
 
           <div className="rnd-example-box">
             <h4>Ví dụ tính điểm</h4>
-            <p>
-              Giả sử điểm các thành viên: CT = <b>8.0</b>, TK = <b>7.0</b>, HD ={' '}
-              <b>9.0</b>, PB = <b>6.0</b>
-            </p>
+            <DataTable
+              aria-label="Điểm ví dụ theo vai trò"
+              className="rnd-sample-table"
+              columns={SAMPLE_COLUMNS}
+            >
+              {sampleRows.map((r) => (
+                <tr key={r.role} className={r.bad ? 'rnd-sample-bad' : ''}>
+                  <td>
+                    <b>{r.role}</b>
+                  </td>
+                  <td>{r.score.toFixed(1)}</td>
+                  <td>
+                    <span
+                      className={`app-chip ${r.bad ? 'app-chip-error' : 'app-chip-success'}`}
+                    >
+                      {r.bad ? 'Lệch, gắn cờ' : 'Bình thường'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
             <p className="rnd-example-result">
               Điểm khóa luận ={' '}
               <code>
@@ -224,78 +348,63 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
               <b>{exampleGrade}</b>
             </p>
           </div>
-
-          {isDraft && (
-            <div className="rnd-grading-actions">
-              <label className="rnd-check-label">
-                <input
-                  type="checkbox"
-                  checked={saveAsDefault}
-                  disabled={saving}
-                  onChange={(e) => setSaveAsDefault(e.target.checked)}
-                />
-                <span>
-                  Lưu làm mặc định cho các đợt mới của chương trình{' '}
-                  {round.program}
-                </span>
-              </label>
-
-              <button
-                type="button"
-                className="app-button app-button-primary"
-                disabled={!formValid || saving}
-                onClick={() => void handleSave(false)}
-              >
-                {saving ? 'Đang lưu...' : 'Lưu cấu hình điểm'}
-              </button>
-            </div>
-          )}
         </section>
 
         <section
           className="app-card rnd-grading-info"
           aria-labelledby="rules-heading"
         >
-          <h3 id="rules-heading" className="rnd-section-title">
-            Quy định chấm & Xếp loại
-          </h3>
-          <div className="rnd-rule-item">
-            <b>Quy tắc làm tròn:</b>
-            <p>
-              Điểm khóa luận được làm tròn đến 2 chữ số thập phân theo quy tắc
-              làm tròn nửa lên (Round half up).
-            </p>
+          <div className="app-title-row">
+            <h3 id="rules-heading" className="rnd-section-title">
+              Quy định chấm & Xếp loại
+            </h3>
+            <InfoTip label="Giải thích quy tắc làm tròn">
+              <b>Quy tắc làm tròn:</b> Điểm khóa luận được làm tròn đến 2 chữ số
+              thập phân theo quy tắc làm tròn nửa lên (Round half up).
+            </InfoTip>
           </div>
-
           <div className="rnd-rule-item">
             <b>Bảng xếp loại khóa luận tốt nghiệp:</b>
-            <table className="app-table rnd-tier-table">
-              <thead>
-                <tr>
-                  <th scope="col">Mức điểm</th>
-                  <th scope="col">Xếp loại</th>
+            <DataTable
+              aria-label="Bảng xếp loại khóa luận"
+              columns={TIER_COLUMNS}
+            >
+              {GRADE_CLASSIFICATIONS.map((cl) => (
+                <tr key={cl.label}>
+                  <td>
+                    {cl.min === 0
+                      ? '< 5.00'
+                      : cl.min === 9.0
+                        ? '≥ 9.00'
+                        : `≥ ${cl.min.toFixed(2)}`}
+                  </td>
+                  <td>
+                    <b>{cl.label}</b>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {GRADE_CLASSIFICATIONS.map((c) => (
-                  <tr key={c.label}>
-                    <td>
-                      {c.min === 0
-                        ? '< 5.00'
-                        : c.min === 9.0
-                          ? '≥ 9.00'
-                          : `≥ ${c.min.toFixed(2)}`}
-                    </td>
-                    <td>
-                      <b>{c.label}</b>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </DataTable>
           </div>
         </section>
       </div>
+
+      {edit.editing && (
+        <div className="rnd-grading-actions">
+          <label className="rnd-check-label">
+            <input
+              type="checkbox"
+              checked={saveAsDefault}
+              disabled={saving}
+              onChange={(e) => setSaveAsDefault(e.target.checked)}
+            />
+            <span>
+              Lưu làm mặc định cho các đợt mới của chương trình {round.program}
+            </span>
+          </label>
+        </div>
+      )}
+
+      {edit.confirm}
 
       {confirmingDefault && (
         <ConfirmDialog

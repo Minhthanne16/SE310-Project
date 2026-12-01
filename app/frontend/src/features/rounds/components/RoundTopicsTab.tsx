@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
@@ -430,8 +431,19 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
   return (
     <div className="rnd-panel" aria-label="Đề tài của đợt">
       <div className="rnd-people-tools" role="search" aria-label="Lọc đề tài">
+        <InfoTip label="Giải thích danh sách đề tài của đợt">
+          {round.status === 'Đã kết thúc'
+            ? 'Đợt đã kết thúc nên danh sách chỉ để xem; vẫn xuất được tệp Excel.'
+            : 'Đóng & công bố danh sách và xuất Excel làm ngay tại tab này. Phân công phản biện, hội đồng làm ở trang Đề tài. Kết quả xác nhận và công bố theo cả nhóm đề tài.'}
+          {removedRejected > 0 && (
+            <span className="app-info-pop-line">
+              Đã gỡ {removedRejected} đề xuất bị từ chối khỏi danh sách sau hạn
+              đăng ký; vẫn xem được trong lịch sử đề tài.
+            </span>
+          )}
+        </InfoTip>
         <div className="rnd-people-search">
-          <Search size={18} aria-hidden="true" />
+          <Search size={20} aria-hidden="true" />
           <label htmlFor="round-topic-q" className="app-visually-hidden">
             Tìm đề tài
           </label>
@@ -789,18 +801,6 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
           </tbody>
         </table>
       </div>
-
-      <p className="rnd-foot">
-        {round.status === 'Đã kết thúc'
-          ? 'Đợt đã kết thúc nên danh sách chỉ để xem; vẫn xuất được tệp Excel.'
-          : 'Đóng & công bố danh sách và xuất Excel làm ngay tại tab này. Phân công phản biện, hội đồng làm ở trang Đề tài. Kết quả xác nhận và công bố theo cả nhóm đề tài.'}
-      </p>
-      {removedRejected > 0 && (
-        <p className="rnd-foot">
-          Đã gỡ {removedRejected} đề xuất bị từ chối khỏi danh sách sau hạn đăng
-          ký; vẫn xem được trong lịch sử đề tài.
-        </p>
-      )}
 
       {publishing && (
         <PublishTopicsDialog

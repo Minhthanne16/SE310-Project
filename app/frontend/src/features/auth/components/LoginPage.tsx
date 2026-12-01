@@ -228,7 +228,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
               {error && (
                 <div id="login-error" role="alert" className="login-error">
-                  <AlertCircle size={18} />
+                  <AlertCircle size={20} />
                   <span>{error}</span>
                 </div>
               )}
@@ -289,7 +289,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((v) => !v)}
                   >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
                 </div>
                 {fieldErrors.password && (
@@ -329,7 +329,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
               {error && (
                 <div id="change-error" role="alert" className="login-error">
-                  <AlertCircle size={18} />
+                  <AlertCircle size={20} />
                   <span>{error}</span>
                 </div>
               )}
@@ -427,7 +427,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               >
                 {rules.map((r) => (
                   <li key={r.label} className={r.passed ? 'passed' : undefined}>
-                    {r.passed ? <Check size={15} /> : <Circle size={15} />}
+                    {r.passed ? <Check size={16} /> : <Circle size={16} />}
                     {r.label}
                   </li>
                 ))}

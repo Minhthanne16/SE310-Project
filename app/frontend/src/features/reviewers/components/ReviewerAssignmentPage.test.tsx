@@ -101,7 +101,10 @@ const fakeService = (initial: ReviewerAssignments) => ({
   mine: vi.fn(),
 });
 
-const renderPage = async (service: ReturnType<typeof fakeService>) => {
+const renderPage = async (
+  service: ReturnType<typeof fakeService>,
+  startEditing = true,
+) => {
   render(
     <ReviewerAssignmentPage
       service={service}
@@ -109,6 +112,11 @@ const renderPage = async (service: ReturnType<typeof fakeService>) => {
     />,
   );
   await screen.findByRole('table');
+  // Mở chế độ sửa (PDR-075).
+  if (!startEditing) return;
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Chỉnh sửa phân công phản biện' }),
+  );
 };
 
 const selectOf = (code: string) =>
@@ -152,9 +160,12 @@ it('selects the round from ?dot= and updates the URL when the round changes', as
     ...data([row('1')]),
     round: { id: 'r2', name: 'Đợt 2', status: 'Đã kết thúc', loadMax: 0 },
   });
-  await renderPage(service);
+  await renderPage(service, false);
 
   expect(service.list).toHaveBeenCalledWith('r2');
+  // Đợt đã kết thúc: không có nút Chỉnh sửa (PDR-075).
+  expect(screen.queryByRole('button', { name: /^Chỉnh sửa/ })).toBeNull();
+  expect(selectOf('DT-001')).toBeDisabled();
   fireEvent.change(screen.getByLabelText('Đợt'), { target: { value: 'r1' } });
   expect(currentUrl()).toBe('/giao-vu/phan-bien?dot=r1');
   await waitFor(() => expect(service.list).toHaveBeenLastCalledWith('r1'));

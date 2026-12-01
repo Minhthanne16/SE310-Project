@@ -171,7 +171,7 @@ export const NoticeBoard: React.FC<NoticeBoardProps> = ({
                   </span>
                   <ChevronDown
                     className="notice-chevron"
-                    size={18}
+                    size={20}
                     aria-hidden="true"
                   />
                 </button>

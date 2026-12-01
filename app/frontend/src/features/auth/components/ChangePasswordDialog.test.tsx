@@ -120,3 +120,21 @@ it('closes on Escape', () => {
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(onClose).toHaveBeenCalled();
 });
+
+it('keeps Tab inside the dialog', () => {
+  renderDialog();
+  const last = screen.getByRole('button', { name: 'Đổi mật khẩu' });
+  last.focus();
+  fireEvent.keyDown(document, { key: 'Tab' });
+  expect(screen.getByLabelText('Mật khẩu hiện tại')).toHaveFocus();
+});
+
+it('returns focus to the opener when it closes', () => {
+  const opener = document.createElement('button');
+  document.body.appendChild(opener);
+  opener.focus();
+  renderDialog();
+  cleanup();
+  expect(opener).toHaveFocus();
+  opener.remove();
+});
