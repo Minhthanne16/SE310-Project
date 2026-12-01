@@ -15,7 +15,7 @@
    - **Ngữ nghĩa:** tên theo mục đích, trỏ về lớp nguyên thủy. Giữ toàn bộ tên cũ, nên CSS đang có không phải đổi tên.
    - **Thành phần:** `--button-*`, `--chip-*`, `--table-*`, `--card-*`, `--dialog-*`, `--drawer-*`, `--empty-*`, `--field-*`, `--toast-*`, trỏ về lớp ngữ nghĩa, chỉ cho thành phần dùng chung.
 2. Mã mới dùng token ngữ nghĩa (hoặc token thành phần khi viết chính thành phần đó), không dùng `--p-*`, không viết màu thẳng. Quy tắc chi tiết ở [DESIGN.md](../DESIGN.md#token-ba-lớp).
-3. Thêm sáu token ngữ nghĩa thay cho màu viết thẳng: `--current-week-bg`, `--submission-warn-bg`, `--legacy-focus-tint`, `--legacy-hover-bg`, `--legacy-error-line`, `--legacy-error-ink`. (Token thứ bảy `--suggest-bg-hover` được bỏ cùng ngày khi nút "Dùng ngày gợi ý" chuyển sang `app-button app-button-small`.)
+3. Thêm sáu token ngữ nghĩa thay cho màu viết thẳng: `--current-week-bg`, `--submission-warn-bg`, `--legacy-focus-tint`, `--legacy-hover-bg`, `--legacy-error-line`, `--legacy-error-ink`. (Token thứ bảy `--suggest-bg-hover` được bỏ cùng ngày khi nút "Dùng ngày gợi ý" chuyển sang `app-button app-button-small`.) (`--submission-warn-bg` được bỏ theo [PDR-073](PDR-073-luoi-4px.md).)
 4. Thành phần dùng chung được đặc tả tại [DESIGN/04](../DESIGN/04-dac-ta-thanh-phan.md), ghi đúng hiện trạng.
 
 ## Hệ quả

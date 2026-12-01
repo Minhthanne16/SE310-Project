@@ -431,7 +431,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
     <div className="rnd-panel" aria-label="Đề tài của đợt">
       <div className="rnd-people-tools" role="search" aria-label="Lọc đề tài">
         <div className="rnd-people-search">
-          <Search size={18} aria-hidden="true" />
+          <Search size={20} aria-hidden="true" />
           <label htmlFor="round-topic-q" className="app-visually-hidden">
             Tìm đề tài
           </label>

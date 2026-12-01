@@ -333,14 +333,14 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
                         className="tpc-btn tpc-btn-sm tpc-btn-primary"
                         onClick={() => setDialog({ kind: 'accept', proposal })}
                       >
-                        <Check size={14} aria-hidden="true" /> Chấp nhận
+                        <Check size={16} aria-hidden="true" /> Chấp nhận
                       </button>
                       <button
                         type="button"
                         className="tpc-btn tpc-btn-sm"
                         onClick={() => setDialog({ kind: 'reject', proposal })}
                       >
-                        <X size={14} aria-hidden="true" /> Từ chối
+                        <X size={16} aria-hidden="true" /> Từ chối
                       </button>
                     </div>
                   )}

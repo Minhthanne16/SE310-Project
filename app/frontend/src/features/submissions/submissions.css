@@ -7,23 +7,23 @@
 
 .sub-page h1 {
   margin: 0;
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
   color: var(--ink);
 }
 
 .sub-topic {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   padding: 20px;
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .sub-topic h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
   color: var(--ink);
 }
 
@@ -34,7 +34,7 @@
 
 .sub-kind {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   padding: 20px;
   display: grid;
@@ -50,22 +50,22 @@
 
 .sub-kind-head h2 {
   margin: 0 4px 0 0;
-  font-size: 18px;
+  font-size: 20px;
   color: var(--ink);
 }
 
 .sub-muted {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .sub-chip {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   background: var(--surface-2);
   color: var(--ink-2);
@@ -77,7 +77,7 @@
 }
 
 .sub-chip-warn {
-  background: var(--submission-warn-bg);
+  background: var(--warn-bg);
   color: var(--warn-ink-strong);
 }
 
@@ -97,8 +97,8 @@
 
 .sub-field {
   display: grid;
-  gap: 6px;
-  font-size: 14px;
+  gap: 8px;
+  font-size: 16px;
   color: var(--ink);
 }
 
@@ -110,9 +110,9 @@
 .sub-field input.app-date-field,
 .sub-field textarea {
   min-height: 40px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--line-input);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--surface);
   font: inherit;
   color: var(--ink);
@@ -130,7 +130,7 @@
 }
 
 .sub-error {
-  font-size: 13.5px;
+  font-size: 12px;
   color: var(--danger-ink);
 }
 
@@ -141,9 +141,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-size: 14px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 16px;
   background: var(--surface-2);
   color: var(--ink-2);
 }
@@ -171,11 +171,11 @@
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--line-input);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -197,7 +197,7 @@
   padding: 16px;
   border: 1px dashed var(--line-input);
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
 }
 
@@ -231,18 +231,18 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 14.5px;
+  font-size: 16px;
   color: var(--ink);
 }
 
 .sub-file {
   font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  font-size: 13px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
 .sub-note {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
@@ -250,7 +250,7 @@
 /* Nhận xét và yêu cầu chỉnh sửa (PDR-060) */
 .sub-review {
   margin: 8px 0 0;
-  padding: 10px 14px;
+  padding: 12px 16px;
   background: var(--canvas);
   border-left: 3px solid var(--muted-3);
   border-radius: var(--radius-control-sm);
@@ -259,7 +259,7 @@
 }
 
 .sub-review-head {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
   display: flex;
   align-items: center;
@@ -269,7 +269,7 @@
 
 .sub-review-text {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink);
   white-space: pre-wrap;
   word-break: break-word;
@@ -283,12 +283,12 @@
 
 .sub-comment-editor textarea {
   min-height: 80px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--line-input);
   border-radius: var(--radius-control-sm);
   background: var(--surface);
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink);
 }
 
@@ -322,13 +322,13 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .sub-request-item {
   border: 1px solid var(--line);
   border-radius: var(--radius-block);
-  padding: 14px;
+  padding: 16px;
   display: grid;
   gap: 8px;
   background: var(--surface);
@@ -344,14 +344,14 @@
 
 .sub-request-content {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--ink);
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .sub-request-meta {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -366,7 +366,7 @@
 .sub-add-request-form {
   display: grid;
   gap: 8px;
-  padding: 14px;
+  padding: 16px;
   border-radius: var(--radius-block);
   background: var(--canvas);
   border: 1px solid var(--line);

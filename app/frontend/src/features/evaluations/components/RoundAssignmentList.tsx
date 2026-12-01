@@ -238,7 +238,7 @@ const AssignmentDrawer: React.FC<AssignmentDrawerProps> = ({
             onClick={onClose}
             disabled={!!busyRole}
           >
-            <X size={18} aria-hidden="true" />
+            <X size={20} aria-hidden="true" />
           </button>
         </header>
 

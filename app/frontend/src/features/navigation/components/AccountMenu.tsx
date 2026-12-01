@@ -82,7 +82,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
             className="account-menu-item"
             onClick={() => setOpen(false)}
           >
-            <UserRound size={18} aria-hidden="true" />
+            <UserRound size={20} aria-hidden="true" />
             Xem hồ sơ
           </Link>
           <button
@@ -95,7 +95,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({
               onLogout();
             }}
           >
-            <LogOut size={18} aria-hidden="true" />
+            <LogOut size={20} aria-hidden="true" />
             {loggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}
           </button>
         </div>

@@ -259,7 +259,7 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
           onClick={requestClose}
           disabled={saving}
         >
-          <X size={18} aria-hidden="true" />
+          <X size={20} aria-hidden="true" />
         </button>
       </header>
 

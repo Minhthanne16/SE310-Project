@@ -180,7 +180,7 @@ export const RoundGantt: React.FC<RoundGanttProps> = ({
                         aria-label={actionName}
                       >
                         {actionLabel}
-                        <ArrowRight size={13} strokeWidth={2.2} aria-hidden />
+                        <ArrowRight size={12} strokeWidth={2.2} aria-hidden />
                       </Link>
                     )}
                     {onAction && (
@@ -191,7 +191,7 @@ export const RoundGantt: React.FC<RoundGanttProps> = ({
                         onClick={() => onAction(m.key)}
                       >
                         {actionLabel}
-                        <ArrowRight size={13} strokeWidth={2.2} aria-hidden />
+                        <ArrowRight size={12} strokeWidth={2.2} aria-hidden />
                       </button>
                     )}
                   </div>

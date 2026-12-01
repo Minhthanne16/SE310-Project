@@ -195,7 +195,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
     <div className="rnd-panel" aria-label={`Danh sách ${noun}`}>
       <div className="rnd-people-tools">
         <div className="rnd-people-search">
-          <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+          <Search size={20} strokeWidth={1.8} aria-hidden="true" />
           <input
             type="search"
             aria-label={`Tìm ${noun}`}

@@ -249,7 +249,7 @@ export const TopicListPage: React.FC<TopicListPageProps> = ({
 
       <div className="tpc-filters" role="search" aria-label="Lọc đề tài">
         <div className="tpc-search">
-          <Search size={18} aria-hidden="true" />
+          <Search size={20} aria-hidden="true" />
           <label htmlFor="tpc-q" className="app-visually-hidden">
             Tìm đề tài
           </label>

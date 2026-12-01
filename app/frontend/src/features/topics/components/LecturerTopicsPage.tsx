@@ -517,7 +517,7 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
                           setDialog({ kind: 'edit', topic });
                         }}
                       >
-                        <Pencil size={14} aria-hidden="true" />
+                        <Pencil size={16} aria-hidden="true" />
                         Sửa
                       </button>
                     )}
@@ -530,7 +530,7 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
                           setDialog({ kind: 'delete', topic });
                         }}
                       >
-                        <Trash2 size={14} aria-hidden="true" />
+                        <Trash2 size={16} aria-hidden="true" />
                         Xóa
                       </button>
                     )}

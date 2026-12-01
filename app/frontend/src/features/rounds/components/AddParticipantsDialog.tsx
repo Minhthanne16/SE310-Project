@@ -343,7 +343,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
             <>
               <div className="rnd-add-tools">
                 <div className="rnd-add-search">
-                  <Search size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <Search size={20} strokeWidth={1.8} aria-hidden="true" />
                   <input
                     type="search"
                     aria-label="Tìm người dùng"
@@ -406,7 +406,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
                   <span>Trạng thái</span>
                 </div>
                 {shown.length === 0 && (
-                  <p className="rnd-hint" style={{ padding: '12px 14px' }}>
+                  <p className="rnd-hint" style={{ padding: '12px 16px' }}>
                     Không có người phù hợp bộ lọc.
                   </p>
                 )}
@@ -450,7 +450,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
           <>
             <label
               htmlFor="participant-codes"
-              style={{ fontSize: 14, fontWeight: 600 }}
+              style={{ fontSize: 16, fontWeight: 600 }}
             >
               Dán mã hoặc email {who}, mỗi dòng một người (hoặc ngăn cách bằng
               dấu phẩy)

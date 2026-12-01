@@ -285,7 +285,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
 
       {readOnly && (
         <div role="note" className="rnd-banner">
-          <Lock size={18} strokeWidth={1.8} aria-hidden="true" />
+          <Lock size={20} strokeWidth={1.8} aria-hidden="true" />
           <span>
             Đợt đã kết thúc nên chỉ xem: không sửa mốc thời gian, không thêm hay
             gỡ giảng viên, {noun}. Giảng viên và {noun} vẫn xem được đợt này.

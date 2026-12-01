@@ -340,7 +340,7 @@ export const CouncilEditor: React.FC<CouncilEditorProps> = ({
                       disabled={busy || i === 0}
                       onClick={() => onChange(moveSlot(draft, i, -1))}
                     >
-                      <ArrowUp size={18} strokeWidth={1.8} aria-hidden="true" />
+                      <ArrowUp size={20} strokeWidth={1.8} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -350,7 +350,7 @@ export const CouncilEditor: React.FC<CouncilEditorProps> = ({
                       onClick={() => onChange(moveSlot(draft, i, 1))}
                     >
                       <ArrowDown
-                        size={18}
+                        size={20}
                         strokeWidth={1.8}
                         aria-hidden="true"
                       />
@@ -362,7 +362,7 @@ export const CouncilEditor: React.FC<CouncilEditorProps> = ({
                       disabled={busy}
                       onClick={() => onChange(removeSlot(draft, slot.topicId))}
                     >
-                      <X size={18} strokeWidth={1.8} aria-hidden="true" />
+                      <X size={20} strokeWidth={1.8} aria-hidden="true" />
                     </button>
                   </div>
                 </li>

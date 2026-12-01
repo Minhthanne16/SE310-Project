@@ -322,7 +322,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
                         className="tpc-btn tpc-btn-sm"
                         onClick={() => setDialog({ kind: 'edit', proposal })}
                       >
-                        <Pencil size={14} aria-hidden="true" /> Sửa
+                        <Pencil size={16} aria-hidden="true" /> Sửa
                       </button>
                     )}
                     {proposal.status === 'Chờ GV duyệt' && (
@@ -331,7 +331,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
                         className="tpc-btn tpc-btn-sm"
                         onClick={() => setDialog({ kind: 'cancel', proposal })}
                       >
-                        <X size={14} aria-hidden="true" /> Hủy
+                        <X size={16} aria-hidden="true" /> Hủy
                       </button>
                     )}
                   </div>

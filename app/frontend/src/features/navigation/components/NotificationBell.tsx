@@ -246,7 +246,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
                           className={`bell-icon bell-icon-${n.kind}`}
                           aria-hidden="true"
                         >
-                          <Icon size={18} strokeWidth={1.9} />
+                          <Icon size={20} strokeWidth={1.9} />
                         </span>
                         <span className="bell-item-text">
                           <span className="bell-item-title">{n.text}</span>

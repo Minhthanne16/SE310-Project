@@ -400,7 +400,7 @@ export function StatisticsPage() {
                 <span className="app-chip app-chip-pending">Chưa khả dụng</span>
               </div>
               <div className="statistics-grade-empty" role="note">
-                <FileSpreadsheet size={34} aria-hidden="true" />
+                <FileSpreadsheet size={36} aria-hidden="true" />
                 <strong>Đang chờ dữ liệu chấm điểm CP07</strong>
                 <p>
                   Chưa có phiếu chấm và kết quả xác nhận/công bố được lưu trong
@@ -465,7 +465,7 @@ export function StatisticsPage() {
             </div>
             <div className="statistics-filters">
               <label className="statistics-search">
-                <Search size={17} aria-hidden="true" />
+                <Search size={16} aria-hidden="true" />
                 <span className="app-visually-hidden">Tìm đề tài</span>
                 <input
                   value={filters.search}
