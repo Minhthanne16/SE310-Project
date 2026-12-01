@@ -25,6 +25,8 @@ public interface IReviewerRepository
     // Tài khoản theo id (GV của đợt), không theo dõi thay đổi.
     Task<IReadOnlyList<User>> GetUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, ReportPresence>> GetReportPresenceAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
+    // Số Sinh viên đã có phiếu phản biện theo đề tài (P07-S01).
+    Task<IReadOnlyDictionary<Guid, int>> CountReviewerSheetsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
     // Đề tài giảng viên đang là GVPB, kèm GVHD và GVPB, không theo dõi thay đổi; mới nhất trước.
     Task<IReadOnlyList<ThesisTopic>> ListByReviewerAsync(Guid reviewerId, CancellationToken cancellationToken = default);
     // Trong một transaction: cập nhật có điều kiện một dòng (chưa khóa, GVPB hiện tại đúng expected, khác GVHD,

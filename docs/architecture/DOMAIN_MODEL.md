@@ -18,7 +18,7 @@
 | Hội đồng | Nhóm chấm các đề tài được gán | Thuộc đợt, có chủ tịch/thư ký, một ngày bảo vệ và một phòng; trạng thái Nháp/Đã công bố/Đã hủy; thành viên bị khóa thay khi đã có phiếu điểm (PDR-020, PDR-063). |
 | Lượt bảo vệ | Khoảng thời gian bảo vệ của một đề tài | Gắn hội đồng, đề tài, thứ tự, giờ bắt đầu/kết thúc và trạng thái (có hiệu lực/đã bỏ/đã hủy); phòng lấy theo hội đồng; chỉ một lượt có hiệu lực, bản đã hủy/đổi còn trong lịch sử (PDR-016–019, PDR-063). |
 | Mẫu phiếu và tiêu chí | Cấu hình cách chấm | Mẫu được gán cho HD, PB hoặc hội đồng trong một đợt; Chủ tịch/Thư ký dùng chung mẫu hội đồng nhưng mỗi người có phiếu riêng (PDR-024). |
-| Phiếu điểm và chi tiết điểm | Điểm của một người chấm cho một Sinh viên | Gắn vai trò, mẫu phiếu, người chấm/người nhập và các tiêu chí. |
+| Phiếu điểm và chi tiết điểm | Điểm của một người chấm cho một Sinh viên | Gắn vai trò (CBHD, CBPB, CTHĐ, TKHĐ), phiên bản mẫu phiếu, người chấm/người nhập và điểm từng hạng mục cấp cuối; tối đa một phiếu mỗi (đề tài, SV, vai trò); mỗi lần nhập/sửa ghi nhật ký (PDR-072). |
 | Thông báo | Thông tin gửi tới người dùng | Có người nhận, có thể có người gửi và trạng thái đã đọc; ẩn khỏi danh sách đã gửi chỉ tác động người gửi, bản người nhận còn nguyên (PDR-038). |
 | Lịch sử đề tài | Dấu vết thay đổi nghiệp vụ | Gắn đề tài, người thực hiện (có thể là hệ thống), thời điểm và nội dung. |
 

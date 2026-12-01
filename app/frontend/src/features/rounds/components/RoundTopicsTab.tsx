@@ -745,6 +745,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
                         <TopicResultPanel
                           topic={t}
                           topicService={topicService}
+                          grading={round.grading}
                           finalLockClosed={lockClosed}
                           readOnly={finishedRound}
                           onChanged={refresh}

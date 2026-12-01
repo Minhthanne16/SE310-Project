@@ -129,6 +129,19 @@ public class EvaluationTemplateRepository(ApplicationDbContext context) : IEvalu
         await context.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<bool> HasScoreSheetsAsync(string roundId, GradingRole role, CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(roundId, out var roundGuid)) return false;
+        var sheets = context.ScoreSheets.Where(s => context.ThesisTopics.Any(t => t.Id == s.TopicId && t.RoundId == roundGuid));
+        sheets = role switch
+        {
+            GradingRole.Supervisor => sheets.Where(s => s.Role == ScoreRole.Supervisor),
+            GradingRole.Reviewer => sheets.Where(s => s.Role == ScoreRole.Reviewer),
+            _ => sheets.Where(s => s.Role == ScoreRole.Chair || s.Role == ScoreRole.Secretary)
+        };
+        return await sheets.AnyAsync(cancellationToken);
+    }
+
     private async Task EndAssignmentHistoryAsync(EvaluationTemplateAssignment assignment, DateTime now, CancellationToken cancellationToken)
     {
         var history = await context.EvaluationTemplateAssignmentHistory.SingleOrDefaultAsync(h =>

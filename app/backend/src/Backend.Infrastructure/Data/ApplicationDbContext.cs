@@ -38,6 +38,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<DefenseCouncilLog> DefenseCouncilLogs => Set<DefenseCouncilLog>();
     public DbSet<ProgramRoundDefaults> ProgramRoundDefaults => Set<ProgramRoundDefaults>();
     public DbSet<ScoreSheet> ScoreSheets => Set<ScoreSheet>();
+    public DbSet<ScoreSheetItem> ScoreSheetItems => Set<ScoreSheetItem>();
+    public DbSet<ScoreSheetLog> ScoreSheetLogs => Set<ScoreSheetLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -356,25 +358,6 @@ public class ApplicationDbContext : DbContext
             entity.HasOne<DefenseCouncil>().WithMany().HasForeignKey(e => e.CouncilId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        // Phiếu điểm theo sinh viên và vai trò (P07, PDR-024/035/050).
-        modelBuilder.Entity<ScoreSheet>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Id).ValueGeneratedNever();
-            entity.Property(e => e.Role).HasConversion<string>().HasMaxLength(16);
-            entity.Property(e => e.Score).HasPrecision(5, 2);
-            entity.Property(e => e.ItemsJson).IsRequired();
-            entity.Property(e => e.Comment).HasMaxLength(2000);
-            // Một phiếu cho mỗi (đề tài, sinh viên, vai trò), kể cả khi hai người lưu đồng thời.
-            entity.HasIndex(e => new { e.TopicId, e.StudentId, e.Role }).IsUnique();
-            entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
-            entity.HasOne<User>().WithMany().HasForeignKey(e => e.StudentId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<User>().WithMany().HasForeignKey(e => e.GraderId).OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne<User>().WithMany().HasForeignKey(e => e.EnteredById).OnDelete(DeleteBehavior.Restrict);
-            // Phiếu giữ phiên bản mẫu đã dùng nên không xóa được mẫu đó (PDR-025/027).
-            entity.HasOne<EvaluationTemplate>().WithMany().HasForeignKey(e => e.TemplateId).OnDelete(DeleteBehavior.Restrict);
-        });
-
         modelBuilder.Entity<PasswordResetToken>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -402,6 +385,57 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Action).IsRequired().HasMaxLength(32);
             entity.Property(e => e.Details).HasColumnType("jsonb");
             entity.HasIndex(e => new { e.TargetUserId, e.CreatedAt });
+        });
+
+        // Phiếu điểm (P07-S01): một phiếu mỗi (đề tài, SV, vai trò chấm); không xóa phiếu hay nhật ký.
+        modelBuilder.Entity<ScoreSheet>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Role).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Total).HasPrecision(6, 2);
+            entity.Property(e => e.MaxScore).HasPrecision(5, 2);
+            entity.Property(e => e.Score).HasPrecision(7, 4);
+            entity.HasIndex(e => new { e.TopicId, e.StudentId, e.Role }).IsUnique();
+            entity.HasIndex(e => e.TemplateId);
+            entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.GraderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.EnteredById).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<DefenseCouncil>().WithMany().HasForeignKey(e => e.CouncilId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<EvaluationTemplate>().WithMany().HasForeignKey(e => e.TemplateId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(e => e.Items).WithOne().HasForeignKey(i => i.SheetId).OnDelete(DeleteBehavior.Cascade);
+            entity.ToTable(t =>
+            {
+                // CAST để SQLite (lưu decimal dạng chữ trong test) so sánh như số, giống PostgreSQL.
+                t.HasCheckConstraint("CK_ScoreSheets_Score", "CAST(\"Score\" AS REAL) >= 0 AND CAST(\"Score\" AS REAL) <= 10");
+                t.HasCheckConstraint("CK_ScoreSheets_Total",
+                    "CAST(\"Total\" AS REAL) >= 0 AND CAST(\"Total\" AS REAL) <= CAST(\"MaxScore\" AS REAL)");
+                // Phiếu hội đồng luôn gắn hội đồng; phiếu HD/PB thì không.
+                t.HasCheckConstraint("CK_ScoreSheets_Council",
+                    "(\"Role\" IN ('Chair', 'Secretary')) = (\"CouncilId\" IS NOT NULL)");
+            });
+        });
+
+        modelBuilder.Entity<ScoreSheetItem>(entity =>
+        {
+            entity.HasKey(e => new { e.SheetId, e.SubCriterionId });
+            entity.Property(e => e.Score).HasPrecision(5, 2);
+            entity.HasOne<EvaluationSubCriterion>().WithMany().HasForeignKey(e => e.SubCriterionId).OnDelete(DeleteBehavior.Restrict);
+            entity.ToTable(t => t.HasCheckConstraint("CK_ScoreSheetItems_Score", "CAST(\"Score\" AS REAL) >= 0"));
+        });
+
+        modelBuilder.Entity<ScoreSheetLog>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Action).IsRequired().HasMaxLength(32);
+            entity.Property(e => e.Detail).HasMaxLength(8000);
+            entity.Property(e => e.PreviousScore).HasPrecision(7, 4);
+            entity.Property(e => e.NewScore).HasPrecision(7, 4);
+            entity.HasIndex(e => new { e.SheetId, e.CreatedAt });
+            entity.HasOne<ScoreSheet>().WithMany().HasForeignKey(e => e.SheetId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.ActorUserId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

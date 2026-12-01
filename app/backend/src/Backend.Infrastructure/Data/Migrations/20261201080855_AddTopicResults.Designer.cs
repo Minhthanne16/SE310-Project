@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Backend.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261201020459_AddScoreSheetsAndResults")]
-    partial class AddScoreSheetsAndResults
+    [Migration("20261201080855_AddTopicResults")]
+    partial class AddTopicResults
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -842,9 +842,8 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Comment")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
+                    b.Property<Guid?>("CouncilId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -855,9 +854,9 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.Property<Guid>("GraderId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("ItemsJson")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<decimal>("MaxScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -865,8 +864,8 @@ namespace Backend.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(16)");
 
                     b.Property<decimal>("Score")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)");
 
                     b.Property<Guid>("StudentId")
                         .HasColumnType("uuid");
@@ -877,10 +876,19 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.Property<Guid>("TopicId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("Total")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("numeric(6,2)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CouncilId");
 
                     b.HasIndex("EnteredById");
 
@@ -893,7 +901,79 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.HasIndex("TopicId", "StudentId", "Role")
                         .IsUnique();
 
-                    b.ToTable("ScoreSheets");
+                    b.ToTable("ScoreSheets", t =>
+                        {
+                            t.HasCheckConstraint("CK_ScoreSheets_Council", "(\"Role\" IN ('Chair', 'Secretary')) = (\"CouncilId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ScoreSheets_Score", "CAST(\"Score\" AS REAL) >= 0 AND CAST(\"Score\" AS REAL) <= 10");
+
+                            t.HasCheckConstraint("CK_ScoreSheets_Total", "CAST(\"Total\" AS REAL) >= 0 AND CAST(\"Total\" AS REAL) <= CAST(\"MaxScore\" AS REAL)");
+                        });
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.ScoreSheetItem", b =>
+                {
+                    b.Property<Guid>("SheetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SubCriterionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Score")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("SheetId", "SubCriterionId");
+
+                    b.HasIndex("SubCriterionId");
+
+                    b.ToTable("ScoreSheetItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_ScoreSheetItems_Score", "CAST(\"Score\" AS REAL) >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.ScoreSheetLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<decimal>("NewScore")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)");
+
+                    b.Property<decimal?>("PreviousScore")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("numeric(7,4)");
+
+                    b.Property<Guid>("SheetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("SheetId", "CreatedAt");
+
+                    b.ToTable("ScoreSheetLogs");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.ThesisGroup", b =>
@@ -1645,6 +1725,11 @@ namespace Backend.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Backend.Domain.Entities.ScoreSheet", b =>
                 {
+                    b.HasOne("Backend.Domain.Entities.DefenseCouncil", null)
+                        .WithMany()
+                        .HasForeignKey("CouncilId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Backend.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("EnteredById")
@@ -1672,7 +1757,37 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.HasOne("Backend.Domain.Entities.ThesisTopic", null)
                         .WithMany()
                         .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.ScoreSheetItem", b =>
+                {
+                    b.HasOne("Backend.Domain.Entities.ScoreSheet", null)
+                        .WithMany("Items")
+                        .HasForeignKey("SheetId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Domain.Entities.EvaluationSubCriterion", null)
+                        .WithMany()
+                        .HasForeignKey("SubCriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.ScoreSheetLog", b =>
+                {
+                    b.HasOne("Backend.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Domain.Entities.ScoreSheet", null)
+                        .WithMany()
+                        .HasForeignKey("SheetId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -1826,6 +1941,11 @@ namespace Backend.Infrastructure.Data.Migrations
             modelBuilder.Entity("Backend.Domain.Entities.EvaluationTemplate", b =>
                 {
                     b.Navigation("Criteria");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.ScoreSheet", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.ThesisGroup", b =>

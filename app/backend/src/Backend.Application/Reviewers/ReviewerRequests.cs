@@ -310,8 +310,10 @@ public sealed class ListMyReviewTopicsHandler(IRoundRepository rounds, IGroupRep
         var selected = mine.Where(t => t.RoundId == dto.RoundId).OrderBy(t => t.Number).ToList();
         var members = await groups.MembersOf(selected, cancellationToken);
         var presence = await reviewers.GetReportPresenceAsync(selected.Select(t => t.Id).ToList(), cancellationToken);
+        var sheetCounts = await reviewers.CountReviewerSheetsAsync(selected.Select(t => t.Id).ToList(), cancellationToken);
         dto.Items = selected.Select(t =>
         {
+            var memberCount = t.GroupId is { } gid && members.TryGetValue(gid, out var g) ? g.Members.Count : 0;
             var hasFinal = presence.GetValueOrDefault(t.Id, new ReportPresence(false, false)).HasFinal;
             var blocker = ReviewerRules.ScoreBlocker(t, request.LecturerId, hasFinal);
             return new MyReviewItemDto
@@ -326,7 +328,8 @@ public sealed class ListMyReviewTopicsHandler(IRoundRepository rounds, IGroupRep
                 HasFinal = hasFinal,
                 CanScore = blocker is null,
                 ScoreBlockedReason = blocker,
-                Scored = false
+                // Đã chấm khi mọi Sinh viên của nhóm đều có phiếu phản biện.
+                Scored = memberCount > 0 && sheetCounts.GetValueOrDefault(t.Id) >= memberCount
             };
         }).ToList();
         return TopicResult<MyReviewDto>.Ok(dto);

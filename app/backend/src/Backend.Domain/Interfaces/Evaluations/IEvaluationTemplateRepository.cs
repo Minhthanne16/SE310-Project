@@ -23,6 +23,9 @@ public interface IEvaluationTemplateRepository
     Task<EvaluationTemplateAssignment?> GetAssignmentAsync(string roundId, GradingRole role, CancellationToken cancellationToken = default);
     Task SaveAssignmentAsync(EvaluationTemplateAssignment assignment, DateTime now, CancellationToken cancellationToken = default);
     Task DeleteAssignmentAsync(EvaluationTemplateAssignment assignment, DateTime now, CancellationToken cancellationToken = default);
+    // Đợt đã có phiếu điểm dùng mẫu của vai trò này chưa (PDR-026). Gọi trong WithAssignmentLockAsync: phiếu điểm giữ khóa
+    // chia sẻ cùng khóa này khi lưu nên không chen vào giữa lúc kiểm tra và đổi mẫu.
+    Task<bool> HasScoreSheetsAsync(string roundId, GradingRole role, CancellationToken cancellationToken = default);
 }
 
 public sealed class DuplicateEvaluationTemplateNameException(Exception? inner = null)

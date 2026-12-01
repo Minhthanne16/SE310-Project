@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Backend.Tests;
 
-// Hợp đồng HTTP của phiếu điểm và kết quả (P07): vai trò, ApiResponse, mã lỗi, JSON trả về.
+// Hợp đồng HTTP của kết quả (P07-S02/S03): vai trò, ApiResponse, mã lỗi, JSON trả về. Phiếu P07-S01 lưu qua /score-sheets.
 public sealed class ScoreApiTests : IClassFixture<TopicApiTests.Factory>
 {
     private const string CookieName = "qlkltn_access";
@@ -18,18 +18,16 @@ public sealed class ScoreApiTests : IClassFixture<TopicApiTests.Factory>
 
     private sealed record Account(string Cookie, Guid Id, string Code, string Email);
 
-    private sealed record Setup(Account Staff, Account Supervisor, Account Reviewer, Account Other, Account Rep, Guid RoundId, Guid TopicId);
+    private sealed record Setup(Account Staff, Account Supervisor, Account Reviewer, Account Other, Account Rep, Guid RoundId, Guid TopicId, Guid LeafId);
 
     [Fact]
     public async Task EndpointsRequireLoginAndTheRightRole()
     {
         var s = await Prepare();
         var ids = new { topicIds = new[] { s.TopicId } };
-        var sheet = new { studentId = s.Rep.Id, role = "CBHD", items = Array.Empty<object>() };
         foreach (var (method, url, body) in new (HttpMethod, string, object?)[]
         {
-            (HttpMethod.Get, $"/api/topics/{s.TopicId}/scores", null),
-            (HttpMethod.Put, $"/api/topics/{s.TopicId}/scores", sheet),
+            (HttpMethod.Get, $"/api/topics/{s.TopicId}/results", null),
             (HttpMethod.Post, "/api/topics/results/confirm", ids),
             (HttpMethod.Post, "/api/topics/results/publish", ids),
             (HttpMethod.Post, "/api/topics/results/remind", ids),
@@ -44,36 +42,26 @@ public sealed class ScoreApiTests : IClassFixture<TopicApiTests.Factory>
                 Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
                 Assert.False((await ReadJson(response)).GetProperty("success").GetBoolean());
             }
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Put, $"/api/topics/{s.TopicId}/scores", s.Staff, sheet)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Put, $"/api/topics/{s.TopicId}/scores", s.Rep, sheet)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}/scores", s.Other)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}/results", s.Other)).StatusCode);
     }
 
     [Fact]
-    public async Task SupervisorSavesASheetAndStaffSeesBlockersWhileStudentsSeeNothingYet()
+    public async Task SavedSheetShowsInResultsAndStaffSeesBlockersWhileStudentsSeeNothingYet()
     {
         var s = await Prepare();
-        var form = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}/scores", s.Supervisor))).GetProperty("data");
-        var role = form.GetProperty("roles").EnumerateArray().Single(r => r.GetProperty("role").GetString() == "CBHD");
-        Assert.True(role.GetProperty("canEdit").GetBoolean());
-        var leaf = role.GetProperty("criteria")[0].GetProperty("id").GetGuid();
-        Assert.Equal(2m, form.GetProperty("config").GetProperty("supervisor").GetDecimal());
-
-        var bad = await Send(HttpMethod.Put, $"/api/topics/{s.TopicId}/scores", s.Supervisor,
-            new { studentId = s.Rep.Id, role = "CBHD", items = new[] { new { criterionId = leaf, score = 11m } } });
-        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
-        var saved = await Send(HttpMethod.Put, $"/api/topics/{s.TopicId}/scores", s.Supervisor,
-            new { studentId = s.Rep.Id, role = "CBHD", items = new[] { new { criterionId = leaf, score = 8.5m } }, comment = "Tốt" });
+        var url = $"/api/topics/{s.TopicId}/score-sheets/{s.Rep.Id}/Supervisor";
+        var saved = await Send(HttpMethod.Put, url, s.Supervisor, new { version = (int?)null, items = new[] { new { itemId = s.LeafId, score = 8.5m } } });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
-        var student = (await ReadJson(saved)).GetProperty("data").GetProperty("students").EnumerateArray()
-            .Single(x => x.GetProperty("studentId").GetGuid() == s.Rep.Id);
-        var sheetJson = student.GetProperty("sheets")[0];
-        Assert.Equal("CBHD", sheetJson.GetProperty("role").GetString());
-        Assert.Equal(8.5m, sheetJson.GetProperty("score").GetDecimal());
-        Assert.Equal("Tốt", sheetJson.GetProperty("comment").GetString());
-        Assert.Equal(JsonValueKind.Null, student.GetProperty("total").ValueKind);
 
-        var staff = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}/scores", s.Staff))).GetProperty("data");
+        var result = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}/results", s.Supervisor))).GetProperty("data");
+        Assert.Equal("Đang cho điểm", result.GetProperty("status").GetString());
+        Assert.Equal(2m, result.GetProperty("config").GetProperty("supervisor").GetDecimal());
+        var student = result.GetProperty("students").EnumerateArray().Single(x => x.GetProperty("studentId").GetGuid() == s.Rep.Id);
+        Assert.Equal(8.5m, student.GetProperty("scores").GetProperty("CBHD").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, student.GetProperty("total").ValueKind);
+        Assert.Equal(JsonValueKind.Null, result.GetProperty("confirmBlocker").ValueKind);
+
+        var staff = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}/results", s.Staff))).GetProperty("data");
         Assert.StartsWith("Chưa đủ điểm.", staff.GetProperty("confirmBlocker").GetString());
         var list = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics?roundId={s.RoundId}", s.Staff))).GetProperty("data");
         var row = list.GetProperty("items")[0].GetProperty("scores").EnumerateArray().Single(x => x.GetProperty("studentId").GetGuid() == s.Rep.Id);
@@ -89,7 +77,7 @@ public sealed class ScoreApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Post, $"/api/topics/{s.TopicId}/results/unconfirm", s.Staff, new { reason = "Sửa" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, $"/api/topics/{s.TopicId}/results/unconfirm", s.Staff, new { reason = "" })).StatusCode);
 
-        var mine = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}/scores", s.Rep))).GetProperty("data");
+        var mine = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}/results", s.Rep))).GetProperty("data");
         Assert.Empty(mine.GetProperty("students").EnumerateArray());
     }
 
@@ -130,6 +118,7 @@ public sealed class ScoreApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", rep,
             new { memberCodes = new[] { partner.Code } })).StatusCode);
+        var leaf = Guid.Empty;
         await _factory.Db(async db =>
         {
             var row = await db.ThesisTopics.SingleAsync(t => t.Id == topicId);
@@ -138,14 +127,16 @@ public sealed class ScoreApiTests : IClassFixture<TopicApiTests.Factory>
             // Đặt thẳng giai đoạn thực hiện thay vì chờ hết hạn đăng ký; mẫu một tiêu chí 10 điểm cho cả ba vai trò.
             row.Status = TopicStatus.InProgress;
             var template = new EvaluationTemplate { Name = $"Mẫu {Guid.NewGuid():N}", MaxScore = 10, Status = EvaluationTemplateStatus.Active,
-                Criteria = [new EvaluationCriterion { Name = "Tổng", MaxScore = 10 }] };
+                Criteria = [new EvaluationCriterion { Name = "Tổng", MaxScore = 10,
+                    SubCriteria = [new EvaluationSubCriterion { Name = "Tổng", MaxScore = 10 }] }] };
             template.NormalizedName = EvaluationTemplate.NormalizeName(template.Name);
             db.EvaluationTemplates.Add(template);
             foreach (var r in Enum.GetValues<GradingRole>())
                 db.EvaluationTemplateAssignments.Add(new EvaluationTemplateAssignment { RoundId = roundId.ToString(), Role = r, TemplateId = template.Id });
             await db.SaveChangesAsync();
+            leaf = template.Criteria[0].SubCriteria[0].Id;
         });
-        return new Setup(staff, supervisor, reviewer, other, rep, roundId, topicId);
+        return new Setup(staff, supervisor, reviewer, other, rep, roundId, topicId, leaf);
     }
 
     private async Task<Account> Login(UserRole role)
