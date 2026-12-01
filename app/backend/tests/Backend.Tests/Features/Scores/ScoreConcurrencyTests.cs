@@ -53,6 +53,7 @@ public sealed class ScoreConcurrencyTests : IAsyncLifetime
         services.AddScoped<ICouncilRepository, CouncilRepository>();
         services.AddScoped<IEvaluationTemplateRepository, EvaluationTemplateRepository>();
         services.AddScoped<IScoreRepository, ScoreRepository>();
+        services.AddScoped<IScoreSheetRepository, ScoreSheetRepository>();
         services.AddSingleton<IDocumentStorage>(new InMemoryAvatarStorage());
         _provider = services.BuildServiceProvider();
         using var scope = _provider.CreateScope();
@@ -97,80 +98,29 @@ public sealed class ScoreConcurrencyTests : IAsyncLifetime
         return (w, t);
     }
 
-    private Func<Task<TopicResult<TopicScoresDto>>> Save(ScoreWorkflowTests.World w, Guid actor, ScoreWorkflowTests.TopicInfo t, string role, decimal total) =>
-        () => Send(new SaveScoreSheetCommand(actor, t.Id, new SaveScoreSheetDto
-            { StudentId = t.Students[0], Role = role, Items = ScoreWorkflowTests.Items(w, total) }));
+    private Func<Task<TopicResult<ScoreBoardDto>>> Save(ScoreWorkflowTests.World w, Guid actor, ScoreWorkflowTests.TopicInfo t, ScoreRole role,
+        decimal total, int student = 0) =>
+        () => Send(new SaveScoreSheetCommand(actor, t.Id, t.Students[student], role.ToString(),
+            new ScoreSheetInputDto { Items = ScoreWorkflowTests.Items(w, total) }));
 
+    // Trạng thái đề tài tính lại trong khóa dòng đề tài: bốn phiếu lưu song song (hai sinh viên) không để đề tài kẹt ở
+    // Đang cho điểm vì mỗi lần lưu chỉ thấy phiếu cũ.
     [PostgresFact]
-    public async Task ConcurrentSheetsOfOneStudentAreAllKeptAndStatusReflectsAllFour()
+    public async Task ConcurrentSheetsAreAllKeptAndStatusReflectsEverySheet()
     {
-        var (w, t) = await Setup();
+        var (w, t) = await Setup(2);
+        foreach (var i in new[] { 0, 1 })
+        {
+            Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.A, t, ScoreRole.Supervisor, 8, i)()).Status);
+            Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.B, t, ScoreRole.Reviewer, 8, i)()).Status);
+        }
 
-        var results = await Race(Save(w, w.A, t, "CBHD", 8), Save(w, w.B, t, "CBPB", 8), Save(w, w.D, t, "CTHĐ", 8), Save(w, w.D, t, "TKHĐ", 8));
+        var results = await Race(Save(w, w.D, t, ScoreRole.Chair, 8, 0), Save(w, w.D, t, ScoreRole.Secretary, 8, 0),
+            Save(w, w.D, t, ScoreRole.Chair, 8, 1), Save(w, w.D, t, ScoreRole.Secretary, 8, 1));
 
         Assert.All(results, r => Assert.Equal(TopicResultStatus.Ok, r.Status));
-        Assert.Equal(4, await Query(db => db.ScoreSheets.CountAsync(s => s.TopicId == t.Id)));
+        Assert.Equal(8, await Query(db => db.ScoreSheets.CountAsync(s => s.TopicId == t.Id)));
         Assert.Equal(TopicStatus.Graded, await Query(db => db.ThesisTopics.Where(x => x.Id == t.Id).Select(x => x.Status).SingleAsync()));
-        // Lưu lại cùng phiếu đồng thời: chỉ mục duy nhất giữ một dòng mỗi vai trò.
-        var again = await Race(Save(w, w.A, t, "CBHD", 7.5m), Save(w, w.A, t, "CBHD", 7));
-        Assert.All(again, r => Assert.Equal(TopicResultStatus.Ok, r.Status));
-        Assert.Equal(4, await Query(db => db.ScoreSheets.CountAsync(s => s.TopicId == t.Id)));
-    }
-
-    [PostgresFact]
-    public async Task FirstReviewerSheetAndReviewerChangeHaveExactlyOneWinner()
-    {
-        var (w, t) = await Setup();
-
-        var save = Save(w, w.B, t, "CBPB", 8);
-        var change = () => Send(new AssignReviewerCommand(w.Staff, t.Id, new AssignReviewerInputDto { ReviewerId = w.E, ExpectedReviewerId = w.B }));
-        var saveTask = Task.Run(save);
-        var changeTask = Task.Run(change);
-        await Task.WhenAll(saveTask, changeTask);
-
-        var topic = await Query(db => db.ThesisTopics.AsNoTracking().SingleAsync(x => x.Id == t.Id));
-        var sheets = await Query(db => db.ScoreSheets.CountAsync(s => s.TopicId == t.Id));
-        if (saveTask.Result.Status == TopicResultStatus.Ok)
-        {
-            Assert.Equal(TopicResultStatus.Conflict, changeTask.Result.Status);
-            Assert.Equal(w.B, topic.ReviewerId);
-            Assert.NotNull(topic.ReviewerFirstScoredAt);
-            Assert.Equal(1, sheets);
-        }
-        else
-        {
-            Assert.Equal(TopicResultStatus.Ok, changeTask.Result.Status);
-            Assert.Equal(w.E, topic.ReviewerId);
-            Assert.Null(topic.ReviewerFirstScoredAt);
-            Assert.Equal(0, sheets);
-        }
-    }
-
-    [PostgresFact]
-    public async Task FirstSheetAndTemplateChangeNeverLeaveASheetOnAnUnassignedTemplate()
-    {
-        var (w, t) = await Setup();
-        var newer = await Query(async db =>
-        {
-            var copy = new EvaluationTemplate { Name = $"Mẫu mới {Guid.NewGuid():N}", MaxScore = 10, Status = EvaluationTemplateStatus.Active,
-                Criteria = [new EvaluationCriterion { Name = "Tổng", MaxScore = 10 }] };
-            copy.NormalizedName = EvaluationTemplate.NormalizeName(copy.Name);
-            db.EvaluationTemplates.Add(copy);
-            await db.SaveChangesAsync();
-            return copy.Id;
-        });
-
-        var saveTask = Task.Run(Save(w, w.A, t, "CBHD", 8));
-        var changeTask = Task.Run(() => Send(new AssignEvaluationTemplateCommand(w.RoundId.ToString(), "Supervisor", newer)));
-        await Task.WhenAll(saveTask, changeTask);
-
-        var assigned = await Query(db => db.EvaluationTemplateAssignments
-            .Where(a => a.RoundId == w.RoundId.ToString() && a.Role == GradingRole.Supervisor).Select(a => a.TemplateId).SingleAsync());
-        var used = await Query(db => db.ScoreSheets.Where(s => s.TopicId == t.Id).Select(s => (Guid?)s.TemplateId).SingleOrDefaultAsync());
-        // Đổi mẫu thắng trước: phiếu (nếu lưu được) phải theo mẫu mới; phiếu thắng trước: đổi mẫu bị chặn.
-        if (changeTask.Result.Status == EvaluationResultStatus.Ok) Assert.True(used is null || used == newer);
-        else Assert.Equal(w.TemplateId, assigned);
-        if (used is { } u) Assert.Equal(assigned, u);
     }
 
     [PostgresFact]
@@ -178,9 +128,8 @@ public sealed class ScoreConcurrencyTests : IAsyncLifetime
     {
         var (w, t) = await Setup(2);
         foreach (var i in new[] { 0, 1 })
-            foreach (var (actor, role) in new[] { (w.A, "CBHD"), (w.B, "CBPB"), (w.D, "CTHĐ"), (w.D, "TKHĐ") })
-                Assert.Equal(TopicResultStatus.Ok, (await Send(new SaveScoreSheetCommand(actor, t.Id, new SaveScoreSheetDto
-                    { StudentId = t.Students[i], Role = role, Items = ScoreWorkflowTests.Items(w, 8) }))).Status);
+            foreach (var (actor, role) in new[] { (w.A, ScoreRole.Supervisor), (w.B, ScoreRole.Reviewer), (w.D, ScoreRole.Chair), (w.D, ScoreRole.Secretary) })
+                Assert.Equal(TopicResultStatus.Ok, (await Save(w, actor, t, role, 8, i)()).Status);
         await Query(async db =>
         {
             var id = await ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]);

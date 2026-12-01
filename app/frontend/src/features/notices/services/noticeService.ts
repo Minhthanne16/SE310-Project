@@ -34,11 +34,12 @@ export interface NoticeService {
 
 export function createNoticeService(): NoticeService {
   return {
-    list: ({ roundId, source, search, limit }) => {
+    list: ({ roundId, source, search, limit, offset }) => {
       const q = new URLSearchParams({ roundId });
       if (source) q.set('source', source);
       if (search) q.set('search', search);
       if (limit) q.set('limit', String(limit));
+      if (offset) q.set('offset', String(offset));
       return apiRequest<NotificationPage>(`/notifications/posts?${q}`);
     },
     send: (input) =>

@@ -69,16 +69,21 @@ internal static class RoundMapping
         IReadOnlyList<RoundMilestoneDto> after, Guid? actorId, DateTime now)
     {
         static string Day(string iso) => RoundRules.TryParseDate(iso, out var d) ? d.ToString("dd/MM/yyyy") : "chưa đặt";
-        var changed = after.Where(a => before.FirstOrDefault(b => b.Key == a.Key) is not { } b
-                || b.StartDate != a.StartDate || b.EndDate != a.EndDate || b.LateEndDate != a.LateEndDate)
-            .Select(a => (Dto: a, Audience: round.Milestones.First(m => RoundRules.KeyName(m.Key) == a.Key).NotifyAudience))
+        // Hạn nộp trễ (PDR-041) đi kèm khi mốc cho nộp trễ hoặc vừa tắt nộp trễ, để người nhận biết hạn mới.
+        static string Late(RoundMilestoneDto? old, RoundMilestoneDto now) =>
+            now.AllowLate == true ? $", nộp trễ đến {Day(now.LateEndDate)}"
+            : old?.AllowLate == true ? ", không còn nhận nộp trễ" : string.Empty;
+        var changed = after.Select(a => (Dto: a, Old: before.FirstOrDefault(b => b.Key == a.Key)))
+            .Where(x => x.Old is not { } b || b.StartDate != x.Dto.StartDate || b.EndDate != x.Dto.EndDate
+                || b.AllowLate != x.Dto.AllowLate || b.LateEndDate != x.Dto.LateEndDate)
+            .Select(x => (x.Dto, x.Old, Audience: round.Milestones.First(m => RoundRules.KeyName(m.Key) == x.Dto.Key).NotifyAudience))
             .ToList();
         var batch = Guid.NewGuid();
         return round.Participants
             .Select(p => (Participant: p, Lines: changed
                 .Where(c => c.Audience == NotifyAudience.All
                     || (c.Audience == NotifyAudience.Students) == (p.Kind == ParticipantKind.Student))
-                .Select(c => $"“{c.Dto.Name}” {Day(c.Dto.StartDate)} – {Day(c.Dto.EndDate)}").ToList()))
+                .Select(c => $"“{c.Dto.Name}” {Day(c.Dto.StartDate)} – {Day(c.Dto.EndDate)}{Late(c.Old, c.Dto)}").ToList()))
             .Where(x => x.Lines.Count > 0)
             .Select(x => new Notification
             {

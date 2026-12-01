@@ -46,7 +46,10 @@ const notice = (over: Partial<Notice> = {}): Notice => ({
 const fake = (sent: Notice[] = []) => {
   const store = [...sent];
   const service: NoticeService = {
-    list: vi.fn(async () => ({ items: [...store], total: store.length })),
+    list: vi.fn(async ({ limit, offset = 0 }) => ({
+      items: store.slice(offset, offset + (limit ?? store.length)),
+      total: store.length,
+    })),
     send: vi.fn(async (input: SendNoticeInput) => {
       const n = notice({ id: input.id, title: input.title, recipientCount: 2 });
       store.unshift(n);
@@ -157,6 +160,49 @@ it('hides a sent notice only after confirming it is not a recall', async () => {
       'Chưa có thông báo nào bạn đã gửi trong đợt này.',
     ),
   ).toBeInTheDocument();
+});
+
+// Review #56: người gửi duyệt được bài cũ quá trang đầu để ẩn (PDR-038).
+it('loads older sent notices page by page so any of them can be hidden', async () => {
+  const many = Array.from({ length: 25 }, (_, i) =>
+    notice({ id: `n${i + 1}`, title: `Bài ${i + 1}` }),
+  );
+  const service = fake(many);
+  render(
+    <SendNoticePage staff service={service} loadRounds={async () => rounds} />,
+  );
+  const sent = await screen.findByRole('region', { name: 'Tôi đã gửi' });
+  expect(await within(sent).findByText('Bài 20')).toBeInTheDocument();
+  expect(within(sent).queryByText('Bài 21')).toBeNull();
+
+  fireEvent.click(
+    within(sent).getByRole('button', { name: 'Tải thêm (5 bài cũ hơn)' }),
+  );
+
+  expect(await within(sent).findByText('Bài 25')).toBeInTheDocument();
+  expect(service.list).toHaveBeenLastCalledWith({
+    roundId: 'r1',
+    source: 'mine',
+    limit: 20,
+    offset: 20,
+  });
+  expect(within(sent).queryByRole('button', { name: /Tải thêm/ })).toBeNull();
+
+  const oldest = within(sent).getByText('Bài 25').closest('li')!;
+  fireEvent.click(
+    within(oldest as HTMLElement).getByRole('button', { name: 'Ẩn' }),
+  );
+  fireEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Ẩn khỏi danh sách',
+    }),
+  );
+
+  expect(service.hide).toHaveBeenCalledWith('n25');
+  // Sau khi ẩn vẫn giữ các bài đã tải, chỉ mất bài vừa ẩn.
+  expect(await within(sent).findByText('Bài 24')).toBeInTheDocument();
+  await screen.findByText('Đã ẩn khỏi danh sách đã gửi của bạn.');
+  expect(within(sent).queryByText('Bài 25')).toBeNull();
 });
 
 it('shows the notices sent to the topic group in the workspace tab', async () => {

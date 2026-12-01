@@ -19,11 +19,14 @@ import {
   studentDeviations,
   studentTotal,
 } from '@/features/topics/topicUtils';
+import type { RoundGrading } from '@/types/round';
 import type { ScoreRole, Topic } from '@/types/topic';
 
 interface TopicResultPanelProps {
   topic: Topic;
   topicService: TopicService;
+  // Hệ số và ngưỡng lệch của đợt (PDR-065).
+  grading: RoundGrading;
   // Đã hết hạn chốt bản cuối (công bố không cần nhóm chốt).
   finalLockClosed: boolean;
   // Đợt đã kết thúc: chỉ xem.
@@ -32,15 +35,27 @@ interface TopicResultPanelProps {
   onChanged: () => void | Promise<void>;
 }
 
-const COLUMNS: { role: ScoreRole; label: string; hint: string }[] = [
-  { role: 'CBHD', label: 'HD', hint: 'Hướng dẫn · hệ số 2' },
-  { role: 'CBPB', label: 'PB', hint: 'Phản biện · hệ số 2' },
-  { role: 'CTHĐ', label: 'CT', hint: 'Chủ tịch HĐ · hệ số 1' },
-  { role: 'TKHĐ', label: 'TK', hint: 'Thư ký HĐ · hệ số 1' },
+const COLUMNS: {
+  role: ScoreRole;
+  label: string;
+  name: string;
+  weight: keyof RoundGrading;
+}[] = [
+  { role: 'CBHD', label: 'HD', name: 'Hướng dẫn', weight: 'weightSupervisor' },
+  { role: 'CBPB', label: 'PB', name: 'Phản biện', weight: 'weightReviewer' },
+  { role: 'CTHĐ', label: 'CT', name: 'Chủ tịch HĐ', weight: 'weightChair' },
+  { role: 'TKHĐ', label: 'TK', name: 'Thư ký HĐ', weight: 'weightSecretary' },
 ];
 
-const defaultMessage = (t: Topic) =>
-  `Kính gửi thầy/cô,\nĐề tài ${t.code} “${t.title}” có điểm lệch từ 2 điểm trở lên giữa hội đồng và giảng viên hướng dẫn/phản biện. Nhờ thầy/cô xem lại phiếu và trao đổi với nhau, chỉnh phiếu nếu cần trước khi giáo vụ xác nhận kết quả.\nTrân trọng,\nGiáo vụ khoa`;
+// Số cấu hình (hệ số, ngưỡng) viết kiểu Việt, không thêm số 0 thừa: 1,5 / 2.
+const num = (n: number) => String(n).replace('.', ',');
+
+// Lời nhắc theo cách xét lệch của PDR-066 và ngưỡng hiện hành của đợt (PDR-065).
+export const defaultMessage = (t: Topic, grading: RoundGrading) =>
+  `Kính gửi thầy/cô,
+Đề tài ${t.code} “${t.title}” có điểm thành phần lệch từ ${num(grading.deviationThreshold)} điểm trở lên so với điểm khóa luận (trung bình có hệ số của đợt, chưa làm tròn). Nhờ thầy/cô xem lại phiếu và trao đổi với nhau, chỉnh phiếu nếu cần trước khi giáo vụ xác nhận kết quả.
+Trân trọng,
+Giáo vụ khoa`;
 
 const errorMessage = (err: unknown) =>
   err instanceof Error && err.message ? err.message : 'Không thực hiện được.';
@@ -51,13 +66,14 @@ const errorMessage = (err: unknown) =>
 export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
   topic,
   topicService,
+  grading,
   finalLockClosed,
   readOnly = false,
   onChanged,
 }) => {
   const [busy, setBusy] = useState(false);
   const [composing, setComposing] = useState(false);
-  const [message, setMessage] = useState(() => defaultMessage(topic));
+  const [message, setMessage] = useState(() => defaultMessage(topic, grading));
   const [unconfirming, setUnconfirming] = useState(false);
   const [reason, setReason] = useState('');
   const [publishing, setPublishing] = useState(false);
@@ -147,7 +163,11 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
             <tr>
               <th scope="col">Sinh viên</th>
               {COLUMNS.map((c) => (
-                <th key={c.role} scope="col" title={c.hint}>
+                <th
+                  key={c.role}
+                  scope="col"
+                  title={`${c.name} · hệ số ${num(grading[c.weight])}`}
+                >
                   {c.label}
                 </th>
               ))}
@@ -353,7 +373,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
                 type="button"
                 className="rnd-btn rnd-btn-sm"
                 onClick={() => {
-                  setMessage(defaultMessage(topic));
+                  setMessage(defaultMessage(topic, grading));
                   setComposing(true);
                 }}
               >

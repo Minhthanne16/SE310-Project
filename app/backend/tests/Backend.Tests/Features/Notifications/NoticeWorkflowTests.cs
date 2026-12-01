@@ -233,4 +233,60 @@ public sealed class NoticeWorkflowTests : IDisposable
         Assert.All(sent, n => Assert.Contains("đổi mốc", n.Text));
         Assert.DoesNotContain(sent, n => t.SelectMany(x => x.Students).Contains(n.RecipientUserId));
     }
+
+    // Review #56: gia hạn nộp trễ mà giữ nguyên hạn thường vẫn phải báo hạn trễ mới; tắt nộp trễ cũng báo.
+    [Fact]
+    public async Task ChangingOnlyTheLateDeadlineNotifiesTheNewLateDate()
+    {
+        var (w, _) = await Setup();
+        var final = await Read(db => db.RoundMilestones.AsNoTracking().SingleAsync(m => m.RoundId == w.RoundId && m.Key == MilestoneKey.Final));
+        var end = final.EndDate!.Value;
+        RoundMilestonesInputDto Input(bool allowLate, DateOnly? lateEnd) => new()
+        {
+            Milestones = Read(db => db.RoundMilestones.AsNoTracking().Where(m => m.RoundId == w.RoundId).ToListAsync()).Result
+                .OrderBy(m => m.Key).Select(m => new RoundMilestoneInputDto
+                {
+                    Key = RoundRules.KeyName(m.Key),
+                    StartDate = m.StartDate!.Value.ToString("yyyy-MM-dd"),
+                    EndDate = m.EndDate!.Value.ToString("yyyy-MM-dd"),
+                    NotifyAudience = RoundRules.Label(m.NotifyAudience),
+                    AllowLate = m.Key == MilestoneKey.Final ? allowLate : m.AllowLate,
+                    LateEndDate = m.Key == MilestoneKey.Final ? lateEnd?.ToString("yyyy-MM-dd") : m.LateEndDate?.ToString("yyyy-MM-dd")
+                }).ToList()
+        };
+        async Task<List<string>> Texts() =>
+            await Read(db => db.Notifications.Where(n => n.Kind == NotificationKinds.Deadline).OrderBy(n => n.CreatedAt)
+                .Select(n => n.Text).Distinct().ToListAsync());
+
+        var opened = await Send(new UpdateRoundMilestonesCommand(w.RoundId, Input(true, end.AddDays(2))));
+        Assert.True(opened.Status == RoundResultStatus.Ok, opened.Response.Message);
+        var extended = await Send(new UpdateRoundMilestonesCommand(w.RoundId, Input(true, end.AddDays(4))));
+        Assert.True(extended.Status == RoundResultStatus.Ok, extended.Response.Message);
+
+        var texts = await Texts();
+        Assert.Contains(texts, t => t.Contains($"nộp trễ đến {end.AddDays(2):dd/MM/yyyy}"));
+        var latest = Assert.Single(texts, t => t.Contains($"nộp trễ đến {end.AddDays(4):dd/MM/yyyy}"));
+        Assert.Contains($"{end:dd/MM/yyyy}, nộp trễ đến", latest);
+
+        Assert.Equal(RoundResultStatus.Ok, (await Send(new UpdateRoundMilestonesCommand(w.RoundId, Input(false, null)))).Status);
+        Assert.Contains(await Texts(), t => t.Contains("không còn nhận nộp trễ"));
+    }
+
+    // Review #56: "Tôi đã gửi" phân trang để người gửi tìm và ẩn được bài cũ.
+    [Fact]
+    public async Task SentListPagesWithOffsetSoOldPostsStayReachable()
+    {
+        var (w, t) = await Setup();
+        for (var i = 0; i < 3; i++) Assert.Equal(TopicResultStatus.Ok, (await Post(w.A, false, w.RoundId, topics: [t[0].Id])).Status);
+
+        var first = (await Send(new ListNoticesQuery(w.A, false, w.RoundId, "mine", null, 2))).Response.Data!;
+        var rest = (await Send(new ListNoticesQuery(w.A, false, w.RoundId, "mine", null, 2, 2))).Response.Data!;
+
+        Assert.Equal(3, first.Total);
+        Assert.Equal(2, first.Items.Count);
+        var oldest = Assert.Single(rest.Items);
+        Assert.DoesNotContain(first.Items, n => n.Id == oldest.Id);
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new HideNoticeCommand(w.A, oldest.Id))).Status);
+        Assert.Equal(2, (await Send(new ListNoticesQuery(w.A, false, w.RoundId, "mine", null, 2))).Response.Data!.Total);
+    }
 }

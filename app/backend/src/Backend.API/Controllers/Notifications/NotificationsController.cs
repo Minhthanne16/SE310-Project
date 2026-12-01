@@ -31,8 +31,8 @@ public sealed class NotificationsController(ISender sender) : ControllerBase
     // Bảng thông báo của một đợt: bài người xem nhận được và bài mình gửi chưa ẩn. source = all | giaovu | mine.
     [HttpGet("posts")]
     public async Task<ActionResult<ApiResponse<NoticePageDto>>> Posts([FromQuery] Guid roundId, [FromQuery] string? source,
-        [FromQuery] string? search, [FromQuery] int? limit, CancellationToken cancellationToken) =>
-        ToAction(await sender.Send(new ListNoticesQuery(CurrentUserId, User.IsInRole(AppRoles.AcademicAffairs), roundId, source, search, limit),
+        [FromQuery] string? search, [FromQuery] int? limit, [FromQuery] int? offset, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new ListNoticesQuery(CurrentUserId, User.IsInRole(AppRoles.AcademicAffairs), roundId, source, search, limit, offset),
             cancellationToken));
 
     // PDR-038: chỉ ẩn khỏi "Tôi đã gửi" của chính người gửi; người nhận vẫn thấy.

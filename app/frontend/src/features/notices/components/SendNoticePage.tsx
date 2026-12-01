@@ -32,6 +32,8 @@ const AUDIENCES: { id: NoticeAudience; label: string }[] = [
 
 const newId = () => crypto.randomUUID();
 
+const SENT_PAGE = 20;
+
 export const SendNoticePage: React.FC<SendNoticePageProps> = ({
   staff,
   service = defaultNoticeService,
@@ -59,6 +61,7 @@ export const SendNoticePage: React.FC<SendNoticePageProps> = ({
   const [sendId, setSendId] = useState(newId);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<Notice[]>([]);
+  const [sentTotal, setSentTotal] = useState(0);
   const [hiding, setHiding] = useState<Notice | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -78,10 +81,37 @@ export const SendNoticePage: React.FC<SendNoticePageProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const refreshSent = useCallback(async () => {
-    if (!roundId) return;
-    setSent((await service.list({ roundId, source: 'mine', limit: 50 })).items);
-  }, [roundId, service]);
+  // Tải lại từ đầu, giữ số bài đang hiện để người gửi không mất chỗ sau khi gửi/ẩn.
+  const refreshSent = useCallback(
+    async (count = SENT_PAGE) => {
+      if (!roundId) return;
+      const page = await service.list({
+        roundId,
+        source: 'mine',
+        limit: Math.max(SENT_PAGE, count),
+      });
+      setSent(page.items);
+      setSentTotal(page.total);
+    },
+    [roundId, service],
+  );
+
+  const loadMoreSent = async () => {
+    try {
+      const page = await service.list({
+        roundId,
+        source: 'mine',
+        limit: SENT_PAGE,
+        offset: sent.length,
+      });
+      setSent((prev) => [...prev, ...page.items]);
+      setSentTotal(page.total);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : 'Không tải được thông báo.',
+      );
+    }
+  };
 
   useEffect(() => {
     if (!roundId) return;
@@ -118,7 +148,7 @@ export const SendNoticePage: React.FC<SendNoticePageProps> = ({
       setBody('');
       setChosen([]);
       setSendId(newId());
-      await refreshSent();
+      await refreshSent(sent.length + 1);
     } catch (err: unknown) {
       toast.error(
         err instanceof Error ? err.message : 'Không gửi được thông báo.',
@@ -135,7 +165,7 @@ export const SendNoticePage: React.FC<SendNoticePageProps> = ({
       await service.hide(hiding.id);
       toast.success('Đã ẩn khỏi danh sách đã gửi của bạn.');
       setHiding(null);
-      await refreshSent();
+      await refreshSent(sent.length);
     } catch (err: unknown) {
       toast.error(
         err instanceof Error ? err.message : 'Không ẩn được thông báo.',
@@ -340,6 +370,15 @@ export const SendNoticePage: React.FC<SendNoticePageProps> = ({
                   </li>
                 ))}
               </ul>
+            )}
+            {sent.length < sentTotal && (
+              <button
+                type="button"
+                className="app-button"
+                onClick={() => void loadMoreSent()}
+              >
+                Tải thêm ({sentTotal - sent.length} bài cũ hơn)
+              </button>
             )}
           </section>
         </>

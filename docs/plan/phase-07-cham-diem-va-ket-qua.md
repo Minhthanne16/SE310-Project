@@ -24,9 +24,9 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 
 **Verification:** Test ma trận bốn thành phần điểm, nhóm 1 đến MaxGroupSize SV, thiếu điểm, quyền Chủ tịch sửa phiếu hội đồng khi lệch, quyền Thư ký nhập hai phiếu, sửa trước/sau khi Giáo vụ xác nhận, sai hội đồng và truy vết.
 
-**Dependencies:** `CP04`, `CP05`, `CP06`; PDR-050 cho quyền nhập điểm hội đồng; PDR-022/023 cho điểm và phân công PB.
+**Trạng thái (2026-12-01):** đã triển khai theo [PDR-072](../decisions/PDR-072-phieu-diem-theo-sinh-vien.md) trên nhánh `feat/phieu-cham-diem`: backend (`ScoreSheet`, migration `AddScoreSheets`, `GET/PUT /api/topics/{id}/score-sheets`), tab Điểm số của Không gian đề tài và test (unit, workflow SQLite, đồng thời PostgreSQL, giao diện). Chủ tịch chỉ sửa phiếu hội đồng khi điểm hội đồng lệch, chờ xác nhận ở [OQ-034](../OPEN_QUESTIONS.md). Cảnh báo/chặn lệch trước khi lưu và thông báo thuộc P07-S02; nhận xét kèm phiếu chưa làm.
 
-**Ghi nhận triển khai 2026-12-01 (nhánh `feat/cham-diem-ket-qua`):** bảng `ScoreSheets` (migration `AddScoreSheetsAndResults`, duy nhất theo đề tài–SV–vai trò, giữ `TemplateId`, `GraderId`, `EnteredById`, điểm từng tiêu chí cấp cuối), `PUT /api/topics/{id}/scores` (GV) và `GET /api/topics/{id}/scores` (theo quyền). Lưu phiếu khóa dòng đề tài (`FOR UPDATE`) cùng khóa chia sẻ của cặp (đợt, loại mẫu); dấu `ReviewerFirstScoredAt` và `DefenseCouncils.FirstScoredAt` đặt bằng UPDATE có điều kiện trong cùng transaction. Chủ tịch chỉ sửa phiếu hội đồng khi điểm hội đồng của SV đang lệch (PDR-066, đọc cùng BUSINESS_RULES). Mỗi lần nhập/sửa ghi lịch sử nhóm "Điểm" với giá trị cũ → mới. Gán/gỡ mẫu của vai trò đã có phiếu trong đợt bị từ chối (PDR-026). Frontend: tab Điểm số (`ScoresTab`, `ScoreSheetForm`) nhập theo tiêu chí cấp cuối, tự cộng, báo lệch trước khi lưu. Bằng chứng: `ScoreWorkflowTests`, `ScoreConcurrencyTests` (PostgreSQL 17), `ScoreApiTests`; backend 521/521 trên PostgreSQL 17 ngày 2026-12-01.
+**Dependencies:** `CP04`, `CP05`, `CP06`; PDR-050 cho quyền nhập điểm hội đồng; PDR-022/023 cho điểm và phân công PB.
 
 ## Step P07-S02 — Tính điểm và cảnh báo
 
@@ -45,7 +45,7 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 
 **Dependencies:** `P07-S01`; PDR-008/049/065/066.
 
-**Ghi nhận 2026-12-01:** `ScoreRules` (backend) và `topicUtils.totalScore/scoreDeviations` (frontend) dùng hệ số, ngưỡng của đợt, làm tròn nửa lên; lệch so với Điểm KL chưa làm tròn (frontend bỏ bốn cặp chéo PDR-007). Biên 5,60/5,61 (lệch đúng 2,00/1,99), hệ số 1:1:1:1 với ngưỡng 1,5, ví dụ PDR-066, 7,125 → 7,13 có test ở `ScoreWorkflowTests` và `topicUtils.test.ts`; điểm đang nhập lệch bị chặn (409), điểm người khác lệch được lưu, gắn cờ, thông báo người có điểm lệch (lệch hội đồng gửi cả Chủ tịch và Thư ký).
+**Ghi nhận 2026-12-01 (dựng lại trên P07-S01 của PR #54 sau review PR #55):** lưu phiếu qua `PUT /api/topics/{id}/score-sheets/...` của P07-S01; sau khi câu UPDATE trên dòng đề tài đã khóa dòng, `ScoreFollowUps` đọc lại các phiếu đã lưu và tính hệ quả trong cùng transaction: chặn lưu (409) khi chính điểm đang nhập lệch so với Điểm KL chưa làm tròn, theo hệ số và ngưỡng của đợt (PDR-066); điểm người khác lệch thì vẫn lưu, gắn cờ và báo người có điểm lệch (lệch hội đồng báo cả Chủ tịch và Thư ký); trạng thái đề tài tính lại thành Đang cho điểm / Đã cho điểm / Có lệch điểm (PDR-049), có ghi lịch sử. Giao diện cảnh báo trước khi lưu theo `grading` của bảng phiếu. `ResultRules` (backend) và `topicUtils.totalScore/scoreDeviations` (frontend) làm tròn nửa lên. Các ca sau có test ở `ScoreWorkflowTests`, `ScoreCard.test.tsx`, `topicUtils.test.ts`: biên 5,60/5,61 (lệch đúng 2,00/1,99), hệ số 1:1:1:1 với ngưỡng 1,5, ví dụ PDR-066, 7,125 → 7,13. `ScoreConcurrencyTests` (PostgreSQL 17) kiểm bốn phiếu lưu song song không để trạng thái sai.
 
 ## Step P07-S03 — Xác nhận, công bố và xem kết quả
 
@@ -64,7 +64,17 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 
 **Verification:** Test trường hợp không có bản cuối, bản có nhưng chưa chốt, đủ/thiếu 4 phiếu, hai SV khác trạng thái, lô toàn hợp lệ/toàn không hợp lệ/hỗn hợp, thao tác lặp và sửa sau xác nhận.
 
-**Ghi nhận triển khai 2026-12-01:** `POST /api/topics/results/confirm|publish|remind` (body `{ topicIds, message? }`, trả kết quả từng đề tài) và `POST /api/topics/{id}/results/unconfirm` (`{ reason }`), chỉ Giáo vụ. Điều kiện tính lại từ phiếu trong khóa dòng đề tài; chuyển trạng thái bằng UPDATE có điều kiện nên thao tác lặp/đồng thời chỉ ghi một lần. Hủy xác nhận giữ lần xác nhận cũ và điểm trong lịch sử; sau công bố bị từ chối (PDR-005). Công bố cần bản khóa luận và đã chốt bản cuối hoặc đã hết hạn chốt (PDR-059), gửi thông báo cho SV của nhóm; SV chỉ thấy dòng điểm của mình sau công bố. Tab Đề tài của Chi tiết đợt dùng API thật thay kho demo. Bằng chứng: `ScoreWorkflowTests`, `ScoreConcurrencyTests` (PostgreSQL 17), `ScoreApiTests`; backend 521/521 trên PostgreSQL 17 ngày 2026-12-01; frontend `ScoresTab.test.tsx`, `RoundTopicsTab.test.tsx`, `topicUtils.test.ts` (614/614, 2 worker). Chưa kiểm thử E2E qua trình duyệt với DB test.
+**Ghi nhận triển khai 2026-12-01:**
+- API, chỉ Giáo vụ: `POST /api/topics/results/confirm|publish|remind` (body `{ topicIds, message? }`, trả kết quả từng đề tài) và `POST /api/topics/{id}/results/unconfirm` (`{ reason }`).
+- `GET /api/topics/{id}/results` trả kết quả theo quyền: Giáo vụ kèm lý do chặn; GVHD, GVPB và hội đồng thấy mọi sinh viên; Sinh viên chỉ thấy dòng của mình sau công bố.
+- Điều kiện xác nhận/công bố tính lại từ phiếu trong khóa dòng đề tài. Trạng thái chuyển bằng UPDATE có điều kiện, nên bấm lặp hay bấm đồng thời chỉ ghi một lần.
+- Hủy xác nhận giữ lần xác nhận cũ và điểm trong lịch sử; sau công bố thì bị từ chối (PDR-005).
+- Công bố cần có bản khóa luận, và nhóm đã chốt bản cuối hoặc đã hết hạn chốt (PDR-059). Công bố xong thì gửi thông báo cho SV của nhóm.
+- Tab Đề tài của Chi tiết đợt dùng API thật.
+- Theo review PR #55: cột điểm hiện hệ số thực của đợt, và lời nhắc lệch điểm dùng ngưỡng của đợt và cách xét của PDR-066 (`TopicResultPanel.test.tsx`).
+- Migration `AddTopicResults` chỉ thêm `ResultConfirmedAt/ById` và `ResultPublishedAt/ById`.
+- Bằng chứng: `ScoreWorkflowTests`, `ScoreConcurrencyTests` (PostgreSQL 17), `ScoreApiTests`; frontend `ScoreCard.test.tsx`, `RoundTopicsTab.test.tsx`, `TopicResultPanel.test.tsx`, `topicUtils.test.ts`.
+- Chưa kiểm thử E2E qua trình duyệt với DB test.
 
 **Dependencies:** `P07-S02`, `P04-S03`; PDR-005/011/049/059. OQ-031 đã chốt theo PDR-011: Giáo vụ có thể chuyển trực tiếp `Đã xác nhận` → `Không đủ điều kiện công bố` sau hạn bổ sung nếu không có bản Thesis, có lý do và lưu lịch sử; vẫn cần kiểm chứng API/DB trong G4/G7.
 

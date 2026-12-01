@@ -45,7 +45,8 @@ public sealed class NoticePageDto
 }
 
 public record SendNoticeCommand(Guid ActorId, bool ActorIsStaff, SendNoticeDto Input) : IRequest<TopicResult<NoticeDto>>;
-public record ListNoticesQuery(Guid ViewerId, bool ViewerIsStaff, Guid RoundId, string? Source, string? Search, int? Limit)
+// Offset cho "Tải thêm": người gửi duyệt hết bài cũ để ẩn (PDR-038).
+public record ListNoticesQuery(Guid ViewerId, bool ViewerIsStaff, Guid RoundId, string? Source, string? Search, int? Limit, int? Offset = null)
     : IRequest<TopicResult<NoticePageDto>>;
 public record HideNoticeCommand(Guid ActorId, Guid NoticeId) : IRequest<TopicResult<bool>>;
 public record ListTopicNoticesQuery(Guid ViewerId, ViewerRole Role, Guid TopicId) : IRequest<TopicResult<List<NoticeDto>>>;
@@ -190,7 +191,7 @@ public sealed class NoticeHandler(INotificationRepository notices, IRoundReposit
                 || (p.Sender?.FullName ?? string.Empty).ToLowerInvariant().Contains(keyword))
             .Select(p => NoticeRules.ToDto(p, request.ViewerId)).ToList();
         var limit = Math.Clamp(request.Limit ?? 20, 1, NoticeRules.MaxLimit);
-        return TopicResult<NoticePageDto>.Ok(new NoticePageDto { Items = items.Take(limit).ToList(), Total = items.Count });
+        return TopicResult<NoticePageDto>.Ok(new NoticePageDto { Items = items.Skip(Math.Max(0, request.Offset ?? 0)).Take(limit).ToList(), Total = items.Count });
     }
 
     public async Task<TopicResult<bool>> Handle(HideNoticeCommand request, CancellationToken ct)

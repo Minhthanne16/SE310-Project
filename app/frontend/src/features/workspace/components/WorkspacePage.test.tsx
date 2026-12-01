@@ -21,6 +21,7 @@ import {
   WorkspaceNotFoundError,
 } from '@/features/workspace/services/workspaceService';
 import { WorkspacePage } from './WorkspacePage';
+import type { ScoreService } from '@/features/scores/services/scoreService';
 import type { Outline } from '@/types/outline';
 import type { TopicSubmissions } from '@/types/submission';
 import type { TopicDetailDto } from '@/types/topic';
@@ -506,28 +507,11 @@ describe('WorkspacePage', () => {
     ).toBeInTheDocument();
   });
 
-  // Tab Điểm số đọc /api/topics/{id}/scores; test dùng service giả chưa có phiếu nào.
-  const emptyScores = {
-    get: async () => ({
-      topicId: 'top-1',
-      status: 'Đang thực hiện',
-      config: {
-        chair: 1,
-        secretary: 1,
-        supervisor: 2,
-        reviewer: 2,
-        deviationThreshold: 2,
-      },
-      students: [],
-      roles: [],
-      confirmedAt: null,
-      publishedAt: null,
-      confirmBlocker: null,
-      publishBlocker: null,
-    }),
-    save: async () => {
-      throw new Error('not used');
-    },
+  // Tab Điểm số: Sinh viên chưa công bố không gọi API điểm; service giả không dùng tới.
+  const emptyScores: ScoreService = {
+    get: vi.fn(),
+    save: vi.fn(),
+    getResult: vi.fn(),
   };
 
   it('tab Điểm số: Sinh viên không thấy nhãn SINH VIÊN KHÔNG THẤY', async () => {
@@ -553,12 +537,33 @@ describe('WorkspacePage', () => {
     const service = createMockService({
       viewerRole: 'supervisor',
     });
+    const scoreService: ScoreService = {
+      get: vi.fn().mockResolvedValue({
+        topicId: 'top-1',
+        topicCode: 'DT-001',
+        topicStatus: 'Đang thực hiện',
+        lockedReason: null,
+        council: null,
+        grading: {
+          chair: 1,
+          secretary: 1,
+          supervisor: 2,
+          reviewer: 2,
+          deviationThreshold: 2,
+        },
+        students: [],
+        templates: [],
+        entries: [],
+      }),
+      save: vi.fn(),
+      getResult: vi.fn(),
+    };
 
     render(
       <WorkspacePage
         topicId="top-1"
         service={service}
-        scoreService={emptyScores}
+        scoreService={scoreService}
       />,
     );
 
@@ -566,8 +571,9 @@ describe('WorkspacePage', () => {
       await screen.findByText(/SINH VIÊN KHÔNG THẤY/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Chấm điểm hướng dẫn' }),
+      await screen.findByRole('heading', { name: 'Chấm điểm hướng dẫn' }),
     ).toBeInTheDocument();
+    expect(scoreService.get).toHaveBeenCalledWith('top-1');
     expect(
       screen.getByRole('heading', { name: 'Chấm điểm phản biện' }),
     ).toBeInTheDocument();
