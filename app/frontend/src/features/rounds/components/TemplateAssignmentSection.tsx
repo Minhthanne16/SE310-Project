@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useDialogFocus } from '@/lib/useDialogFocus';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import {
   GRADING_ROLE_LABEL,
   GRADING_ROLES,
@@ -26,6 +27,18 @@ const templateTotal = (t: EvaluationTemplate) =>
     (sum, c) => sum + (toHundredths(String(c.maxScore)) ?? 0),
     0,
   );
+
+const ASSIGN_COLUMNS: DataTableColumn[] = [
+  { key: 'role', header: 'Vai trò', width: '34%' },
+  { key: 'template', header: 'Mẫu phiếu đánh giá' },
+  {
+    key: 'action',
+    header: 'Thao tác',
+    width: '140px',
+    align: 'end',
+    hideHeader: true,
+  },
+];
 
 const ROLE_DESC: Record<GradingRole, string> = {
   Supervisor: 'Phiếu chấm dành cho Giảng viên hướng dẫn',
@@ -92,80 +105,54 @@ export const TemplateAssignmentSection: React.FC<
       {loading ? (
         <p className="app-muted">Đang tải danh sách mẫu phiếu...</p>
       ) : (
-        <div className="app-card rnd-assign-table-box">
-          <table className="app-table rnd-assign-table">
-            <thead>
-              <tr>
-                <th scope="col" className="rnd-col-min-180">
-                  Vai trò
-                </th>
-                <th scope="col" className="rnd-col-min-220">
-                  Mẫu phiếu đánh giá
-                </th>
-                <th scope="col">Thang điểm</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">
-                  <span className="app-visually-hidden">Thao tác</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {GRADING_ROLES.map((role) => {
-                const a = getAssignment(role);
-                const assignedTemplate = a
-                  ? templates.find((t) => t.id === a.templateId)
-                  : null;
+        <DataTable
+          aria-label="Gán mẫu phiếu theo vai trò"
+          columns={ASSIGN_COLUMNS}
+        >
+          {GRADING_ROLES.map((role) => {
+            const a = getAssignment(role);
+            const assignedTemplate = a
+              ? templates.find((t) => t.id === a.templateId)
+              : null;
 
-                return (
-                  <tr
-                    key={role}
-                    className="rnd-clickable-row"
-                    onClick={() => setSelectedRole(role)}
+            return (
+              <tr
+                key={role}
+                className="rnd-clickable-row"
+                onClick={() => setSelectedRole(role)}
+              >
+                <td>
+                  <span className="data-table-stack">
+                    <b>{GRADING_ROLE_LABEL[role]}</b>
+                    <span className="data-table-sub">{ROLE_DESC[role]}</span>
+                  </span>
+                </td>
+                <td>
+                  {a ? (
+                    <span className="rnd-assigned-title">
+                      {a.templateName || assignedTemplate?.name || 'Mẫu phiếu'}
+                    </span>
+                  ) : (
+                    <span className="app-chip app-chip-pending">Chưa gán</span>
+                  )}
+                </td>
+                <td className="data-table-end">
+                  <button
+                    type="button"
+                    className="app-button app-button-small"
+                    aria-haspopup="dialog"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedRole(role);
+                    }}
                   >
-                    <td>
-                      <b>{GRADING_ROLE_LABEL[role]}</b>
-                      <span className="rnd-meta">{ROLE_DESC[role]}</span>
-                    </td>
-                    <td>
-                      {a ? (
-                        <span className="rnd-assigned-title">
-                          {a.templateName ||
-                            assignedTemplate?.name ||
-                            'Mẫu phiếu'}
-                        </span>
-                      ) : (
-                        <span className="app-chip app-chip-pending">
-                          Chưa gán
-                        </span>
-                      )}
-                    </td>
-                    <td>Thang 10</td>
-                    <td>
-                      <span
-                        className={`app-chip ${a ? 'app-chip-success' : 'app-chip-pending'}`}
-                      >
-                        {a ? 'Đã gán' : 'Chưa gán'}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="app-button app-button-small"
-                        aria-haspopup="dialog"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedRole(role);
-                        }}
-                      >
-                        {a ? 'Đổi mẫu' : 'Gán mẫu'}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    {a ? 'Đổi mẫu' : 'Gán mẫu'}
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
       )}
 
       {selectedRole && (

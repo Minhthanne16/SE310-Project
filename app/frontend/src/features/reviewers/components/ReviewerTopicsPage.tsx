@@ -10,6 +10,17 @@ import {
 } from '@/features/reviewers/services/reviewerService';
 import { formatDateTime } from '@/features/rounds/roundUtils';
 import type { MyReviews } from '@/types/reviewer';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const REVIEW_TOPIC_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Mã' },
+  { key: 'c1', header: 'Đề tài' },
+  { key: 'c2', header: 'Nhóm' },
+  { key: 'c3', header: 'GVHD' },
+  { key: 'c4', header: 'Ngày phân công' },
+  { key: 'c5', header: 'Trạng thái' },
+  { key: 'c6', header: 'Thao tác', hideHeader: true, align: 'end' },
+];
 
 interface ReviewerTopicsPageProps {
   service?: Pick<ReviewerService, 'mine'>;
@@ -118,75 +129,54 @@ export const ReviewerTopicsPage: React.FC<ReviewerTopicsPageProps> = ({
           {shown.length === 0 ? (
             <p className="app-muted">Không còn đề tài nào chưa chấm.</p>
           ) : (
-            <div className="app-table-scroll">
-              <table className="app-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Mã</th>
-                    <th scope="col">Đề tài</th>
-                    <th scope="col">Nhóm</th>
-                    <th scope="col">GVHD</th>
-                    <th scope="col">Ngày phân công</th>
-                    <th scope="col">Trạng thái</th>
-                    <th scope="col">
-                      <span className="app-visually-hidden">Thao tác</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((item) => (
-                    <tr key={item.topicId}>
-                      <td className="rvw-nowrap">{item.code}</td>
-                      <td className="rvw-cell-title">{item.title}</td>
-                      <td>
-                        {item.group.length > 0
-                          ? item.group
-                              .map((m) => `${m.name} (${m.code})`)
-                              .join(', ')
-                          : '—'}
-                      </td>
-                      <td>{item.supervisor.name}</td>
-                      <td className="rvw-nowrap">
-                        {item.assignedAt
-                          ? formatDateTime(item.assignedAt).slice(0, 10)
-                          : '—'}
-                      </td>
-                      <td>
-                        {item.scored ? (
-                          <span className="app-chip app-chip-active">
-                            Đã chấm
+            <DataTable columns={REVIEW_TOPIC_COLUMNS}>
+              {shown.map((item) => (
+                <tr key={item.topicId}>
+                  <td className="rvw-nowrap">{item.code}</td>
+                  <td className="rvw-cell-title">{item.title}</td>
+                  <td>
+                    {item.group.length > 0
+                      ? item.group
+                          .map((m) => `${m.name} (${m.code})`)
+                          .join(', ')
+                      : '—'}
+                  </td>
+                  <td>{item.supervisor.name}</td>
+                  <td className="rvw-nowrap">
+                    {item.assignedAt
+                      ? formatDateTime(item.assignedAt).slice(0, 10)
+                      : '—'}
+                  </td>
+                  <td>
+                    {item.scored ? (
+                      <span className="app-chip app-chip-active">Đã chấm</span>
+                    ) : item.canScore ? (
+                      <span className="app-chip app-chip-info">Chưa chấm</span>
+                    ) : (
+                      <>
+                        <span className="app-chip app-chip-pending">
+                          Chưa đủ điều kiện chấm
+                        </span>
+                        {item.scoreBlockedReason && (
+                          <span className="rvw-cell-note">
+                            {item.scoreBlockedReason}
                           </span>
-                        ) : item.canScore ? (
-                          <span className="app-chip app-chip-info">
-                            Chưa chấm
-                          </span>
-                        ) : (
-                          <>
-                            <span className="app-chip app-chip-pending">
-                              Chưa đủ điều kiện chấm
-                            </span>
-                            {item.scoreBlockedReason && (
-                              <span className="rvw-cell-note">
-                                {item.scoreBlockedReason}
-                              </span>
-                            )}
-                          </>
                         )}
-                      </td>
-                      <td>
-                        <Link
-                          href={`/de-tai/${encodeURIComponent(item.topicId)}`}
-                          className="app-button app-button-small"
-                          aria-label={`Mở ${item.code} ${item.title}`}
-                        >
-                          Mở
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    <Link
+                      href={`/de-tai/${encodeURIComponent(item.topicId)}`}
+                      className="app-button app-button-small"
+                      aria-label={`Mở ${item.code} ${item.title}`}
+                    >
+                      Mở
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
           )}
         </>
       )}

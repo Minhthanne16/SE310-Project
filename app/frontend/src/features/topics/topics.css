@@ -243,44 +243,6 @@
   background: var(--surface);
 }
 
-.tpc-table {
-  width: 100%;
-  min-width: 1060px;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.tpc-table th {
-  padding: 14px 12px;
-  text-align: left;
-  font-weight: 600;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.tpc-table th:first-child {
-  padding-left: 18px;
-}
-
-.tpc-table th:last-child {
-  padding-right: 18px;
-}
-
-.tpc-table td {
-  padding: 16px 12px;
-  vertical-align: top;
-  border-top: 1px solid var(--line);
-}
-
-.tpc-table td:first-child {
-  padding-left: 18px;
-  max-width: 380px;
-}
-
-.tpc-table td:last-child {
-  padding-right: 18px;
-}
-
 .tpc-cell-title {
   display: flex;
   flex-direction: column;
@@ -1229,16 +1191,6 @@
 
 .tpc-topic-detail dd {
   margin: 0;
-}
-
-/* Bảng 4 cột (Đề tài của tôi, Đăng ký đề tài): không cần bề rộng 1060px của bảng
-   Giáo vụ; màn hẹp vẫn cuộn ngang trong .tpc-tablebox. */
-.tpc-table.tpc-table-compact {
-  min-width: 600px;
-}
-
-.tpc-table-compact td:last-child {
-  white-space: nowrap;
 }
 
 /* --- SV: Chi tiết đề tài và ghi danh (P03-S02) --- */

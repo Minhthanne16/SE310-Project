@@ -103,6 +103,34 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
     );
   });
 
+  it('explains instead of calling the API for reviewers and councils while the round is a draft', async () => {
+    const service = createRoundService();
+    const rounds = await service.list();
+    const draftRound = rounds.find((r) => r.status === 'Nháp')!;
+    const reviewerService = { list: vi.fn() } as never;
+    const councilService = { board: vi.fn() } as never;
+
+    render(
+      <RoundEvaluationTab
+        round={draftRound}
+        roundService={service}
+        evaluationService={fakeEvaluation()}
+        reviewerService={reviewerService}
+        councilService={councilService}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Phản biện' }));
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'chưa có đề tài để phân công phản biện',
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Hội đồng' }));
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'chưa có đề tài để xếp hội đồng',
+    );
+    expect(screen.queryByText('Không tìm thấy đợt.')).not.toBeInTheDocument();
+  });
+
   it('calculates weighted score dynamically in grading config and saves in draft round', async () => {
     const service = createRoundService();
     const rounds = await service.list();

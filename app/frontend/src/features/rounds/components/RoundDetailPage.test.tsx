@@ -190,19 +190,11 @@ it('offers the late switch for the three reports and thesis milestone', async ()
   expect(
     screen.getByRole('switch', { name: 'Cho nộp trễ Chốt bản cuối · công bố' }),
   ).not.toBeChecked();
-  expect(
-    screen.getByText('Chỉ để nhắc, không khóa phiếu chấm.'),
-  ).toBeInTheDocument();
 });
 
-it('configures a separate thesis late deadline and explains group priority', async () => {
+it('configures a separate thesis late deadline', async () => {
   const service = await renderDetail();
   tab('Cấu hình');
-  expect(
-    screen.getByText(
-      'Bản khóa luận; hạn bổ sung riêng của nhóm ưu tiên hạn trễ chung.',
-    ),
-  ).toBeInTheDocument();
   const before = await service.get('r-vb1-hk1');
   const finalReport = before.milestones.find((m) => m.key === 'final');
   const thesisSwitch = screen.getByRole('switch', {

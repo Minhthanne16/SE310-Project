@@ -461,14 +461,6 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
       >
         <div className="rnd-section-head">
           <h2 id="round-config-title">Mốc thời gian</h2>
-          <p>
-            Bắt đầu và kết thúc của mỗi mục tạo thành một thanh trên biểu đồ
-            tuần. Thông báo cho chỉ gửi đến giảng viên có vai trò ở mục đó
-            (GVHD, GVPB, hội đồng). Với đề cương, giữa kỳ và cuối kỳ: bật Cho
-            nộp trễ thì quá hạn sinh viên vẫn nộp được và bài nộp gắn nhãn Nộp
-            trễ; tắt thì hết hạn là khóa nộp. Thời hạn nộp trễ chưa được quy
-            định.
-          </p>
         </div>
         {!readOnly && (
           <div className="rnd-autofill-bar">
@@ -512,17 +504,6 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                     <th scope="row">
                       <span className="rnd-ms-name">
                         <span>{m.name}</span>
-                        {m.key === 'grading' && (
-                          <span className="rnd-ms-hint">
-                            Chỉ để nhắc, không khóa phiếu chấm.
-                          </span>
-                        )}
-                        {m.key === 'finalize' && (
-                          <span className="rnd-ms-hint">
-                            Bản khóa luận; hạn bổ sung riêng của nhóm ưu tiên
-                            hạn trễ chung.
-                          </span>
-                        )}
                         {error && (
                           <>
                             <span id={errorId} className="rnd-ms-err">
@@ -671,12 +652,6 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                 {saveError}
               </b>
             )}
-            Mẫu phiếu đánh giá cho hướng dẫn, phản biện và hội đồng được gán
-            trong{' '}
-            <Link className="rnd-link" href="/giao-vu/phieu-danh-gia">
-              Phiếu đánh giá
-            </Link>
-            .
           </span>
           <span className="rnd-actions">
             <button

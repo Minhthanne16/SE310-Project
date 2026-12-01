@@ -11,6 +11,16 @@ import {
 } from '@/features/topics/services/topicApiService';
 import type { Round } from '@/types/round';
 import type { LecturerTopicList, TopicDto } from '@/types/topic';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const SUPERVISION_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Mã' },
+  { key: 'c1', header: 'Đề tài' },
+  { key: 'c2', header: 'Nhóm' },
+  { key: 'c3', header: 'Đề cương' },
+  { key: 'c4', header: 'Việc cần làm' },
+  { key: 'c5', header: 'Thao tác', hideHeader: true, align: 'end' },
+];
 
 // /gv/huong-dan: nhóm GV đang hướng dẫn (DESIGN/03 "Nhóm hướng dẫn"). Hiện có cột Đề cương
 // và việc cần làm của chặng Đề cương (P04-S01); cột Khóa luận thêm khi có API nộp bài sau.
@@ -207,50 +217,32 @@ export const SupervisionPage: React.FC<SupervisionPageProps> = ({
           {shown.length === 0 ? (
             <p className="app-muted">Không có nhóm nào cần bạn xử lý.</p>
           ) : (
-            <div className="app-table-scroll">
-              <table className="app-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Mã</th>
-                    <th scope="col">Đề tài</th>
-                    <th scope="col">Nhóm</th>
-                    <th scope="col">Đề cương</th>
-                    <th scope="col">Việc cần làm</th>
-                    <th scope="col">
-                      <span className="app-visually-hidden">Thao tác</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map(({ topic, outline, todo: action }) => (
-                    <tr key={topic.id}>
-                      <td className="otl-nowrap">{topic.code}</td>
-                      <td>{topic.title}</td>
-                      <td>
-                        {topic.group
-                          .map((m) => `${m.name} (${m.code})`)
-                          .join(', ')}
-                      </td>
-                      <td>
-                        <span className={`app-chip ${outline.chip}`}>
-                          {outline.text}
-                        </span>
-                      </td>
-                      <td className="otl-todo">{action}</td>
-                      <td>
-                        <Link
-                          href={`/de-tai/${encodeURIComponent(topic.id)}`}
-                          className="app-button app-button-small"
-                          aria-label={`Mở ${topic.code} ${topic.title}`}
-                        >
-                          Mở
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable columns={SUPERVISION_COLUMNS}>
+              {shown.map(({ topic, outline, todo: action }) => (
+                <tr key={topic.id}>
+                  <td className="otl-nowrap">{topic.code}</td>
+                  <td>{topic.title}</td>
+                  <td>
+                    {topic.group.map((m) => `${m.name} (${m.code})`).join(', ')}
+                  </td>
+                  <td>
+                    <span className={`app-chip ${outline.chip}`}>
+                      {outline.text}
+                    </span>
+                  </td>
+                  <td className="otl-todo">{action}</td>
+                  <td>
+                    <Link
+                      href={`/de-tai/${encodeURIComponent(topic.id)}`}
+                      className="app-button app-button-small"
+                      aria-label={`Mở ${topic.code} ${topic.title}`}
+                    >
+                      Mở
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
           )}
         </>
       )}

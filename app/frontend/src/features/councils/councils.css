@@ -460,3 +460,9 @@
 .cnc-mine-value {
   font-weight: 600;
 }
+
+.cnc-list-people {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

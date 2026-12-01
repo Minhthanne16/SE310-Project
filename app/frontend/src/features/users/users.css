@@ -287,42 +287,7 @@
   overflow-x: auto;
 }
 
-.usr-table {
-  width: 100%;
-  min-width: 960px;
-  border-collapse: collapse;
-}
-
-.usr-table th {
-  padding: 12px 10px;
-  background: var(--canvas);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.usr-table td {
-  padding: 14px 10px;
-  border-top: 1px solid var(--line);
-  color: var(--ink-2);
-  font-size: 14px;
-  vertical-align: middle;
-}
-
-.usr-table th:first-child,
-.usr-table td:first-child {
-  padding-left: 20px;
-}
-
-.usr-table th:last-child,
-.usr-table td:last-child {
-  padding-right: 20px;
-  text-align: right;
-}
-
-.usr-table tr.usr-row-new td {
+tr.usr-row-new td {
   background: var(--ok-bg-soft);
 }
 

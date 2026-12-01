@@ -184,3 +184,22 @@
   font-size: 12px;
   color: var(--muted);
 }
+
+.rvw-topic {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rvw-topic-title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.rvw-topic-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -27,6 +27,16 @@ import type {
   TopicPerson,
   TopicStatus,
 } from '@/types/topic';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const TOPIC_LIST_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Đề tài' },
+  { key: 'c1', header: 'GV hướng dẫn' },
+  { key: 'c2', header: 'GV phản biện' },
+  { key: 'c3', header: 'Hội đồng' },
+  { key: 'c4', header: 'Khóa luận' },
+  { key: 'c5', header: 'Trạng thái' },
+];
 
 interface TopicListPageProps {
   topicService?: TopicService;
@@ -304,107 +314,95 @@ export const TopicListPage: React.FC<TopicListPageProps> = ({
         </p>
       ) : (
         <div className="tpc-tablebox" aria-busy={loading}>
-          <table className="tpc-table">
-            <thead>
-              <tr>
-                <th scope="col">Đề tài</th>
-                <th scope="col">GV hướng dẫn</th>
-                <th scope="col">GV phản biện</th>
-                <th scope="col">Hội đồng</th>
-                <th scope="col">Khóa luận</th>
-                <th scope="col">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((topic) => {
-                const load = current.loads[topic.supervisor.id];
-                const kl = thesisCell(topic);
-                return (
-                  <tr key={topic.id}>
-                    <td>
-                      <div className="tpc-cell-title">
-                        <Link href={`/giao-vu/de-tai/${topic.id}`}>
-                          {topic.title}
-                        </Link>
-                        <span className="tpc-sub">
-                          {topic.code} ·{' '}
-                          {topic.group.length > 0
-                            ? topic.group
-                                .map((m) => shortName(m.name))
-                                .join(', ')
-                            : 'Chưa có nhóm'}
-                          {topic.source === 'SV đề xuất' && ' · SV đề xuất'}
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <span className="tpc-person">
-                        <span className="tpc-avatar" aria-hidden="true">
-                          {avatarInitials(topic.supervisor.name)}
-                        </span>
-                        {topic.supervisor.name}
+          <DataTable
+            framed={false}
+            minWidth={1060}
+            columns={TOPIC_LIST_COLUMNS}
+          >
+            {visible.map((topic) => {
+              const load = current.loads[topic.supervisor.id];
+              const kl = thesisCell(topic);
+              return (
+                <tr key={topic.id}>
+                  <td>
+                    <div className="tpc-cell-title">
+                      <Link href={`/giao-vu/de-tai/${topic.id}`}>
+                        {topic.title}
+                      </Link>
+                      <span className="tpc-sub">
+                        {topic.code} ·{' '}
+                        {topic.group.length > 0
+                          ? topic.group.map((m) => shortName(m.name)).join(', ')
+                          : 'Chưa có nhóm'}
+                        {topic.source === 'SV đề xuất' && ' · SV đề xuất'}
                       </span>
-                    </td>
-                    <td
-                      className={topic.reviewer ? undefined : 'tpc-warn-text'}
-                    >
-                      {topic.reviewer?.name ?? 'Chưa phân công'}
-                    </td>
-                    <td className={topic.council ? undefined : 'tpc-warn-text'}>
-                      {topic.council ?? 'Chưa gán'}
-                    </td>
-                    <td>
-                      <span
-                        className={`tpc-kl tpc-kl-${kl.tone}`}
-                        aria-label={`Khóa luận: ${kl.label}, ${kl.sub}`}
-                      >
-                        <span className="tpc-kl-label">
-                          <span className="tpc-kl-dot" aria-hidden="true" />
-                          {kl.label}
-                        </span>
-                        <span className="tpc-kl-sub">{kl.sub}</span>
-                      </span>
-                    </td>
-                    <td>
-                      <TopicStatusChip status={topic.status} />
-                      {load?.level === 'over' && (
-                        <span className="tpc-flag">
-                          GV vượt mức {load.count}/{load.max}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-              {items.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="tpc-empty-cell">
-                    <div className="tpc-empty">
-                      <strong>
-                        {roundEmpty
-                          ? 'Chưa có đề tài nào trong đợt'
-                          : 'Không có đề tài nào khớp bộ lọc'}
-                      </strong>
-                      <span>
-                        {roundEmpty
-                          ? 'Đề tài giảng viên gửi và đề tài sinh viên đề xuất được chấp nhận sẽ hiện ở đây.'
-                          : 'Thử chọn trạng thái hoặc giảng viên hướng dẫn khác, hoặc xóa bộ lọc để xem toàn bộ danh sách.'}
-                      </span>
-                      {!roundEmpty && filtered && (
-                        <button
-                          type="button"
-                          className="tpc-btn tpc-btn-sm"
-                          onClick={resetFilters}
-                        >
-                          Xóa bộ lọc
-                        </button>
-                      )}
                     </div>
                   </td>
+                  <td>
+                    <span className="tpc-person">
+                      <span className="tpc-avatar" aria-hidden="true">
+                        {avatarInitials(topic.supervisor.name)}
+                      </span>
+                      {topic.supervisor.name}
+                    </span>
+                  </td>
+                  <td className={topic.reviewer ? undefined : 'tpc-warn-text'}>
+                    {topic.reviewer?.name ?? 'Chưa phân công'}
+                  </td>
+                  <td className={topic.council ? undefined : 'tpc-warn-text'}>
+                    {topic.council ?? 'Chưa gán'}
+                  </td>
+                  <td>
+                    <span
+                      className={`tpc-kl tpc-kl-${kl.tone}`}
+                      aria-label={`Khóa luận: ${kl.label}, ${kl.sub}`}
+                    >
+                      <span className="tpc-kl-label">
+                        <span className="tpc-kl-dot" aria-hidden="true" />
+                        {kl.label}
+                      </span>
+                      <span className="tpc-kl-sub">{kl.sub}</span>
+                    </span>
+                  </td>
+                  <td>
+                    <TopicStatusChip status={topic.status} />
+                    {load?.level === 'over' && (
+                      <span className="tpc-flag">
+                        GV vượt mức {load.count}/{load.max}
+                      </span>
+                    )}
+                  </td>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              );
+            })}
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={6} className="tpc-empty-cell">
+                  <div className="tpc-empty">
+                    <strong>
+                      {roundEmpty
+                        ? 'Chưa có đề tài nào trong đợt'
+                        : 'Không có đề tài nào khớp bộ lọc'}
+                    </strong>
+                    <span>
+                      {roundEmpty
+                        ? 'Đề tài giảng viên gửi và đề tài sinh viên đề xuất được chấp nhận sẽ hiện ở đây.'
+                        : 'Thử chọn trạng thái hoặc giảng viên hướng dẫn khác, hoặc xóa bộ lọc để xem toàn bộ danh sách.'}
+                    </span>
+                    {!roundEmpty && filtered && (
+                      <button
+                        type="button"
+                        className="tpc-btn tpc-btn-sm"
+                        onClick={resetFilters}
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            )}
+          </DataTable>
           {items.length > 0 && (
             <div className="tpc-pager">
               <span>

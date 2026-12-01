@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import '@/features/topics/topics.css';
 import '@/features/reviewers/reviewers.css';
 import {
@@ -169,6 +170,42 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
     !isViewOnly &&
     editableIds.length > 0 &&
     editableIds.every((id) => selected.includes(id));
+
+  const reviewerColumns: DataTableColumn[] = [
+    ...(isViewOnly
+      ? []
+      : [
+          {
+            key: 'select',
+            width: '48px',
+            header: (
+              <input
+                type="checkbox"
+                className="rvw-check"
+                aria-label="Chọn tất cả đề tài sửa được"
+                checked={allSelected}
+                disabled={editableIds.length === 0}
+                onChange={() => setSelected(allSelected ? [] : editableIds)}
+              />
+            ),
+          },
+        ]),
+    { key: 'topic', header: 'Đề tài · Nhóm' },
+    { key: 'supervisor', header: 'GVHD', width: '160px' },
+    { key: 'condition', header: 'Điều kiện', width: '170px' },
+    { key: 'reviewer', header: 'GV phản biện', width: '280px' },
+    ...(isViewOnly
+      ? [
+          {
+            key: 'action',
+            header: 'Thao tác',
+            width: '150px',
+            align: 'end' as const,
+            hideHeader: true,
+          },
+        ]
+      : []),
+  ];
 
   const applyBulk = () => {
     if (isViewOnly || !bulkLecturer) return;
@@ -407,63 +444,30 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
                     Chưa có đề tài nào đủ điều kiện phân công.
                   </p>
                 ) : (
-                  <div className="app-table-scroll">
-                    <table className="app-table">
-                      <thead>
-                        <tr>
-                          {!isViewOnly && (
-                            <th scope="col">
-                              <input
-                                type="checkbox"
-                                className="rvw-check"
-                                aria-label="Chọn tất cả đề tài sửa được"
-                                checked={allSelected}
-                                disabled={editableIds.length === 0}
-                                onChange={() =>
-                                  setSelected(allSelected ? [] : editableIds)
-                                }
-                              />
-                            </th>
-                          )}
-                          <th scope="col">Mã</th>
-                          <th scope="col">Đề tài</th>
-                          <th scope="col">Lĩnh vực</th>
-                          <th scope="col">GVHD</th>
-                          <th scope="col">Nhóm</th>
-                          <th scope="col">Điều kiện</th>
-                          <th scope="col">GV phản biện</th>
-                          {isViewOnly && (
-                            <th scope="col">
-                              <span className="app-visually-hidden">
-                                Thao tác
-                              </span>
-                            </th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {mainRows.map((row) => (
-                          <ReviewerRow
-                            key={row.topicId}
-                            row={row}
-                            value={draft[row.topicId] ?? ''}
-                            lecturers={lecturers}
-                            projected={projected}
-                            max={max}
-                            suggested={suggested.includes(row.topicId)}
-                            note={notes[row.topicId]}
-                            error={rowErrors[row.topicId]}
-                            checked={selected.includes(row.topicId)}
-                            disabled={busy || isViewOnly}
-                            isViewOnly={isViewOnly}
-                            roundId={roundId}
-                            onChoose={choose}
-                            onToggle={toggle}
-                          />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <DataTable
+                    aria-label="Đề tài cần phân công phản biện"
+                    columns={reviewerColumns}
+                  >
+                    {mainRows.map((row) => (
+                      <ReviewerRow
+                        key={row.topicId}
+                        row={row}
+                        value={draft[row.topicId] ?? ''}
+                        lecturers={lecturers}
+                        projected={projected}
+                        max={max}
+                        suggested={suggested.includes(row.topicId)}
+                        note={notes[row.topicId]}
+                        error={rowErrors[row.topicId]}
+                        checked={selected.includes(row.topicId)}
+                        disabled={busy || isViewOnly}
+                        isViewOnly={isViewOnly}
+                        roundId={roundId}
+                        onChoose={choose}
+                        onToggle={toggle}
+                      />
+                    ))}
+                  </DataTable>
                 )}
 
                 {blockedRows.length > 0 && (
@@ -620,15 +624,21 @@ const ReviewerRow: React.FC<RowProps> = ({
           />
         </td>
       )}
-      <td className="rvw-nowrap">{row.code}</td>
-      <td className="rvw-cell-title">{row.title}</td>
-      <td>{row.field}</td>
-      <td>{row.supervisor.name}</td>
-      <td>
-        {row.group.length > 0
-          ? row.group.map((m) => `${m.name} (${m.code})`).join(', ')
-          : '—'}
+      <td className="rvw-cell-title">
+        <span className="rvw-topic">
+          <span className="rvw-topic-title">{row.title}</span>
+          <span className="rvw-topic-meta">
+            <span>{row.code}</span>
+            <span>{row.field}</span>
+          </span>
+          <span className="rvw-topic-meta">
+            {row.group.length > 0
+              ? row.group.map((m) => `${m.name} (${m.code})`).join(', ')
+              : '—'}
+          </span>
+        </span>
       </td>
+      <td>{row.supervisor.name}</td>
       <td>
         <span className="rvw-chips">
           {row.locked ? (

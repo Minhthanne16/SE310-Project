@@ -13,6 +13,14 @@ import {
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import type { Round } from '@/types/round';
 import type { LecturerTopicList, TopicDto, TopicInput } from '@/types/topic';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const MY_TOPIC_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Đề tài' },
+  { key: 'c1', header: 'Lĩnh vực' },
+  { key: 'c2', header: 'Trạng thái' },
+  { key: 'c3', header: 'Thao tác', hideHeader: true, align: 'end' },
+];
 
 interface LecturerTopicsPageProps {
   service?: LecturerTopicService;
@@ -478,69 +486,59 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
         </section>
       ) : (
         <div className="tpc-tablebox">
-          <table
-            className="tpc-table tpc-table-compact"
+          <DataTable
+            framed={false}
+            minWidth={600}
             aria-label="Đề tài của tôi"
+            columns={MY_TOPIC_COLUMNS}
           >
-            <thead>
-              <tr>
-                <th scope="col">Đề tài</th>
-                <th scope="col">Lĩnh vực</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">
-                  <span className="app-visually-hidden">Thao tác</span>
-                </th>
+            {current.items.map((topic) => (
+              <tr key={topic.id}>
+                <td>
+                  <div className="tpc-cell-title">
+                    <strong>{topic.title}</strong>
+                    <span className="tpc-sub">
+                      {topic.code} · {topic.description}
+                    </span>
+                  </div>
+                </td>
+                <td>{topic.field}</td>
+                <td>
+                  <TopicStatusChip status={topic.status} />
+                </td>
+                <td>
+                  <div className="tpc-row-actions">
+                    {topic.canEdit !== 'none' && (
+                      <button
+                        type="button"
+                        className="tpc-btn tpc-btn-sm"
+                        aria-label={`Sửa ${topic.title}`}
+                        onClick={() => {
+                          setDialog({ kind: 'edit', topic });
+                        }}
+                      >
+                        <Pencil size={14} aria-hidden="true" />
+                        Sửa
+                      </button>
+                    )}
+                    {topic.canDelete && (
+                      <button
+                        type="button"
+                        className="tpc-btn tpc-btn-sm"
+                        aria-label={`Xóa ${topic.title}`}
+                        onClick={() => {
+                          setDialog({ kind: 'delete', topic });
+                        }}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {current.items.map((topic) => (
-                <tr key={topic.id}>
-                  <td>
-                    <div className="tpc-cell-title">
-                      <strong>{topic.title}</strong>
-                      <span className="tpc-sub">
-                        {topic.code} · {topic.description}
-                      </span>
-                    </div>
-                  </td>
-                  <td>{topic.field}</td>
-                  <td>
-                    <TopicStatusChip status={topic.status} />
-                  </td>
-                  <td>
-                    <div className="tpc-row-actions">
-                      {topic.canEdit !== 'none' && (
-                        <button
-                          type="button"
-                          className="tpc-btn tpc-btn-sm"
-                          aria-label={`Sửa ${topic.title}`}
-                          onClick={() => {
-                            setDialog({ kind: 'edit', topic });
-                          }}
-                        >
-                          <Pencil size={14} aria-hidden="true" />
-                          Sửa
-                        </button>
-                      )}
-                      {topic.canDelete && (
-                        <button
-                          type="button"
-                          className="tpc-btn tpc-btn-sm"
-                          aria-label={`Xóa ${topic.title}`}
-                          onClick={() => {
-                            setDialog({ kind: 'delete', topic });
-                          }}
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                          Xóa
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </DataTable>
         </div>
       )}
 

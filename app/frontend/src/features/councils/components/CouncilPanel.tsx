@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import '@/features/topics/topics.css';
 import '@/features/councils/councils.css';
 import {
@@ -45,6 +46,21 @@ type DialogState = 'publish' | 'delete' | 'cancel' | 'correct' | null;
 
 const errorText = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
+
+const COUNCIL_COLUMNS: DataTableColumn[] = [
+  { key: 'name', header: 'Tên hội đồng', width: '170px' },
+  { key: 'when', header: 'Ngày, giờ, phòng' },
+  { key: 'people', header: 'Chủ tịch · Thư ký', width: '220px' },
+  { key: 'count', header: 'Số đề tài', width: '110px' },
+  { key: 'status', header: 'Trạng thái', width: '130px' },
+  {
+    key: 'action',
+    header: 'Thao tác',
+    width: '150px',
+    align: 'end',
+    hideHeader: true,
+  },
+];
 
 export const CouncilPanel: React.FC<CouncilPanelProps> = ({
   mode = 'edit',
@@ -440,85 +456,69 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
                   </p>
                 </section>
               ) : (
-                <div
-                  className="app-card app-table-scroll"
-                  role="region"
+                <DataTable
                   aria-label="Danh sách hội đồng"
+                  columns={COUNCIL_COLUMNS}
                 >
-                  <table className="app-table" aria-label="Danh sách hội đồng">
-                    <thead>
-                      <tr>
-                        <th scope="col">Tên hội đồng</th>
-                        <th scope="col">Ngày & Giờ</th>
-                        <th scope="col">Phòng</th>
-                        <th scope="col">Chủ tịch</th>
-                        <th scope="col">Thư ký</th>
-                        <th scope="col">Số đề tài</th>
-                        <th scope="col">Trạng thái</th>
-                        <th scope="col">
-                          <span className="app-visually-hidden">Thao tác</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {current.councils.map((c) => {
-                        const when = span(c.slots);
-                        return (
-                          <tr
-                            key={c.id}
-                            className="rnd-clickable-row"
-                            onClick={() => openDrawerForView(c)}
-                          >
-                            <td>
-                              <b>{c.name}</b>
-                              {c.conflicts.length > 0 && (
-                                <div>
-                                  <span className="app-chip app-chip-error cnc-list-warn">
-                                    {`${c.conflicts.length} xung đột`}
-                                  </span>
-                                </div>
-                              )}
-                            </td>
-                            <td>
-                              <span>{`${formatDay(c.date)} · ${when ?? 'chưa có đề tài'} · ${c.room}`}</span>
-                            </td>
-                            <td>{c.room || '—'}</td>
-                            <td>{`CT ${c.chair.name}`}</td>
-                            <td>{`TK ${c.secretary.name}`}</td>
-                            <td>{`${c.slots.length} đề tài`}</td>
-                            <td>
-                              <span className={statusChipClass(c.status)}>
-                                {c.status}
+                  {current.councils.map((c) => {
+                    const when = span(c.slots);
+                    return (
+                      <tr
+                        key={c.id}
+                        className="rnd-clickable-row"
+                        onClick={() => openDrawerForView(c)}
+                      >
+                        <td>
+                          <b>{c.name}</b>
+                          {c.conflicts.length > 0 && (
+                            <div>
+                              <span className="app-chip app-chip-error cnc-list-warn">
+                                {`${c.conflicts.length} xung đột`}
                               </span>
-                            </td>
-                            <td>
-                              {isViewOnly ? (
-                                <Link
-                                  href={`/giao-vu/dot/${encodeURIComponent(roundId)}?tab=danh-gia&muc=hoi-dong`}
-                                  className="app-button app-button-small"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  Mở tab Đánh giá
-                                </Link>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="app-button app-button-small"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openDrawerForView(c);
-                                  }}
-                                >
-                                  Chi tiết
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span>{`${formatDay(c.date)} · ${when ?? 'chưa có đề tài'} · ${c.room || '—'}`}</span>
+                        </td>
+                        <td>
+                          <span className="cnc-list-people">
+                            <span>{`CT ${c.chair.name}`}</span>
+                            <span>{`TK ${c.secretary.name}`}</span>
+                          </span>
+                        </td>
+                        <td>{`${c.slots.length} đề tài`}</td>
+                        <td>
+                          <span className={statusChipClass(c.status)}>
+                            {c.status}
+                          </span>
+                        </td>
+                        <td className="data-table-end">
+                          {isViewOnly ? (
+                            <Link
+                              href={`/giao-vu/dot/${encodeURIComponent(roundId)}?tab=danh-gia&muc=hoi-dong`}
+                              className="app-button app-button-small"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              Mở tab Đánh giá
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              className="app-button app-button-small"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDrawerForView(c);
+                              }}
+                            >
+                              Chi tiết
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </DataTable>
               )}
 
               {current.pool.length > 0 && (

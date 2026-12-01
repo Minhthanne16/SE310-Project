@@ -1539,6 +1539,51 @@ textarea:focus {
   border-bottom: none;
 }
 
+.data-table-bare {
+  overflow-x: auto;
+}
+
+.data-table-fixed {
+  table-layout: fixed;
+}
+
+.data-table th,
+.data-table td {
+  vertical-align: middle;
+}
+
+.data-table tbody tr {
+  height: 56px;
+}
+
+.data-table .data-table-start {
+  text-align: left;
+}
+
+.data-table .data-table-center {
+  text-align: center;
+}
+
+.data-table .data-table-end {
+  text-align: right;
+}
+
+.data-table-last-end td:last-child {
+  text-align: right;
+}
+
+.data-table-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.data-table-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .app-visually-hidden {
   position: absolute;
   width: 1px;

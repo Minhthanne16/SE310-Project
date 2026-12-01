@@ -25,6 +25,23 @@ import {
   type StatisticsFilters,
 } from './statisticsData';
 import './statistics.css';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const LOAD_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Giảng viên' },
+  { key: 'c1', header: 'Số đề tài' },
+  { key: 'c2', header: 'Định mức' },
+  { key: 'c3', header: 'Đánh giá' },
+];
+
+const TOPIC_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Mã' },
+  { key: 'c1', header: 'Đề tài' },
+  { key: 'c2', header: 'GV hướng dẫn' },
+  { key: 'c3', header: 'Nhóm' },
+  { key: 'c4', header: 'Tiến độ' },
+  { key: 'c5', header: 'Trạng thái' },
+];
 
 const initialFilters: StatisticsFilters = {
   status: '',
@@ -340,49 +357,37 @@ export function StatisticsPage() {
                 <span className="statistics-caption">Đề tài / GV</span>
               </div>
               {data.loads.length ? (
-                <div className="app-table-scroll">
-                  <table className="app-table">
-                    <thead>
-                      <tr>
-                        <th>Giảng viên</th>
-                        <th>Số đề tài</th>
-                        <th>Định mức</th>
-                        <th>Đánh giá</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.loads.map((load) => (
-                        <tr key={load.lecturerId}>
-                          <td>
-                            <strong>
-                              {load.lecturerName ||
-                                load.lecturerCode ||
-                                'Giảng viên'}
-                            </strong>
-                            <div className="statistics-caption">
-                              {load.lecturerCode}
-                            </div>
-                          </td>
-                          <td>{load.count}</td>
-                          <td>
-                            {load.min}–{load.max}
-                          </td>
-                          <td>
-                            <span
-                              className={`app-chip ${load.level === 'over' ? 'app-chip-error' : load.level === 'below' ? 'app-chip-pending' : 'app-chip-active'}`}
-                            >
-                              {load.level === 'over'
-                                ? 'Vượt mức'
-                                : load.level === 'below'
-                                  ? 'Dưới mức'
-                                  : 'Trong mức'}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable columns={LOAD_COLUMNS}>
+                  {data.loads.map((load) => (
+                    <tr key={load.lecturerId}>
+                      <td>
+                        <strong>
+                          {load.lecturerName ||
+                            load.lecturerCode ||
+                            'Giảng viên'}
+                        </strong>
+                        <div className="statistics-caption">
+                          {load.lecturerCode}
+                        </div>
+                      </td>
+                      <td>{load.count}</td>
+                      <td>
+                        {load.min}–{load.max}
+                      </td>
+                      <td>
+                        <span
+                          className={`app-chip ${load.level === 'over' ? 'app-chip-error' : load.level === 'below' ? 'app-chip-pending' : 'app-chip-active'}`}
+                        >
+                          {load.level === 'over'
+                            ? 'Vượt mức'
+                            : load.level === 'below'
+                              ? 'Dưới mức'
+                              : 'Trong mức'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </DataTable>
               ) : (
                 <p className="app-muted">
                   Chưa phân công giảng viên trong đợt.
@@ -518,52 +523,38 @@ export function StatisticsPage() {
               </span>
             </div>
             {rows.length ? (
-              <div className="app-table-scroll">
-                <table className="app-table">
-                  <thead>
-                    <tr>
-                      <th>Mã</th>
-                      <th>Đề tài</th>
-                      <th>GV hướng dẫn</th>
-                      <th>Nhóm</th>
-                      <th>Tiến độ</th>
-                      <th>Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map(({ topic, progress }) => (
-                      <tr key={topic.id}>
-                        <td>
-                          <Link
-                            href={`/de-tai/${topic.id}`}
-                            className="statistics-link"
-                          >
-                            {topic.code}
-                          </Link>
-                        </td>
-                        <td>
-                          <strong>{topic.title}</strong>
-                          <div className="statistics-caption">
-                            {topic.field} · {topic.source}
-                          </div>
-                        </td>
-                        <td>{topic.supervisor.name}</td>
-                        <td>
-                          {topic.group.length
-                            ? topic.group.map((m) => m.code).join(' · ')
-                            : '—'}
-                        </td>
-                        <td>{progress}</td>
-                        <td>
-                          <span className="app-chip app-chip-info">
-                            {topic.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable columns={TOPIC_COLUMNS}>
+                {rows.map(({ topic, progress }) => (
+                  <tr key={topic.id}>
+                    <td>
+                      <Link
+                        href={`/de-tai/${topic.id}`}
+                        className="statistics-link"
+                      >
+                        {topic.code}
+                      </Link>
+                    </td>
+                    <td>
+                      <strong>{topic.title}</strong>
+                      <div className="statistics-caption">
+                        {topic.field} · {topic.source}
+                      </div>
+                    </td>
+                    <td>{topic.supervisor.name}</td>
+                    <td>
+                      {topic.group.length
+                        ? topic.group.map((m) => m.code).join(' · ')
+                        : '—'}
+                    </td>
+                    <td>{progress}</td>
+                    <td>
+                      <span className="app-chip app-chip-info">
+                        {topic.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
             ) : (
               <div className="app-empty" role="status">
                 {totals === 0

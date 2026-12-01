@@ -13,6 +13,14 @@ import {
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import type { Round } from '@/types/round';
 import type { LecturerProposals, TopicDetailDto } from '@/types/topic';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const LECTURER_PROPOSAL_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Đề tài' },
+  { key: 'c1', header: 'Nhóm' },
+  { key: 'c2', header: 'Trạng thái' },
+  { key: 'c3', header: 'Thao tác', hideHeader: true, align: 'end' },
+];
 
 interface LecturerProposalsPageProps {
   service?: LecturerProposalService;
@@ -287,73 +295,59 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
         </section>
       ) : (
         <div className="tpc-tablebox">
-          <table
-            className="tpc-table"
+          <DataTable
+            framed={false}
+            minWidth={1060}
             aria-label={
               tab === 'pending' ? 'Đề xuất chờ duyệt' : 'Đề xuất đã xử lý'
             }
+            columns={LECTURER_PROPOSAL_COLUMNS}
           >
-            <thead>
-              <tr>
-                <th scope="col">Đề tài</th>
-                <th scope="col">Nhóm</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">
-                  <span className="app-visually-hidden">Thao tác</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {displayed.map((proposal) => (
-                <tr key={proposal.id}>
-                  <td>
-                    <div className="tpc-cell-title">
-                      <strong>{proposal.title}</strong>
-                      <span className="tpc-sub">
-                        {proposal.field} · {proposal.description}
-                      </span>
-                      <History proposal={proposal} />
+            {displayed.map((proposal) => (
+              <tr key={proposal.id}>
+                <td>
+                  <div className="tpc-cell-title">
+                    <strong>{proposal.title}</strong>
+                    <span className="tpc-sub">
+                      {proposal.field} · {proposal.description}
+                    </span>
+                    <History proposal={proposal} />
+                  </div>
+                </td>
+                <td>
+                  {proposal.group
+                    .map(
+                      (member) =>
+                        `${member.name}${member.representative ? ' (đại diện)' : ''}`,
+                    )
+                    .join(', ')}
+                </td>
+                <td>
+                  <TopicStatusChip status={proposal.status} />
+                </td>
+                <td>
+                  {proposal.status === 'Chờ GV duyệt' && (
+                    <div className="tpc-row-actions">
+                      <button
+                        type="button"
+                        className="tpc-btn tpc-btn-sm tpc-btn-primary"
+                        onClick={() => setDialog({ kind: 'accept', proposal })}
+                      >
+                        <Check size={14} aria-hidden="true" /> Chấp nhận
+                      </button>
+                      <button
+                        type="button"
+                        className="tpc-btn tpc-btn-sm"
+                        onClick={() => setDialog({ kind: 'reject', proposal })}
+                      >
+                        <X size={14} aria-hidden="true" /> Từ chối
+                      </button>
                     </div>
-                  </td>
-                  <td>
-                    {proposal.group
-                      .map(
-                        (member) =>
-                          `${member.name}${member.representative ? ' (đại diện)' : ''}`,
-                      )
-                      .join(', ')}
-                  </td>
-                  <td>
-                    <TopicStatusChip status={proposal.status} />
-                  </td>
-                  <td>
-                    {proposal.status === 'Chờ GV duyệt' && (
-                      <div className="tpc-row-actions">
-                        <button
-                          type="button"
-                          className="tpc-btn tpc-btn-sm tpc-btn-primary"
-                          onClick={() =>
-                            setDialog({ kind: 'accept', proposal })
-                          }
-                        >
-                          <Check size={14} aria-hidden="true" /> Chấp nhận
-                        </button>
-                        <button
-                          type="button"
-                          className="tpc-btn tpc-btn-sm"
-                          onClick={() =>
-                            setDialog({ kind: 'reject', proposal })
-                          }
-                        >
-                          <X size={14} aria-hidden="true" /> Từ chối
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
         </div>
       )}
       {dialog && (

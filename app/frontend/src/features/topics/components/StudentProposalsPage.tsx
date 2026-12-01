@@ -21,6 +21,21 @@ import type {
   TopicDetailDto,
   TopicPerson,
 } from '@/types/topic';
+import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+
+const ACTIVE_PROPOSAL_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Đề tài' },
+  { key: 'c1', header: 'Nhóm' },
+  { key: 'c2', header: 'GV hướng dẫn' },
+  { key: 'c3', header: 'Trạng thái' },
+  { key: 'c4', header: 'Thao tác', hideHeader: true, align: 'end' },
+];
+
+const CANCELED_PROPOSAL_COLUMNS: DataTableColumn[] = [
+  { key: 'c0', header: 'Đề tài' },
+  { key: 'c1', header: 'Trạng thái' },
+  { key: 'c2', header: 'Lịch sử' },
+];
 
 interface StudentProposalsPageProps {
   service?: StudentProposalService;
@@ -277,63 +292,53 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
         </section>
       ) : (
         <div className="tpc-tablebox">
-          <table className="tpc-table" aria-label="Đề xuất đang hoạt động">
-            <thead>
-              <tr>
-                <th scope="col">Đề tài</th>
-                <th scope="col">Nhóm</th>
-                <th scope="col">GV hướng dẫn</th>
-                <th scope="col">Trạng thái</th>
-                <th scope="col">
-                  <span className="app-visually-hidden">Thao tác</span>
-                </th>
+          <DataTable
+            framed={false}
+            minWidth={1060}
+            aria-label="Đề xuất đang hoạt động"
+            columns={ACTIVE_PROPOSAL_COLUMNS}
+          >
+            {active.map((proposal) => (
+              <tr key={proposal.id}>
+                <td>
+                  <div className="tpc-cell-title">
+                    <strong>{proposal.title}</strong>
+                    <span className="tpc-sub">
+                      {proposal.code} · {proposal.field}
+                    </span>
+                    <History proposal={proposal} />
+                  </div>
+                </td>
+                <td>{membersText(proposal)}</td>
+                <td>{proposal.supervisor.name}</td>
+                <td>
+                  <TopicStatusChip status={proposal.status} />
+                </td>
+                <td>
+                  <div className="tpc-row-actions">
+                    {proposal.status === 'Chờ GV duyệt' && representative && (
+                      <button
+                        type="button"
+                        className="tpc-btn tpc-btn-sm"
+                        onClick={() => setDialog({ kind: 'edit', proposal })}
+                      >
+                        <Pencil size={14} aria-hidden="true" /> Sửa
+                      </button>
+                    )}
+                    {proposal.status === 'Chờ GV duyệt' && (
+                      <button
+                        type="button"
+                        className="tpc-btn tpc-btn-sm"
+                        onClick={() => setDialog({ kind: 'cancel', proposal })}
+                      >
+                        <X size={14} aria-hidden="true" /> Hủy
+                      </button>
+                    )}
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {active.map((proposal) => (
-                <tr key={proposal.id}>
-                  <td>
-                    <div className="tpc-cell-title">
-                      <strong>{proposal.title}</strong>
-                      <span className="tpc-sub">
-                        {proposal.code} · {proposal.field}
-                      </span>
-                      <History proposal={proposal} />
-                    </div>
-                  </td>
-                  <td>{membersText(proposal)}</td>
-                  <td>{proposal.supervisor.name}</td>
-                  <td>
-                    <TopicStatusChip status={proposal.status} />
-                  </td>
-                  <td>
-                    <div className="tpc-row-actions">
-                      {proposal.status === 'Chờ GV duyệt' && representative && (
-                        <button
-                          type="button"
-                          className="tpc-btn tpc-btn-sm"
-                          onClick={() => setDialog({ kind: 'edit', proposal })}
-                        >
-                          <Pencil size={14} aria-hidden="true" /> Sửa
-                        </button>
-                      )}
-                      {proposal.status === 'Chờ GV duyệt' && (
-                        <button
-                          type="button"
-                          className="tpc-btn tpc-btn-sm"
-                          onClick={() =>
-                            setDialog({ kind: 'cancel', proposal })
-                          }
-                        >
-                          <X size={14} aria-hidden="true" /> Hủy
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </DataTable>
         </div>
       )}
       {history.length > 0 && (
@@ -343,31 +348,24 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
         >
           <h2 id="proposal-history-title">Lịch sử đề xuất đã hủy</h2>
           <div className="tpc-tablebox">
-            <table
-              className="tpc-table tpc-table-compact"
+            <DataTable
+              framed={false}
+              minWidth={600}
               aria-label="Lịch sử đề xuất đã hủy"
+              columns={CANCELED_PROPOSAL_COLUMNS}
             >
-              <thead>
-                <tr>
-                  <th scope="col">Đề tài</th>
-                  <th scope="col">Trạng thái</th>
-                  <th scope="col">Lịch sử</th>
+              {history.map((proposal) => (
+                <tr key={proposal.id}>
+                  <td>{proposal.title}</td>
+                  <td>
+                    <TopicStatusChip status={proposal.status} />
+                  </td>
+                  <td>
+                    <History proposal={proposal} />
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {history.map((proposal) => (
-                  <tr key={proposal.id}>
-                    <td>{proposal.title}</td>
-                    <td>
-                      <TopicStatusChip status={proposal.status} />
-                    </td>
-                    <td>
-                      <History proposal={proposal} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </DataTable>
           </div>
         </section>
       )}
