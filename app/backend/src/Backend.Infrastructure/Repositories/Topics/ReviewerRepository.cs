@@ -22,6 +22,13 @@ public class ReviewerRepository(ApplicationDbContext context) : IReviewerReposit
             kinds.Any(k => k.TopicId == id && k.Kind == SubmissionKind.Final)));
     }
 
+    public async Task<IReadOnlyDictionary<Guid, int>> CountReviewerSheetsAsync(
+        IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
+        topicIds.Count == 0 ? new Dictionary<Guid, int>() : await context.ScoreSheets.AsNoTracking()
+            .Where(s => topicIds.Contains(s.TopicId) && s.Role == ScoreRole.Reviewer)
+            .GroupBy(s => s.TopicId).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
+
     public async Task<IReadOnlyList<ThesisTopic>> ListByReviewerAsync(Guid reviewerId, CancellationToken cancellationToken = default) =>
         await context.ThesisTopics.AsNoTracking().Include(t => t.Supervisor).Include(t => t.Reviewer)
             .Where(t => t.ReviewerId == reviewerId)

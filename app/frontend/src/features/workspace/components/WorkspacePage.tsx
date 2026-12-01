@@ -29,6 +29,7 @@ import { ActivityTab } from '@/features/workspace/components/tabs/ActivityTab';
 import { ScoresTab } from '@/features/workspace/components/tabs/ScoresTab';
 import type { OutlineService } from '@/features/outline/services/outlineService';
 import type { SubmissionService } from '@/features/submissions/services/submissionApiService';
+import type { ScoreService } from '@/features/scores/services/scoreService';
 import type { Outline } from '@/types/outline';
 import type { TopicSubmissions } from '@/types/submission';
 
@@ -37,6 +38,7 @@ export interface WorkspacePageProps {
   service?: WorkspaceService;
   outlineService?: OutlineService;
   submissionService?: SubmissionService;
+  scoreService?: ScoreService;
   embedded?: boolean;
 }
 
@@ -58,6 +60,7 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
   service = defaultWorkspaceService,
   outlineService,
   submissionService,
+  scoreService,
   embedded = false,
 }) => {
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -244,7 +247,11 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
             />
           )}
           {activeTab === 'diem-so' && (
-            <ScoresTab topic={topic} viewerRole={viewerRole} />
+            <ScoresTab
+              topic={topic}
+              viewerRole={viewerRole}
+              service={scoreService}
+            />
           )}
         </div>
 

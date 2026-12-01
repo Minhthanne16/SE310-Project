@@ -116,7 +116,7 @@ public class MyReviewItemDto
     // PDR-022: được phân công và nhóm đã nộp báo cáo cuối kỳ. Việc chặn lưu phiếu thật thuộc P07.
     public bool CanScore { get; set; }
     public string? ScoreBlockedReason { get; set; }
-    // Chưa có phiếu phản biện (P07 sẽ cập nhật).
+    // Mọi Sinh viên của nhóm đã có phiếu phản biện (P07-S01).
     public bool Scored { get; set; }
 }
 
