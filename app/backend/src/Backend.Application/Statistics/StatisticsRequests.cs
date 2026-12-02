@@ -1,5 +1,6 @@
 using Backend.Application.Common;
 using Backend.Application.Rounds;
+using Backend.Application.Scores;
 using Backend.Application.Topics;
 using Backend.Domain.Entities;
 using Backend.Domain.Interfaces;
@@ -33,12 +34,56 @@ public sealed class RoundStatisticsDto
     public List<TopicStatisticsRowDto> Items { get; set; } = [];
     public List<StatisticsLoadDto> Loads { get; set; } = [];
     public List<ParticipantDto> Students { get; set; } = [];
-    // CP07 chưa có các phiếu điểm/biên bản xác nhận trong CSDL.
-    public bool GradesAvailable => false;
+    // Bảng điểm (PDR-078): mỗi SV của đề tài Đã xác nhận/Đã hoàn tất một dòng; nguồn chung cho CSV, Excel và phân bố.
+    public List<GradeRowDto> Grades { get; set; } = [];
+    public GradeDistributionDto GradeDistribution { get; set; } = new();
+}
+
+// Một dòng bảng điểm. Điểm thành phần là điểm phiếu đã quy thang 10, làm tròn hai chữ số như màn kết quả.
+public sealed class GradeRowDto
+{
+    public Guid StudentId { get; set; }
+    public string StudentCode { get; set; } = string.Empty;
+    public string StudentName { get; set; } = string.Empty;
+    public string ClassName { get; set; } = string.Empty;
+    public Guid TopicId { get; set; }
+    public string TopicCode { get; set; } = string.Empty;
+    public string TopicTitle { get; set; } = string.Empty;
+    public string Supervisor { get; set; } = string.Empty;
+    public string Reviewer { get; set; } = string.Empty;
+    public string Council { get; set; } = string.Empty;
+    public decimal? Chair { get; set; }
+    public decimal? Secretary { get; set; }
+    public decimal? SupervisorScore { get; set; }
+    public decimal? ReviewerScore { get; set; }
+    public decimal? Total { get; set; }
+    public string Grade { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime? ConfirmedAt { get; set; }
+    public DateTime? PublishedAt { get; set; }
+}
+
+// Một mức xếp loại của đợt: From ≤ điểm < To (To null ở mức cao nhất, From null ở Không đạt).
+public sealed class GradeBucketDto
+{
+    public string Grade { get; set; } = string.Empty;
+    public decimal? From { get; set; }
+    public decimal? To { get; set; }
+    public int Count { get; set; }
+}
+
+public sealed class GradeDistributionDto
+{
+    public int Topics { get; set; }
+    public int Students { get; set; }
+    public decimal? Average { get; set; }
+    public decimal? Highest { get; set; }
+    public decimal? Lowest { get; set; }
+    public List<GradeBucketDto> Buckets { get; set; } = [];
 }
 
 public sealed class GetRoundStatisticsHandler(
-    ISender sender, IRoundRepository rounds, ISubmissionRepository submissions, TimeProvider clock)
+    ISender sender, IRoundRepository rounds, ITopicRepository topics, ISubmissionRepository submissions, TimeProvider clock)
     : IRequestHandler<GetRoundStatisticsQuery, TopicResult<RoundStatisticsDto>>
 {
     public async Task<TopicResult<RoundStatisticsDto>> Handle(GetRoundStatisticsQuery request, CancellationToken cancellationToken)
@@ -87,11 +132,70 @@ public sealed class GetRoundStatisticsHandler(
             LecturerName = lecturers.GetValueOrDefault(load.LecturerId)?.FullName ?? string.Empty
         }).OrderBy(l => l.LecturerName).ToList();
 
+        var resultDates = (await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken))
+            .ToDictionary(t => t.Id, t => (Confirmed: Utc(t.ResultConfirmedAt), Published: Utc(t.ResultPublishedAt)));
+        var grades = StatisticsGrades.Rows(rows, resultDates);
+
         return TopicResult<RoundStatisticsDto>.Ok(new RoundStatisticsDto
         {
             RoundId = request.RoundId, RoundName = round.Name, RoundStatus = list.Round.RoundStatus,
-            SnapshotAt = clock.GetUtcNow().UtcDateTime, Items = rows, Loads = loads, Students = students
+            SnapshotAt = clock.GetUtcNow().UtcDateTime, Items = rows, Loads = loads, Students = students,
+            Grades = grades, GradeDistribution = StatisticsGrades.Distribution(grades, round.GradingConfig)
         });
+    }
+
+    private static DateTime? Utc(DateTime? value) => value is { } v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
+}
+
+// Bảng điểm và phân bố điểm theo PDR-078. Hàm thuần.
+public static class StatisticsGrades
+{
+    // Chỉ đề tài đã được Giáo vụ xác nhận (phiếu đã khóa) hoặc đã công bố.
+    public static readonly string[] Statuses = [TopicRules.Label(TopicStatus.Confirmed), TopicRules.Label(TopicStatus.Completed)];
+
+    public static List<GradeRowDto> Rows(IEnumerable<TopicStatisticsRowDto> items,
+        IReadOnlyDictionary<Guid, (DateTime? Confirmed, DateTime? Published)> dates) =>
+        items.Where(i => Statuses.Contains(i.Topic.Status)).OrderBy(i => i.Topic.Code, StringComparer.Ordinal)
+            .SelectMany(i => i.Topic.Group.Select(member =>
+            {
+                var t = i.Topic;
+                var score = t.Scores?.FirstOrDefault(s => s.StudentId == member.Id);
+                decimal? Of(ScoreRole role) => score?.Scores.GetValueOrDefault(Evaluations.ScoreRules.Label(role));
+                var (confirmed, published) = dates.GetValueOrDefault(t.Id);
+                return new GradeRowDto
+                {
+                    StudentId = member.Id, StudentCode = member.Code, StudentName = member.Name, ClassName = member.ClassName,
+                    TopicId = t.Id, TopicCode = t.Code, TopicTitle = t.Title, Supervisor = t.Supervisor.Name,
+                    Reviewer = t.Reviewer?.Name ?? string.Empty, Council = t.Council ?? string.Empty,
+                    Chair = Of(ScoreRole.Chair), Secretary = Of(ScoreRole.Secretary),
+                    SupervisorScore = Of(ScoreRole.Supervisor), ReviewerScore = Of(ScoreRole.Reviewer),
+                    Total = score?.Total, Grade = score?.Grade ?? string.Empty, Status = t.Status,
+                    ConfirmedAt = confirmed, PublishedAt = published
+                };
+            })).ToList();
+
+    // Phân bố theo các mức xếp loại cấu hình của đợt (PDR-065), cùng tập dòng với bảng điểm.
+    public static GradeDistributionDto Distribution(IReadOnlyCollection<GradeRowDto> rows, RoundGradingConfig cfg)
+    {
+        var totals = rows.Where(r => r.Total is not null).Select(r => r.Total!.Value).ToList();
+        GradeBucketDto Bucket(string grade, decimal? from, decimal? to) =>
+            new() { Grade = grade, From = from, To = to, Count = rows.Count(r => r.Total is not null && r.Grade == grade) };
+        return new GradeDistributionDto
+        {
+            Topics = rows.Select(r => r.TopicId).Distinct().Count(),
+            Students = totals.Count,
+            Average = totals.Count == 0 ? null : Math.Round(totals.Average(), 2, MidpointRounding.AwayFromZero),
+            Highest = totals.Count == 0 ? null : totals.Max(),
+            Lowest = totals.Count == 0 ? null : totals.Min(),
+            Buckets =
+            [
+                Bucket(ThesisGrade.Excellent, cfg.ExcellentMin, null),
+                Bucket(ThesisGrade.Good, cfg.GoodMin, cfg.ExcellentMin),
+                Bucket(ThesisGrade.Fair, cfg.FairMin, cfg.GoodMin),
+                Bucket(ThesisGrade.Average, cfg.AverageMin, cfg.FairMin),
+                Bucket(ThesisGrade.Failed, null, cfg.AverageMin)
+            ]
+        };
     }
 }
 
@@ -101,6 +205,20 @@ public static class StatisticsExport
         ["Mã", "Tên đề tài", "Lĩnh vực", "GV hướng dẫn", "Nhóm", "Nguồn", "Trạng thái", "Tiến độ khóa luận"];
     public static readonly string[] RegistrationHeader =
         ["MSSV", "Họ tên", "Lớp", "Mã đề tài", "Tên đề tài", "GV hướng dẫn", "Trạng thái đăng ký"];
+    public static readonly string[] GradeHeader =
+        ["MSSV", "Họ tên", "Lớp", "Mã đề tài", "Tên đề tài", "GV hướng dẫn", "GV phản biện", "Hội đồng",
+         "CTHĐ", "TKHĐ", "CBHD", "CBPB", "Điểm KL", "Xếp loại", "Trạng thái", "Ngày xác nhận", "Ngày công bố"];
+
+    public static string[] GradeRow(GradeRowDto r) =>
+        [r.StudentCode, r.StudentName, r.ClassName, r.TopicCode, r.TopicTitle, r.Supervisor, r.Reviewer, r.Council,
+         Score(r.Chair), Score(r.Secretary), Score(r.SupervisorScore), Score(r.ReviewerScore), Score(r.Total), r.Grade, r.Status,
+         Date(r.ConfirmedAt), Date(r.PublishedAt)];
+
+    private static string Score(decimal? value) => value is { } v ? ResultRules.Format(v) : string.Empty;
+
+    // Ngày giờ Việt Nam (UTC+7), cùng cách tính với RoundRules.TodayVietnam.
+    private static string Date(DateTime? utc) =>
+        utc is { } v ? v.AddHours(7).ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
 
     public static List<TopicStatisticsRowDto> Filter(RoundStatisticsDto statistics, string? status, string? search, Guid? supervisorId) =>
         statistics.Items.Where(row =>

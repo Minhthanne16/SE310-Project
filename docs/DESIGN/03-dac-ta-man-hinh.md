@@ -768,6 +768,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 - Chọn đợt; đề tài theo trạng thái và theo 6 chặng; số đề tài từng GV so với mức tối thiểu, tối đa; phân bố điểm.
 - Ba trạng thái: có dữ liệu, đầu đợt, chưa có dữ liệu.
+- Ghi chú triển khai (2026-12-02, [PDR-078](../decisions/PDR-078-bang-diem-va-phan-bo-diem.md)): "Phân bố điểm khóa luận" đếm sinh viên của đề tài Đã xác nhận/Đã hoàn tất theo năm mức xếp loại của đợt (thanh ngang như khối trạng thái, thay cho cột của canvas), kèm dòng "Đơn vị: sinh viên. Trung bình …, cao nhất …, thấp nhất …". Chưa có đề tài được xác nhận thì hiện ghi chú `role="note"`. Hai nút "Excel bảng điểm" và "CSV bảng điểm" xuất mỗi sinh viên một dòng, 17 cột theo PDR-078; nút bị vô hiệu khi bảng điểm rỗng.
 
 ## Gửi thông báo (giáo vụ)
 - **Vai trò:** Giáo vụ

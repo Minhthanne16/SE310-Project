@@ -298,8 +298,8 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G8.2 — Thống kê và xuất dữ liệu
 
-- [ ] Báo cáo trạng thái đề tài, sáu chặng, tải GV và phân bố điểm từ DB thật.
-- [ ] Xuất theo quyền/filter/đợt và chống CSV/Excel formula injection cho giá trị bắt đầu `=`, `+`, `-`, `@`.
+- [x] Báo cáo trạng thái đề tài, sáu chặng, tải GV và phân bố điểm từ DB thật. *(2026-12-02, P08-S02 / [PDR-078](../decisions/PDR-078-bang-diem-va-phan-bo-diem.md).)*
+- [x] Xuất theo quyền/filter/đợt và chống CSV/Excel formula injection cho giá trị bắt đầu `=`, `+`, `-`, `@`. *(2026-12-02: `TopicApiTests`, `StatisticsExportTests`, `ScoreWorkflowTests.GradebookAndDistributionCoverOnlyConfirmedOrPublishedTopics`, `statisticsData.test.ts`.)*
 
 #### G8.3 — E2E, vận hành và dọn demo
 

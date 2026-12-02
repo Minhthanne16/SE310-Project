@@ -2,13 +2,128 @@ import { describe, expect, it } from 'vitest';
 import { seedParticipants } from '@/features/rounds/services/roundSeed';
 import { seedTopics } from '@/features/topics/services/topicSeed';
 import type { TopicDto } from '@/types/topic';
+import { buildXlsxBuffer } from '@/lib/xlsx';
 import {
+  GRADE_HEADER,
+  bucketRange,
   filterStatistics,
+  formatScore,
+  formatVietnamDateTime,
+  gradeStatisticsTable,
   registrationStatisticsTable,
   topicStatisticsTable,
+  type GradeDistribution,
+  type GradeRow,
   type RoundStatistics,
   type TopicStatisticsRow,
 } from './statisticsData';
+
+const emptyDistribution: GradeDistribution = {
+  topics: 0,
+  students: 0,
+  average: null,
+  highest: null,
+  lowest: null,
+  buckets: [],
+};
+
+const gradeRow = (overrides: Partial<GradeRow> = {}): GradeRow => ({
+  studentId: 's1',
+  studentCode: '22520001',
+  studentName: 'Nguyễn Văn An',
+  className: 'KTPM2022',
+  topicId: 't1',
+  topicCode: 'VB1-01',
+  topicTitle: 'Đề tài A',
+  supervisor: 'GV A',
+  reviewer: 'GV B',
+  council: 'Hội đồng 1',
+  chair: 8.5,
+  secretary: 8,
+  supervisorScore: 9,
+  reviewerScore: 7.75,
+  total: 8.33,
+  grade: 'Giỏi',
+  status: 'Đã hoàn tất',
+  confirmedAt: '2026-12-01T03:05:00Z',
+  publishedAt: '2026-12-01T17:30:00Z',
+  ...overrides,
+});
+
+describe('gradebook export (PDR-078)', () => {
+  it('writes one row per student with the same columns and formatting as grades.csv', () => {
+    const table = gradeStatisticsTable([
+      gradeRow(),
+      gradeRow({
+        studentId: 's2',
+        studentCode: '22520002',
+        total: 6,
+        grade: 'Trung bình',
+        publishedAt: null,
+        status: 'Đã xác nhận',
+      }),
+    ]);
+    expect(table.header).toEqual(GRADE_HEADER);
+    expect(table.header).toHaveLength(17);
+    expect(table.rows[0]).toEqual([
+      '22520001',
+      'Nguyễn Văn An',
+      'KTPM2022',
+      'VB1-01',
+      'Đề tài A',
+      'GV A',
+      'GV B',
+      'Hội đồng 1',
+      '8,5',
+      '8',
+      '9',
+      '7,75',
+      '8,33',
+      'Giỏi',
+      'Đã hoàn tất',
+      '01/12/2026 10:05',
+      '02/12/2026 00:30',
+    ]);
+    expect(table.rows[1][12]).toBe('6');
+    expect(table.rows[1][16]).toBe('');
+  });
+
+  it('keeps formula-like text as plain text in the xlsx file', async () => {
+    const ExcelJS = (await import('exceljs')).default;
+    const buffer = await buildXlsxBuffer(
+      gradeStatisticsTable([
+        gradeRow({
+          topicTitle: '=HYPERLINK("http://x")',
+          studentName: '@SUM(A1)',
+        }),
+      ]),
+    );
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    const sheet = workbook.worksheets[0];
+    expect(sheet.getCell('E2').value).toBe('\'=HYPERLINK("http://x")');
+    expect(sheet.getCell('B2').value).toBe("'@SUM(A1)");
+  });
+
+  it('formats scores, Vietnam time and grade ranges', () => {
+    expect(formatScore(null)).toBe('');
+    expect(formatScore(7.125)).toBe('7,13');
+    expect(formatScore(10)).toBe('10');
+    expect(formatVietnamDateTime(null)).toBe('');
+    expect(formatVietnamDateTime('2026-12-31T17:00:00Z')).toBe(
+      '01/01/2027 00:00',
+    );
+    expect(
+      bucketRange({ grade: 'Xuất sắc', from: 9, to: null, count: 0 }),
+    ).toBe('≥ 9');
+    expect(bucketRange({ grade: 'Khá', from: 6.5, to: 8, count: 0 })).toBe(
+      '6,5 – < 8',
+    );
+    expect(
+      bucketRange({ grade: 'Không đạt', from: null, to: 5, count: 0 }),
+    ).toBe('< 5');
+  });
+});
 
 const topics = seedTopics();
 const row = (code: string): TopicStatisticsRow => {
@@ -65,7 +180,8 @@ describe('statistics exports', () => {
       roundStatus: 'Đang diễn ra',
       snapshotAt: new Date().toISOString(),
       loads: [],
-      gradesAvailable: false,
+      grades: [],
+      gradeDistribution: emptyDistribution,
       items: [group],
       students,
     };
@@ -94,7 +210,8 @@ describe('statistics exports', () => {
       roundStatus: 'Đang diễn ra',
       snapshotAt: new Date().toISOString(),
       loads: [],
-      gradesAvailable: false,
+      grades: [],
+      gradeDistribution: emptyDistribution,
       items: [later, base],
       students: [student],
     };
