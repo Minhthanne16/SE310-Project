@@ -16,6 +16,7 @@ import type {
   Participant,
   ParticipantCheck,
   ParticipantKind,
+  ReminderResult,
   Round,
   RoundFilters,
   RoundInput,
@@ -103,6 +104,7 @@ export function createApiRoundService(): RoundService {
           lecturerLoadMin: input.lecturerLoadMin,
           lecturerLoadMax: input.lecturerLoadMax,
           maxGroupSize: input.maxGroupSize,
+          saveGroupSizeAsProgramDefault: input.saveGroupSizeAsProgramDefault,
         }),
         true,
       ),
@@ -175,6 +177,16 @@ export function createApiRoundService(): RoundService {
     getOverview: () => call<OverviewStatistics>('/statistics/overview'),
     markTopicsPublished: (id) =>
       call<Round>(`/rounds/${enc(id)}/topics/publish`, json('POST')),
+    remindUnassignedStudents: (id) =>
+      call<ReminderResult>(
+        `/rounds/${enc(id)}/reminders/unassigned-students`,
+        json('POST'),
+      ),
+    remindLecturersBelowMin: (id) =>
+      call<ReminderResult>(
+        `/rounds/${enc(id)}/reminders/lecturers-below-min`,
+        json('POST'),
+      ),
   };
   return service;
 }

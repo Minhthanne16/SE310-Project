@@ -34,10 +34,10 @@ const CHECK_VIEW: Record<
   ParticipantCheck['status'],
   { label: string; pill: string }
 > = {
-  valid: { label: 'Sẽ thêm', pill: 'rnd-pill-ok' },
-  alreadyInRound: { label: 'Bỏ qua', pill: 'rnd-pill-neutral' },
-  notFound: { label: 'Không có trong hệ thống', pill: 'rnd-pill-bad' },
-  inOtherRound: { label: 'Đang ở đợt khác', pill: 'rnd-pill-bad' },
+  valid: { label: 'Sẽ thêm', pill: 'app-chip-active' },
+  alreadyInRound: { label: 'Bỏ qua', pill: 'app-chip-disabled' },
+  notFound: { label: 'Không có trong hệ thống', pill: 'app-chip-error' },
+  inOtherRound: { label: 'Đang ở đợt khác', pill: 'app-chip-error' },
 };
 const SUMMARY_ORDER: ParticipantCheck['status'][] = [
   'valid',
@@ -433,7 +433,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
                       <span>{c.unit}</span>
                       <span className="rnd-pick-status">
                         <span
-                          className={`rnd-pill rnd-pill-sm ${blocked ? 'rnd-pill-bad' : 'rnd-pill-ok'}`}
+                          className={`app-chip ${blocked ? 'app-chip-error' : 'app-chip-active'}`}
                         >
                           {blocked ? 'Không thêm được' : 'Có thể thêm'}
                         </span>
@@ -448,10 +448,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
 
         {mode === 'codes' && !previewing && (
           <>
-            <label
-              htmlFor="participant-codes"
-              style={{ fontSize: 16, fontWeight: 600 }}
-            >
+            <label htmlFor="participant-codes" className="app-info-caption">
               Dán mã hoặc email {who}, mỗi dòng một người (hoặc ngăn cách bằng
               dấu phẩy)
             </label>
@@ -478,7 +475,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
               />
               <button
                 type="button"
-                className="rnd-btn"
+                className="app-button"
                 onClick={() => fileRef.current?.click()}
               >
                 Chọn tệp Excel/CSV
@@ -532,7 +529,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
                       <td>
                         <span className="rnd-pick-status">
                           <span
-                            className={`rnd-pill rnd-pill-sm ${CHECK_VIEW[r.status].pill}`}
+                            className={`app-chip ${CHECK_VIEW[r.status].pill}`}
                           >
                             {CHECK_VIEW[r.status].label}
                           </span>
@@ -566,7 +563,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
         <span className="rnd-add-foot-actions">
           <button
             type="button"
-            className="rnd-btn"
+            className="app-button"
             disabled={busy}
             onClick={() => (previewing ? setResults(null) : onClose())}
           >
@@ -574,7 +571,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
           </button>
           <button
             type="button"
-            className="rnd-btn rnd-btn-primary"
+            className="app-button app-button-primary"
             disabled={goDisabled}
             aria-busy={busy}
             onClick={onGo}

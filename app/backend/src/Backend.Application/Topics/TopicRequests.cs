@@ -311,6 +311,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
         var members = await groups.MembersOf(visible, cancellationToken);
         var theses = (await submissions.ListThesesForTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken))
             .ToLookup(s => s.TopicId);
+        var councils = await topics.GetActiveCouncilNamesAsync(visible.Select(t => t.Id).ToList(), cancellationToken);
         var sheets = (await scores.ListByTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken)).ToLookup(s => s.TopicId);
         return TopicResult<RoundTopicsDto>.Ok(new RoundTopicsDto
         {
@@ -319,6 +320,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
             {
                 var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today, theses[t.Id]);
                 dto.Scores = Backend.Application.Scores.ScoreMapping.Rows(dto.Group, sheets[t.Id].ToList(), round.GradingConfig);
+                dto.Council = councils.GetValueOrDefault(t.Id);
                 return dto;
             }).ToList(),
             Loads = RoundMapping.LecturerIdsForSupervisor(round).Select(id => TopicRules.Load(id, all, round)).ToList()
@@ -420,7 +422,9 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
         {
             var names = await topics.GetUserNamesAsync(
                 topic.History.Where(h => h.ActorUserId is not null).Select(h => h.ActorUserId!.Value).Distinct().ToList(), cancellationToken);
+            // Mục loại Điểm (tổng điểm, lý do hủy xác nhận, nhắc lệch) không bao giờ trả cho sinh viên.
             detail.History = topic.History
+                .Where(h => request.Role != ViewerRole.Student || h.Category != TopicHistoryCategories.Score)
                 .OrderByDescending(h => h.CreatedAt)
                 .Select(h => new TopicHistoryDto
                 {

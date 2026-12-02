@@ -55,7 +55,7 @@
 .ntc-check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 44px;
 }
 
@@ -67,7 +67,7 @@
 
 .ntc-sent h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
 }
 
 .ntc-sent ul {

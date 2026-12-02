@@ -640,6 +640,11 @@ namespace Backend.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("AverageMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(5m);
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -648,6 +653,21 @@ namespace Backend.Infrastructure.Data.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasDefaultValue(2m);
+
+                    b.Property<decimal>("ExcellentMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(9m);
+
+                    b.Property<decimal>("FairMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(7m);
+
+                    b.Property<decimal>("GoodMin")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(8m);
 
                     b.Property<int>("MaxGroupSize")
                         .ValueGeneratedOnAdd()
@@ -697,6 +717,42 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.HasIndex("UpdatedById");
 
                     b.ToTable("ProgramRoundDefaults");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.ReminderDispatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoundId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientUserId");
+
+                    b.HasIndex("RoundId", "Key", "DueDate", "RecipientUserId")
+                        .IsUnique();
+
+                    b.ToTable("ReminderDispatches");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.RevisionRequest", b =>
@@ -828,6 +884,9 @@ namespace Backend.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
+
+                    b.Property<int>("RemindDaysBefore")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("RoundId")
                         .HasColumnType("uuid");
@@ -1724,6 +1783,21 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.Navigation("UpdatedBy");
                 });
 
+            modelBuilder.Entity("Backend.Domain.Entities.ReminderDispatch", b =>
+                {
+                    b.HasOne("Backend.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Domain.Entities.ThesisRound", null)
+                        .WithMany()
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Backend.Domain.Entities.RevisionRequest", b =>
                 {
                     b.HasOne("Backend.Domain.Entities.User", null)
@@ -1892,11 +1966,31 @@ namespace Backend.Infrastructure.Data.Migrations
                             b1.Property<Guid>("ThesisRoundId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<decimal>("AverageMin")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasDefaultValue(5m);
+
                             b1.Property<decimal>("DeviationThreshold")
                                 .ValueGeneratedOnAdd()
                                 .HasPrecision(5, 2)
                                 .HasColumnType("numeric(5,2)")
                                 .HasDefaultValue(2m);
+
+                            b1.Property<decimal>("ExcellentMin")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasDefaultValue(9m);
+
+                            b1.Property<decimal>("FairMin")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasDefaultValue(7m);
+
+                            b1.Property<decimal>("GoodMin")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("numeric(5,2)")
+                                .HasDefaultValue(8m);
 
                             b1.Property<decimal>("WeightChair")
                                 .ValueGeneratedOnAdd()

@@ -33,6 +33,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<RevisionRequestLink> RevisionRequestLinks => Set<RevisionRequestLink>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ReminderDispatch> ReminderDispatches => Set<ReminderDispatch>();
     public DbSet<DefenseCouncil> DefenseCouncils => Set<DefenseCouncil>();
     public DbSet<DefenseSlot> DefenseSlots => Set<DefenseSlot>();
     public DbSet<DefenseCouncilLog> DefenseCouncilLogs => Set<DefenseCouncilLog>();
@@ -138,6 +139,11 @@ public class ApplicationDbContext : DbContext
                 cfg.Property(p => p.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
                 cfg.Property(p => p.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
                 cfg.Property(p => p.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
+                // ValueGeneratedNever: cận 0 hợp lệ, không để EF thay bằng mặc định của cột khi thêm mới.
+                cfg.Property(p => p.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
+                cfg.Property(p => p.GoodMin).HasPrecision(5, 2).HasDefaultValue(8m).ValueGeneratedNever();
+                cfg.Property(p => p.FairMin).HasPrecision(5, 2).HasDefaultValue(7m).ValueGeneratedNever();
+                cfg.Property(p => p.AverageMin).HasPrecision(5, 2).HasDefaultValue(5m).ValueGeneratedNever();
             });
             entity.HasIndex(e => e.NormalizedName).IsUnique();
             entity.HasIndex(e => e.Status);
@@ -179,6 +185,10 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
             entity.Property(e => e.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
             entity.Property(e => e.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
+            entity.Property(e => e.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
+            entity.Property(e => e.GoodMin).HasPrecision(5, 2).HasDefaultValue(8m).ValueGeneratedNever();
+            entity.Property(e => e.FairMin).HasPrecision(5, 2).HasDefaultValue(7m).ValueGeneratedNever();
+            entity.Property(e => e.AverageMin).HasPrecision(5, 2).HasDefaultValue(5m).ValueGeneratedNever();
             entity.HasOne(e => e.UpdatedBy).WithMany().HasForeignKey(e => e.UpdatedById).OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -189,6 +199,16 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Details).HasColumnType("text");
             entity.HasIndex(e => new { e.RoundId, e.CreatedAt });
             entity.HasOne<ThesisRound>().WithMany().HasForeignKey(e => e.RoundId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReminderDispatch>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Key).IsRequired().HasMaxLength(64);
+            entity.HasIndex(e => new { e.RoundId, e.Key, e.DueDate, e.RecipientUserId }).IsUnique();
+            entity.HasIndex(e => e.RecipientUserId);
+            entity.HasOne<ThesisRound>().WithMany().HasForeignKey(e => e.RoundId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.RecipientUserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Notification>(entity =>

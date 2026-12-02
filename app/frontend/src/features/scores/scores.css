@@ -48,7 +48,7 @@
 
 .scr-sub {
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   color: var(--muted);
 }
@@ -77,7 +77,7 @@
 .scr-field-error {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--danger-ink);
   white-space: normal;
 }
@@ -134,7 +134,7 @@
   justify-content: space-between;
   gap: 12px;
   margin-top: 16px;
-  padding-top: 14px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
@@ -145,6 +145,6 @@
 .scr-member-scores {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 8px 16px;
   justify-content: flex-end;
 }

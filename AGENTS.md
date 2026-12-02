@@ -25,7 +25,7 @@
 - Sau khi sửa giao diện, chạy các lệnh kiểm tra ở mục cuối `docs/DESIGN.md` (hex còn sót, cỡ chữ ngoài thang, vùng bấm nhỏ) cùng `npm run typecheck`, `npm run lint`, `npm test`.
 - Thông báo kết quả sau thao tác thêm, sửa, xóa, gửi dùng toast (`toast.success/error`); banner `role="note"` chỉ cho ghi chú cần ở lại; lỗi theo ô và lỗi trong form giữ tại chỗ (PDR-058). Không tự dựng kiểu báo thứ ba.
 
-- **Mọi thao tác sửa dữ liệu đã có (CRUD) theo chế độ chỉ xem trước, chỉnh sửa sau** (PDR-075): mở ở chỉ xem với chip "Chế độ chỉ xem" cạnh tiêu đề; nút Chỉnh sửa, Hủy, Lưu cùng dòng tiêu đề; thay đổi chỉ gửi khi bấm Lưu, không lưu tự động; rời mục đang sửa dở thì hỏi lưu. Dùng `useEditMode`, `ReadOnlyChip`, `EditActions` trong `app/frontend/src/components/ui/EditMode.tsx`; chi tiết ở `docs/DESIGN.md`.
+- **Mọi thao tác sửa dữ liệu đã có (CRUD) theo chế độ chỉ xem trước, chỉnh sửa sau** (PDR-075): mở ở chỉ xem với chip "Chỉ xem" cạnh tiêu đề; nút Chỉnh sửa, Hủy, Lưu cùng dòng tiêu đề; thay đổi chỉ gửi khi bấm Lưu, không lưu tự động; rời mục đang sửa dở thì hỏi lưu. Dùng `useEditMode`, `ReadOnlyChip`, `EditActions` trong `app/frontend/src/components/ui/EditMode.tsx`; chi tiết ở `docs/DESIGN.md`.
 
 ## Phạm vi và cấu trúc
 
@@ -64,4 +64,5 @@ Chỉ dùng skill thực sự phù hợp với tác vụ, theo hướng dẫn c�
 - Không commit mật khẩu, connection string thật, token hoặc file dump. Dùng biến môi trường/secrets; không in secret ra log hoặc kết quả kiểm tra.
 - Không tự chạy migration, seed, restore hoặc xóa trên database dùng chung/production chỉ để kiểm tra code. Xác định đúng database/branch trước khi thao tác.
 - Chỉ chạy kiểm tra phù hợp với phần đã sửa. Backend: từ `app/backend/` chạy `dotnet restore Backend.sln --locked-mode`, `dotnet test Backend.sln --no-restore`; frontend: từ `app/frontend/` chạy `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` khi tương ứng. Nếu không chạy được, nêu rõ lý do.
+- **CI frontend chạy cả `npm run format:check` (Prettier).** Trước khi commit mã frontend, chạy `npm run format:check` ở `app/frontend/`; lỗi thì chạy `npx prettier --write <file>` rồi kiểm tra lại. Đừng chỉ chạy typecheck, lint, test, build. `.prettierrc.json` đặt `endOfLine: auto` để file CRLF trên Windows và LF trên CI đều qua. CI còn chạy `npm audit --omit=dev --audit-level=high`, `dotnet restore --locked-mode` và build Release backend.
 - Tôn trọng thay đổi có sẵn trong working tree; không hoàn tác hoặc ghi đè thay đổi ngoài phạm vi tác vụ.

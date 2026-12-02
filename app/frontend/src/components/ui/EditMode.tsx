@@ -259,9 +259,7 @@ const LeaveDialog: React.FC<{
 
 // Chip cạnh tiêu đề khi mục sửa được đang ở chế độ chỉ xem.
 export const ReadOnlyChip: React.FC<{ edit: EditMode }> = ({ edit }) =>
-  edit.editing ? null : (
-    <span className="app-chip app-chip-info">Chế độ chỉ xem</span>
-  );
+  edit.editing ? null : <span className="app-chip app-chip-info">Chỉ xem</span>;
 
 interface EditActionsProps {
   edit: EditMode;
@@ -271,6 +269,9 @@ interface EditActionsProps {
   saveDisabled?: boolean;
   saving?: boolean;
   describedBy?: string;
+  // Mục bị khóa theo nghiệp vụ: nút Chỉnh sửa vẫn hiện nhưng tắt; đây là id của
+  // dòng lý do (.app-lock-note) ngay dưới tiêu đề.
+  lockedReasonId?: string;
   // Thao tác phụ chỉ hiện khi đang sửa, đứng trước Hủy.
   children?: React.ReactNode;
 }
@@ -283,6 +284,7 @@ export const EditActions: React.FC<EditActionsProps> = ({
   saveDisabled = false,
   saving = false,
   describedBy,
+  lockedReasonId,
   children,
 }) => (
   <div className="app-edit-actions">
@@ -314,6 +316,8 @@ export const EditActions: React.FC<EditActionsProps> = ({
         type="button"
         className="app-button"
         aria-label={`Chỉnh sửa ${label}`}
+        disabled={!!lockedReasonId}
+        aria-describedby={lockedReasonId}
         onClick={edit.start}
       >
         <Pencil size={16} strokeWidth={1.8} aria-hidden="true" />

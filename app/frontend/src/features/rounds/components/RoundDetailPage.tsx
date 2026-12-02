@@ -60,7 +60,7 @@ const isTab = (value: string | null): value is RoundTab =>
 const BACK_HREF = '/giao-vu/dot';
 
 const GANTT_FOOTER =
-  'Mốc lấy từ cấu hình đợt. Hệ thống tự gửi thông báo cho đúng đối tượng khi một mục mở, trước hạn và khi hết hạn. Sửa mốc trong tab Cấu hình; thay đổi được thông báo cho giảng viên và sinh viên của đợt.';
+  'Mốc lấy từ cấu hình đợt. Khi đợt đang diễn ra, hệ thống gửi thông báo nhắc trước hạn cho đúng đối tượng theo số ngày đặt ở từng mục. Sửa mốc trong tab Cấu hình.';
 const GANTT_FOOTER_DONE =
   'Đợt đã kết thúc nên chỉ xem: không còn nút thao tác, không sửa mốc. Giảng viên và sinh viên vẫn xem được đợt.';
 
@@ -144,7 +144,11 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
       <section className="status-state" role="alert">
         <h2>Không tải được đợt</h2>
         <p>{loadError ?? 'Thử lại sau.'}</p>
-        <button type="button" className="rnd-btn" onClick={() => void load()}>
+        <button
+          type="button"
+          className="app-button"
+          onClick={() => void load()}
+        >
           Thử lại
         </button>
       </section>
@@ -228,7 +232,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             <h1>{round.name}</h1>
             <RoundStatusPill status={round.status} />
             {stage && (
-              <span className="rnd-pill rnd-pill-sm rnd-pill-info rnd-stage-chip">
+              <span className="app-chip app-chip-info rnd-stage-chip">
                 Giai đoạn: {stage}
               </span>
             )}
@@ -244,7 +248,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             <>
               <button
                 type="button"
-                className="rnd-btn rnd-btn-danger-outline"
+                className="app-button app-button-danger"
                 aria-expanded={confirmingDelete}
                 onClick={() => {
                   setDeleteError(null);
@@ -255,7 +259,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
               </button>
               <button
                 type="button"
-                className="rnd-btn rnd-btn-primary"
+                className="app-button app-button-primary"
                 aria-haspopup="dialog"
                 data-leaves-edit
                 onClick={() => setDialog('open')}
@@ -267,7 +271,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           {round.status === 'Đang diễn ra' && (
             <button
               type="button"
-              className="rnd-btn rnd-btn-primary"
+              className="app-button app-button-primary"
               aria-haspopup="dialog"
               data-leaves-edit
               onClick={() => setDialog('finish')}
@@ -311,7 +315,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             <button
               ref={deleteCancelRef}
               type="button"
-              className="rnd-btn"
+              className="app-button"
               disabled={deleting}
               onClick={() => setConfirmingDelete(false)}
             >
@@ -319,7 +323,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             </button>
             <button
               type="button"
-              className="rnd-btn rnd-btn-danger"
+              className="app-button app-button-danger"
               disabled={deleting}
               aria-busy={deleting}
               onClick={() => void confirmDelete()}
@@ -368,7 +372,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
                 </p>
                 <button
                   type="button"
-                  className="rnd-btn rnd-btn-primary"
+                  className="app-button app-button-primary"
                   onClick={() => selectTab('de-tai')}
                 >
                   Xem và công bố
@@ -397,10 +401,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
                   {TOPIC_STATUSES.filter(
                     (s) => topicSummary.byStatus[s] > 0,
                   ).map((s) => (
-                    <li
-                      key={s}
-                      className="rnd-pill rnd-pill-sm rnd-pill-neutral"
-                    >
+                    <li key={s} className="app-chip app-chip-disabled">
                       {s}: {topicSummary.byStatus[s]}
                     </li>
                   ))}
@@ -425,6 +426,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             kind="lecturer"
             round={round}
             roundService={roundService}
+            topicService={topicService}
             onChanged={setRound}
           />
         )}
@@ -434,6 +436,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             kind="student"
             round={round}
             roundService={roundService}
+            topicService={topicService}
             onChanged={setRound}
           />
         )}
@@ -470,6 +473,10 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           onGoToConfig={() => {
             setDialog(null);
             selectTab('cau-hinh');
+          }}
+          onGoToTopics={() => {
+            setDialog(null);
+            selectTab('de-tai');
           }}
           onDone={(kind, updated) => {
             setDialog(null);

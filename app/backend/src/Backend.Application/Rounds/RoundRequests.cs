@@ -22,7 +22,7 @@ public sealed record RoundResult<T>(RoundResultStatus Status, ApiResponse<T> Res
 public record GetRoundsQuery(string? Status, string? Program, string? Search, Guid? ViewerId = null) : IRequest<ApiResponse<IReadOnlyList<RoundDto>>>;
 public record GetRoundQuery(Guid Id, Guid? ViewerId = null) : IRequest<RoundResult<RoundDto>>;
 public record CreateRoundCommand(RoundInputDto Round) : IRequest<RoundResult<RoundDto>>;
-public record UpdateRoundCommand(Guid Id, RoundInfoDto Round) : IRequest<RoundResult<RoundDto>>;
+public record UpdateRoundCommand(Guid Id, RoundInfoDto Round, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record UpdateRoundGradingCommand(Guid Id, UpdateRoundGradingDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record GetProgramDefaultsQuery(string Program) : IRequest<ApiResponse<ProgramRoundDefaultsDto>>;
 public record UpdateRoundMilestonesCommand(Guid Id, RoundMilestonesInputDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
@@ -331,8 +331,15 @@ public sealed class UpdateRoundGradingValidator : AbstractValidator<UpdateRoundG
                 .LessThanOrEqualTo(10).WithMessage("Hệ số Phản biện tối đa là 10.");
             RuleFor(x => x.Input.DeviationThreshold).GreaterThan(0).WithMessage("Ngưỡng lệch điểm phải lớn hơn 0.")
                 .LessThanOrEqualTo(10).WithMessage("Ngưỡng lệch điểm tối đa là 10.");
+            RuleFor(x => x.Input.ExcellentMin).Must(BeGradeBound).WithMessage("Cận Xuất sắc phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
+            RuleFor(x => x.Input.GoodMin).Must(BeGradeBound).WithMessage("Cận Giỏi phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
+            RuleFor(x => x.Input.FairMin).Must(BeGradeBound).WithMessage("Cận Khá phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
+            RuleFor(x => x.Input.AverageMin).Must(BeGradeBound).WithMessage("Cận Trung bình phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
         });
     }
+
+    private static bool BeGradeBound(decimal? bound) =>
+        bound is not { } value || (value >= 0 && value <= 10 && decimal.Round(value, 2) == value);
 }
 
 public sealed class GetRoundsValidator : AbstractValidator<GetRoundsQuery>
@@ -355,6 +362,8 @@ public sealed class UpdateRoundMilestonesValidator : AbstractValidator<UpdateRou
             RuleForEach(x => x.Input.Milestones).NotNull().WithMessage("Mốc không hợp lệ.").ChildRules(m =>
             {
                 m.RuleFor(i => i.Key).Must(k => RoundRules.TryParseKey(k, out _)).WithMessage(i => $"Khóa mốc không hợp lệ: {i.Key}.");
+                m.RuleFor(i => i.RemindDaysBefore).Must(d => d is null || ReminderRules.AllowedDays.Contains(d.Value))
+                    .WithMessage("Nhắc trước hạn chỉ nhận 1, 3, 7 ngày hoặc không nhắc (0).");
                 m.RuleFor(i => i.NotifyAudience).Must(a => RoundRules.TryParseAudience(a, out _))
                     .WithMessage("Đối tượng thông báo phải là Sinh viên, Giảng viên hoặc Tất cả.");
             });

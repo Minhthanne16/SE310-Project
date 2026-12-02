@@ -14,13 +14,9 @@
   gap: 12px;
 }
 
-.cnc-spacer {
-  flex: 1 1 auto;
-}
-
 .cnc-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.5;
   color: var(--muted);
 }
@@ -57,56 +53,6 @@
 .cnc-conflicts ul {
   margin: 0;
   padding-left: 20px;
-}
-
-.cnc-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-
-@media (min-width: 900px) {
-  .cnc-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.cnc-stats > div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px;
-}
-
-.cnc-stats dt {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.cnc-stats dd {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.cnc-stats > div[data-tone='warn'] {
-  background: var(--warn-bg);
-  border-color: var(--warn-line);
-}
-
-.cnc-stats > div[data-tone='warn'] dd {
-  color: var(--warn-ink-strong);
-}
-
-.cnc-stats > div[data-tone='danger'] {
-  background: var(--danger-bg-soft);
-  border-color: var(--danger-line);
-}
-
-.cnc-stats > div[data-tone='danger'] dd {
-  color: var(--danger-ink);
 }
 
 .cnc-layout {
@@ -180,12 +126,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
-}
-
-.cnc-list-warn {
-  margin-left: auto;
 }
 
 .cnc-detail {
@@ -205,7 +147,7 @@
 
 .cnc-detail-head h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--font-size-section);
   font-weight: 700;
 }
 
@@ -236,7 +178,7 @@
 }
 
 .cnc-dl dt {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 
@@ -260,7 +202,7 @@
 .cnc-section h3,
 .cnc-fill h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   font-weight: 700;
 }
 
@@ -346,12 +288,12 @@
 
 .cnc-slot-meta {
   display: block;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 
 .cnc-slot-error {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--danger-ink);
 }
 
@@ -386,13 +328,13 @@
 }
 
 .cnc-log-head {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--muted);
 }
 
 .cnc-log-detail {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--ink-2);
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -420,7 +362,7 @@
 
 .cnc-dialog-heading h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--font-size-dialog);
   font-weight: 700;
 }
 
@@ -451,7 +393,7 @@
 }
 
 .cnc-label {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   letter-spacing: 0.06em;
   color: var(--muted);

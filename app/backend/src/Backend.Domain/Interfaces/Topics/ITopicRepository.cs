@@ -24,6 +24,8 @@ public interface ITopicRepository
     Task<IReadOnlyDictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     // Lượt bảo vệ có hiệu lực của đề tài (PDR-016) kèm hội đồng, Chủ tịch, Thư ký; null khi chưa xếp hoặc hội đồng đã hủy.
     Task<DefenseSlot?> GetActiveDefenseAsync(Guid topicId, CancellationToken cancellationToken = default);
+    // Tên hội đồng theo đề tài, chỉ tính lượt bảo vệ có hiệu lực (PDR-016).
+    Task<IReadOnlyDictionary<Guid, string>> GetActiveCouncilNamesAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
     // Đính chính của hội đồng (PDR-018), cũ trước.
     Task<IReadOnlyList<DefenseCouncilLog>> ListDefenseCorrectionsAsync(Guid councilId, CancellationToken cancellationToken = default);
 }

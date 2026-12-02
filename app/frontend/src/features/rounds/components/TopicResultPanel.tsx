@@ -142,12 +142,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
         const out = (
           await topicService.remindDeviations([topic.id], message)
         )[0];
-        return out.ok
-          ? {
-              ...out,
-              message: `Đã gửi nhắc cho ${recipients.length} giảng viên có điểm lệch.`,
-            }
-          : out;
+        return out;
       },
       () => setComposing(false),
     );
@@ -329,6 +324,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
               <textarea
                 id={`un-${topic.id}`}
                 rows={3}
+                maxLength={800}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
@@ -403,6 +399,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
               <textarea
                 id={`msg-${topic.id}`}
                 rows={6}
+                maxLength={1000}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
               />

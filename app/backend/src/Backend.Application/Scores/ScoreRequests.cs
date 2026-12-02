@@ -5,6 +5,7 @@ using Backend.Application.Topics;
 using Backend.Domain.Entities;
 using Backend.Domain.Interfaces;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Backend.Application.Scores;
 
@@ -50,7 +51,7 @@ public static class ScoreMapping
             StudentId = id, Code = code, Name = name,
             Scores = ResultRules.Roles.ToDictionary(ScoreRules.Label, r => map.TryGetValue(r, out var v) ? Math.Round(v, 2, MidpointRounding.AwayFromZero) : (decimal?)null),
             Total = total,
-            Grade = total is { } t ? ThesisGrade.Classify(t) : null,
+            Grade = total is { } t ? ThesisGrade.Classify(t, cfg) : null,
             Deviations = ResultRules.Deviations(map, cfg).Select(d => new ScoreDeviationDto { Role = ScoreRules.Label(d.Role), Diff = d.Diff }).ToList()
         };
     }
@@ -81,12 +82,12 @@ public static class ScoreMapping
 
     internal static string Totals(ResultContext c) => string.Join("; ", c.Students.Select(s =>
         ResultRules.Final(ResultRules.ScoresOf(c.Sheets, s.Id), c.Config) is { } total
-            ? $"{c.StudentCodes[s.Id]}: {ResultRules.Format(total)} ({ThesisGrade.Classify(total)})"
+            ? $"{c.StudentCodes[s.Id]}: {ResultRules.Format(total)} ({ThesisGrade.Classify(total, c.Config)})"
             : $"{c.StudentCodes[s.Id]}: chưa đủ điểm"));
 }
 
 public sealed class ResultHandler(ITopicRepository topics, IRoundRepository rounds, IGroupRepository groups, IScoreRepository scores,
-    ISubmissionRepository submissions, TimeProvider clock) :
+    ISubmissionRepository submissions, IReminderRepository reminders, TimeProvider clock, ILogger<ResultHandler> logger) :
     IRequestHandler<GetTopicResultQuery, TopicResult<TopicResultDto>>,
     IRequestHandler<ConfirmResultsCommand, TopicResult<IReadOnlyList<ResultOutcomeDto>>>,
     IRequestHandler<UnconfirmResultCommand, TopicResult<ResultOutcomeDto>>,
@@ -149,6 +150,10 @@ public sealed class ResultHandler(ITopicRepository topics, IRoundRepository roun
 
     // ---------- Xác nhận, hủy xác nhận, công bố, nhắc lệch (P07-S03) ----------
 
+    private const string UnexpectedErrorMessage = "Không xử lý được đề tài này do lỗi ngoài dự kiến. Thử lại sau.";
+
+    private static string ReminderKey(ThesisTopic topic) => $"deviation:{topic.Code}";
+
     private static string? BatchError(IReadOnlyList<Guid>? ids) =>
         ids is not { Count: > 0 } ? "Chọn ít nhất một đề tài."
         : ids.Count > ResultRules.MaxBatchSize ? $"Mỗi lần xử lý tối đa {ResultRules.MaxBatchSize} đề tài." : null;
@@ -158,7 +163,19 @@ public sealed class ResultHandler(ITopicRepository topics, IRoundRepository roun
     {
         if (BatchError(ids) is { } error) return TopicResult<IReadOnlyList<ResultOutcomeDto>>.Fail(TopicResultStatus.Invalid, error);
         var outcomes = new List<ResultOutcomeDto>();
-        foreach (var id in ids!.Distinct()) outcomes.Add(await One(id, action, ct));
+        foreach (var id in ids!.Distinct())
+        {
+            // Mỗi đề tài một transaction đã commit trước đó, nên lỗi ngoài dự kiến chỉ làm hỏng kết quả của đúng đề tài đó.
+            try
+            {
+                outcomes.Add(await One(id, action, ct));
+            }
+            catch (Exception failure) when (!ct.IsCancellationRequested)
+            {
+                logger.LogError(failure, "Result processing failed for topic {TopicId}", id);
+                outcomes.Add(new ResultOutcomeDto { TopicId = id, Ok = false, Message = UnexpectedErrorMessage });
+            }
+        }
         var ok = outcomes.Count(o => o.Ok);
         return TopicResult<IReadOnlyList<ResultOutcomeDto>>.Ok(outcomes,
             ok == outcomes.Count ? $"Đã xử lý {ok} đề tài" : $"Đã xử lý {ok}/{outcomes.Count} đề tài; {outcomes.Count - ok} đề tài bị bỏ qua");
@@ -236,15 +253,26 @@ public sealed class ResultHandler(ITopicRepository topics, IRoundRepository roun
             var roles = c.Students.SelectMany(s => ResultRules.Deviations(ResultRules.ScoresOf(c.Sheets, s.Id), c.Config)).Select(d => d.Role).Distinct().ToList();
             if (c.Effective != TopicStatus.Deviation || roles.Count == 0) return ScoreMapping.Outcome(c.Topic, false, "Không có điểm lệch.");
             var now = Now;
+            var all = roles.SelectMany(c.RecipientsOf).Distinct().ToList();
+            // PDR-066, PDR-077: mỗi người nhận tối đa một lần cho mỗi đề tài trong một ngày Việt Nam. Đang giữ khóa dòng đề tài
+            // nên hai yêu cầu nhắc cùng đề tài không cùng đọc dấu cũ.
+            var key = ReminderKey(c.Topic);
+            var done = (await reminders.ListSentRecipientsAsync(c.Round.Id, key, Today, ct)).ToHashSet();
+            var recipients = all.Where(u => !done.Contains(u)).ToList();
+            if (recipients.Count == 0)
+                return ScoreMapping.Outcome(c.Topic, false, "Đã nhắc hôm nay. Mỗi người chỉ được nhắc một lần mỗi ngày cho mỗi đề tài.");
             var batch = Guid.NewGuid();
-            var recipients = roles.SelectMany(c.RecipientsOf).Distinct().ToList();
             var text = message ?? $"Giáo vụ nhắc xem lại phiếu điểm lệch của đề tài {c.Topic.Code}.";
             var notices = recipients.Select(u => ScoreMapping.Notice(batch, u, request.ActorId, text, c.Topic.Id, now)).ToList();
             var names = await topics.GetUserNamesAsync(recipients, ct);
             var history = TopicMapping.History(c.Topic, request.ActorId, TopicHistoryCategories.Score, "Nhắc lệch điểm", now,
                 $"Gửi {string.Join(", ", recipients.Select(u => names.GetValueOrDefault(u, "Tài khoản đã xóa")))}: {text}");
-            await scores.AddNoticesAsync(history, notices, ct);
-            return ScoreMapping.Outcome(c.Topic, true, $"Đã gửi nhắc {recipients.Count} giảng viên.");
+            var dispatches = recipients.Select(u => new ReminderDispatch
+                { RoundId = c.Round.Id, Key = key, DueDate = Today, RecipientUserId = u, CreatedAt = now }).ToList();
+            await scores.AddNoticesAsync(history, notices, dispatches, ct);
+            var skipped = all.Count - recipients.Count;
+            return ScoreMapping.Outcome(c.Topic, true,
+                $"Đã gửi nhắc {recipients.Count} giảng viên" + (skipped > 0 ? $"; {skipped} người đã được nhắc hôm nay." : "."));
         }, ct);
     }
 }

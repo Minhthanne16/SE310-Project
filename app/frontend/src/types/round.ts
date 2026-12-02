@@ -99,6 +99,22 @@ export interface Milestone {
   // Hạn nộp trễ riêng của mốc (PDR-041), yyyy-MM-dd, sau endDate; rỗng hoặc
   // thiếu nghĩa là chưa đặt. Chỉ mở quyền nộp khi allowLate = true.
   lateEndDate?: string;
+  // Nhắc trước hạn (PDR-077): 1, 3, 7 ngày; 0 hoặc thiếu = không nhắc.
+  remindDaysBefore?: number;
+}
+
+export const REMIND_OPTIONS = [
+  { value: 1, label: '1 ngày' },
+  { value: 3, label: '3 ngày' },
+  { value: 7, label: '7 ngày' },
+  { value: 0, label: 'Không nhắc' },
+] as const;
+
+// POST /api/rounds/{id}/reminders/*: số người được nhắc và số người đã được
+// nhắc trong hôm nay nên không gửi lại.
+export interface ReminderResult {
+  sent: number;
+  alreadyRemindedToday: number;
 }
 
 export type MilestoneErrors = Partial<Record<MilestoneKey, string>>;
@@ -131,7 +147,15 @@ export interface TopicSummary {
   byStatus: Record<TopicStatus, number>;
 }
 
-export interface RoundGrading {
+// PDR-065: cận dưới của từng mức xếp loại; dưới averageMin là Không đạt.
+export interface GradeBounds {
+  excellentMin: number;
+  goodMin: number;
+  fairMin: number;
+  averageMin: number;
+}
+
+export interface RoundGrading extends GradeBounds {
   weightChair: number;
   weightSecretary: number;
   weightSupervisor: number;
@@ -143,20 +167,46 @@ export interface UpdateRoundGradingInput extends RoundGrading {
   saveAsProgramDefault?: boolean;
 }
 
-export const GRADE_CLASSIFICATIONS = [
-  { min: 9.0, label: 'Xuất sắc' },
-  { min: 8.0, label: 'Giỏi' },
-  { min: 7.0, label: 'Khá' },
-  { min: 5.0, label: 'Trung bình' },
-  { min: 0.0, label: 'Không đạt' },
+export const DEFAULT_GRADE_BOUNDS: GradeBounds = {
+  excellentMin: 9,
+  goodMin: 8,
+  fairMin: 7,
+  averageMin: 5,
+};
+
+// Tên mức cố định, xếp từ cao xuống thấp; chỉ cận dưới là cấu hình được.
+export const GRADE_BANDS = [
+  { key: 'excellentMin', label: 'Xuất sắc' },
+  { key: 'goodMin', label: 'Giỏi' },
+  { key: 'fairMin', label: 'Khá' },
+  { key: 'averageMin', label: 'Trung bình' },
 ] as const;
 
-export function classifyScore(score: number): string {
-  if (score >= 9.0) return 'Xuất sắc';
-  if (score >= 8.0) return 'Giỏi';
-  if (score >= 7.0) return 'Khá';
-  if (score >= 5.0) return 'Trung bình';
-  return 'Không đạt';
+export const FAILED_GRADE = 'Không đạt';
+
+export function classifyScore(score: number, bounds: GradeBounds): string {
+  return (
+    GRADE_BANDS.find((band) => score >= bounds[band.key])?.label ?? FAILED_GRADE
+  );
+}
+
+// Cùng quy tắc với backend: 0..10, tối đa 2 chữ số thập phân, giảm dần.
+export function gradeBoundErrors(
+  bounds: GradeBounds,
+): Partial<Record<keyof GradeBounds, string>> {
+  const inRange = (v: number) =>
+    v >= 0 && v <= 10 && Math.abs(v * 100 - Math.round(v * 100)) < 1e-7;
+  const errors: Partial<Record<keyof GradeBounds, string>> = {};
+  GRADE_BANDS.forEach((band, i) => {
+    const value = bounds[band.key];
+    const next = GRADE_BANDS[i + 1];
+    if (!inRange(value)) {
+      errors[band.key] = 'Nhập từ 0 đến 10, tối đa 2 chữ số thập phân.';
+    } else if (next && value <= bounds[next.key]) {
+      errors[band.key] = `Phải lớn hơn cận ${next.label}.`;
+    }
+  });
+  return errors;
 }
 
 export function calculateWeightedScore(
@@ -276,6 +326,8 @@ export interface RoundInput {
   lecturerLoadMin?: number;
   lecturerLoadMax?: number;
   maxGroupSize?: number;
+  // Lưu số tối đa làm mặc định cho chương trình (đợt tạo sau).
+  saveGroupSizeAsProgramDefault?: boolean;
 }
 
 export interface RoundFilters {

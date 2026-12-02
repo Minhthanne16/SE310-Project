@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useDialogFocus } from '@/lib/useDialogFocus';
-import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 import {
   GRADING_ROLE_LABEL,
   GRADING_ROLES,
@@ -28,18 +28,6 @@ const templateTotal = (t: EvaluationTemplate) =>
     0,
   );
 
-const ASSIGN_COLUMNS: DataTableColumn[] = [
-  { key: 'role', header: 'Vai trò', width: '34%' },
-  { key: 'template', header: 'Mẫu phiếu đánh giá' },
-  {
-    key: 'action',
-    header: 'Thao tác',
-    width: '140px',
-    align: 'end',
-    hideHeader: true,
-  },
-];
-
 const ROLE_DESC: Record<GradingRole, string> = {
   Supervisor: 'Phiếu chấm dành cho Giảng viên hướng dẫn',
   Reviewer: 'Phiếu chấm dành cho Giảng viên phản biện',
@@ -54,7 +42,9 @@ interface TemplateAssignmentSectionProps {
 export const TemplateAssignmentSection: React.FC<
   TemplateAssignmentSectionProps
 > = ({ round, evaluationService }) => {
-  const isDraft = round.status === 'Nháp';
+  // PDR-026: đổi được mẫu của một vai trò cho tới phiếu điểm đầu tiên của vai
+  // trò đó (máy chủ trả 409 kèm lý do); đợt đã kết thúc thì chỉ xem.
+  const canAssign = round.status !== 'Đã kết thúc';
   const [templates, setTemplates] = useState<EvaluationTemplate[]>([]);
   const [assignments, setAssignments] = useState<TemplateAssignment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,70 +86,57 @@ export const TemplateAssignmentSection: React.FC<
 
   return (
     <div className="rnd-templates-section" aria-label="Mẫu phiếu đánh giá">
-      {!isDraft && (
-        <div role="note" className="rnd-note rnd-note-info">
-          Đợt đã mở, không sửa gán mẫu phiếu đánh giá.
-        </div>
+      {!canAssign && (
+        <p className="app-lock-note">
+          Đợt đã kết thúc nên mẫu áp dụng đã khóa, chỉ xem.
+        </p>
       )}
 
       {loading ? (
-        <p className="app-muted">Đang tải danh sách mẫu phiếu...</p>
+        <p role="status" className="app-muted">
+          Đang tải danh sách mẫu phiếu...
+        </p>
       ) : (
-        <DataTable
-          aria-label="Gán mẫu phiếu theo vai trò"
-          columns={ASSIGN_COLUMNS}
-        >
+        <ul className="rnd-tpl-cards" aria-label="Gán mẫu phiếu theo vai trò">
           {GRADING_ROLES.map((role) => {
             const a = getAssignment(role);
-            const assignedTemplate = a
-              ? templates.find((t) => t.id === a.templateId)
-              : null;
-
+            const name =
+              a &&
+              (a.templateName ||
+                templates.find((t) => t.id === a.templateId)?.name ||
+                'Mẫu phiếu');
             return (
-              <tr
-                key={role}
-                className="rnd-clickable-row"
-                onClick={() => setSelectedRole(role)}
-              >
-                <td>
-                  <span className="data-table-stack">
-                    <b>{GRADING_ROLE_LABEL[role]}</b>
-                    <span className="data-table-sub">{ROLE_DESC[role]}</span>
+              <li key={role}>
+                <button
+                  type="button"
+                  className="rnd-tpl-card"
+                  aria-haspopup="dialog"
+                  onClick={() => setSelectedRole(role)}
+                >
+                  <span className="rnd-eyebrow">
+                    {GRADING_ROLE_LABEL[role].toUpperCase()}
                   </span>
-                </td>
-                <td>
-                  {a ? (
-                    <span className="rnd-assigned-title">
-                      {a.templateName || assignedTemplate?.name || 'Mẫu phiếu'}
+                  <span className="rnd-tpl-card-text">
+                    <b>{name || 'Chưa gán mẫu phiếu'}</b>
+                    <span className="data-table-sub">
+                      {a ? ROLE_DESC[role] : 'Cần gán để giảng viên chấm được.'}
                     </span>
-                  ) : (
-                    <span className="app-chip app-chip-pending">Chưa gán</span>
-                  )}
-                </td>
-                <td className="data-table-end">
-                  <button
-                    type="button"
-                    className="app-button app-button-small"
-                    aria-haspopup="dialog"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedRole(role);
-                    }}
-                  >
-                    {a ? 'Đổi mẫu' : 'Gán mẫu'}
-                  </button>
-                </td>
-              </tr>
+                  </span>
+                  <span className="rnd-tpl-card-action">
+                    {canAssign ? 'Xem và sửa' : 'Xem'}
+                  </span>
+                </button>
+              </li>
             );
           })}
-        </DataTable>
+        </ul>
       )}
 
       {selectedRole && (
         <RoleAssignmentDrawer
           role={selectedRole}
           round={round}
-          isDraft={isDraft}
+          canAssign={canAssign}
           templates={templates.filter((t) => t.status === 'Active')}
           allTemplates={templates}
           onTemplateCreated={(t) => setTemplates((prev) => [...prev, t])}
@@ -188,7 +165,7 @@ export const TemplateAssignmentSection: React.FC<
 interface RoleAssignmentDrawerProps {
   role: GradingRole;
   round: Round;
-  isDraft: boolean;
+  canAssign: boolean;
   // Mẫu đủ điều kiện sử dụng (chọn được).
   templates: EvaluationTemplate[];
   // Mọi mẫu trong thư viện, để xem chi tiết mẫu đang gán và kiểm tra trùng tên.
@@ -203,7 +180,7 @@ interface RoleAssignmentDrawerProps {
 const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
   role,
   round,
-  isDraft,
+  canAssign,
   templates,
   allTemplates,
   onTemplateCreated,
@@ -234,14 +211,14 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
   const handleCreated = (saved: EvaluationTemplate) => {
     onTemplateCreated(saved);
     setCreating(false);
-    if (saved.status === 'Active' && isDraft) {
+    if (saved.status === 'Active' && canAssign) {
       setSelectedId(saved.id);
       toast.success(
         `Đã lưu mẫu «${saved.name}» vào thư viện và chọn cho ${GRADING_ROLE_LABEL[role]}. Bấm Lưu để gán cho đợt.`,
       );
     } else if (saved.status === 'Active') {
       toast.success(
-        `Đã lưu mẫu «${saved.name}» vào thư viện. Đợt đã mở nên mẫu chưa đổi; dùng cho đợt khác.`,
+        `Đã lưu mẫu «${saved.name}» vào thư viện. Đợt đã kết thúc nên mẫu chưa đổi; dùng cho đợt khác.`,
       );
     } else {
       toast.success(
@@ -251,7 +228,7 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
   };
 
   const handleSave = async () => {
-    if (busy || !isDraft) return;
+    if (busy || !canAssign) return;
     if (!selectedId) {
       if (currentAssignment) {
         handleUnassign();
@@ -277,7 +254,7 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
   };
 
   const handleUnassign = async () => {
-    if (busy || !isDraft) return;
+    if (busy || !canAssign) return;
     setBusy(true);
     setError(null);
     try {
@@ -332,7 +309,7 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
             <header className="app-drawer-header">
               <div className="eval-drawer-title">
                 <h2 id="role-drawer-title">
-                  Gán mẫu: {GRADING_ROLE_LABEL[role]}
+                  Mẫu phiếu của {GRADING_ROLE_LABEL[role].toLowerCase()}
                 </h2>
                 <span className="app-muted eval-small">{round.name}</span>
               </div>
@@ -352,13 +329,13 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
 
               <div className="eval-field rnd-mt-4">
                 <label htmlFor="select-template">
-                  Chọn mẫu phiếu đã ban hành
+                  Mẫu phiếu áp dụng cho đợt
                 </label>
                 <select
                   id="select-template"
                   className="app-select"
                   value={selectedId}
-                  disabled={busy || !isDraft}
+                  disabled={busy || !canAssign}
                   onChange={(e) => setSelectedId(e.target.value)}
                 >
                   <option value="">— Chưa gán mẫu —</option>
@@ -370,11 +347,18 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
                 </select>
               </div>
 
-              {!isDraft && (
-                <p role="note" className="rnd-note rnd-note-info">
-                  Đợt đã mở nên mẫu áp dụng đã khóa, chỉ xem. Bạn vẫn tạo được
-                  mẫu mới để dùng cho đợt khác.
+              {!canAssign ? (
+                <p role="note" className="app-lock-note">
+                  Đợt đã kết thúc nên mẫu áp dụng đã khóa, chỉ xem. Bạn vẫn tạo
+                  được mẫu mới để dùng cho đợt khác.
                 </p>
+              ) : (
+                round.status === 'Đang diễn ra' && (
+                  <p className="app-muted eval-small">
+                    Đổi được mẫu cho tới khi có phiếu điểm đầu tiên của vai trò
+                    này trong đợt.
+                  </p>
+                )
               )}
 
               <section className="rnd-tpl-detail" aria-label="Chi tiết mẫu">
@@ -442,6 +426,9 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
                   Mẫu mới lưu vào thư viện mẫu phiếu và chọn lại được cho mọi
                   đợt khác.
                 </p>
+                <Link className="app-link" href="/giao-vu/phieu-danh-gia">
+                  Mở trang Phiếu đánh giá
+                </Link>
               </div>
 
               {error && (
@@ -458,7 +445,7 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
             </div>
 
             <footer className="app-drawer-footer">
-              {currentAssignment && isDraft && (
+              {currentAssignment && canAssign && (
                 <button
                   type="button"
                   className="app-button eval-delete"
@@ -475,9 +462,9 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
                 disabled={busy}
                 onClick={onClose}
               >
-                Hủy
+                {canAssign ? 'Hủy' : 'Đóng'}
               </button>
-              {isDraft && (
+              {canAssign && (
                 <button
                   type="button"
                   className="app-button app-button-primary"

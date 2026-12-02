@@ -53,6 +53,7 @@ public sealed class ScoreConcurrencyTests : IAsyncLifetime
         services.AddScoped<ICouncilRepository, CouncilRepository>();
         services.AddScoped<IEvaluationTemplateRepository, EvaluationTemplateRepository>();
         services.AddScoped<IScoreRepository, ScoreRepository>();
+        services.AddScoped<IReminderRepository, Backend.Infrastructure.Repositories.Notifications.ReminderRepository>();
         services.AddScoped<IScoreSheetRepository, ScoreSheetRepository>();
         services.AddSingleton<IDocumentStorage>(new InMemoryAvatarStorage());
         _provider = services.BuildServiceProvider();

@@ -46,6 +46,8 @@ public class TopicDto
     public int ThesisVersionCount { get; set; }
     public int? FinalLockedVersionNo { get; set; }
     public bool ThesisWaitingException { get; set; }
+    // Tên hội đồng của lượt bảo vệ có hiệu lực (gồm Nháp), chỉ điền ở danh sách đề tài của đợt (Giáo vụ).
+    public string? Council { get; set; }
     // Chỉ có ở danh sách đề tài của GVHD (/api/topics/mine); null ở nơi khác.
     public OutlineSummaryDto? Outline { get; set; }
     // Điểm từng sinh viên (P07) cho Giáo vụ ở danh sách đề tài của đợt và chi tiết đề tài; null ở nơi khác.

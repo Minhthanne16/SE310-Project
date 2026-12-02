@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Người dùng | Đại diện Sinh viên, Giảng viên hoặc Giáo vụ | Tham gia nhóm, hướng dẫn/chấm, nhận thông báo, tạo lịch sử. |
 | Đợt khóa luận | Bao bọc mốc và cấu hình cho một chu kỳ khóa luận | Có nhiều đề tài, hội đồng và mẫu phiếu được gán. |
-| Cấu hình điểm của đợt | Hệ số CT/TK/HD/PB, ngưỡng lệch và bảng xếp loại của một đợt | Thuộc đợt, khóa khi mở đợt, có thể lưu làm mặc định theo chương trình (PDR-065/066). |
+| Cấu hình điểm của đợt | Hệ số CT/TK/HD/PB, ngưỡng lệch và cận dưới các mức xếp loại của một đợt | Thuộc đợt, khóa khi mở đợt, có thể lưu làm mặc định theo chương trình (PDR-065/066). |
 | Vai trò giảng viên trong đợt | Ba cờ Hướng dẫn, Phản biện, Hội đồng của một Giảng viên trong đợt | Thuộc đợt và Giảng viên; quyết định ai gửi đề tài, phản biện, ngồi hội đồng và được đếm mức đề tài (PDR-070). |
 | Lời mời giữ chỗ | Việc Giảng viên ghi tên một Sinh viên vào đề tài để giữ chỗ | Gắn đề tài và Sinh viên; chờ xác nhận, đã xác nhận, từ chối hoặc hết hạn (PDR-068). |
 | Mốc đợt | Khoảng thời gian cho một chặng của đợt | Thuộc đợt; mốc Đề cương/Giữa kỳ/Cuối kỳ có thể bật nộp trễ với hạn riêng sau hạn thường (PDR-041, đã hiện thực theo PDR-058). |

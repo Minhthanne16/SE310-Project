@@ -8,6 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import toast from 'react-hot-toast';
 import { createRoundService } from '@/features/rounds/services/roundDemoService';
+import { createTopicService } from '@/features/topics/services/topicDemoService';
 import { RoundParticipantsTab } from './RoundParticipantsTab';
 import type { Round } from '@/types/round';
 
@@ -41,23 +42,22 @@ describe('RoundParticipantsTab - Lecturer Roles (PDR-070)', () => {
 
     // Wait for participants table to load
     await screen.findByRole('table');
-    expect(screen.getByText('Vai trò trong đợt')).toBeInTheDocument();
+    expect(
+      screen.getByRole('columnheader', { name: 'Vai trò trong đợt' }),
+    ).toBeInTheDocument();
 
     // Check that checkboxes exist
     const checkboxes = screen.getAllByRole('checkbox');
     expect(checkboxes.length).toBeGreaterThan(0);
 
-    // Filter by role: Click "Hội đồng"
-    const committeeFilter = screen.getByRole('button', { name: 'Hội đồng' });
-    fireEvent.click(committeeFilter);
-    expect(committeeFilter).toHaveAttribute('aria-pressed', 'true');
-
-    // Filter by role: Click "Tất cả"
-    const allFilter = screen.getByRole('button', { name: 'Tất cả' });
-    fireEvent.click(allFilter);
-    expect(allFilter).toHaveAttribute('aria-pressed', 'true');
-    expect(committeeFilter).toHaveAttribute('aria-pressed', 'false');
-    expect(allFilter.parentElement).toHaveClass('app-segmented');
+    // Lọc theo vai trò qua nút Bộ lọc, rồi gỡ bằng chip.
+    fireEvent.click(screen.getByRole('button', { name: 'Bộ lọc' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Hội đồng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
+    expect(screen.getByText('Vai trò trong đợt: Hội đồng')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Bỏ lọc Vai trò trong đợt' }),
+    );
 
     // Click "Nhập vai trò từ Excel" button
     const importBtn = screen.getByRole('button', {
@@ -236,4 +236,36 @@ it('blocks the Excel import while roles are unsaved and drops a removed lecturer
   await waitFor(() => expect(props.onChanged).toHaveBeenCalled());
   expect(screen.queryByText(/thay đổi chưa lưu/)).not.toBeInTheDocument();
   expect(importButton).toBeEnabled();
+});
+
+describe('RoundParticipantsTab - tải danh sách', () => {
+  it('shows loading, then an error with retry instead of an empty list', async () => {
+    const service = createRoundService();
+    const round = await service.get('r-vb1-hk1');
+    const list = vi
+      .spyOn(service, 'listParticipants')
+      .mockRejectedValueOnce(new Error('Mất kết nối.'));
+    render(
+      <RoundParticipantsTab
+        kind="student"
+        round={round}
+        roundService={service}
+        topicService={createTopicService()}
+        onChanged={() => {}}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Đang tải danh sách sinh viên...',
+    );
+    expect(screen.queryByText(/phù hợp/)).not.toBeInTheDocument();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Không tải được danh sách sinh viên');
+    expect(alert).toHaveTextContent('Mất kết nối.');
+    expect(screen.queryByText(/phù hợp/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
 });

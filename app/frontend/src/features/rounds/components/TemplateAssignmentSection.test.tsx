@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import toast from 'react-hot-toast';
+import { ApiError } from '@/api/request';
 import { createRoundService } from '@/features/rounds/services/roundDemoService';
 import { TemplateAssignmentSection } from './TemplateAssignmentSection';
 import type { EvaluationService } from '@/features/evaluations/services/evaluationService';
@@ -84,8 +85,10 @@ const loadRound = async (status: 'Nháp' | 'Đang diễn ra') => {
 };
 
 const openSupervisor = async () => {
-  const buttons = await screen.findAllByRole('button', { name: 'Đổi mẫu' });
-  fireEvent.click(buttons[0]);
+  const card = await screen.findByRole('button', {
+    name: /GIẢNG VIÊN HƯỚNG DẪN.*Phiếu hướng dẫn chuẩn/,
+  });
+  fireEvent.click(card);
   return screen.findByRole('dialog');
 };
 
@@ -108,8 +111,38 @@ describe('TemplateAssignmentSection: chi tiết mẫu và tạo mẫu trong pane
     ).toBeEnabled();
   });
 
-  it('keeps template creation available but locks assignment when the round is open', async () => {
+  // PDR-026: đợt đã mở vẫn đổi được mẫu cho tới phiếu điểm đầu tiên.
+  it('lets an open round change the template and shows the 409 reason', async () => {
     const round = await loadRound('Đang diễn ra');
+    const service = fakeService();
+    service.list = vi
+      .fn()
+      .mockResolvedValue([
+        template(),
+        template({ id: 't-2', name: 'Phiếu hướng dẫn mới' }),
+      ]);
+    service.assign = vi
+      .fn()
+      .mockRejectedValue(new ApiError('Đã có phiếu điểm dùng mẫu này.', 409));
+    render(
+      <TemplateAssignmentSection round={round} evaluationService={service} />,
+    );
+    const dialog = await openSupervisor();
+    const select = within(dialog).getByLabelText('Mẫu phiếu áp dụng cho đợt');
+    expect(select).toBeEnabled();
+    fireEvent.change(select, { target: { value: 't-2' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Đã có phiếu điểm dùng mẫu này.',
+    );
+    expect(service.assign).toHaveBeenCalledWith('r-ths-1', 'Supervisor', 't-2');
+  });
+
+  it('locks assignment but keeps template creation once the round is finished', async () => {
+    const round = {
+      ...(await loadRound('Đang diễn ra')),
+      status: 'Đã kết thúc' as const,
+    };
     render(
       <TemplateAssignmentSection
         round={round}
@@ -117,7 +150,10 @@ describe('TemplateAssignmentSection: chi tiết mẫu và tạo mẫu trong pane
       />,
     );
     const dialog = await openSupervisor();
-    expect(within(dialog).getByLabelText(/Chọn mẫu phiếu/)).toBeDisabled();
+    expect(within(dialog).getByLabelText(/Mẫu phiếu áp dụng/)).toBeDisabled();
+    expect(
+      within(dialog).queryByRole('button', { name: 'Lưu' }),
+    ).not.toBeInTheDocument();
     expect(
       within(dialog).getByRole('button', { name: '+ Tạo mẫu phiếu mới' }),
     ).toBeEnabled();
@@ -151,7 +187,7 @@ describe('TemplateAssignmentSection: chi tiết mẫu và tạo mẫu trong pane
     );
     // Quay lại chi tiết, mẫu mới có trong danh sách và đang được chọn.
     const select = within(dialog).getByLabelText(
-      /Chọn mẫu phiếu/,
+      /Mẫu phiếu áp dụng/,
     ) as HTMLSelectElement;
     expect(select.value).toBe('t-new');
   });

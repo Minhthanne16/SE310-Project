@@ -75,11 +75,11 @@ const makeDirty = () => {
 
 it('shows a read-only chip, then swaps Chỉnh sửa for Hủy and Lưu', () => {
   render(<Form />);
-  expect(screen.getByText('Chế độ chỉ xem')).toHaveClass('app-chip');
+  expect(screen.getByText('Chỉ xem')).toHaveClass('app-chip');
   expect(input()).toBeDisabled();
   fireEvent.click(startButton());
   expect(input()).toHaveFocus();
-  expect(screen.queryByText('Chế độ chỉ xem')).not.toBeInTheDocument();
+  expect(screen.queryByText('Chỉ xem')).not.toBeInTheDocument();
   expect(button('Hủy')).toBeEnabled();
   expect(button('Lưu tên')).toBeDisabled();
 });
@@ -209,4 +209,31 @@ it('still logs out from the account menu after the prompt', () => {
   fireEvent.mouseDown(discard);
   fireEvent.click(discard);
   expect(onLogout).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a locked section read-only with a disabled edit button and its reason', () => {
+  const Locked = () => {
+    const edit = useEditMode({
+      canEdit: false,
+      dirty: false,
+      onDiscard: () => {},
+      onSave: () => true,
+    });
+    return (
+      <>
+        <ReadOnlyChip edit={edit} />
+        <EditActions
+          edit={edit}
+          label="tên"
+          saveLabel="Lưu tên"
+          lockedReasonId="why"
+        />
+        <p id="why">Đợt đã mở.</p>
+      </>
+    );
+  };
+  render(<Locked />);
+  expect(screen.getByText('Chỉ xem')).toBeInTheDocument();
+  expect(startButton()).toBeDisabled();
+  expect(startButton()).toHaveAccessibleDescription('Đợt đã mở.');
 });

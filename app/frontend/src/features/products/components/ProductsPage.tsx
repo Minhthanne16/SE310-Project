@@ -107,10 +107,17 @@ export const ProductsPage: React.FC = () => {
           }}
         >
           <div>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 700 }}>
+            <h2
+              style={{ fontSize: 'var(--font-size-section)', fontWeight: 700 }}
+            >
               Danh Sách Sản Phẩm
             </h2>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+            <p
+              style={{
+                color: 'var(--text-secondary)',
+                fontSize: 'var(--font-size-body)',
+              }}
+            >
               REST API từ ASP.NET Core 10
             </p>
           </div>
@@ -149,7 +156,7 @@ export const ProductsPage: React.FC = () => {
             <AlertCircle size={20} />
             <div>
               <strong>Lỗi kết nối:</strong> {errorMessage}
-              <div style={{ fontSize: '0.8rem' }}>
+              <div style={{ fontSize: 'var(--font-size-caption)' }}>
                 Backend cần chạy ở http://localhost:5290
               </div>
             </div>
@@ -197,7 +204,7 @@ export const ProductsPage: React.FC = () => {
           textAlign: 'center',
           padding: 20,
           borderTop: '1px solid var(--border)',
-          fontSize: '0.85rem',
+          fontSize: 'var(--font-size-body)',
           color: 'var(--text-muted)',
         }}
       >

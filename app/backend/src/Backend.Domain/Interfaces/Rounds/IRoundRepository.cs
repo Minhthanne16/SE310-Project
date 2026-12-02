@@ -49,6 +49,9 @@ public interface IRoundRepository
 
     // PDR-065, PDR-069, OQ-033(e): Mặc định cấu hình theo chương trình.
     Task<ProgramRoundDefaults?> GetProgramDefaultsAsync(string program, CancellationToken cancellationToken = default);
+    // Chỉ đánh dấu thay đổi (lưu cùng SaveAsync): số sinh viên tối đa mặc định, giữ nguyên cấu hình điểm.
+    Task StageProgramGroupSizeAsync(string program, int maxGroupSize, Guid? actorId, DateTime now, CancellationToken cancellationToken = default);
+    // Lưu mặc định cấu hình điểm; không đổi số sinh viên tối đa mặc định đang có.
     Task SaveProgramDefaultsAsync(ProgramRoundDefaults defaults, CancellationToken cancellationToken = default);
 
     // PDR-070: Vai trò của Giảng viên trong đợt.

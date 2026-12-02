@@ -72,7 +72,7 @@ const setup = async (
       props={{ roundService, topicService, downloadFile, onGoToConfig }}
     />,
   );
-  await screen.findByRole('table');
+  await screen.findByRole('table', { name: 'Danh sách đề tài' });
   return { roundService, downloadFile, onGoToConfig };
 };
 
@@ -360,7 +360,12 @@ it('still shows rejected proposals before the registration deadline', async () =
 
 it('has no selection or action columns when no topic has results', async () => {
   await setup(THS, '2026-08-10');
-  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  // Ô lọc của khối "Theo giảng viên" không phải cột chọn của bảng đề tài.
+  expect(
+    within(screen.getByRole('table', { name: 'Danh sách đề tài' })).queryByRole(
+      'checkbox',
+    ),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole('columnheader', { name: 'Thao tác' }),
   ).not.toBeInTheDocument();
@@ -377,16 +382,18 @@ it('selects rows, counts eligible topics per bulk action and reports mixed outco
   const bar = screen.getByRole('toolbar', { name: 'Thao tác theo lô' });
   expect(bar).toHaveTextContent('Đã chọn 17 đề tài');
   expect(
-    within(bar).getByRole('button', { name: 'Xác nhận (1)' }),
+    within(bar).getByRole('button', { name: 'Xác nhận kết quả (1)' }),
   ).toBeEnabled();
   expect(
-    within(bar).getByRole('button', { name: 'Công bố (1)' }),
+    within(bar).getByRole('button', { name: 'Công bố kết quả (1)' }),
   ).toBeEnabled();
   expect(
-    within(bar).getByRole('button', { name: 'Gửi nhắc lệch điểm (1)' }),
+    within(bar).getByRole('button', { name: 'Nhắc lệch điểm (1)' }),
   ).toBeEnabled();
 
-  fireEvent.click(within(bar).getByRole('button', { name: 'Xác nhận (1)' }));
+  fireEvent.click(
+    within(bar).getByRole('button', { name: 'Xác nhận kết quả (1)' }),
+  );
   const report = await screen.findByRole('region', {
     name: 'Báo cáo thao tác theo lô',
   });
@@ -413,11 +420,13 @@ it('never reports full success when a publish batch skips a topic', async () => 
       }),
     );
   const bar = screen.getByRole('toolbar', { name: 'Thao tác theo lô' });
-  fireEvent.click(within(bar).getByRole('button', { name: 'Công bố (1)' }));
-  const ask = within(bar).getByRole('group', {
-    name: 'Xác nhận công bố theo lô',
+  fireEvent.click(
+    within(bar).getByRole('button', { name: 'Công bố kết quả (1)' }),
+  );
+  const ask = screen.getByRole('alertdialog', {
+    name: 'Công bố kết quả cho 1 đề tài?',
   });
-  expect(ask).toHaveTextContent('1 đề tài không hợp lệ sẽ bị bỏ qua');
+  expect(ask).toHaveTextContent('1 đề tài chưa đủ điều kiện sẽ bị bỏ qua');
   fireEvent.click(within(ask).getByRole('button', { name: 'Công bố' }));
   const report = await screen.findByRole('region', {
     name: 'Báo cáo thao tác theo lô',

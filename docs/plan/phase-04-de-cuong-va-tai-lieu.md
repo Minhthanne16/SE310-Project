@@ -66,11 +66,13 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 - [x] Quyết định kết thúc đưa đề tài vào trạng thái riêng, không vào `Đã hoàn tất`; hạn riêng cho đúng nhóm vẫn nhận nộp khi cấu hình nộp trễ chung tắt.
 - [x] Sau khi đã cấp hạn bổ sung một lần, yêu cầu cấp lần hai cho cùng nhóm/đề tài bị từ chối và lịch sử lần đầu vẫn còn.
 - [x] Đề tài đã kết thúc `Không đủ điều kiện công bố` không nhận nộp/chấm tiếp hoặc mở lại bằng thao tác thông thường.
-- [ ] Điều kiện công bố được Phase 07 dùng đúng, không tự coi hết hạn là có bản cuối nếu quyết định không cho. *(Audit 29/11: phần chốt bản cuối đã có, tích hợp công bố kết quả chờ P07.)*
+- [x] Điều kiện công bố được Phase 07 dùng đúng, không tự coi hết hạn là có bản cuối nếu quyết định không cho. *(Audit 29/11: phần chốt bản cuối đã có, tích hợp công bố kết quả chờ P07.)* *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `ResultRules.PublishBlocker` đòi có bản khóa luận và đã chốt hoặc hết hạn (kể cả hạn bổ sung); `ResultWorkflowTests.PublishNeedsAConfirmedTopicWithALockedThesisThenNotifiesOnlyTheGroup`, `AfterTheFinalDeadlinePublishLocksTheLatestThesisVersion`. Race ở bước chốt vẫn mở tại các mục trên.)*
 
 **Verification:** Test không có bản, một bản, nhiều bản, chốt lặp và job sau hạn.
 
 **Dependencies:** `P04-S02`; OQ-002.
+
+**Đối chiếu lại 01/12/2026:** còn mở, xác nhận trong mã: `SubmissionPolicy.IsPdf` chỉ kiểm chữ ký đầu và `%%EOF` (R13); mốc chưa đặt ngày được coi là còn đúng hạn (`SubmissionRules.Window`, R08); kiểm yêu cầu sửa Cuối kỳ nằm ngoài giao dịch chốt (R05).
 
 ## Checkpoint CP04 — Tài liệu có thể truy vết
 

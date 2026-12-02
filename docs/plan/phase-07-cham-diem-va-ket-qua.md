@@ -33,7 +33,7 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [PDR-066](../decisions/PDR-066-lech-diem-so-voi-diem-khoa-luan.md) (thay PDR-007), [PDR-065](../decisions/PDR-065-cau-hinh-diem-theo-dot.md), [PDR-008](../decisions/PDR-008-lam-tron-diem-tong.md), R04/R09.
 
 **Công việc:**
-- [x] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065.
+- [x] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065. *(Đồng bộ merge 02/12 trên nhánh `phuc`: cận xếp loại cấu hình theo đợt (PDR-065) đã nối vào kết quả: `ThesisGrade.Classify(điểm, cấu hình đợt)`; `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`, `RoundGradingAndConfigTests`.)*
 - [x] Hiện thực xét lệch theo PDR-066: so từng điểm với điểm khóa luận có hệ số, ngưỡng theo đợt; cảnh báo trước khi lưu, chặn lưu khi điểm đang nhập lệch, lưu-gắn cờ-thông báo khi điểm người khác lệch; Giáo vụ không xác nhận được khi còn lệch.
 - [x] Tổng hợp trạng thái từng SV và đề tài khi một thành viên thiếu phiếu.
 
@@ -74,9 +74,12 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 - Theo review PR #55: cột điểm hiện hệ số thực của đợt, và lời nhắc lệch điểm dùng ngưỡng của đợt và cách xét của PDR-066 (`TopicResultPanel.test.tsx`).
 - Migration `AddTopicResults` chỉ thêm `ResultConfirmedAt/ById` và `ResultPublishedAt/ById`.
 - Bằng chứng: `ScoreWorkflowTests`, `ScoreConcurrencyTests` (PostgreSQL 17), `ScoreApiTests`; frontend `ScoreCard.test.tsx`, `RoundTopicsTab.test.tsx`, `TopicResultPanel.test.tsx`, `topicUtils.test.ts`.
+- Sau merge 02/12 (nhánh `phuc`): giữ nguyên cài đặt trên; thêm nhắc lệch điểm tối đa một lần mỗi người, mỗi đề tài, mỗi ngày Việt Nam (dấu đã nhắc ở `ReminderDispatches`, PDR-066/077; `ScoreWorkflowTests.DeviationReminderReachesEachGraderOncePerTopicPerVietnamDay`), xếp loại theo cận của đợt (PDR-065) và ẩn mục lịch sử loại `Điểm` khỏi Sinh viên.
 - Chưa kiểm thử E2E qua trình duyệt với DB test.
 
 **Dependencies:** `P07-S02`, `P04-S03`; PDR-005/011/049/059. OQ-031 đã chốt theo PDR-011: Giáo vụ có thể chuyển trực tiếp `Đã xác nhận` → `Không đủ điều kiện công bố` sau hạn bổ sung nếu không có bản Thesis, có lý do và lưu lịch sử; vẫn cần kiểm chứng API/DB trong G4/G7.
+
+**Lỗi P1 phát hiện khi đối chiếu 01/12/2026, đã sửa (đồng bộ merge 02/12 trên nhánh `phuc`):** `ConfirmResultsCommand` ghi lịch sử đề tài "Xác nhận kết quả" kèm `Điểm KL: <MSSV>: <điểm>` của mọi thành viên, và "Hủy xác nhận kết quả" kèm lý do và điểm (`Scores/ScoreRequests.cs`). Sinh viên đọc được lịch sử này trước khi công bố qua `ListMyProposalsHandler` (`/sv/don-dang-ky` hiển thị lịch sử) và qua `GetTopicHandler` với đề tài do chính nhóm đề xuất, trái BUSINESS_RULES (Sinh viên chỉ thấy điểm sau công bố) và PDR-049. Sửa: mọi mục lịch sử loại `Điểm` (nhập/sửa điểm, xác nhận, hủy xác nhận, gắn cờ và nhắc lệch) không được trả cho Sinh viên ở cả hai đường đọc; Giáo vụ vẫn thấy. Bằng chứng: `ScoreWorkflowTests.StudentsNeverSeeScoreHistoryOfTheirOwnProposal` (backend 554 đạt, 41 test PostgreSQL bỏ qua ở lượt merge 02/12). Chưa kiểm chứng UI→API→DB.
 
 ## Checkpoint CP07 — Kết quả đúng và có thể giải thích
 

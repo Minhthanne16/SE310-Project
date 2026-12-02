@@ -12,6 +12,10 @@ public class ProgramRoundDefaults : BaseEntity
     public decimal WeightSupervisor { get; set; } = 2;
     public decimal WeightReviewer { get; set; } = 2;
     public decimal DeviationThreshold { get; set; } = 2;
+    public decimal ExcellentMin { get; set; } = 9;
+    public decimal GoodMin { get; set; } = 8;
+    public decimal FairMin { get; set; } = 7;
+    public decimal AverageMin { get; set; } = 5;
     public Guid? UpdatedById { get; set; }
     public User? UpdatedBy { get; set; }
 }

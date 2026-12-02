@@ -87,6 +87,8 @@ public class RoundMilestone : BaseEntity
     public bool? AllowLate { get; set; }
     // Hạn nộp trễ riêng của mốc, sau EndDate (PDR-041). Chỉ mở quyền nộp khi AllowLate = true.
     public DateOnly? LateEndDate { get; set; }
+    // Nhắc trước hạn (PDR-077): 1, 3 hoặc 7 ngày trước EndDate; 0 = không nhắc.
+    public int RemindDaysBefore { get; set; }
 }
 
 public class RoundParticipant : BaseEntity

@@ -88,7 +88,8 @@ docs/
 │   ├── PDR-072-phieu-diem-theo-sinh-vien.md
 │   ├── PDR-073-token-giao-dien-ba-lop.md
 │   ├── PDR-074-luoi-4px.md
-│   └── PDR-075-che-do-chi-xem-va-chinh-sua.md
+│   ├── PDR-075-che-do-chi-xem-va-chinh-sua.md
+│   └── PDR-076-thang-co-chu-theo-canvas.md
 ├── product/
 │   ├── GLOSSARY.md
 │   ├── ROLES.md

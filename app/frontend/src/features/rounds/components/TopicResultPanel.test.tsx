@@ -21,6 +21,10 @@ const CUSTOM: RoundGrading = {
   weightSupervisor: 1,
   weightReviewer: 1,
   deviationThreshold: 1.5,
+  excellentMin: 9,
+  goodMin: 8,
+  fairMin: 7,
+  averageMin: 5,
 };
 
 const deviating = () => seedTopics().find((t) => t.code === 'VB1-13')!;

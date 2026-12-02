@@ -14,5 +14,7 @@ public interface IScoreRepository
     // false khi đề tài không còn ở trạng thái from (thao tác lặp/đồng thời) và không ghi gì.
     Task<bool> TransitionAsync(Guid topicId, TopicStatus from, TopicStatus to, Guid actorId, DateTime now,
         TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
-    Task AddNoticesAsync(TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
+    // dispatches: dấu đã nhắc (PDR-066, PDR-077) ghi cùng lần lưu; null khi không phải nhắc.
+    Task AddNoticesAsync(TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications,
+        IReadOnlyCollection<ReminderDispatch>? dispatches = null, CancellationToken cancellationToken = default);
 }

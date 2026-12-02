@@ -147,7 +147,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G2.3 — Cấu hình đợt theo PDR-065/067/069/070 (thay đổi 2026-11-23)
 
 - [ ] Tự điền chín mốc từ ngày bắt đầu theo độ dài mặc định (tạm, OQ-033), cảnh báo và gợi ý ngày khi sửa mốc gây xung đột; mốc sau giữ thứ tự, riêng mốc 8 song song mốc 6–7 theo PDR-067; mở đợt với ba mốc đầu, mốc 4–9 cấu hình sau; chức năng phụ thuộc mốc trống bị chặn, thay đổi mốc có thông báo. *(Audit R08/R19/R49/R50; mâu thuẫn mục 1–2 PDR-067 cần diễn đạt rõ.)*
-- [ ] Cấu hình điểm theo đợt: bốn hệ số, ngưỡng lệch, bảng xếp loại; khóa khi mở đợt; hỏi lưu mặc định theo chương trình (PDR-065; backend xong 2026-11-23). *(Audit R18/R41/R42/R48: bảng xếp loại cố định, hệ số sai miền giá trị, lưu mặc định chưa độc lập và race với mở đợt.)*
+- [ ] Cấu hình điểm theo đợt: bốn hệ số, ngưỡng lệch, bảng xếp loại; khóa khi mở đợt; hỏi lưu mặc định theo chương trình (PDR-065; backend xong 2026-11-23). *(Audit R18/R41/R42/R48: bảng xếp loại cố định, hệ số sai miền giá trị, lưu mặc định chưa độc lập và race với mở đợt. 2026-12-01: phần bảng xếp loại cố định đã xử lý, cận cấu hình được (migration `AddRoundGradeBounds` chưa áp database); các điểm còn lại chưa kiểm lại.)*
 - [ ] Số Sinh viên tối đa mỗi nhóm theo đợt (mặc định 2, tối thiểu 1), áp cho ghi danh, đề xuất và phiếu chấm (PDR-069; backend xong 2026-11-23). *(Audit R16/R42/R44/R48: UI và phiếu chấm chưa theo nhóm động, mặc định chưa độc lập, giới hạn 10 cần xác nhận và race với mở đợt.)*
 - [ ] Ba vai trò Hướng dẫn/Phản biện/Hội đồng cho từng Giảng viên trong đợt, chọn phản biện/hội đồng theo vai trò, nhập vai trò hàng loạt bằng `.xlsx` có bước xem trước, và khóa GVHD khỏi phản biện/hội đồng của đề tài mình (PDR-070).
 
@@ -237,7 +237,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G5.2 — Phân công phản biện
 
 - [ ] Phân công sau duyệt đề cương; chặn GVHD tự phản biện; triển khai batch có báo cáo từng dòng (P05-S02, PDR-062; test workflow, API và PostgreSQL). *(Audit 29/11: ReviewerRules dùng IsSupervisor thay cho IsReviewer theo PDR-070. )*
-- [ ] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; P07-S01 (2026-12-01, PDR-072) đặt dấu khóa bằng UPDATE có điều kiện `ReviewerId = @me` cùng transaction với phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ; có test đồng thời PostgreSQL.)*
+- [x] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; P07-S01 (2026-12-01, PDR-072) đặt dấu khóa bằng UPDATE có điều kiện `ReviewerId = @me` cùng transaction với phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ; có test đồng thời PostgreSQL.)* *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `ScoreSheetWorkflowTests.FirstReviewerSheetLocksChangingTheReviewer`, `ReviewerWaitsForTheFinalReportButNotForMidtermOrFinalisedThesis`, `ReviewerAssignmentWorkflowTests.ChangeBeforeFirstScoreWritesHistoryAndNotifiesOldAndNewReviewerOnly`.)*
 
 **Checkpoint G5:** Danh sách phản biện cho GV lấy từ API thật, permissions và điều kiện PDR-021–023 có test.
 
@@ -274,13 +274,13 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G7.2 — Công thức, cảnh báo và trạng thái đề tài
 
-- [x] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008). *(2026-12-01: `ScoreRules.Final`, `ThesisGrade.Classify`; test 7,125 → 7,13 và hệ số khác mặc định.)*
+- [x] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008). *(2026-12-01: `ScoreRules.Final`, `ThesisGrade.Classify`; test 7,125 → 7,13 và hệ số khác mặc định.)* *(Đồng bộ merge 02/12 trên nhánh `phuc`: xếp loại theo cận của đợt (PDR-065), `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`.)*
 - [x] Khi đủ bốn điểm, so từng điểm với điểm khóa luận có hệ số; lệch từ ngưỡng của đợt trở lên thì cảnh báo trước khi lưu, chặn lưu nếu điểm đang nhập bị lệch, lưu-gắn cờ-thông báo nếu điểm của người khác bị lệch; chặn Giáo vụ xác nhận đề tài khi còn lệch (PDR-066, PDR-049). *(2026-12-01: biên 2,00/1,99, chặn/gắn cờ/thông báo, chặn xác nhận có test backend và frontend.)*
 
 #### G7.3 — Xác nhận/công bố đơn lẻ và theo lô
 
 - [x] Xác nhận/công bố theo từng đề tài hoặc lô đề tài, báo lý do từng đề tài bỏ qua; hủy xác nhận trước công bố cần lý do/history và khóa sau công bố (PDR-049). *(2026-12-01, P07-S03: `/api/topics/results/*`; lô hỗn hợp, lặp/đồng thời ghi một lần có test.)*
-- [x] Không công bố khi thiếu điều kiện bản cuối; chỉ SV liên quan xem điểm sau công bố. *(2026-12-01: không có bản/chưa chốt mà chưa hết hạn/Không đủ điều kiện công bố bị bỏ qua kèm lý do; SV chỉ nhận dòng của mình sau công bố.)*
+- [x] Không công bố khi thiếu điều kiện bản cuối; chỉ SV liên quan xem điểm sau công bố. *(2026-12-01: không có bản/chưa chốt mà chưa hết hạn/Không đủ điều kiện công bố bị bỏ qua kèm lý do; SV chỉ nhận dòng của mình sau công bố.)* *(Đồng bộ merge 02/12 trên nhánh `phuc`: đã bịt lỗi lộ điểm qua lịch sử đề tài, mục loại `Điểm` không trả cho Sinh viên — `ScoreWorkflowTests.StudentsNeverSeeScoreHistoryOfTheirOwnProposal`.)*
 
 **Nghiệm thu:** Đề tài 2 SV có điểm riêng từng người nhưng dùng trạng thái xác nhận/công bố chung của đề tài; các mốc 1,99/2,00 và giá trị làm tròn giữa có test ở API/UI/export.
 
@@ -316,7 +316,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 ### Rà soát codebase ngày 2026-11-29 — tiến độ và điều kiện nghiệm thu
 
-Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **22/64 = 34,4%** (cập nhật 2026-12-01 sau P07 và P08-S01; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **22/68 = 32,4%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
+Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **23/64 = 35,9%** (cập nhật 2026-12-02 sau khi merge `main` vào `phuc`; 22/64 theo P07 và P08-S01 của `main` ngày 2026-12-01; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **23/68 = 33,8%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
 
 | Nhóm | Đã đánh dấu / tổng | Phần có thể chứng minh | Phần chưa đủ để nghiệm thu |
 | --- | ---: | --- | --- |
@@ -325,7 +325,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | G2 | 4/10 | Mốc và người tham gia có API/test | PDR-065/067/069/070: cấu hình điểm, mốc, nhóm, vai trò; xóa đợt để lại gán mẫu |
 | G3 | 3/10 | Luồng chính đề tài, nhóm, hủy và đề xuất lại có code | Deadline/công bố, lifecycle lưu DB, reservation, test đồng thời và UI nhóm động |
 | G4 | 2/6 | Version đề cương và ngoại lệ có nền tảng | Race chốt bản, PDF thực, mốc thiếu, storage và E2E |
-| G5 | 0/4 | API/UI mẫu, lịch sử và phân công có nền tảng | Tổng điểm 10, version/legacy, snapshot, đúng vai trò và khóa phiếu thật |
+| G5 | 1/4 | API/UI mẫu, lịch sử và phân công có nền tảng | Tổng điểm 10, version/legacy, snapshot, đúng vai trò và khóa phiếu thật |
 | G6 | 1/4 | Ràng buộc lịch và kiểm tra xung đột đã có test | PDR-070, khóa theo phiếu đầu tiên, E2E |
 | G7 | 6/6 | Bốn phiếu, tính điểm/lệch theo đợt, xác nhận/hủy/công bố theo lô có API, test SQLite/PostgreSQL/HTTP và UI (2026-12-01) | Checkpoint G7 (E2E 1 SV/2 SV qua giao diện), nhất quán với xuất bảng điểm (P08-S02) |
 | G8 | 2/9 | Thông báo thủ công, sự kiện nghiệp vụ, ẩn phía người gửi (P08-S01, 2026-12-01) | Báo cáo/export bảng điểm, E2E, migration, tải, release gate |
@@ -367,6 +367,46 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | Mẫu phiếu đánh giá | Tạo hoặc xem mẫu đã lưu, làm rõ giới hạn hiện tại của G5 | Tải lại danh mục và kiểm tra thông tin mẫu |
 
 **Bằng chứng lịch sử (trước lượt audit hiện hành):** `dotnet test Backend.sln --no-restore` **329 pass, 7 skip** (các ca PostgreSQL cần môi trường); frontend `npm.cmd run typecheck` **pass**, `npm.cmd run lint` **pass** (1 cảnh báo unused import), `npm.cmd test` **471 pass / 48 files**. `npm.cmd run build` **không thành công do mạng không tải được** Be Vietnam Pro/JetBrains Mono từ Google Fonts qua `next/font`. Đã phát hiện lệch `canCancel` so với quy tắc hủy sau khi nộp đề cương, nguy cơ race condition khi mở đồng thời hai đợt có chung SV, và các thao tác kết quả G7 còn stub. Đã sửa mô tả backlog G7 theo PDR-049/050. Chưa thực hiện E2E đầy đủ với PostgreSQL/MinIO/SMTP thật, migration lên DB test hoặc đánh giá an toàn triển khai; vì vậy **chưa đạt G8**.
+
+### Đồng bộ tiến độ ngày 2026-12-01 (ảnh chụp nhánh `phuc` trước merge, số liệu lịch sử; số liệu hiện hành ở mục kế tiếp)
+
+Phạm vi: HEAD `ea20b0f` cùng thay đổi chưa commit (kết quả P07-S03, nhắc hạn PDR-077), so với audit 29/11 tại `fe57c8f`. Đối chiếu mã, test và hợp đồng bằng cách đọc; số lượt chạy dùng của phiên chính: `dotnet test` 544 đạt, 39 ca PostgreSQL bỏ qua; frontend 670/670, typecheck, lint, build đạt. Hai migration `AddRoundGradeBounds`, `AddMilestoneReminders` chưa áp database nào; chưa thử trên trình duyệt với backend thật. Phần mã không đổi từ audit chỉ kiểm lại chọn lọc, giữ trạng thái cũ.
+
+| Phase | Đã tick/tổng | Còn mở |
+| --- | ---: | ---: |
+| 00 | 12/18 | 6 |
+| 01 | 5/22 | 17 |
+| 02 | 9/25 | 16 |
+| 03 | 12/22 | 10 |
+| 04 | 14/23 | 9 |
+| 05 | 12/20 | 8 |
+| 06 | 14/21 | 7 |
+| 07 | 13/25 | 12 |
+| 08 | 0/20 | 20 |
+
+Phase 00–08: **91/196**. MVP G0–G8: **18/64** (G0 1/6, G1 3/9, G2 4/10, G3 3/10, G4 2/6, G5 1/4, G6 1/4, G7 3/6, G8 0/9). Chưa checkpoint nào mới đạt.
+
+**Ưu tiên P1 mới:** sinh viên đọc được Điểm khóa luận của cả nhóm trước khi công bố qua lịch sử đề tài ([Phase 07](phase-07-cham-diem-va-ket-qua.md)). P1 cũ còn thấy trong mã: R02, R03, R05, R07, R08, R13, R30, R41, R50. **Đã sửa 01/12: mục xác nhận/hủy xác nhận thuộc loại `Điểm`, API không trả loại này cho sinh viên; test `StudentsNeverSeeScoreHistoryOfTheirOwnProposal` (backend 545 đạt, 39 test PostgreSQL bỏ qua).** Mục vẫn mở vì chưa kiểm chứng UI→API→DB.
+
+### Đồng bộ tiến độ sau merge `main` ngày 2026-12-02 (số liệu hiện hành)
+
+Phạm vi: nhánh `phuc` (HEAD `ce11f44`) merge `origin/main` (`9476c1c`, gồm PR #55 chấm điểm/kết quả, PR #56 thông báo, #54, #57), chưa commit. Quy tắc: phần cả hai nhánh cùng làm (xác nhận, hủy xác nhận, công bố, nhắc lệch điểm, tổng hợp điểm, kết quả của Sinh viên) lấy cài đặt của `main` làm gốc; cài đặt `ResultsController`/`ResultRepository`/`results/mine` của nhánh `phuc` bị bỏ, chỉ giữ phần `main` còn thiếu: xếp loại theo cận của đợt (PDR-065), ẩn mục lịch sử loại `Điểm` khỏi Sinh viên, nhắc lệch điểm tối đa một lần mỗi người, mỗi đề tài, mỗi ngày, cô lập lỗi ngoài dự kiến trong lô. Các mục chỉ có ở `phuc` (nhắc hạn PDR-077, cận xếp loại, khóa gán mẫu của đợt đã kết thúc, giao diện Chi tiết đợt theo canvas) giữ nguyên. Số lượt chạy dùng: `dotnet test` 554 đạt, 41 ca PostgreSQL bỏ qua; frontend 677/677 (77 file), typecheck, lint, build đạt; `dotnet ef migrations has-pending-model-changes` không có thay đổi. Không áp migration lên database nào; chưa thử trên trình duyệt với backend thật.
+
+| Phase | Đã tick/tổng | Còn mở |
+| --- | ---: | ---: |
+| 00 | 12/18 | 6 |
+| 01 | 5/22 | 17 |
+| 02 | 9/25 | 16 |
+| 03 | 12/22 | 10 |
+| 04 | 14/23 | 9 |
+| 05 | 10/20 | 10 |
+| 06 | 14/21 | 7 |
+| 07 | 21/25 | 4 |
+| 08 | 6/20 | 14 |
+
+Phase 00–08: **103/196**. MVP G0–G8: **23/64** (G0 1/6, G1 3/9, G2 4/10, G3 3/10, G4 2/6, G5 1/4, G6 1/4, G7 6/6, G8 2/9). Chưa checkpoint nào đạt.
+
+Hai mục Phase 05 (HD/PB dùng đúng mẫu; không sửa trực tiếp tiêu chí mẫu đã gán) giữ chưa tick theo trạng thái của `main` dù nhánh `phuc` có bằng chứng test (ghi cạnh mục); các mục Phase 07 do `main` đã tick được giữ vì lý do chưa tick của `phuc` (thiếu cảnh báo/chặn lưu lệch, lộ điểm qua lịch sử) đã hết sau merge và có test.
 
 ## 6. Chuẩn kiểm thử bắt buộc cho từng lát cắt
 

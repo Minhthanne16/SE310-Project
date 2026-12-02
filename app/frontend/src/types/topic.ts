@@ -152,6 +152,8 @@ export interface Topic {
   scores: StudentScore[];
   // Mới nhất trước.
   history: TopicHistoryEntry[];
+  // Thời điểm tạo (ISO, UTC); kho demo có thể bỏ trống.
+  createdAt?: string;
 }
 
 export interface TopicFilters {
@@ -220,6 +222,8 @@ export interface TopicDto {
   thesisWaitingException?: boolean;
   // Chỉ có ở /api/topics/mine (đề tài có nhóm của GVHD); null ở nơi khác.
   outline?: OutlineSummary | null;
+  // Tên hội đồng; chỉ có ở danh sách đề tài của đợt (Giáo vụ).
+  council?: string | null;
   // Chỉ Giáo vụ nhận (danh sách đề tài của đợt, chi tiết đề tài).
   scores?: StudentScoreRowDto[] | null;
 }

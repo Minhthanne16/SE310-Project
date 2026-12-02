@@ -14,10 +14,6 @@
   gap: 12px;
 }
 
-.rvw-toolbar-spacer {
-  flex: 1 1 auto;
-}
-
 .rvw-bulk {
   display: flex;
   flex-wrap: wrap;
@@ -35,19 +31,6 @@
   border-radius: var(--radius-block);
   background: var(--warn-bg);
   color: var(--warn-ink-strong);
-}
-
-.rvw-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-}
-
-@media (min-width: 1100px) {
-  .rvw-layout {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    align-items: start;
-  }
 }
 
 .rvw-main {
@@ -72,6 +55,16 @@
   max-width: 100%;
 }
 
+/* Trong bảng, ô chọn và chip theo độ rộng cột cố định. */
+.rvw-main td .rvw-select {
+  width: 100%;
+  min-width: 0;
+}
+
+.rvw-main td .app-chip {
+  white-space: normal;
+}
+
 .rvw-select[aria-invalid='true'] {
   border-color: var(--danger-line);
 }
@@ -79,14 +72,14 @@
 .rvw-cell-note {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 
 .rvw-cell-error {
   display: block;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--danger-ink);
 }
 
@@ -107,7 +100,7 @@
 }
 
 .rvw-block h2 {
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   font-weight: 700;
 }
 
@@ -132,25 +125,10 @@
   border-bottom: 0;
 }
 
-.rvw-load {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-}
-
-.rvw-load h2 {
-  font-size: 16px;
-  font-weight: 700;
-}
-
 .rvw-load-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px 20px;
   list-style: none;
 }
 
@@ -176,12 +154,12 @@
 }
 
 .rvw-load-meta {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 
 .rvw-mine-note {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 
@@ -200,6 +178,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px 8px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }

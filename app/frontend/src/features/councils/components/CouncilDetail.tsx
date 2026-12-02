@@ -4,7 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import { formatDateTime } from '@/features/rounds/roundUtils';
 import { formatDay, groupText, span } from '@/features/councils/councilDraft';
-import type { Council } from '@/types/council';
+import type { Council, CouncilPoolTopic } from '@/types/council';
+import { CouncilPool } from '@/features/councils/components/CouncilPool';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 
 const SLOT_COLUMNS: DataTableColumn[] = [
@@ -17,6 +18,8 @@ const SLOT_COLUMNS: DataTableColumn[] = [
 
 interface CouncilDetailProps {
   council: Council;
+  // Đề tài của đợt chưa xếp hội đồng.
+  pool: CouncilPoolTopic[];
   busy: boolean;
   readOnly?: boolean;
   onEdit: () => void;
@@ -35,6 +38,7 @@ export const statusChipClass = (status: string) =>
 // Chế độ xem của một hội đồng trên màn Giáo vụ: thông tin, xung đột hiện tại, lượt bảo vệ, đính chính và lịch sử.
 export const CouncilDetail: React.FC<CouncilDetailProps> = ({
   council,
+  pool,
   busy,
   readOnly = false,
   onEdit,
@@ -194,6 +198,17 @@ export const CouncilDetail: React.FC<CouncilDetailProps> = ({
             ))}
           </ul>
         </section>
+      )}
+
+      {pool.length > 0 && (
+        <CouncilPool
+          topics={pool}
+          hint={
+            readOnly || !council.canEdit
+              ? undefined
+              : 'Bấm Sửa ở hội đồng để thêm đề tài.'
+          }
+        />
       )}
 
       {council.history.length > 0 && (

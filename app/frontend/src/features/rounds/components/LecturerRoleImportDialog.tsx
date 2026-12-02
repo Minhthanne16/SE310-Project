@@ -141,13 +141,13 @@ export const LecturerRoleImportDialog: React.FC<
         <div className="rnd-file-bar">
           <button
             type="button"
-            className="rnd-btn"
+            className="app-button"
             onClick={handleDownloadTemplate}
           >
             <Download size={16} aria-hidden="true" />
             Tải tệp mẫu (.xlsx)
           </button>
-          <label className="rnd-btn rnd-btn-primary">
+          <label className="app-button app-button-primary">
             <Upload size={16} aria-hidden="true" />
             {file ? 'Đổi tệp khác' : 'Chọn tệp Excel'}
             <input
@@ -176,11 +176,11 @@ export const LecturerRoleImportDialog: React.FC<
         {preview && (
           <div className="rnd-preview-summary">
             <div className="rnd-stats-bar">
-              <span className="rnd-pill rnd-pill-ok">
+              <span className="app-chip app-chip-active">
                 Hợp lệ: {preview.valid.length}
               </span>
               {preview.errors.length > 0 && (
-                <span className="rnd-pill rnd-pill-bad">
+                <span className="app-chip app-chip-error">
                   Lỗi: {preview.errors.length}
                 </span>
               )}
@@ -227,10 +227,10 @@ export const LecturerRoleImportDialog: React.FC<
                         <td>{item.isCommittee ? '✓' : '—'}</td>
                         <td>
                           <span
-                            className={`rnd-pill ${
+                            className={`app-chip ${
                               item.isNew
-                                ? 'rnd-pill-purple'
-                                : 'rnd-pill-neutral'
+                                ? 'app-chip-doing'
+                                : 'app-chip-disabled'
                             }`}
                           >
                             {item.isNew ? 'Thêm mới vào đợt' : 'Cập nhật'}
@@ -248,7 +248,7 @@ export const LecturerRoleImportDialog: React.FC<
         <div className="rnd-modal-actions">
           <button
             type="button"
-            className="rnd-btn"
+            className="app-button"
             disabled={importing}
             onClick={onClose}
           >
@@ -256,7 +256,7 @@ export const LecturerRoleImportDialog: React.FC<
           </button>
           <button
             type="button"
-            className="rnd-btn rnd-btn-primary"
+            className="app-button app-button-primary"
             disabled={
               !preview || preview.valid.length === 0 || importing || loading
             }
