@@ -273,7 +273,7 @@ grep -rnE "font-weight:" src app --include=*.css | grep -vE "font-weight: *(400|
 grep -rnE "^\s*(border-radius|padding|margin|gap|width|height|min-width|min-height|top|left|right|bottom)[a-z-]*:.*\b([3579]|[0-9]*([13579]|[02468][26]|[13579][048])|[0-9]+\.[0-9]+)px" src --include=*.css | grep -vE ":.*\b(999|1)px"
 # 5. Chiều cao nhỏ hơn 40px: xem từng dòng
 grep -rnE "(min-)?height: *(3[0-9]|2[0-9])px" src --include=*.css
-npm run typecheck && npm run lint && npm test
+npm run typecheck && npm run lint && npm run format:check && npm test
 ```
 
 Kết quả mong đợi:

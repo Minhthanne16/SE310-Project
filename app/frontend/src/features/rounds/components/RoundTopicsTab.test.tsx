@@ -362,9 +362,9 @@ it('has no selection or action columns when no topic has results', async () => {
   await setup(THS, '2026-08-10');
   // Ô lọc của khối "Theo giảng viên" không phải cột chọn của bảng đề tài.
   expect(
-    within(
-      screen.getByRole('table', { name: 'Danh sách đề tài' }),
-    ).queryByRole('checkbox'),
+    within(screen.getByRole('table', { name: 'Danh sách đề tài' })).queryByRole(
+      'checkbox',
+    ),
   ).not.toBeInTheDocument();
   expect(
     screen.queryByRole('columnheader', { name: 'Thao tác' }),
