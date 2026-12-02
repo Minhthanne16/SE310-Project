@@ -21,7 +21,7 @@ So bốn cặp chéo CTHĐ/TKHĐ với CBHD/CBPB không phản ánh đúng cách
 
 ## Nhắc thủ công (ghi chú 2026-12-01)
 
-- Mỗi người nhận tối đa một lần cho mỗi đề tài trong một ngày (giờ Việt Nam). Người đã được nhắc hôm nay không nhận lại và Giáo vụ được báo số người này; không còn ai để gửi thì trả 409. Dấu đã nhắc dùng chung bảng `ReminderDispatches` ([PDR-077](PDR-077-nhac-han-va-nhac-thu-cong-trong-dot.md)), lưu cùng giao dịch với thông báo và lịch sử.
+- Mỗi người nhận tối đa một lần cho mỗi đề tài trong một ngày (giờ Việt Nam). Người đã được nhắc hôm nay không nhận lại và Giáo vụ được báo số người này; không còn ai để gửi thì đề tài đó bị bỏ qua kèm lý do trong báo cáo theo lô (không phải lỗi HTTP). Dấu đã nhắc dùng chung bảng `ReminderDispatches` ([PDR-077](PDR-077-nhac-han-va-nhac-thu-cong-trong-dot.md)), lưu cùng giao dịch với thông báo và lịch sử.
 - Khi điểm hội đồng lệch, nhắc thủ công đang gửi cho cả Chủ tịch và Thư ký như mục 4 **(tạm, chờ người dùng xác nhận: [OQ-039](../OPEN_QUESTIONS.md)a)**.
 
 ## Hệ quả

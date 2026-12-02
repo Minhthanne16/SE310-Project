@@ -371,7 +371,7 @@ describe('results (PDR-049)', () => {
       'khong-co',
     ]);
     expect(out.map((o) => o.ok)).toEqual([false, false, false, false, false]);
-    expect(out[0].message).toContain('Còn điểm lệch từ 2 điểm');
+    expect(out[0].message).toContain('Còn điểm lệch so với điểm khóa luận');
     expect(out[1].message).toContain('Chưa đủ điểm');
     expect(out[2].message).toContain('Đã xác nhận rồi');
     expect(out[3].message).toContain('Chưa có điểm');

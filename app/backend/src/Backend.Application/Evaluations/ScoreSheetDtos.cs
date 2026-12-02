@@ -10,6 +10,8 @@ public sealed class ScoreBoardDto
     // Lý do toàn bộ phiếu của đề tài không sửa được (đã xác nhận, chưa vào giai đoạn chấm...); null = còn nhập được.
     public string? LockedReason { get; set; }
     public ScoreCouncilDto? Council { get; set; }
+    // Hệ số và ngưỡng lệch của đợt (PDR-065) để giao diện cảnh báo lệch trước khi lưu (PDR-066).
+    public Scores.GradingWeightsDto Grading { get; set; } = new();
     public List<ScoreStudentDto> Students { get; set; } = [];
     public List<ScoreTemplateDto> Templates { get; set; } = [];
     // Một dòng cho mỗi (Sinh viên, vai trò chấm), theo thứ tự Sinh viên rồi CBHD, CBPB, CTHĐ, TKHĐ.

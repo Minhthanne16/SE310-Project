@@ -217,7 +217,7 @@ export function createTopicService(
       });
     },
 
-    // Đề xuất: POST /api/topics/{id}/deviation-reminders { message }.
+    // API thật: POST /api/topics/results/remind { topicIds, message }.
     remindDeviations(ids, message) {
       return eachTopic(ids, (t) => {
         const why = remindDeviationBlocker(t);

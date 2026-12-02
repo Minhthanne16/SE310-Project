@@ -48,10 +48,10 @@ public class TopicDto
     public bool ThesisWaitingException { get; set; }
     // Tên hội đồng của lượt bảo vệ có hiệu lực (gồm Nháp), chỉ điền ở danh sách đề tài của đợt (Giáo vụ).
     public string? Council { get; set; }
-    // Điểm, người chấm và điều kiện xác nhận/công bố (P07-S03); chỉ Giáo vụ nhận, với đề tài đã có nhóm.
-    public Backend.Application.Evaluations.TopicResultDto? Result { get; set; }
     // Chỉ có ở danh sách đề tài của GVHD (/api/topics/mine); null ở nơi khác.
     public OutlineSummaryDto? Outline { get; set; }
+    // Điểm từng sinh viên (P07) cho Giáo vụ ở danh sách đề tài của đợt và chi tiết đề tài; null ở nơi khác.
+    public List<Backend.Application.Scores.StudentScoreRowDto>? Scores { get; set; }
 }
 
 public class OutlineSummaryDto

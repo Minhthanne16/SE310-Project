@@ -13,12 +13,14 @@ public interface ITopicRepository
     // Gán Number tiếp theo của đợt rồi lưu; thử lại khi request khác vừa lấy cùng số.
     Task AddAsync(ThesisTopic topic, CancellationToken cancellationToken = default);
     Task SaveAsync(CancellationToken cancellationToken = default);
+    // Đọc lại đề tài đang theo dõi sau một câu UPDATE trực tiếp.
+    Task ReloadAsync(ThesisTopic topic, CancellationToken cancellationToken = default);
     Task DeleteAsync(ThesisTopic topic, CancellationToken cancellationToken = default);
     // Các cập nhật đề xuất đều có điều kiện PendingApproval để chặn đua với duyệt/từ chối/hủy.
     Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field, string description,
         string? requirements, DateTime now, TopicHistoryEntry history, CancellationToken cancellationToken = default);
     Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
-        TopicHistoryEntry history, CancellationToken cancellationToken = default);
+        TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null);
     Task<IReadOnlyDictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     // Lượt bảo vệ có hiệu lực của đề tài (PDR-016) kèm hội đồng, Chủ tịch, Thư ký; null khi chưa xếp hoặc hội đồng đã hủy.
     Task<DefenseSlot?> GetActiveDefenseAsync(Guid topicId, CancellationToken cancellationToken = default);

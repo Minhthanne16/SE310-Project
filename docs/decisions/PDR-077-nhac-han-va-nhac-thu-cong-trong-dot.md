@@ -19,7 +19,7 @@
    - Tab Giảng viên, "Đề tài nhận / mức": đề tài GV gửi cộng đề xuất đã chấp nhận, so mức của đợt; cờ `Chưa gửi đề tài`, `Dưới tối thiểu`, `Vượt tối đa` cho giảng viên Hướng dẫn (đợt Nháp không gắn cờ).
    - Tab Sinh viên: cột Đề tài, Đăng ký, Trạng thái đề tài. Cột Đăng ký ghi "—" khi sinh viên chưa có đề tài và danh sách chưa công bố **(tạm, chờ người dùng xác nhận: OQ-040e)**.
    - Tab Đề tài: khối "Theo giảng viên · số đề tài đã gửi" (ẩn khi đợt Nháp), lọc dưới tối thiểu, nút nhắc khi còn nhắc được.
-9. Hệ thống **chưa** gửi thông báo khi mốc mở, khi hết hạn hoặc khi Giáo vụ sửa mốc. Chân biểu đồ tiến độ, nút lưu mốc (nay là "Lưu cấu hình mốc") và toast chỉ nói đúng việc đang làm.
+9. Hệ thống **chưa** gửi thông báo khi mốc mở hoặc khi hết hạn. Thông báo khi Giáo vụ đổi ngày mốc của đợt đang diễn ra do P08-S01 (nhánh `main`) gửi, độc lập với nhắc trước hạn ở đây. Chân biểu đồ tiến độ, nút lưu mốc (nay là "Lưu cấu hình mốc") và toast chỉ nói đúng việc đang làm.
 
 ## Hệ quả
 

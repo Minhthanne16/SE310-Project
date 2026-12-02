@@ -587,7 +587,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
                 services.AddScoped<IRoundRepository, RoundRepository>();
                 services.RemoveAll<ITopicRepository>();
                 services.AddScoped<ITopicRepository, TopicRepository>();
-                services.AddScoped<IResultRepository, Backend.Infrastructure.Repositories.Evaluations.ResultRepository>();
+                services.AddScoped<IScoreRepository, Backend.Infrastructure.Repositories.Evaluations.ScoreRepository>();
                 services.RemoveAll<IGroupRepository>();
                 services.AddScoped<IGroupRepository, GroupRepository>();
                 services.RemoveAll<IDocumentStorage>();

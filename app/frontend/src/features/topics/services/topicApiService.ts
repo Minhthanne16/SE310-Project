@@ -10,6 +10,7 @@ import {
 } from '@/features/topics/services/topicService';
 import { filterTopics } from '@/features/topics/topicUtils';
 import type { Round } from '@/types/round';
+import { SCORE_ROLES } from '@/types/topic';
 import type {
   LecturerLoad,
   LecturerLoadDto,
@@ -18,16 +19,14 @@ import type {
   MyRegistration,
   ProposalInput,
   ProposalUpdateInput,
+  RoleScores,
   RoundTopicList,
   StudentProposals,
   TopicPerson,
-  ApiScoreRole,
-  ScoreRole,
   Topic,
   TopicDetailDto,
   TopicDto,
   TopicInput,
-  TopicResultDto,
 } from '@/types/topic';
 
 function enc(value: string): string {
@@ -68,56 +67,8 @@ const json = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-const ROLE_OF: Record<ApiScoreRole, ScoreRole> = {
-  Chair: 'CTHĐ',
-  Secretary: 'TKHĐ',
-  Supervisor: 'CBHD',
-  Reviewer: 'CBPB',
-};
-
-// TopicDto.result (P07-S03) → điểm, cấu hình đợt và điều kiện xử lý kết quả.
-function toResult(
-  result: TopicResultDto | null | undefined,
-): Pick<Topic, 'scores' | 'grading' | 'result'> {
-  if (!result) return { scores: [] };
-  return {
-    scores: result.students.map((s) => ({
-      studentId: s.studentId,
-      code: s.code,
-      name: s.name,
-      scores: {
-        CTHĐ: s.chair,
-        TKHĐ: s.secretary,
-        CBHD: s.supervisor,
-        CBPB: s.reviewer,
-      },
-      total: s.total,
-      grade: s.grade,
-      deviations: s.deviations.map((d) => ({
-        role: ROLE_OF[d.role],
-        diff: d.difference,
-      })),
-    })),
-    grading: {
-      weightChair: result.weightChair,
-      weightSecretary: result.weightSecretary,
-      weightSupervisor: result.weightSupervisor,
-      weightReviewer: result.weightReviewer,
-      deviationThreshold: result.deviationThreshold,
-    },
-    result: {
-      confirmBlocker: result.confirmBlocker,
-      publishBlocker: result.publishBlocker,
-      remindBlocker: result.remindBlocker,
-      reminderRecipients: result.reminderRecipients,
-      chair: result.chair?.name ?? null,
-      secretary: result.secretary?.name ?? null,
-    },
-  };
-}
-
 // TopicDto có phần đề tài (P03-S01), nhóm (P03-S02), đề cương (P04-S01), phản biện (P05-S02), lịch bảo vệ
-// (P06, chỉ ở chi tiết) và kết quả (P07-S03, chỉ Giáo vụ).
+// (P06, chỉ ở chi tiết) và điểm từng sinh viên (P07, chỉ Giáo vụ nhận).
 export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
   return {
     id: dto.id,
@@ -156,7 +107,16 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
             note: s.note ?? '',
           }))
         : [],
-    ...toResult(dto.result),
+    scores: (dto.scores ?? []).map((row) => ({
+      studentId: row.studentId,
+      code: row.code,
+      name: row.name,
+      scores: Object.fromEntries(
+        SCORE_ROLES.map((role) => [role, row.scores[role] ?? null]),
+      ) as RoleScores,
+      total: row.total,
+      deviations: row.deviations,
+    })),
     history:
       'history' in dto
         ? dto.history.map((h) => ({
@@ -174,30 +134,8 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
 const toLoads = (loads: LecturerLoadDto[]): Record<string, LecturerLoad> =>
   Object.fromEntries(loads.map((l) => [l.lecturerId, { ...l }]));
 
-// Thao tác trên một đề tài: lỗi quy tắc (400/404/409) thành kết quả bị từ chối
-// kèm lý do của máy chủ.
-async function resultAction(
-  topicId: string,
-  path: string,
-  body: unknown,
-  prefix = '',
-): Promise<ResultOutcome> {
-  try {
-    return await apiRequest<ResultOutcome>(path, json('POST', body));
-  } catch (err: unknown) {
-    if (err instanceof ApiError && [400, 404, 409].includes(err.status))
-      return {
-        topicId,
-        code: '',
-        title: '',
-        ok: false,
-        message: `${prefix}${err.message}`,
-      };
-    throw err;
-  }
-}
-
-// TopicService của các màn Giáo vụ trên /api/topics.
+// TopicService của các màn Giáo vụ trên /api/topics. Xác nhận/công bố/nhắc lệch theo lô
+// trả kết quả từng đề tài (PDR-049); máy chủ tính lại điều kiện từ phiếu điểm.
 export function createApiTopicService(
   rounds: RoundService = defaultRoundService,
 ): TopicService {
@@ -240,35 +178,43 @@ export function createApiTopicService(
         .map((p) => ({ id: p.id, code: p.code, name: p.name }));
     },
 
-    // POST /api/topics/results/confirm|publish { topicIds } → kết quả từng đề tài.
     confirmResults: (ids) =>
       call<ResultOutcome[]>(
         '/topics/results/confirm',
         json('POST', { topicIds: ids }),
       ),
+
+    // 409 (đã công bố, chưa xác nhận) trả thành kết quả bị bỏ qua để màn hình hiện lý do.
+    async unconfirmResult(id, reason) {
+      try {
+        return await call<ResultOutcome>(
+          `/topics/${enc(id)}/results/unconfirm`,
+          json('POST', { reason }),
+        );
+      } catch (err: unknown) {
+        if (err instanceof TopicRuleError || err instanceof ApiError)
+          return {
+            topicId: id,
+            code: '',
+            title: '',
+            ok: false,
+            message: err.message,
+          };
+        throw err;
+      }
+    },
+
     publishResults: (ids) =>
       call<ResultOutcome[]>(
         '/topics/results/publish',
         json('POST', { topicIds: ids }),
       ),
 
-    unconfirmResult: (id, reason) =>
-      resultAction(id, `/topics/${enc(id)}/results/unconfirm`, { reason }),
-
-    // Mỗi đề tài một yêu cầu, lần lượt để báo cáo theo từng đề tài.
-    async remindDeviations(ids, message) {
-      const outcomes: ResultOutcome[] = [];
-      for (const id of ids)
-        outcomes.push(
-          await resultAction(
-            id,
-            `/topics/${enc(id)}/deviation-reminders`,
-            { message: message?.trim() || null },
-            'Bỏ qua: ',
-          ),
-        );
-      return outcomes;
-    },
+    remindDeviations: (ids, message) =>
+      call<ResultOutcome[]>(
+        '/topics/results/remind',
+        json('POST', { topicIds: ids, message: message ?? null }),
+      ),
   };
 }
 

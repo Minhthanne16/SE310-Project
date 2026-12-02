@@ -87,7 +87,6 @@ public class ScoreSheetRepository(ApplicationDbContext context) : IScoreSheetRep
         try
         {
             await context.SaveChangesAsync(cancellationToken);
-            await UpdateGradingStatusAsync(write, cancellationToken);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
             || ex.InnerException?.Message.Contains("UNIQUE constraint failed", StringComparison.Ordinal) == true)
@@ -100,36 +99,6 @@ public class ScoreSheetRepository(ApplicationDbContext context) : IScoreSheetRep
         await transaction.CommitAsync(cancellationToken);
         return ScoreWriteOutcome.Saved;
     }
-
-    // PDR-049: đủ bốn điểm cho mọi SV thì Đã cho điểm hoặc Có lệch điểm. Chạy sau câu UPDATE giữ khóa dòng đề tài nên hai
-    // phiếu lưu song song không cùng bỏ sót phiếu của nhau.
-    private async Task UpdateGradingStatusAsync(ScoreSheetWrite write, CancellationToken cancellationToken)
-    {
-        var sheets = await context.ScoreSheets.AsNoTracking().Where(s => s.TopicId == write.TopicId).ToListAsync(cancellationToken);
-        var next = write.GradingStatus(sheets);
-        var current = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == write.TopicId)
-            .Select(t => t.Status).SingleAsync(cancellationToken);
-        if (current == next || current is not (TopicStatus.Grading or TopicStatus.Graded or TopicStatus.Deviation)) return;
-        await context.ThesisTopics.Where(t => t.Id == write.TopicId)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, next).SetProperty(t => t.UpdatedAt, write.Now), cancellationToken);
-        context.TopicHistoryEntries.Add(new TopicHistoryEntry
-        {
-            TopicId = write.TopicId,
-            ActorUserId = write.ActorId,
-            Category = TopicHistoryCategories.Status,
-            Action = "Cập nhật trạng thái chấm điểm",
-            Detail = $"{GradingLabel(current)} → {GradingLabel(next)}",
-            CreatedAt = write.Now
-        });
-        await context.SaveChangesAsync(cancellationToken);
-    }
-
-    private static string GradingLabel(TopicStatus status) => status switch
-    {
-        TopicStatus.Graded => "Đã cho điểm",
-        TopicStatus.Deviation => "Có lệch điểm",
-        _ => "Đang cho điểm"
-    };
 
     private async Task<ScoreWriteOutcome> WriteAsync(ScoreSheetWrite write, CancellationToken cancellationToken)
     {
@@ -185,23 +154,20 @@ public class ScoreSheetRepository(ApplicationDbContext context) : IScoreSheetRep
             if (councilUpdated == 0) return ScoreWriteOutcome.CouncilChanged;
         }
 
-        // PDR-049: điểm đầu tiên chuyển đề tài sang `Đang cho điểm`.
-        var started = await context.ThesisTopics
-            .Where(t => t.Id == write.TopicId && (t.Status == TopicStatus.Registered || t.Status == TopicStatus.InProgress))
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(t => t.Status, TopicStatus.Grading)
-                .SetProperty(t => t.UpdatedAt, write.Now), cancellationToken);
-        if (started > 0)
+        // PDR-049/066: tính lại trạng thái, cờ lệch và thông báo từ phiếu đọc sau khi đã khóa dòng đề tài, nên hai phiếu lưu
+        // song song của cùng đề tài không tính trên dữ liệu cũ.
+        if (write.FollowUp is { } followUp)
         {
-            context.TopicHistoryEntries.Add(new TopicHistoryEntry
-            {
-                TopicId = write.TopicId,
-                ActorUserId = write.ActorId,
-                Category = TopicHistoryCategories.Status,
-                Action = "Bắt đầu cho điểm",
-                Detail = "Đang thực hiện → Đang cho điểm",
-                CreatedAt = write.Now
-            });
+            var current = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == write.TopicId)
+                .Select(t => t.Status).SingleAsync(cancellationToken);
+            var saved = await context.ScoreSheets.AsNoTracking().Where(s => s.TopicId == write.TopicId).ToListAsync(cancellationToken);
+            var result = followUp(current, saved);
+            if (result.Rejection is not null) return ScoreWriteOutcome.Rejected;
+            if (result.Status is { } next && next != current)
+                await context.ThesisTopics.Where(t => t.Id == write.TopicId && ScoringStatuses.Contains(t.Status))
+                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, next).SetProperty(t => t.UpdatedAt, write.Now), cancellationToken);
+            context.TopicHistoryEntries.AddRange(result.History);
+            context.Notifications.AddRange(result.Notifications);
         }
 
         Guid sheetId;

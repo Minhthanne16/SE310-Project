@@ -2,12 +2,11 @@ import { nameKey } from '@/features/rounds/roundValidation';
 import type { TopicStatus } from '@/types/round';
 import {
   SCORE_ROLES,
-  type GradingRules,
   type LecturerLoad,
   type LoadLevel,
   type RoleScores,
-  type ScoreDeviation,
   type ScoreRole,
+  type ScoreDeviation,
   type StudentScore,
   type Topic,
   type TopicFilters,
@@ -64,94 +63,86 @@ export function lecturerLoads(
   return loads;
 }
 
-// Hệ số 1 : 1 : 2 : 2 và ngưỡng 2,00 là mặc định hệ thống (PDR-065); đề tài từ
-// API mang cấu hình của đợt.
-export const DEFAULT_GRADING: GradingRules = {
-  weightChair: 1,
-  weightSecretary: 1,
-  weightSupervisor: 2,
-  weightReviewer: 2,
+// Hệ số và ngưỡng lệch của đợt (PDR-065); mặc định 1 : 1 : 2 : 2, ngưỡng 2.
+export interface GradingConfig {
+  chair: number;
+  secretary: number;
+  supervisor: number;
+  reviewer: number;
+  deviationThreshold: number;
+}
+
+export const DEFAULT_GRADING: GradingConfig = {
+  chair: 1,
+  secretary: 1,
+  supervisor: 2,
+  reviewer: 2,
   deviationThreshold: 2,
 };
 
-const WEIGHT_OF: Record<ScoreRole, keyof GradingRules> = {
-  CTHĐ: 'weightChair',
-  TKHĐ: 'weightSecretary',
-  CBHD: 'weightSupervisor',
-  CBPB: 'weightReviewer',
+const WEIGHT_OF: Record<ScoreRole, keyof GradingConfig> = {
+  CTHĐ: 'chair',
+  TKHĐ: 'secretary',
+  CBHD: 'supervisor',
+  CBPB: 'reviewer',
 };
 
-export const weightOf = (role: ScoreRole, grading = DEFAULT_GRADING) =>
-  grading[WEIGHT_OF[role]];
+// Tính bằng phần trăm điểm nguyên để tránh sai số nhị phân; hệ số là số nguyên (PDR-065).
+const cents = (value: number) => Math.round(value * 100);
 
-// Tính bằng số nguyên (phần vạn điểm) để không sai số nhị phân ở giá trị hòa
-// và ở đúng ngưỡng. null khi chưa đủ bốn điểm.
-function weighted(scores: RoleScores, grading: GradingRules) {
+// Tổng có hệ số (đơn vị phần trăm điểm) và tổng hệ số; null khi thiếu điểm.
+function weighted(
+  scores: RoleScores,
+  cfg: GradingConfig,
+): { sum: number; weight: number } | null {
   if (SCORE_ROLES.some((role) => scores[role] === null)) return null;
-  const units = (value: number) => Math.round(value * 10000);
   let sum = 0;
   let weight = 0;
   for (const role of SCORE_ROLES) {
-    sum += weightOf(role, grading) * units(scores[role] as number);
-    weight += weightOf(role, grading);
+    sum += cfg[WEIGHT_OF[role]] * cents(scores[role] as number);
+    weight += cfg[WEIGHT_OF[role]];
   }
-  return weight > 0 ? { sum, weight, units } : null;
+  return weight > 0 ? { sum, weight } : null;
 }
 
-// Điểm khóa luận có hệ số, thang 10, làm tròn nửa lên hai chữ số (PDR-008/065).
+// Điểm KL = Σ hệ số × điểm / Σ hệ số, làm tròn nửa lên hai chữ số (PDR-008/065);
+// chỉ tính khi đủ bốn phiếu.
 export function totalScore(
   scores: RoleScores,
-  grading = DEFAULT_GRADING,
+  cfg: GradingConfig = DEFAULT_GRADING,
 ): number | null {
-  const w = weighted(scores, grading);
-  if (!w) return null;
-  return Math.floor((2 * w.sum + 100 * w.weight) / (200 * w.weight)) / 100;
+  const w = weighted(scores, cfg);
+  if (w === null) return null;
+  return Math.floor((2 * w.sum + w.weight) / (2 * w.weight)) / 100;
 }
 
-// PDR-066: đủ bốn điểm thì điểm thành phần lệch nếu |điểm − Điểm KL chưa làm
-// tròn| ≥ ngưỡng của đợt.
+// PDR-066: một điểm lệch khi |điểm − Điểm KL chưa làm tròn| ≥ ngưỡng của đợt;
+// chỉ xét khi đủ bốn điểm. So bằng số nguyên: |điểm × Σh − Σ(h × điểm)| ≥ ngưỡng × Σh.
 export function scoreDeviations(
   scores: RoleScores,
-  grading = DEFAULT_GRADING,
-): ScoreDeviation[] {
-  const w = weighted(scores, grading);
-  if (!w) return [];
-  return SCORE_ROLES.flatMap((role) => {
-    const gap = Math.abs(w.units(scores[role] as number) * w.weight - w.sum);
-    return gap >= w.units(grading.deviationThreshold) * w.weight
-      ? [{ role, diff: Math.round(gap / (100 * w.weight)) / 100 }]
-      : [];
-  });
+  cfg: GradingConfig = DEFAULT_GRADING,
+): { items: ScoreDeviation[]; roles: Set<ScoreRole> } {
+  const items: ScoreDeviation[] = [];
+  const w = weighted(scores, cfg);
+  if (w !== null)
+    for (const role of SCORE_ROLES) {
+      const gap = Math.abs(cents(scores[role] as number) * w.weight - w.sum);
+      if (gap >= cents(cfg.deviationThreshold) * w.weight)
+        items.push({
+          role,
+          diff: Math.floor((2 * gap + w.weight) / (2 * w.weight)) / 100,
+        });
+    }
+  return { items, roles: new Set(items.map((d) => d.role)) };
 }
 
-// Máy chủ đã tính thì dùng giá trị của máy chủ.
-export function rowTotal(row: StudentScore, grading = DEFAULT_GRADING) {
-  return row.total !== undefined ? row.total : totalScore(row.scores, grading);
+// Ưu tiên kết quả máy chủ đã tính theo cấu hình của đợt; kho demo thì tính theo mặc định.
+export function studentTotal(s: StudentScore): number | null {
+  return s.total !== undefined ? s.total : totalScore(s.scores);
 }
 
-export function rowDeviations(row: StudentScore, grading = DEFAULT_GRADING) {
-  return row.deviations ?? scoreDeviations(row.scores, grading);
-}
-
-// "(CT + TK + HD × 2 + PB × 2) / 6"
-export function formulaText(grading = DEFAULT_GRADING): string {
-  const short: Record<ScoreRole, string> = {
-    CTHĐ: 'CT',
-    TKHĐ: 'TK',
-    CBHD: 'HD',
-    CBPB: 'PB',
-  };
-  const terms = SCORE_ROLES.filter((r) => weightOf(r, grading) > 0).map((r) =>
-    weightOf(r, grading) === 1
-      ? short[r]
-      : `${short[r]} × ${weightOf(r, grading)}`,
-  );
-  const total = SCORE_ROLES.reduce((n, r) => n + weightOf(r, grading), 0);
-  return `(${terms.join(' + ')}) / ${total}`;
-}
-
-export function thresholdText(grading = DEFAULT_GRADING): string {
-  return String(grading.deviationThreshold).replace('.', ',');
+export function studentDeviations(s: StudentScore): ScoreDeviation[] {
+  return s.deviations ?? scoreDeviations(s.scores).items;
 }
 
 // Trạng thái đã lưu thắng trạng thái suy ra từ điểm (PDR-049): đã xác nhận,
@@ -191,9 +182,9 @@ export function missingScores(
     .filter((s) => s.roles.length > 0);
 }
 
-// Có ít nhất một điểm thành phần lệch ở một sinh viên của nhóm.
+// Có ít nhất một điểm lệch ở một sinh viên của nhóm (PDR-066).
 export function hasScoreDeviation(topic: Topic): boolean {
-  return topic.scores.some((s) => rowDeviations(s, topic.grading).length > 0);
+  return topic.scores.some((s) => studentDeviations(s).length > 0);
 }
 
 // Trạng thái chấm điểm suy ra từ phiếu của mọi sinh viên trong nhóm (PDR-049):
@@ -345,17 +336,18 @@ export function displayStatus(
     : status;
 }
 
-// Người chấm có điểm lệch; điểm hội đồng lệch thì cả Chủ tịch và Thư ký
-// (PDR-066). Mỗi người một lần, thứ tự CBHD, CBPB, CTHĐ, TKHĐ.
+// Người có điểm lệch của đề tài (PDR-066): lệch điểm hội đồng thì gửi cả Chủ tịch
+// và Thư ký. Mỗi người một lần, thứ tự CBHD, CBPB, CTHĐ, TKHĐ.
 export function deviationRecipients(topic: Topic): string[] {
-  if (topic.result) return topic.result.reminderRecipients;
   const roles = new Set<ScoreRole>();
   for (const s of topic.scores)
-    for (const d of rowDeviations(s, topic.grading)) roles.add(d.role);
-  if (roles.has('CTHĐ') || roles.has('TKHĐ')) {
-    roles.add('CTHĐ');
-    roles.add('TKHĐ');
-  }
+    for (const d of studentDeviations(s)) {
+      roles.add(d.role);
+      if (d.role === 'CTHĐ' || d.role === 'TKHĐ') {
+        roles.add('CTHĐ');
+        roles.add('TKHĐ');
+      }
+    }
   const names: Record<ScoreRole, string> = {
     CBHD: topic.supervisor.name,
     CBPB: topic.reviewer?.name ?? 'GV phản biện (chưa phân công)',
@@ -382,7 +374,6 @@ export function missingScoresText(topic: Topic): string {
 // Lý do không xác nhận được (null = xác nhận được). Suy lại từ phiếu điểm
 // chứ không tin trạng thái đã lưu (PDR-049).
 export function confirmResultBlocker(topic: Topic): string | null {
-  if (topic.result) return topic.result.confirmBlocker;
   switch (topic.status) {
     case 'Đã xác nhận':
       return 'Đã xác nhận rồi.';
@@ -403,7 +394,7 @@ export function confirmResultBlocker(topic: Topic): string | null {
     case 'Đã cho điểm':
       return null;
     case 'Có lệch điểm':
-      return `Còn điểm lệch từ ${thresholdText(topic.grading)} điểm so với Điểm KL. Giảng viên sửa phiếu hết lệch mới xác nhận được.`;
+      return 'Còn điểm lệch so với điểm khóa luận. Giảng viên sửa phiếu hết lệch mới xác nhận được.';
     case 'Đang cho điểm':
       return `Chưa đủ điểm. ${missingScoresText(topic)}.`;
     default:
@@ -411,23 +402,25 @@ export function confirmResultBlocker(topic: Topic): string | null {
   }
 }
 
-// Lý do không công bố được: phải Đã xác nhận, có bản khóa luận, và đã chốt bản
-// cuối hoặc đã hết hạn chốt (PDR-049).
+// Lý do không công bố được (PDR-049/011/059): phải Đã xác nhận, có bản khóa luận
+// và đã chốt bản cuối hoặc đã hết hạn chốt (finalLockClosed).
 export function publishResultBlocker(
   topic: Topic,
   finalLockClosed: boolean,
 ): string | null {
-  if (topic.result) return topic.result.publishBlocker;
   if (topic.status === 'Đã hoàn tất') return 'Đã công bố.';
+  if (topic.status === 'Không đủ điều kiện công bố')
+    return 'Đề tài đã kết thúc Không đủ điều kiện công bố.';
   if (topic.status !== 'Đã xác nhận') {
     const why = confirmResultBlocker(topic);
     return why === null
       ? 'Chưa xác nhận kết quả. Xác nhận trước rồi mới công bố.'
       : `Chưa xác nhận kết quả. ${why}`;
   }
-  if (
-    !topic.submissions.some((submission) => submission.kind === 'Bản khóa luận')
-  )
+  const theses =
+    topic.thesisVersionCount ??
+    topic.submissions.filter((x) => x.kind === 'Bản khóa luận').length;
+  if (theses === 0)
     return 'Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.';
   return topic.finalLockedVersionNo !== null || finalLockClosed
     ? null
@@ -436,7 +429,6 @@ export function publishResultBlocker(
 
 // Lý do không gửi nhắc được (null = gửi được): chỉ khi đủ điểm mà còn lệch.
 export function remindDeviationBlocker(topic: Topic): string | null {
-  if (topic.result) return topic.result.remindBlocker;
   return gradingStatus(topic) === 'Có lệch điểm' ? null : 'Không có điểm lệch.';
 }
 

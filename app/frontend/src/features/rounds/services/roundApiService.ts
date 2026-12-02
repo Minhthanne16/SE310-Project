@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from '@/api/request';
+import { noticeService } from '@/features/notices/services/noticeService';
 import {
   DuplicateRoundNameError,
   RoundNotFoundError,
@@ -171,9 +172,8 @@ export function createApiRoundService(): RoundService {
       return service.get(id);
     },
 
-    // Backend chưa có API thông báo của đợt (Phase 08): Bảng thông báo để trống
-    // thay vì hiện dữ liệu mẫu cho người dùng thật.
-    listNotifications: async () => ({ items: [], total: 0 }),
+    // Bảng thông báo của đợt (P08-S01): bài người xem nhận được và bài mình gửi chưa ẩn.
+    listNotifications: (query) => noticeService.list(query),
     getOverview: () => call<OverviewStatistics>('/statistics/overview'),
     markTopicsPublished: (id) =>
       call<Round>(`/rounds/${enc(id)}/topics/publish`, json('POST')),

@@ -5,6 +5,8 @@ import type {
   ScoreSheetInput,
   ScoreTemplate,
 } from '@/types/score';
+import { scoreDeviations } from '@/features/topics/topicUtils';
+import type { RoleScores } from '@/types/topic';
 
 // Ô đang nhập theo hạng mục cấp cuối (chuỗi người dùng gõ).
 export type SheetDraft = Record<string, string>;
@@ -136,4 +138,24 @@ export function templateOf(
 ): ScoreTemplate | undefined {
   const id = entries.find((e) => e?.templateId)?.templateId;
   return board.templates.find((t) => t.id === id);
+}
+
+// PDR-066: điểm thang 10 đang nhập cho (sinh viên, vai trò) có lệch so với Điểm KL không, tính với ba điểm đã lưu
+// của người khác và hệ số/ngưỡng của đợt. null = chưa đủ bốn điểm hoặc không lệch. Backend chặn lưu ở cùng điều kiện.
+export function ownDeviation(
+  board: ScoreBoard,
+  studentId: string,
+  role: ScoreRole,
+  score10: number,
+): number | null {
+  const scores = {} as RoleScores;
+  for (const r of Object.keys(ROLE_LABEL) as ScoreRole[])
+    scores[ROLE_LABEL[r] as keyof RoleScores] =
+      r === role
+        ? score10
+        : (entryOf(board, studentId, r)?.sheet?.score ?? null);
+  const own = scoreDeviations(scores, board.grading).items.find(
+    (d) => d.role === ROLE_LABEL[role],
+  );
+  return own ? own.diff : null;
 }

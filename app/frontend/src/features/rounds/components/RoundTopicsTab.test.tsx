@@ -402,7 +402,7 @@ it('selects rows, counts eligible topics per bulk action and reports mixed outco
   );
   expect(within(report).getAllByText('Thành công')).toHaveLength(1);
   expect(within(report).getAllByText('Bỏ qua')).toHaveLength(16);
-  expect(report).toHaveTextContent('Còn điểm lệch từ 2 điểm');
+  expect(report).toHaveTextContent('Còn điểm lệch so với điểm khóa luận');
   expect(report).toHaveTextContent('Chưa đủ điểm');
   // Đề tài vừa xác nhận chuyển Đã xác nhận; lựa chọn được bỏ.
   expect(within(rowOf('VB1-08')).getByText('Đã xác nhận')).toBeInTheDocument();
@@ -454,12 +454,14 @@ it('expands a deviating topic inline with red cells, blocked confirm and a compo
     expect(
       within(grid).getByRole('columnheader', { name: h }),
     ).toBeInTheDocument();
-  // CTHĐ 5 lệch 2,33 so với Điểm KL 7,33; chỉ ô đó có lớp đỏ.
+  // PDR-066: Điểm KL 7,33, chỉ CTHĐ 5 lệch 2,33; ô lệch có lớp đỏ.
   expect(grid.querySelectorAll('.rnd-score-dev')).toHaveLength(1);
   expect(
-    within(panel).getByRole('group', { name: 'Cờ lệch điểm' }),
-  ).toHaveTextContent('(≥ 2 điểm so với Điểm KL)');
-  expect(panel).toHaveTextContent('CTHĐ 5,0 lệch 2,33 so với Điểm KL 7,33');
+    within(panel).getByText(
+      'Cờ lệch điểm (so với điểm khóa luận, theo ngưỡng của đợt)',
+    ),
+  ).toBeVisible();
+  expect(panel).toHaveTextContent('CTHĐ 5,0 lệch 2,33 so với điểm khóa luận');
   expect(panel).toHaveTextContent('CBHD');
   expect(panel).toHaveTextContent('Khóa luận:');
 
@@ -468,7 +470,7 @@ it('expands a deviating topic inline with red cells, blocked confirm and a compo
   });
   expect(confirm).toBeDisabled();
   expect(panel).toHaveTextContent(
-    'Còn điểm lệch từ 2 điểm so với Điểm KL. Giảng viên sửa phiếu hết lệch mới xác nhận được.',
+    'Còn điểm lệch so với điểm khóa luận. Giảng viên sửa phiếu hết lệch mới xác nhận được.',
   );
 
   fireEvent.click(within(panel).getByRole('button', { name: 'Gửi thông báo' }));
@@ -476,6 +478,7 @@ it('expands a deviating topic inline with red cells, blocked confirm and a compo
     name: 'Soạn thông báo lệch điểm',
   });
   expect(composer).toHaveTextContent('Không gửi cho sinh viên');
+  // Lệch điểm hội đồng: gửi cả Chủ tịch và Thư ký.
   expect(composer).toHaveTextContent('Gửi đến 2 giảng viên có điểm lệch');
   expect(
     (within(composer).getByRole('textbox') as HTMLTextAreaElement).value,

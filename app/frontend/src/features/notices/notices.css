@@ -1,0 +1,90 @@
+/* Gửi thông báo (P08-S01, DESIGN/03 · Gửi thông báo) */
+.ntc-page {
+  display: grid;
+  gap: 20px;
+  max-width: var(--page-max);
+}
+
+.ntc-form,
+.ntc-sent {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.ntc-field {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink-2);
+}
+
+.ntc-field > span,
+.ntc-field > label,
+.ntc-field legend {
+  font-weight: 600;
+}
+
+.ntc-field input:not([type='checkbox']),
+.ntc-field textarea {
+  min-height: var(--field-h);
+  padding: 8px 12px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.ntc-field input:focus-visible,
+.ntc-field textarea:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ntc-field [aria-invalid='true'] {
+  border-color: var(--danger-line);
+}
+
+.ntc-error {
+  color: var(--danger-ink);
+}
+
+.ntc-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.ntc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.ntc-sent h2 {
+  margin: 0;
+  font-size: var(--font-size-emphasis);
+}
+
+.ntc-sent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ntc-sent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.ntc-sent-row p {
+  margin: 4px 0 0;
+}

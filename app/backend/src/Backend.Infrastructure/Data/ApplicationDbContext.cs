@@ -39,6 +39,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<DefenseCouncilLog> DefenseCouncilLogs => Set<DefenseCouncilLog>();
     public DbSet<ProgramRoundDefaults> ProgramRoundDefaults => Set<ProgramRoundDefaults>();
     public DbSet<ScoreSheet> ScoreSheets => Set<ScoreSheet>();
+    public DbSet<NotificationPost> NotificationPosts => Set<NotificationPost>();
     public DbSet<ScoreSheetItem> ScoreSheetItems => Set<ScoreSheetItem>();
     public DbSet<ScoreSheetLog> ScoreSheetLogs => Set<ScoreSheetLog>();
 
@@ -219,9 +220,25 @@ public class ApplicationDbContext : DbContext
             entity.HasIndex(e => new { e.RecipientUserId, e.CreatedAt });
             entity.HasIndex(e => e.BatchId);
             entity.HasIndex(e => e.SenderUserId);
+            entity.HasIndex(e => e.TopicId);
             // Tài khoản đã có thông báo là "đã có dữ liệu": chỉ vô hiệu hóa, không xóa (BUSINESS_RULES).
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.RecipientUserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(e => e.Sender).WithMany().HasForeignKey(e => e.SenderUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Bài gửi thủ công (P08-S01, PDR-038): Id do máy khách sinh để gửi lặp không tạo bản trùng.
+        modelBuilder.Entity<NotificationPost>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.SenderRole).IsRequired().HasMaxLength(16);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Body).IsRequired().HasMaxLength(4000);
+            entity.Property(e => e.Audience).IsRequired().HasMaxLength(500);
+            entity.HasIndex(e => new { e.RoundId, e.CreatedAt });
+            entity.HasIndex(e => e.SenderId);
+            entity.HasOne<ThesisRound>().WithMany().HasForeignKey(e => e.RoundId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Sender).WithMany().HasForeignKey(e => e.SenderId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ThesisTopic>(entity =>

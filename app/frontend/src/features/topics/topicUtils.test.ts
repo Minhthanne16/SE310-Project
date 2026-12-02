@@ -19,8 +19,9 @@ import {
   thesisCell,
   timeOf,
   thesisProgress,
-  formulaText,
   scoreDeviations,
+  studentDeviations,
+  studentTotal,
   totalScore,
 } from '@/features/topics/topicUtils';
 import { seedTopics } from '@/features/topics/services/topicSeed';
@@ -127,53 +128,51 @@ const sc = (
   CBPB: number | null,
 ) => ({ CTHĐ, TKHĐ, CBHD, CBPB });
 
-it('compares each component with the weighted thesis score (PDR-066)', () => {
-  // CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 44/6 = 7,33: chỉ CTHĐ lệch.
-  expect(scoreDeviations(sc(5, 7, 8, 8))).toEqual([
+it('flags a score whose gap to the unrounded thesis score reaches the threshold (PDR-066)', () => {
+  // Điểm KL = (c + 40) / 6: c = 5,6 cách đúng 2,00 → lệch; 5,61 cách 1,99 → không.
+  const at = scoreDeviations(sc(5.6, 8, 8, 8));
+  expect(at.items).toEqual([{ role: 'CTHĐ', diff: 2 }]);
+  expect([...at.roles]).toEqual(['CTHĐ']);
+  expect(scoreDeviations(sc(5.61, 8, 8, 8)).items).toHaveLength(0);
+});
+
+it('follows the PDR-066 example and skips incomplete sheets', () => {
+  // CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7,33; chỉ CTHĐ lệch 2,33.
+  expect(scoreDeviations(sc(5, 7, 8, 8)).items).toEqual([
     { role: 'CTHĐ', diff: 2.33 },
   ]);
-  // Điểm KL 7,00: lệch đúng 2,00 thì tính, 1,99 thì không.
-  expect(scoreDeviations(sc(5, 9, 7, 7))).toEqual([
-    { role: 'CTHĐ', diff: 2 },
-    { role: 'TKHĐ', diff: 2 },
+  expect(totalScore(sc(5, 7, 8, 8))).toBe(7.33);
+  expect(scoreDeviations(sc(5, null, null, 9)).items).toHaveLength(0);
+  expect(scoreDeviations(sc(7, 7, 7, 7)).items).toHaveLength(0);
+});
+
+it('uses the round weights and threshold', () => {
+  const cfg = {
+    chair: 1,
+    secretary: 1,
+    supervisor: 1,
+    reviewer: 1,
+    deviationThreshold: 1.5,
+  };
+  // Điểm KL 7,5: CTHĐ 6 cách đúng 1,5 → lệch.
+  expect(scoreDeviations(sc(6, 8, 8, 8), cfg).items).toEqual([
+    { role: 'CTHĐ', diff: 1.5 },
   ]);
-  expect(scoreDeviations(sc(5.01, 8.99, 7, 7))).toEqual([]);
+  expect(totalScore(sc(6.1, 8, 8, 8), cfg)).toBe(7.53);
 });
 
-it('waits for all four scores before flagging a deviation', () => {
-  expect(scoreDeviations(sc(5, null, null, 9))).toEqual([]);
-});
-
-it('uses the weights and threshold of the round', () => {
-  const grading = {
-    weightChair: 1,
-    weightSecretary: 1,
-    weightSupervisor: 6,
-    weightReviewer: 0,
-    deviationThreshold: 3,
+it('prefers the totals and deviations computed by the server', () => {
+  const row = {
+    studentId: 's',
+    code: 'SV1',
+    name: 'A',
+    scores: sc(8, 8, 8, 8),
+    total: 7.9,
+    deviations: [{ role: 'CBPB' as const, diff: 2.1 }],
   };
-  expect(totalScore(sc(5, 7, 8, 8), grading)).toBe(7.5);
-  expect(scoreDeviations(sc(5, 7, 8, 8), grading)).toEqual([]);
-  expect(formulaText(grading)).toBe('(CT + TK + HD × 6) / 8');
-  expect(formulaText()).toBe('(CT + TK + HD × 2 + PB × 2) / 6');
-});
-
-it('prefers the blockers and values computed by the server', () => {
-  const topic: Topic = {
-    ...find('VB1-13'),
-    result: {
-      confirmBlocker: null,
-      publishBlocker: 'Chưa chốt.',
-      remindBlocker: 'Không có điểm lệch.',
-      reminderRecipients: ['GV A'],
-      chair: null,
-      secretary: null,
-    },
-  };
-  expect(confirmResultBlocker(topic)).toBeNull();
-  expect(publishResultBlocker(topic, true)).toBe('Chưa chốt.');
-  expect(remindDeviationBlocker(topic)).toBe('Không có điểm lệch.');
-  expect(deviationRecipients(topic)).toEqual(['GV A']);
+  expect(studentTotal(row)).toBe(7.9);
+  expect(studentDeviations(row)).toEqual([{ role: 'CBPB', diff: 2.1 }]);
+  expect(studentTotal({ ...row, total: undefined })).toBe(8);
 });
 
 // Nhóm của đề tài mẫu với điểm tùy chọn cho từng sinh viên.
@@ -214,11 +213,9 @@ it('derives Đang cho điểm when any student still lacks one of the four score
 
 it('derives Đã cho điểm or Có lệch điểm from complete sheets at the 1,99 / 2,00 boundary', () => {
   expect(gradingStatus(graded([good, good]))).toBe('Đã cho điểm');
-  // Lệch 1,99 so với Điểm KL chưa tính; đúng 2,00 thì lệch.
-  expect(gradingStatus(graded([good, sc(5.01, 8.99, 7, 7)]))).toBe(
-    'Đã cho điểm',
-  );
-  expect(gradingStatus(graded([good, sc(5, 9, 7, 7)]))).toBe('Có lệch điểm');
+  // Lệch 1,99 chưa tính; đúng 2,00 thì lệch.
+  expect(gradingStatus(graded([good, sc(5.61, 8, 8, 8)]))).toBe('Đã cho điểm');
+  expect(gradingStatus(graded([good, sc(5.6, 8, 8, 8)]))).toBe('Có lệch điểm');
   // Sửa hết lệch thì về Đã cho điểm.
   expect(gradingStatus(graded([good, sc(7, 8, 8, 8)], 'Có lệch điểm'))).toBe(
     'Đã cho điểm',
@@ -237,8 +234,8 @@ it('lets confirmed, completed and terminal stored statuses win over the scores',
 
 it('explains why a result cannot be confirmed, published or reminded', () => {
   expect(confirmResultBlocker(graded([good, good]))).toBeNull();
-  expect(confirmResultBlocker(graded([sc(5, 7, 8, 8), good]))).toMatch(
-    /Còn điểm lệch từ 2 điểm so với Điểm KL/,
+  expect(confirmResultBlocker(graded([sc(5, 8, 8, 8), good]))).toMatch(
+    /Còn điểm lệch so với điểm khóa luận/,
   );
   expect(confirmResultBlocker(graded([sc(null, null, 8, null)]))).toMatch(
     /Chưa đủ điểm\. Thiếu CTHĐ, TKHĐ, CBPB của .*; Thiếu CTHĐ, TKHĐ, CBHD, CBPB của /,
@@ -264,16 +261,19 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
       },
     ],
   };
+  // Có bản nhưng chưa chốt: chờ hết hạn chốt bản cuối mới công bố.
   expect(publishResultBlocker(confirmed, false)).toBe(
     'Nhóm chưa chốt bản khóa luận cuối và chưa hết hạn chốt.',
   );
-  // Hết hạn chốt và có bản khóa luận thì công bố được (PDR-049).
   expect(publishResultBlocker(confirmed, true)).toBeNull();
   expect(
     publishResultBlocker(
       { ...confirmed, submissions: [], finalLockedVersionNo: null },
       true,
     ),
+  ).toBe('Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.');
+  expect(
+    publishResultBlocker({ ...confirmed, thesisVersionCount: 0 }, true),
   ).toBe('Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.');
   expect(
     publishResultBlocker({ ...confirmed, finalLockedVersionNo: 3 }, false),
@@ -285,24 +285,19 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
   expect(remindDeviationBlocker(graded([good, good]))).toBe(
     'Không có điểm lệch.',
   );
-  expect(remindDeviationBlocker(graded([sc(5, 7, 8, 8), good]))).toBeNull();
+  expect(remindDeviationBlocker(graded([sc(5, 8, 8, 8), good]))).toBeNull();
 });
 
-it('lists only the graders concerned by a deviation', () => {
-  const t = graded([sc(5, 7, 8, 8), good]);
-  const names = deviationRecipients({
-    ...t,
-    defense: {
-      ...find('VB1-13').defense!,
-      chair: 'TS. Chủ Tịch',
-      secretary: 'TS. Thư Ký',
-    },
-  });
-  // Điểm hội đồng lệch: cả Chủ tịch và Thư ký, không có GVHD, GVPB.
-  expect(names).toEqual(['TS. Chủ Tịch', 'TS. Thư Ký']);
-  expect(deviationRecipients(graded([sc(8, 8, 5, 8), good]))).toEqual([
-    t.supervisor.name,
+it('lists the graders with deviating scores, both council members for a council score', () => {
+  const t = graded([sc(5.5, 8, 8, 8), good]);
+  const defense = { ...find('VB1-13').defense!, chair: 'TS. Chủ Tịch' };
+  // Chỉ CTHĐ lệch (2,08); lệch hội đồng thì báo cả Chủ tịch và Thư ký (PDR-066).
+  expect(deviationRecipients({ ...t, defense })).toEqual([
+    'TS. Chủ Tịch',
+    defense.secretary,
   ]);
+  const hd = graded([sc(8, 8, 5, 8), good]);
+  expect(deviationRecipients({ ...hd, defense })).toEqual([hd.supervisor.name]);
   expect(deviationRecipients(graded([good, good]))).toEqual([]);
 });
 

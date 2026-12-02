@@ -19,10 +19,8 @@ import {
   formatComponentScore,
   formatDefenseStart,
   formatScore,
-  formulaText,
-  rowDeviations,
-  rowTotal,
-  thresholdText,
+  studentDeviations,
+  studentTotal,
   timeOf,
 } from '@/features/topics/topicUtils';
 import { useUrlParam } from '@/lib/useUrlParam';
@@ -99,7 +97,7 @@ function progressSteps(topic: Topic): Step[] {
   };
   const graded =
     topic.scores.length > 0 &&
-    topic.scores.every((s) => rowTotal(s, topic.grading) !== null);
+    topic.scores.every((s) => studentTotal(s) !== null);
   return [
     {
       name: 'Đăng ký',
@@ -128,7 +126,7 @@ function progressSteps(topic: Topic): Step[] {
             : topic.status === 'Đã cho điểm'
               ? 'Chờ giáo vụ xác nhận'
               : topic.status === 'Có lệch điểm'
-                ? 'Còn cặp điểm lệch'
+                ? 'Còn điểm lệch'
                 : 'Chưa có kết quả',
     },
   ];
@@ -262,15 +260,15 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
     c === 'Tất cả'
       ? topic.history.length
       : topic.history.filter((h) => h.category === c).length;
-  const deviations = topic.scores.map((s) => ({
-    score: s,
-    items: rowDeviations(s, topic.grading),
-  }));
+  const deviations = topic.scores.map((s) => {
+    const items = studentDeviations(s);
+    return { score: s, items, roles: new Set(items.map((d) => d.role)) };
+  });
   const hasDeviation = deviations.some((d) => d.items.length > 0);
+  // Máy chủ trả một dòng cho mỗi sinh viên kể cả khi chưa có phiếu nào.
   const hasScore = topic.scores.some((s) =>
     Object.values(s.scores).some((value) => value !== null),
   );
-  const threshold = thresholdText(topic.grading);
   const steps = progressSteps(topic);
   const docGroups = DOC_GROUPS.map((g) => ({
     ...g,
@@ -292,9 +290,7 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
           <div className="tpc-meta">
             <TopicStatusChip status={topic.status} />
             {hasDeviation && (
-              <span className="tpc-chip tpc-chip-deviation">
-                Lệch điểm ≥ {threshold}
-              </span>
+              <span className="tpc-chip tpc-chip-deviation">Có điểm lệch</span>
             )}
             <span>
               {topic.code} ·{' '}
@@ -528,10 +524,11 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                 <div className="app-title-row">
                   <span className="app-info-caption">Cách tính điểm</span>
                   <InfoTip label="Giải thích cách tính điểm">
-                    Điểm khóa luận = {formulaText(topic.grading)}, thang 10, làm
-                    tròn hai chữ số; chỉ tính khi đủ bốn phiếu. Kết quả chưa xác
-                    nhận: giảng viên vẫn sửa được điểm, mọi lần sửa được ghi ở
-                    tab Lịch sử.
+                    Điểm khóa luận tính theo hệ số của đợt (mặc định (CT + TK +
+                    HD × 2 + PB × 2) / 6), thang 10, làm tròn hai chữ số; chỉ
+                    tính khi đủ bốn phiếu. Một điểm lệch khi cách điểm khóa luận
+                    từ ngưỡng của đợt trở lên. Kết quả chưa xác nhận: giảng viên
+                    vẫn sửa được điểm, mọi lần sửa được ghi ở tab Lịch sử.
                   </InfoTip>
                 </div>
                 <div className="tpc-scores">
@@ -547,9 +544,8 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                       </tr>
                     </thead>
                     <tbody>
-                      {deviations.map(({ score: s, items }) => {
-                        const total = rowTotal(s, topic.grading);
-                        const roles = new Set(items.map((d) => d.role));
+                      {deviations.map(({ score: s, roles }) => {
+                        const total = studentTotal(s);
                         const cell = (role: ScoreRole) =>
                           roles.has(role) ? (
                             <td
@@ -559,7 +555,7 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                               {formatComponentScore(s.scores[role])}
                               <span className="tpc-visually-hidden">
                                 {' '}
-                                (lệch ≥ {threshold})
+                                (lệch)
                               </span>
                             </td>
                           ) : (
@@ -604,8 +600,7 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                     <span key={`${s.studentId}-${d.role}`}>
                       {s.name}: {ROLE_SHORT[d.role]}{' '}
                       {formatComponentScore(s.scores[d.role])} lệch{' '}
-                      {formatScore(d.diff)} điểm so với Điểm KL{' '}
-                      {formatScore(rowTotal(s, topic.grading))}
+                      {formatComponentScore(d.diff)} điểm so với điểm khóa luận
                     </span>
                   )),
                 )}

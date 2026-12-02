@@ -1,6 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import {
+  noticeService as defaultNoticeService,
+  type Notice,
+  type NoticeService,
+} from '@/features/notices/services/noticeService';
+import { formatDateTime } from '@/features/rounds/roundUtils';
 import type { OutlineViewerRole } from '@/types/outline';
 
 export interface NoticeCardProps {
@@ -49,13 +55,50 @@ export const NoticeCard: React.FC<NoticeCardProps> = ({
 
 interface NoticeTabProps {
   viewerRole: OutlineViewerRole;
+  // Có topicId thì tải bài gửi tới nhóm của đề tài (GET /api/topics/{id}/notices).
+  topicId?: string;
+  service?: NoticeService;
   notices?: NoticeCardProps[];
 }
 
+const toCard = (n: Notice): NoticeCardProps => ({
+  id: n.id,
+  senderName: n.sender,
+  senderRole: n.source === 'Từ giáo vụ' ? 'Giáo vụ' : 'GV hướng dẫn',
+  scopeText: 'nhóm',
+  timeText: formatDateTime(n.createdAt),
+  title: n.title,
+  content: n.body,
+});
+
 export const NoticeTab: React.FC<NoticeTabProps> = ({
   viewerRole,
-  notices = [],
+  topicId,
+  service = defaultNoticeService,
+  notices: given = [],
 }) => {
+  const [loaded, setLoaded] = useState<NoticeCardProps[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!topicId) return;
+    let alive = true;
+    service
+      .forTopic(topicId)
+      .then((items) => alive && setLoaded(items.map(toCard)))
+      .catch(
+        (err: unknown) =>
+          alive &&
+          setError(
+            err instanceof Error ? err.message : 'Không tải được thông báo.',
+          ),
+      );
+    return () => {
+      alive = false;
+    };
+  }, [service, topicId]);
+
+  const notices = loaded ?? given;
   const leadText =
     viewerRole === 'member'
       ? 'Thông báo gửi đến nhóm bạn, từ giảng viên hướng dẫn và giáo vụ. Mới nhất ở trên.'
@@ -69,7 +112,13 @@ export const NoticeTab: React.FC<NoticeTabProps> = ({
     >
       <p className="wsp-notice-lead">{leadText}</p>
 
-      {notices.length === 0 ? (
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : topicId && loaded === null ? (
+        <p className="app-muted" role="status">
+          Đang tải thông báo…
+        </p>
+      ) : notices.length === 0 ? (
         <section className="status-state app-empty">
           <h2>Chưa có thông báo cho đề tài này</h2>
           <p>

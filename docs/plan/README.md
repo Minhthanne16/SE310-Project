@@ -4,7 +4,7 @@ Kế hoạch triển khai tổng hợp có thứ tự phụ thuộc, baseline hi
 
 **Trạng thái audit hiện hành (29/11/2026):** [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) ghi tiến độ có bằng chứng, phát hiện, câu hỏi mở và điều kiện production. Các số liệu lịch sử ở plan không thay thế kết quả audit hiện hành.
 
-**Đồng bộ tiến độ mới nhất (01/12/2026):** xem mục cùng tên trong [MVP-COMPLETION-PLAN.md](MVP-COMPLETION-PLAN.md); audit 29/11 giữ làm số liệu lịch sử.
+**Đồng bộ tiến độ mới nhất (02/12/2026, sau merge `main`):** xem mục "Đồng bộ tiến độ sau merge" trong [MVP-COMPLETION-PLAN.md](MVP-COMPLETION-PLAN.md); audit 29/11 giữ làm số liệu lịch sử.
 
 ## Cách dùng
 
