@@ -51,9 +51,15 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Empty(snapshot.GetProperty("items").EnumerateArray());
         Assert.Equal(1, snapshot.GetProperty("students").GetArrayLength());
         Assert.Equal(1, snapshot.GetProperty("loads").GetArrayLength());
-        Assert.False(snapshot.GetProperty("gradesAvailable").GetBoolean());
-        Assert.Equal(HttpStatusCode.Conflict,
-            (await Send(HttpMethod.Get, $"/api/statistics/{roundId}/grades.csv", staff)).StatusCode);
+        Assert.Empty(snapshot.GetProperty("grades").EnumerateArray());
+        Assert.Equal(0, snapshot.GetProperty("gradeDistribution").GetProperty("students").GetInt32());
+        // Đợt chưa có đề tài xác nhận: Giáo vụ vẫn tải được tệp, chỉ có dòng tiêu đề (PDR-078).
+        var grades = await Send(HttpMethod.Get, $"/api/statistics/{roundId}/grades.csv", staff);
+        Assert.Equal(HttpStatusCode.OK, grades.StatusCode);
+        Assert.Equal("text/csv", grades.Content.Headers.ContentType!.MediaType);
+        var gradeCsv = await grades.Content.ReadAsStringAsync();
+        Assert.Single(gradeCsv.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("Điểm KL", gradeCsv);
     }
 
     [Fact]

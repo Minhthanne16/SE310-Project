@@ -1,5 +1,4 @@
 using Backend.Application.Auth;
-using Backend.Application.Common;
 using Backend.Application.Statistics;
 using Backend.Application.Topics;
 using MediatR;
@@ -53,9 +52,11 @@ public sealed class StatisticsController(ISender sender) : ControllerBase
     public async Task<IActionResult> Grades(Guid roundId, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetRoundStatisticsQuery(roundId), cancellationToken);
-        if (result.Status != TopicResultStatus.Ok) return NotFound(result.Response);
-        // CP07 chưa lưu phiếu điểm đã xác nhận/công bố: từ chối xuất để không lộ điểm demo.
-        return Conflict(ApiResponse<object>.Fail("Chưa thể xuất bảng điểm: cần hoàn tất CP07 và dữ liệu xác nhận/công bố."));
+        if (result.Status != TopicResultStatus.Ok || result.Response.Data is null)
+            return NotFound(result.Response);
+        // Chỉ đề tài Đã xác nhận/Đã hoàn tất (PDR-078); đợt chưa có thì tệp chỉ có dòng tiêu đề.
+        return Csv(StatisticsExport.Csv(StatisticsExport.GradeHeader,
+            result.Response.Data.Grades.Select(StatisticsExport.GradeRow)), "bang-diem", roundId);
     }
 
     private FileContentResult Csv(byte[] bytes, string prefix, Guid roundId) =>
