@@ -36,13 +36,13 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 **Tham chiếu:** [FEATURE — Kết quả/Vận hành](../FEATURE.md), [DESIGN — Thống kê/Kết quả/Đề tài](../DESIGN/03-dac-ta-man-hinh.md).
 
 **Công việc:**
-- [ ] Xác định mẫu xuất danh sách đề tài/bảng điểm, cột, phạm vi quyền và thời điểm dữ liệu; không suy từ file canvas.
-- [ ] Triển khai thống kê trạng thái đề tài, 6 chặng, tải GV, phân bố điểm từ dữ liệu bền vững.
-- [ ] Xuất file an toàn (giá trị văn bản không được thực thi như công thức), giữ nhất quán với lọc/đợt và quyền công bố.
+- [x] Xác định mẫu xuất danh sách đề tài/bảng điểm, cột, phạm vi quyền và thời điểm dữ liệu; không suy từ file canvas. *(Hai danh sách theo DESIGN/03 từ 17/11; bảng điểm và phân bố theo [PDR-078](../decisions/PDR-078-bang-diem-va-phan-bo-diem.md), người dùng chốt 2026-12-02.)*
+- [x] Triển khai thống kê trạng thái đề tài, 6 chặng, tải GV, phân bố điểm từ dữ liệu bền vững.
+- [x] Xuất file an toàn (giá trị văn bản không được thực thi như công thức), giữ nhất quán với lọc/đợt và quyền công bố.
 
 **Acceptance criteria:**
-- [ ] Số liệu tổng khớp danh sách chi tiết; đợt rỗng/đầu đợt hiển thị rõ; bảng điểm xuất khớp kết quả đã xác nhận/công bố theo quyền.
-- [ ] Người không có quyền không tải được file qua API trực tiếp; dữ liệu CSV/Excel có nội dung bắt đầu `=`, `+`, `-`, `@` không chạy thành công thức.
+- [x] Số liệu tổng khớp danh sách chi tiết; đợt rỗng/đầu đợt hiển thị rõ; bảng điểm xuất khớp kết quả đã xác nhận/công bố theo quyền.
+- [x] Người không có quyền không tải được file qua API trực tiếp; dữ liệu CSV/Excel có nội dung bắt đầu `=`, `+`, `-`, `@` không chạy thành công thức.
 
 **Verification:** Đối chiếu thủ công bộ dữ liệu test có 1/2 SV, nhiều trạng thái; mở file xuất và kiểm tra quyền.
 
@@ -54,6 +54,11 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 - Chỉ vai trò **Giáo vụ** được truy cập `/api/statistics/{roundId}` và các endpoint xuất `topics.csv`, `registrations.csv`, `grades.csv`, kể cả gọi API trực tiếp. Cả CSV UTF-8 BOM và Excel đều vô hiệu hóa chuỗi có tiền tố công thức `=`, `+`, `-`, `@` (kể cả khoảng trắng/ký tự điều khiển đầu ô).
 - **Chưa nghiệm thu phân bố điểm và xuất bảng điểm:** CP07 chưa lưu đủ phiếu chấm và kết quả xác nhận/công bố trong DB. `grades.csv` trả **409 Conflict** cho Giáo vụ và vẫn từ chối **401/403** đối với người không có quyền; UI thông báo thiếu dữ liệu và vô hiệu hóa xuất điểm. Sau CP07 cần chốt các cột bảng điểm, nguồn điểm theo từng SV, thời điểm chốt và phạm vi xem theo trạng thái xác nhận/công bố trước khi bật xuất.
 - **Audit 29/11:** `TopicApiTests.StatisticsAndAllExportsRequireAcademicAffairsOverHttp`, `StatisticsTotalsAndCsvMatchPersistedGroupsAndFilters`, `StatisticsExportTests` đạt trong full backend 492/492 trên PostgreSQL 17; `xlsx.test.ts` đạt trong FE 607/607 với 2 worker. `NotificationApiTests` đã kiểm tra phạm vi cá nhân, giới hạn, ID ngoài quyền và đánh dấu đã đọc lặp. Các tiêu chí bao gồm chức năng gửi/ẩn/lịch sử, bảng điểm và E2E còn để mở; chưa xác minh trực quan file xuất hoặc quy trình qua trình duyệt.
+
+**Ghi nhận triển khai 2026-12-02 — bảng điểm và phân bố điểm ([PDR-078](../decisions/PDR-078-bang-diem-va-phan-bo-diem.md), nhánh `feat/thong-ke-bang-diem`):**
+- `GET /api/statistics/{roundId}` trả thêm `grades` (mỗi SV của đề tài Đã xác nhận/Đã hoàn tất một dòng) và `gradeDistribution` (đếm theo năm mức xếp loại của đợt, trung bình/cao nhất/thấp nhất); bỏ `gradesAvailable`. `grades.csv` trả bảng điểm 17 cột thay cho 409, đợt chưa có kết quả xác nhận chỉ có dòng tiêu đề. Excel và CSV dùng chung tập dòng này, nên phân bố, tệp xuất và màn kết quả cùng số liệu.
+- Trang `/giao-vu/thong-ke`: khối "Phân bố điểm khóa luận" và hai nút "Excel bảng điểm", "CSV bảng điểm" (vô hiệu khi chưa có đề tài được xác nhận).
+- Bằng chứng: `ScoreWorkflowTests.GradebookAndDistributionCoverOnlyConfirmedOrPublishedTopics` (nhóm 2 SV khác điểm, đề tài công bố, đề tài chỉ Đã cho điểm và đề tài chưa chấm bị loại, điểm khớp `GET /api/topics/{id}/results`, tiêu đề `=HYPERLINK(…)` được vô hiệu hóa trong CSV), `EmptyRoundHasNoGradesAndZeroDistribution`, `TopicApiTests.StatisticsAndAllExportsRequireAcademicAffairsOverHttp` (401/403 cho cả bốn route, Giáo vụ tải `grades.csv` 200); frontend `statisticsData.test.ts` (cột, định dạng, Excel giữ `=`/`@` là chữ), `StatisticsPage.test.tsx`. Chưa mở thử tệp bằng Excel thật và chưa chạy qua trình duyệt với dữ liệu đợt thật.
 
 ## Step P08-S03 — Kiểm thử xuyên suốt và chuẩn bị vận hành
 

@@ -664,6 +664,94 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Null(item.Scores[0].Total);
     }
 
+    // P08-S02 / PDR-078: bảng điểm và phân bố chỉ lấy đề tài Đã xác nhận/Đã hoàn tất, mỗi SV một dòng, khớp điểm kết quả.
+    [Fact]
+    public async Task GradebookAndDistributionCoverOnlyConfirmedOrPublishedTopics()
+    {
+        var w = await NewWorld();
+        var pair = await NewTopic(w, 2);
+        var published = await NewTopic(w, 1);
+        var gradedOnly = await NewTopic(w, 1);
+        var empty = await NewTopic(w, 1);
+        foreach (var role in new[] { "CBHD", "CBPB", "CTHĐ", "TKHĐ" })
+        {
+            var actor = role switch { "CBHD" => w.A, "CBPB" => w.B, _ => w.D };
+            await Ok(w, actor, pair, 0, role, 9);
+            await Ok(w, actor, pair, 1, role, 6);
+        }
+        await GradeAll(w, published, 8);
+        await GradeAll(w, gradedOnly, 7);
+        Assert.True((await Confirm(w, pair.Id, published.Id)).All(o => o.Ok));
+        await Db(async db =>
+        {
+            var thesis = await AddSubmission(db, published.Id, SubmissionKind.Thesis, published.Students[0]);
+            var row = await db.ThesisTopics.SingleAsync(x => x.Id == published.Id);
+            row.FinalThesisSubmissionId = thesis;
+            row.Title = "=HYPERLINK(\"http://x\")";
+            await db.SaveChangesAsync();
+        });
+        Assert.True((await Publish(w, published.Id)).Single().Ok);
+
+        var stats = (await Send(new Backend.Application.Statistics.GetRoundStatisticsQuery(w.RoundId))).Response.Data!;
+        var grades = stats.Grades;
+
+        Assert.Equal(3, grades.Count);
+        Assert.DoesNotContain(grades, g => g.TopicId == gradedOnly.Id || g.TopicId == empty.Id);
+        var pairRows = grades.Where(g => g.TopicId == pair.Id).ToList();
+        Assert.Equal([9m, 6m], pairRows.Select(g => g.Total!.Value).ToArray());
+        Assert.All(pairRows, g => Assert.Equal("Đã xác nhận", g.Status));
+        Assert.All(pairRows, g => Assert.NotNull(g.ConfirmedAt));
+        Assert.All(pairRows, g => Assert.Null(g.PublishedAt));
+        var publishedRow = Assert.Single(grades, g => g.TopicId == published.Id);
+        Assert.Equal("Đã hoàn tất", publishedRow.Status);
+        Assert.NotNull(publishedRow.PublishedAt);
+        Assert.Equal(8m, publishedRow.Chair);
+        Assert.Equal(8m, publishedRow.ReviewerScore);
+        Assert.Equal("GV Phản biện", publishedRow.Reviewer);
+
+        // Cùng điểm với màn kết quả của từng đề tài.
+        foreach (var topic in new[] { pair, published })
+        {
+            var result = await Result(topic.Id, w.Staff);
+            foreach (var student in result.Students)
+            {
+                var row = Assert.Single(grades, g => g.StudentId == student.StudentId);
+                Assert.Equal(student.Total, row.Total);
+                Assert.Equal(student.Grade, row.Grade);
+            }
+        }
+
+        var cfg = new RoundGradingConfig();
+        var distribution = stats.GradeDistribution;
+        Assert.Equal(2, distribution.Topics);
+        Assert.Equal(3, distribution.Students);
+        Assert.Equal(distribution.Students, distribution.Buckets.Sum(b => b.Count));
+        Assert.Equal(7.67m, distribution.Average);
+        Assert.Equal(9m, distribution.Highest);
+        Assert.Equal(6m, distribution.Lowest);
+        foreach (var total in new[] { 9m, 6m, 8m })
+            Assert.True(distribution.Buckets.Single(b => b.Grade == ThesisGrade.Classify(total, cfg)).Count > 0);
+
+        var csv = System.Text.Encoding.UTF8.GetString(Backend.Application.Statistics.StatisticsExport.Csv(
+            Backend.Application.Statistics.StatisticsExport.GradeHeader,
+            grades.Select(Backend.Application.Statistics.StatisticsExport.GradeRow)));
+        Assert.Equal(4, csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Contains("\"'=HYPERLINK(\"\"http://x\"\")\"", csv);
+        Assert.DoesNotContain(",=HYPERLINK", csv);
+    }
+
+    [Fact]
+    public async Task EmptyRoundHasNoGradesAndZeroDistribution()
+    {
+        var w = await NewWorld();
+        var stats = (await Send(new Backend.Application.Statistics.GetRoundStatisticsQuery(w.RoundId))).Response.Data!;
+        Assert.Empty(stats.Grades);
+        Assert.Equal(0, stats.GradeDistribution.Students);
+        Assert.Null(stats.GradeDistribution.Average);
+        Assert.Equal(5, stats.GradeDistribution.Buckets.Count);
+        Assert.All(stats.GradeDistribution.Buckets, b => Assert.Equal(0, b.Count));
+    }
+
     [Theory]
     [InlineData(7.125, 7.125, 7.125, 7.125, 7.13)]
     [InlineData(7.124, 7.124, 7.124, 7.124, 7.12)]

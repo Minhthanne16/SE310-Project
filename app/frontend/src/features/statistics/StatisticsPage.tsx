@@ -14,11 +14,14 @@ import { apiRequest } from '@/api/request';
 import { formatDateTime } from '@/features/rounds/roundUtils';
 import { roundService } from '@/features/rounds/services/roundService';
 import { exportFileName } from '@/features/topics/topicExport';
-import { downloadXlsx } from '@/lib/xlsx';
+import { downloadXlsx, slugify } from '@/lib/xlsx';
 import type { Round } from '@/types/round';
 import {
   STAGES,
+  bucketRange,
   filterStatistics,
+  formatScore,
+  gradeStatisticsTable,
   registrationStatisticsTable,
   topicStatisticsTable,
   type RoundStatistics,
@@ -144,40 +147,79 @@ export function StatisticsPage() {
       setExporting(false);
     }
   };
-  const exportCsv = async () => {
+  const downloadCsv = async (
+    path: string,
+    fileName: string,
+    success: string,
+  ) => {
     if (!data || exporting) return;
     setExporting(true);
     try {
-      const params = new URLSearchParams();
-      if (filters.status) params.set('status', filters.status);
-      if (filters.supervisorId)
-        params.set('supervisorId', filters.supervisorId);
-      if (filters.search.trim()) params.set('search', filters.search.trim());
       const response = await fetch(
-        `/api/statistics/${encodeURIComponent(data.roundId)}/topics.csv?${params}`,
+        `/api/statistics/${encodeURIComponent(data.roundId)}/${path}`,
         { cache: 'no-store' },
       );
       if (!response.ok)
         throw new Error(
           response.status === 403
-            ? 'Bạn không có quyền xuất danh sách.'
+            ? 'Bạn không có quyền xuất dữ liệu này.'
             : 'Không xuất được CSV.',
         );
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = `danh-sach-de-tai-${data.roundId}.csv`;
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 0);
-      toast.success(`Đã xuất CSV gồm ${rows.length} đề tài theo bộ lọc.`);
+      toast.success(success);
     } catch (reason: unknown) {
       toast.error(errorMessage(reason));
     } finally {
       setExporting(false);
     }
   };
+  const exportCsv = () => {
+    if (!data) return;
+    const params = new URLSearchParams();
+    if (filters.status) params.set('status', filters.status);
+    if (filters.supervisorId) params.set('supervisorId', filters.supervisorId);
+    if (filters.search.trim()) params.set('search', filters.search.trim());
+    return downloadCsv(
+      `topics.csv?${params}`,
+      `danh-sach-de-tai-${data.roundId}.csv`,
+      `Đã xuất CSV gồm ${rows.length} đề tài theo bộ lọc.`,
+    );
+  };
+  // Bảng điểm (PDR-078): Excel dùng đúng các dòng của lần tải gần nhất; CSV lấy lại dữ liệu mới từ máy chủ.
+  const gradeFileName = (ext: 'xlsx' | 'csv') => {
+    const slug = data ? slugify(data.roundName) : '';
+    return `bang-diem${slug ? `-${slug}` : ''}.${ext}`;
+  };
+  const exportGradesExcel = async () => {
+    if (!data || exporting) return;
+    setExporting(true);
+    try {
+      await downloadXlsx(
+        gradeFileName('xlsx'),
+        gradeStatisticsTable(data.grades),
+      );
+      toast.success(`Đã xuất bảng điểm của ${data.grades.length} sinh viên.`);
+    } catch (reason: unknown) {
+      toast.error(errorMessage(reason));
+    } finally {
+      setExporting(false);
+    }
+  };
+  const exportGradesCsv = () =>
+    downloadCsv(
+      'grades.csv',
+      gradeFileName('csv'),
+      'Đã xuất bảng điểm CSV theo dữ liệu hiện tại.',
+    );
+  const distribution = data?.gradeDistribution;
+  const gradeTotal = distribution?.students ?? 0;
 
   return (
     <div className="statistics-page">
@@ -397,23 +439,66 @@ export function StatisticsPage() {
             <section className="app-card" aria-labelledby="grades-title">
               <div className="app-card-header">
                 <h2 id="grades-title">Phân bố điểm khóa luận</h2>
-                <span className="app-chip app-chip-pending">Chưa khả dụng</span>
+                <span className="statistics-caption">
+                  {gradeTotal} sinh viên · {distribution?.topics ?? 0} đề tài đã
+                  xác nhận/công bố
+                </span>
               </div>
-              <div className="statistics-grade-empty" role="note">
-                <FileSpreadsheet size={36} aria-hidden="true" />
-                <strong>Đang chờ dữ liệu chấm điểm CP07</strong>
-                <p>
-                  Chưa có phiếu chấm và kết quả xác nhận/công bố được lưu trong
-                  hệ thống. Sẽ chỉ thống kê điểm từ kết quả hợp lệ khi chức năng
-                  chấm điểm hoàn thiện.
-                </p>
+              {gradeTotal > 0 && distribution ? (
+                <>
+                  <div className="statistics-status-list">
+                    {distribution.buckets.map((bucket) => (
+                      <div className="statistics-status-row" key={bucket.grade}>
+                        <span>
+                          {bucket.grade}
+                          <span className="statistics-caption">
+                            {' '}
+                            · {bucketRange(bucket)}
+                          </span>
+                        </span>
+                        <progress
+                          max={gradeTotal}
+                          value={bucket.count}
+                          aria-label={`${bucket.grade}: ${bucket.count} / ${gradeTotal} sinh viên`}
+                        />
+                        <strong>{bucket.count}</strong>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="statistics-caption">
+                    Đơn vị: sinh viên. Trung bình{' '}
+                    {formatScore(distribution.average)}, cao nhất{' '}
+                    {formatScore(distribution.highest)}, thấp nhất{' '}
+                    {formatScore(distribution.lowest)}.
+                  </p>
+                </>
+              ) : (
+                <div className="statistics-grade-empty" role="note">
+                  <FileSpreadsheet size={36} aria-hidden="true" />
+                  <strong>Chưa có kết quả được xác nhận</strong>
+                  <p>
+                    Phân bố và bảng điểm chỉ tính đề tài Đã xác nhận hoặc Đã
+                    hoàn tất. Đề tài đang chấm hay còn lệch điểm chưa được tính.
+                  </p>
+                </div>
+              )}
+              <div className="statistics-actions">
+                <button
+                  type="button"
+                  className="app-button app-button-primary"
+                  disabled={exporting || data.grades.length === 0}
+                  onClick={() => void exportGradesExcel()}
+                >
+                  <FileSpreadsheet size={16} aria-hidden="true" /> Excel bảng
+                  điểm
+                </button>
                 <button
                   type="button"
                   className="app-button"
-                  disabled
-                  aria-label="Xuất bảng điểm (chưa có dữ liệu được xác nhận)"
+                  disabled={exporting || data.grades.length === 0}
+                  onClick={() => void exportGradesCsv()}
                 >
-                  Xuất bảng điểm · Chưa khả dụng
+                  <Download size={16} aria-hidden="true" /> CSV bảng điểm
                 </button>
               </div>
             </section>
