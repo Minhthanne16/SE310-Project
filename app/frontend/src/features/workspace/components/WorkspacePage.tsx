@@ -16,6 +16,7 @@ import {
   defaultWorkspaceService,
 } from '@/features/workspace/services/workspaceService';
 import { buildProgress } from '@/features/workspace/workspaceProgress';
+import { supervisionService } from '@/features/outline/services/supervisionService';
 import { WorkspaceHeader } from '@/features/workspace/components/WorkspaceHeader';
 import { ProgressPanel } from '@/features/workspace/components/ProgressPanel';
 import {
@@ -41,6 +42,8 @@ export interface WorkspacePageProps {
   submissionService?: SubmissionService;
   scoreService?: ScoreService;
   noticeService?: NoticeService;
+  // Đánh dấu đã xem khi GVHD mở không gian đề tài (huy hiệu Mới, PDR-079).
+  markSeen?: (topicId: string) => Promise<void>;
   embedded?: boolean;
 }
 
@@ -64,6 +67,7 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
   submissionService,
   scoreService,
   noticeService,
+  markSeen = supervisionService.markSeen,
   embedded = false,
 }) => {
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -97,6 +101,13 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
     void loadData();
   }, [loadData]);
 
+  // OQ-041(b): tạm, GVHD mở không gian đề tài coi như đã xem; lỗi không chặn trang.
+  const supervisorView =
+    state.kind === 'ready' && state.data.viewerRole === 'supervisor';
+  useEffect(() => {
+    if (supervisorView) markSeen(topicId).catch(() => undefined);
+  }, [supervisorView, markSeen, topicId]);
+
   const sessionContext = useOptionalSession();
   const currentUser =
     sessionContext?.session.status === 'authenticated'
@@ -107,8 +118,8 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
   let notFoundHref = '/sv/dang-ky';
   let notFoundLabel = 'Về trang danh sách đề tài';
   if (currentUser?.role === 'Lecturer' || pathname.startsWith('/gv')) {
-    notFoundHref = '/gv/huong-dan';
-    notFoundLabel = 'Về trang nhóm hướng dẫn';
+    notFoundHref = '/gv/dang-huong-dan';
+    notFoundLabel = 'Về Đề tài đang hướng dẫn';
   } else if (
     currentUser?.role === 'AcademicAffairs' ||
     pathname.startsWith('/giao-vu')

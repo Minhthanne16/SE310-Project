@@ -2744,3 +2744,59 @@ button.rnd-link {
   justify-content: space-between;
   gap: 12px;
 }
+
+/* Đề tài đang hướng dẫn (PDR-079, artboard GV-DeTai). */
+.gv-sup-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.gv-sup-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.gv-sup-open {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gv-sup-open:hover {
+  text-decoration: underline;
+}
+
+.gv-sup-open:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.gv-sup-stage {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.gv-sup-panel-list {
+  display: grid;
+  gap: 12px;
+}
+
+.gv-sup-panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

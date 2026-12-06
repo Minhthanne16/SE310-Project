@@ -24,6 +24,10 @@ public interface ITopicRepository
     // Lịch sử của các đề tài, không theo dõi thay đổi; lọc theo nhóm, hành động và thời điểm (UTC) nếu có.
     Task<IReadOnlyList<TopicHistoryEntry>> ListHistoryAsync(IReadOnlyCollection<Guid> topicIds, string? category = null,
         IReadOnlyCollection<string>? actions = null, DateTime? since = null, CancellationToken cancellationToken = default);
+    // Lần xem cuối của người dùng với các đề tài (huy hiệu "Mới", PDR-079).
+    Task<IReadOnlyDictionary<Guid, DateTime>> GetSeenAsync(Guid userId, IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
+    // Ghi nhận đã xem, idempotent và đơn điệu (giữ thời điểm muộn hơn); hai yêu cầu đồng thời không lỗi.
+    Task MarkSeenAsync(Guid topicId, Guid userId, DateTime now, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     // Lượt bảo vệ có hiệu lực của đề tài (PDR-016) kèm hội đồng, Chủ tịch, Thư ký; null khi chưa xếp hoặc hội đồng đã hủy.
     Task<DefenseSlot?> GetActiveDefenseAsync(Guid topicId, CancellationToken cancellationToken = default);

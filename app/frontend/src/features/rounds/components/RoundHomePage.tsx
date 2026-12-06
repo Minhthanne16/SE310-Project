@@ -103,10 +103,10 @@ const PARTICIPANT_ACTIONS: Record<
     final: '/sv/de-tai',
   },
   Lecturer: {
-    topicSubmission: '/gv/de-tai',
-    outline: '/gv/huong-dan',
-    midterm: '/gv/huong-dan',
-    final: '/gv/huong-dan',
+    topicSubmission: '/gv/dang-huong-dan',
+    outline: '/gv/dang-huong-dan',
+    midterm: '/gv/dang-huong-dan',
+    final: '/gv/dang-huong-dan',
   },
 };
 

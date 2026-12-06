@@ -110,4 +110,5 @@ public static class TopicHistoryActions
     public const string LecturerSubmitted = "Gửi đề tài";
     public const string RegistrationCancelled = "Hủy ghi danh";
     public const string ProposalRejected = "Từ chối đề xuất";
+    public const string ProposalSubmitted = "Gửi đề xuất";
 }

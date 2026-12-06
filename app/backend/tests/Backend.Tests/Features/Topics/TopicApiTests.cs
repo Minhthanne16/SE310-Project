@@ -30,6 +30,27 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
 
     private sealed record Account(string Cookie, Guid Id, string Code, string Email);
 
+    // PDR-079 (P8): Đề tài đang hướng dẫn và đánh dấu đã xem chỉ dành cho Giảng viên.
+    [Fact]
+    public async Task SupervisedTopicsOverHttp()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var student = await Login(UserRole.Student);
+        await RunningRound(staff, [lecturer.Code], [student.Code]);
+        var missing = Guid.NewGuid();
+        foreach (var (method, url) in new[] { (HttpMethod.Get, "/api/topics/supervised"), (HttpMethod.Get, $"/api/topics/{missing}/supervision"), (HttpMethod.Post, $"/api/topics/{missing}/seen") })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Send(method, url, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(method, url, staff)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(method, url, student)).StatusCode);
+        }
+        var list = await Send(HttpMethod.Get, "/api/topics/supervised", lecturer);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Empty((await ReadJson(list)).GetProperty("data").GetProperty("items").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, $"/api/topics/{missing}/seen", lecturer)).StatusCode);
+    }
+
     // PDR-079 (P7): tab Sinh viên trang đợt Giảng viên; chỉ Giảng viên hướng dẫn của đợt (G2: tạm).
     [Fact]
     public async Task LecturerRoundStudentsOverHttp()

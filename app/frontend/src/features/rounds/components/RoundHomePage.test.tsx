@@ -344,7 +344,7 @@ const renderParticipantHome = async (role: UserRole, assigned = true) => {
 
 it.each([
   ['Student', '/sv/de-tai'],
-  ['Lecturer', '/gv/huong-dan'],
+  ['Lecturer', '/gv/dang-huong-dan'],
 ] as const)(
   'shows only assigned opened rounds and safe actions for %s',
   async (role, actionHref) => {

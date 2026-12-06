@@ -6,7 +6,6 @@ import {
   FileSearch,
   FileText,
   FolderOpen,
-  History,
   House,
   Inbox,
   Presentation,
@@ -52,15 +51,18 @@ export const ROLE_MENUS: Record<UserRole, NavSection[]> = {
       title: 'Đề tài',
       items: [
         { href: '/gv', label: 'Trang chủ', icon: House },
-        { href: '/gv/de-tai', label: 'Đề tài của tôi', icon: BookOpen },
+        {
+          href: '/gv/dang-huong-dan',
+          label: 'Đề tài đang hướng dẫn',
+          icon: BookOpen,
+        },
         { href: '/gv/de-xuat', label: 'Đề xuất từ SV', icon: Inbox },
-        { href: '/gv/lich-su', label: 'Lịch sử đề tài', icon: History },
       ],
     },
     {
+      // PDR-079 (P8), canvas TrangChu: bỏ "Đề tài của tôi", "Lịch sử đề tài", "Hướng dẫn".
       title: 'Đánh giá',
       items: [
-        { href: '/gv/huong-dan', label: 'Hướng dẫn', icon: Users },
         { href: '/gv/phan-bien', label: 'Phản biện', icon: FileSearch },
         { href: '/gv/hoi-dong', label: 'Hội đồng', icon: Presentation },
       ],

@@ -179,7 +179,7 @@ public sealed class CreateProposalHandler(
             CreatedAt = now
         };
         proposal.History.Add(TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status,
-            "Gửi đề xuất", now, "Đề xuất đang chờ giảng viên hướng dẫn duyệt."));
+            TopicHistoryActions.ProposalSubmitted, now, "Đề xuất đang chờ giảng viên hướng dẫn duyệt."));
         var created = await groups.CreateProposalAsync(group, newGroup, proposal, cancellationToken);
         if (created == ProposalCreateOutcome.MemberTaken)
             return Fail(TopicResultStatus.Conflict, "Bạn hoặc thành viên vừa vào một nhóm khác trong đợt. Tải lại trang rồi thử lại.");

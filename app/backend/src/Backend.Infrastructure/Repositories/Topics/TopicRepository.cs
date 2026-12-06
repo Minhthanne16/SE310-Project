@@ -97,6 +97,36 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         return true;
     }
 
+    public async Task<IReadOnlyDictionary<Guid, DateTime>> GetSeenAsync(Guid userId, IReadOnlyCollection<Guid> topicIds,
+        CancellationToken cancellationToken = default) =>
+        topicIds.Count == 0
+            ? new Dictionary<Guid, DateTime>()
+            : await context.TopicSeenMarkers.AsNoTracking()
+                .Where(m => m.UserId == userId && topicIds.Contains(m.TopicId))
+                .ToDictionaryAsync(m => m.TopicId, m => DateTime.SpecifyKind(m.SeenAt, DateTimeKind.Utc), cancellationToken);
+
+    public async Task MarkSeenAsync(Guid topicId, Guid userId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        // Cập nhật có điều kiện trước (đơn điệu); chưa có dòng thì thêm, thua tranh chấp khóa chính thì cập nhật lại.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var updated = await context.TopicSeenMarkers
+                .Where(m => m.TopicId == topicId && m.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.SeenAt, m => m.SeenAt < now ? now : m.SeenAt), cancellationToken);
+            if (updated > 0) return;
+            context.TopicSeenMarkers.Add(new TopicSeenMarker { TopicId = topicId, UserId = userId, SeenAt = now });
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateException)
+            {
+                context.ChangeTracker.Clear();
+            }
+        }
+    }
+
     public async Task<IReadOnlyList<TopicHistoryEntry>> ListHistoryAsync(IReadOnlyCollection<Guid> topicIds, string? category = null,
         IReadOnlyCollection<string>? actions = null, DateTime? since = null, CancellationToken cancellationToken = default)
     {
