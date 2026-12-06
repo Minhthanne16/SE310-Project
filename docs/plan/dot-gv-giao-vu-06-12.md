@@ -268,7 +268,8 @@ Hiện **chưa có** thực thể/endpoint giữ chỗ (PDR-068 mới là quyế
 
 ### P10. Dọn và đồng bộ tài liệu (S)
 
-1. `grep` xóa component, test, service demo không còn dùng (`SendNoticePage`, `SupervisionPage`, `ExportTopicsDialog`, `topicExport`, `ReviewerAssignmentPage`, `CouncilBoardPage` nếu chỉ còn vỏ, hàm CSV ở `statisticsData.ts`); dọn `roundDemoService`/`topicDemoService`/seed nếu có nhánh cho API đã đổi (phải giữ khớp hợp đồng thật; không để demo lệch API).
+1. `grep` xóa component, test, service demo không còn dùng (`SendNoticePage`, `SupervisionPage`, `ExportTopicsDialog`, `topicExport`, hàm CSV ở `statisticsData.ts`); riêng `ReviewerAssignmentPage`/`CouncilBoardPage` (không còn route từ P1) là việc riêng: chuyển 23 ca test của chúng sang `ReviewerPanel`/`CouncilPanel` chế độ nhúng rồi bỏ chế độ không nhúng (ô chọn đợt, `?dot=`, `router.replace`) khỏi hai Panel; dọn `roundDemoService`/`topicDemoService`/seed nếu có nhánh cho API đã đổi (phải giữ khớp hợp đồng thật; không để demo lệch API).
+   - Đã làm ở P6b: xóa `topics.csv`, `registrations.csv`, `grades.csv` và `StatisticsExport`, `ExportTopicsDialog`, `topicExport`.
 2. `app/frontend/src/features/*/index`/export dư; `docs/DESIGN/01-sitemap.md` (route mới/cũ), `03-dac-ta-man-hinh.md`; PDR-079 thêm ghi chú "Đã triển khai"; đóng OQ-041/042 đã chốt.
 3. Tick checkbox G8.5 trong `MVP-COMPLETION-PLAN.md` (từng dòng đủ bằng chứng; dòng còn thiếu giữ `[ ]` kèm ghi chú), cập nhật số liệu tiến độ hiện hành nếu có.
 4. Chạy toàn bộ: backend `dotnet test`, frontend typecheck/lint/test/build/format:check.
@@ -296,7 +297,8 @@ Hiện **chưa có** thực thể/endpoint giữ chỗ (PDR-068 mới là quyế
 | G1 (mới) | Khi SV xác nhận giữ chỗ thì nhóm hình thành thế nào, và chỗ còn trống mở cho SV khác bằng cách nào (code hiện chỉ cho cả nhóm nhận trọn đề tài) | Xem P9b: SV xác nhận đầu tiên tạo nhóm và làm đại diện, người sau vào nhóm đó; SV khác ghi danh vào chỗ còn lại qua `RegisterTopicHandler` mở rộng | P9b |
 | G2 (mới) | Tab Sinh viên ở `/gv/dot/{id}`: GV chỉ có vai trò PB/HĐ có xem được không; GV có thấy nhóm của GV khác không | Chỉ GV có vai trò HD (403 với vai trò khác); với nhóm của GV khác chỉ hiện "Đã có nhóm" | P7 |
 | G3 (mới) | Điểm trong Excel ghi chuỗi `7.13` (luôn dấu chấm, không cộng được) hay ô số (Excel tiếng Việt hiện `7,13`) | Chuỗi dấu chấm, đúng DESIGN/02 | P6 |
-| G4 (mới) | Thêm gói NuGet ClosedXML ở backend, đặt API xuất ở `RoundsController`, SV chỉ có UI xác nhận tối thiểu ở P9b | Như P6a, P9b; người dùng không đồng ý thêm gói thì tự ghi OpenXML | P6, P9b |
+| G4 (mới) | Thêm gói NuGet ClosedXML ở backend, đặt API xuất ở `RoundsController`, SV chỉ có UI xác nhận tối thiểu ở P9b | Như P6a, P9b; người dùng không đồng ý thêm gói thì tự ghi OpenXML | P6, P9b. Cập nhật 06/12 P6a: chưa thêm gói nào; Excel tự ghi bằng `System.IO.Compression` (`Common/Export/ExcelCell.cs`), lock file không đổi. |
+| G5 (mới, 06/12 P5) — **đã chốt 06/12** | Tab Thông báo của trang đợt Giáo vụ liệt kê "Tôi đã gửi" hay mọi thông báo của đợt kèm người gửi (DESIGN/03)? | Chốt (phiên điều phối, theo PDR-079/DESIGN/03): cả hai, lọc Tất cả / Tôi đã gửi; nút Ẩn chỉ ở Tôi đã gửi; BE trả mọi bài của đợt cho Giáo vụ | P5 (đã xong) |
 
 Kết quả xác nhận ghi lại vào `OPEN_QUESTIONS.md`/PDR trong cùng PR, rồi mới bỏ nhãn tạm trong code.
 
