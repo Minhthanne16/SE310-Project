@@ -147,6 +147,8 @@ export interface Topic {
   finalLockedVersionNo: number | null;
   thesisVersionCount?: number;
   thesisWaitingException?: boolean;
+  // PDR-079: bản mới nhất của một chặng nộp trễ, GVHD chưa nhận xét (chỉ danh sách đề tài của đợt).
+  lateUnreviewed?: boolean;
   // Phiên bản cũ trước, mới sau.
   submissions: TopicSubmission[];
   scores: StudentScore[];
@@ -220,6 +222,7 @@ export interface TopicDto {
   thesisVersionCount?: number;
   finalLockedVersionNo?: number | null;
   thesisWaitingException?: boolean;
+  lateUnreviewed?: boolean;
   // Chỉ có ở /api/topics/mine (đề tài có nhóm của GVHD); null ở nơi khác.
   outline?: OutlineSummary | null;
   // Tên hội đồng; chỉ có ở danh sách đề tài của đợt (Giáo vụ).

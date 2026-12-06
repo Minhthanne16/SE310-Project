@@ -8,6 +8,7 @@ import {
   describeAuditEntry,
 } from '@/features/users/userAudit';
 import type { UserAuditEntry } from '@/types/user';
+import { formatVnDateTime } from '@/lib/date';
 
 interface UserAuditHistoryProps {
   userId: string;
@@ -19,14 +20,7 @@ type State =
   | { kind: 'error'; message: string }
   | { kind: 'loaded'; entries: UserAuditEntry[] };
 
-const formatTime = (iso: string) =>
-  new Date(iso).toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+const formatTime = (iso: string) => formatVnDateTime(iso);
 
 // Lịch sử thao tác trên tài khoản (PDR-036, PDR-052). Thu gọn mặc định và chỉ
 // tải khi mở lần đầu để ngăn Sửa không phải chờ thêm một request.

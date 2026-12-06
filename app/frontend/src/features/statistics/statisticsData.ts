@@ -1,12 +1,6 @@
 import type { Participant } from '@/types/round';
 import type { LecturerLoadDto, TopicDto } from '@/types/topic';
-import {
-  REGISTRATION_HEADER,
-  TOPIC_LIST_HEADER,
-  buildRegistrationTable,
-} from '@/features/topics/topicExport';
-import { toTopic } from '@/features/topics/services/topicApiService';
-import type { XlsxTable } from '@/lib/xlsx';
+import { formatDecimal } from '@/lib/number';
 
 export const STAGES = [
   'Đăng ký',
@@ -80,67 +74,9 @@ export interface GradeDistribution {
   buckets: GradeBucket[];
 }
 
-// Cùng cột và cách ghi với grades.csv của backend (StatisticsExport.GradeHeader).
-export const GRADE_HEADER = [
-  'MSSV',
-  'Họ tên',
-  'Lớp',
-  'Mã đề tài',
-  'Tên đề tài',
-  'GV hướng dẫn',
-  'GV phản biện',
-  'Hội đồng',
-  'CTHĐ',
-  'TKHĐ',
-  'CBHD',
-  'CBPB',
-  'Điểm KL',
-  'Xếp loại',
-  'Trạng thái',
-  'Ngày xác nhận',
-  'Ngày công bố',
-];
-
-// 8.5 → "8,5"; tối đa hai chữ số thập phân, bỏ số 0 thừa (như ResultRules.Format).
+// 8.5 → "8.5"; tối đa hai chữ số thập phân, bỏ số 0 thừa (như ResultRules.Format).
 export function formatScore(value: number | null | undefined): string {
-  if (value === null || value === undefined) return '';
-  return String(Math.round(value * 100) / 100).replace('.', ',');
-}
-
-// Ngày giờ Việt Nam (UTC+7) dạng dd/MM/yyyy HH:mm, không phụ thuộc múi giờ máy.
-export function formatVietnamDateTime(iso: string | null): string {
-  if (!iso) return '';
-  const time = Date.parse(iso);
-  if (Number.isNaN(time)) return '';
-  const d = new Date(time + 7 * 60 * 60 * 1000);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-}
-
-export function gradeStatisticsTable(rows: GradeRow[]): XlsxTable {
-  return {
-    sheetName: 'Bảng điểm',
-    header: GRADE_HEADER,
-    rows: rows.map((r) => [
-      r.studentCode,
-      r.studentName,
-      r.className,
-      r.topicCode,
-      r.topicTitle,
-      r.supervisor,
-      r.reviewer,
-      r.council,
-      formatScore(r.chair),
-      formatScore(r.secretary),
-      formatScore(r.supervisorScore),
-      formatScore(r.reviewerScore),
-      formatScore(r.total),
-      r.grade,
-      r.status,
-      formatVietnamDateTime(r.confirmedAt),
-      formatVietnamDateTime(r.publishedAt),
-    ]),
-  };
+  return formatDecimal(value, 2, '');
 }
 
 // "≥ 9", "8 – < 9", "< 5" theo cận xếp loại của đợt.
@@ -177,32 +113,4 @@ export function filterStatistics(
           ].some((value) => value.toLocaleLowerCase('vi').includes(search))),
     )
     .sort((a, b) => a.topic.code.localeCompare(b.topic.code));
-}
-
-export function topicStatisticsTable(rows: TopicStatisticsRow[]): XlsxTable {
-  return {
-    sheetName: 'Đề tài',
-    header: TOPIC_LIST_HEADER,
-    rows: rows.map(({ topic, progress }) => [
-      topic.code,
-      topic.title,
-      topic.field,
-      topic.supervisor.name,
-      topic.group.map((member) => `${member.code} ${member.name}`).join('; '),
-      topic.source,
-      topic.status,
-      progress,
-    ]),
-  };
-}
-
-export function registrationStatisticsTable(data: RoundStatistics): XlsxTable {
-  const topics = [...data.items].sort((a, b) =>
-    a.topic.code.localeCompare(b.topic.code),
-  );
-  const table = buildRegistrationTable(
-    data.students,
-    topics.map((item) => toTopic(item.topic)),
-  );
-  return { ...table, header: REGISTRATION_HEADER };
 }

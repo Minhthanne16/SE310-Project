@@ -44,3 +44,32 @@ export function maskDateTyping(raw: string): string {
   const parts = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)];
   return parts.filter(Boolean).join('/');
 }
+
+// Thời điểm ISO → giờ Việt Nam dạng dd/MM/yyyy HH:mm (DESIGN/02), không phụ
+// thuộc múi giờ máy. Intl 'vi-VN' tự đặt giờ trước ngày nên không dùng thẳng.
+const VN_PARTS = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+function vnParts(iso: string) {
+  const parts = Object.fromEntries(
+    VN_PARTS.formatToParts(new Date(iso)).map((p) => [p.type, p.value]),
+  );
+  return parts as Record<'day' | 'month' | 'year' | 'hour' | 'minute', string>;
+}
+
+export function formatVnDateTime(iso: string): string {
+  const p = vnParts(iso);
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;
+}
+
+export function formatVnDate(iso: string): string {
+  const p = vnParts(iso);
+  return `${p.day}/${p.month}/${p.year}`;
+}

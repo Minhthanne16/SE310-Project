@@ -16,7 +16,7 @@ export function validateAvatarFile(file: File): string | null {
   if (!AVATAR_TYPES.includes(file.type))
     return `Ảnh "${file.name}" không đúng định dạng. Chỉ nhận JPG, PNG hoặc WebP.`;
   if (file.size > AVATAR_MAX_BYTES) {
-    const mb = (file.size / 1024 / 1024).toFixed(1).replace('.', ',');
+    const mb = (file.size / 1024 / 1024).toFixed(1);
     return `Ảnh "${file.name}" nặng ${mb} MB, vượt quá 2 MB. Chọn ảnh nhỏ hơn hoặc giảm kích thước ảnh rồi thử lại.`;
   }
   return null;

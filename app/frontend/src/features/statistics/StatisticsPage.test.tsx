@@ -82,7 +82,8 @@ const stats = (grades: GradeRow[]): RoundStatistics => ({
 
 beforeEach(() => apiRequest.mockReset());
 
-it('shows the grade distribution of confirmed results and enables the gradebook export', async () => {
+// PDR-079 (P6b): Thống kê chỉ để xem; xuất ở trang đợt › Xuất hồ sơ đợt.
+it('shows the grade distribution and points to the round dossier export instead of export buttons', async () => {
   apiRequest.mockResolvedValue(
     stats([grade('01', 9, 'Xuất sắc'), grade('02', 6, 'Trung bình')]),
   );
@@ -96,19 +97,15 @@ it('shows the grade distribution of confirmed results and enables the gradebook 
   expect(card.getByLabelText('Xuất sắc: 1 / 2 sinh viên')).toBeTruthy();
   expect(card.getByLabelText('Trung bình: 1 / 2 sinh viên')).toBeTruthy();
   expect(
-    card.getByText(/Trung bình 7,5, cao nhất 9, thấp nhất 6/),
+    card.getByText(/Trung bình 7.5, cao nhất 9, thấp nhất 6/),
   ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Excel|CSV/ })).toBeNull();
   expect(
-    (card.getByRole('button', { name: /Excel bảng điểm/ }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(false);
-  expect(
-    (card.getByRole('button', { name: /CSV bảng điểm/ }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(false);
+    screen.getByRole('link', { name: 'Xuất ở trang đợt › Xuất hồ sơ đợt' }),
+  ).toHaveAttribute('href', '/giao-vu/dot/r1?xuat=1');
 });
 
-it('explains an empty gradebook and disables export when nothing is confirmed', async () => {
+it('explains an empty gradebook when nothing is confirmed', async () => {
   apiRequest.mockResolvedValue(stats([]));
   render(<StatisticsPage />);
 
@@ -119,12 +116,4 @@ it('explains an empty gradebook and disables export when nothing is confirmed', 
   expect(card.getByRole('note').textContent).toContain(
     'Chưa có kết quả được xác nhận',
   );
-  expect(
-    (card.getByRole('button', { name: /Excel bảng điểm/ }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
-  expect(
-    (card.getByRole('button', { name: /CSV bảng điểm/ }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
 });

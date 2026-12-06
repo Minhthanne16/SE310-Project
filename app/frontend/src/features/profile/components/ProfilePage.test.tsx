@@ -207,7 +207,7 @@ it('rejects an avatar with the wrong format or that is too large', async () => {
   });
   expect(
     screen.getByText(
-      'Ảnh "b.png" nặng 3,0 MB, vượt quá 2 MB. Chọn ảnh nhỏ hơn hoặc giảm kích thước ảnh rồi thử lại.',
+      'Ảnh "b.png" nặng 3.0 MB, vượt quá 2 MB. Chọn ảnh nhỏ hơn hoặc giảm kích thước ảnh rồi thử lại.',
     ),
   ).toBeVisible();
 

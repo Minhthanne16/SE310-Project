@@ -2644,3 +2644,75 @@ button.rnd-link {
 .rnd-sample-table tbody tr.rnd-sample-bad th {
   background: var(--danger-bg-soft);
 }
+
+/* Bộ lọc gộp mở từ Trang chủ Giáo vụ (PDR-079, ?loc=). */
+.rnd-preset {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Popup Xuất hồ sơ đợt (PDR-079, artboard GiaoVu-DotKhoaLuan). */
+.rnd-dossier-options {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rnd-dossier-options legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.rnd-dossier-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.rnd-dossier-option input {
+  flex: none;
+  margin-top: 4px;
+}
+
+.rnd-dossier-option > span {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.rnd-dossier-option b {
+  color: var(--ink);
+}
+
+.rnd-dossier-option.is-locked {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.rnd-dossier-why {
+  margin: 0 0 8px 32px;
+  color: var(--warn-ink);
+  line-height: 1.5;
+}
+
+.rnd-dossier-file {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.rnd-dossier-file b {
+  color: var(--ink);
+}

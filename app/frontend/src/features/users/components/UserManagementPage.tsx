@@ -309,27 +309,19 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
         <div className="usr-stats">
           <div className="usr-stat">
             <span className="usr-stat-label">Sinh viên</span>
-            <span className="usr-stat-value">
-              {stats.Student.toLocaleString('vi-VN')}
-            </span>
+            <span className="usr-stat-value">{stats.Student}</span>
           </div>
           <div className="usr-stat">
             <span className="usr-stat-label">Giảng viên</span>
-            <span className="usr-stat-value">
-              {stats.Lecturer.toLocaleString('vi-VN')}
-            </span>
+            <span className="usr-stat-value">{stats.Lecturer}</span>
           </div>
           <div className="usr-stat">
             <span className="usr-stat-label">Giáo vụ</span>
-            <span className="usr-stat-value">
-              {stats.AcademicAffairs.toLocaleString('vi-VN')}
-            </span>
+            <span className="usr-stat-value">{stats.AcademicAffairs}</span>
           </div>
           <div className="usr-stat usr-stat-warn">
             <span className="usr-stat-label">Chưa đăng nhập lần đầu</span>
-            <span className="usr-stat-value">
-              {stats.pending.toLocaleString('vi-VN')}
-            </span>
+            <span className="usr-stat-value">{stats.pending}</span>
           </div>
         </div>
       )}

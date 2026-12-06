@@ -34,6 +34,7 @@ import {
   templateState,
   type EvaluationTemplate,
 } from '@/types/evaluation';
+import { formatVnDateTime } from '@/lib/date';
 
 export type DrawerMode = 'create' | 'view' | 'edit';
 
@@ -323,12 +324,11 @@ export const TemplateDrawer: React.FC<TemplateDrawerProps> = ({
                     <li key={entry.id}>
                       {roundName(entry.roundId)} ·{' '}
                       {GRADING_ROLE_LABEL[entry.role]} ·{' '}
-                      {new Date(entry.assignedAt).toLocaleString('vi-VN')} ·{' '}
+                      {formatVnDateTime(entry.assignedAt)} ·{' '}
                       {entry.isLegacyUncertain
                         ? 'Dữ liệu cũ, không rõ thời điểm kết thúc'
                         : entry.endedAt
-                          ? 'Kết thúc: ' +
-                            new Date(entry.endedAt).toLocaleString('vi-VN')
+                          ? 'Kết thúc: ' + formatVnDateTime(entry.endedAt)
                           : 'Đang gán'}
                     </li>
                   ))}

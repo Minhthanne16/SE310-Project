@@ -386,7 +386,7 @@ export type RoundTaskTab =
 
 // Sáu tab của chi tiết đợt (artboard GiaoVu-DotKhoaLuan): thêm Đề tài và
 // Đánh giá để giáo vụ xem đề tài và tóm tắt phiếu/phản biện/hội đồng của đợt.
-export type RoundTab = RoundTaskTab | 'danh-gia';
+export type RoundTab = RoundTaskTab | 'danh-gia' | 'thong-bao';
 
 // Giai đoạn của đợt Đang diễn ra, suy ra từ ngày và việc công bố danh sách.
 export const ROUND_STAGES = [
@@ -413,7 +413,13 @@ export type AttentionAlertKind =
   | 'TopicsWithoutCouncil'
   | 'CouncilConflicts'
   | 'MilestoneMissing'
-  | 'LateSubmissions';
+  | 'LateSubmissions'
+  | 'ScoreDeviation'
+  // PDR-079: khai báo; máy chủ tính ở P9c khi có giữ chỗ.
+  | 'ReservationExpiring';
+
+// Thao tác một nút trên dòng (PDR-077, PDR-079), gọi endpoint nhắc đã có.
+export type AttentionAlertAction = 'RemindStudents' | 'RemindLecturers';
 
 export interface AttentionAlert {
   kind: AttentionAlertKind;
@@ -422,6 +428,7 @@ export interface AttentionAlert {
   count: number;
   target: string;
   message: string;
+  action?: AttentionAlertAction | null;
 }
 
 export interface RoundOverview {
@@ -437,7 +444,27 @@ export interface RoundOverview {
   topicsWithDeviation: number | null;
 }
 
+// Khối "Mới cập nhật" (PDR-079, OQ-041(a): tạm bốn loại, 7 ngày, tối đa 10).
+export type OverviewFeedKind =
+  | 'LecturerSubmitted'
+  | 'RegistrationCancelled'
+  | 'ScoresComplete'
+  | 'ProposalRejected';
+
+export interface OverviewFeedItem {
+  kind: OverviewFeedKind;
+  roundId: string;
+  roundName: string;
+  topicId?: string | null;
+  text: string;
+  // ISO UTC
+  at: string;
+  target: string;
+}
+
 export interface OverviewStatistics {
   rounds: RoundOverview[];
   alerts: AttentionAlert[];
+  // Mới nhất trước; bản cũ của API có thể chưa có.
+  feed?: OverviewFeedItem[];
 }

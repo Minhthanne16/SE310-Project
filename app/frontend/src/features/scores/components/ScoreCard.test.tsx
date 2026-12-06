@@ -193,7 +193,7 @@ describe('ScoresTab · phiếu chấm', () => {
     const totalRow = within(hd).getByRole('row', {
       name: /Điểm hướng dẫn \(CBHD\)/,
     });
-    expect(within(totalRow).getByText('8,5')).toBeInTheDocument();
+    expect(within(totalRow).getByText('8.5')).toBeInTheDocument();
     expect(within(totalRow).getByText('6')).toBeInTheDocument();
 
     fireEvent.click(within(hd).getByRole('button', { name: 'Lưu điểm' }));
@@ -302,7 +302,7 @@ describe('ScoresTab · phiếu chấm', () => {
     expect(screen.queryByRole('button', { name: /^Lưu/ })).toBeNull();
   });
 
-  // PDR-066 (P07-S02): CBHD 8, CBPB 8, TKHĐ 7 đã lưu; CTHĐ 5 → Điểm KL 7,33, CTHĐ lệch 2,33 ≥ 2.
+  // PDR-066 (P07-S02): CBHD 8, CBPB 8, TKHĐ 7 đã lưu; CTHĐ 5 → Điểm KL 7,33, CTHĐ lệch 2.33 ≥ 2.
   it('warns before saving a score that deviates and does not send it', async () => {
     const svc = service(
       makeBoard({
@@ -329,14 +329,14 @@ describe('ScoresTab · phiếu chấm', () => {
 
     const alert = within(council).getByRole('alert');
     expect(alert).toHaveTextContent(
-      'CTHĐ 5 lệch 2,33 so với điểm khóa luận (ngưỡng 2).',
+      'CTHĐ 5 lệch 2.33 so với điểm khóa luận (ngưỡng 2).',
     );
     fireEvent.click(
       within(council).getByRole('button', { name: 'Lưu phiếu chủ tịch' }),
     );
     expect(svc.save).not.toHaveBeenCalled();
 
-    // CTHĐ 6,5 → Điểm KL 7,58, lệch 1,08: không cảnh báo, lưu được.
+    // CTHĐ 6.5 → Điểm KL 7,58, lệch 1.08: không cảnh báo, lưu được.
     enter(['2', '1,5', '3']);
     expect(within(council).queryByRole('alert')).toBeNull();
     fireEvent.click(
@@ -377,8 +377,8 @@ describe('ScoresTab · phiếu chấm', () => {
     render(<ScoresTab topic={published} viewerRole="member" service={svc} />);
 
     const mine = await screen.findByLabelText('Điểm của bạn');
-    expect(mine).toHaveTextContent('CBPB8,5');
-    expect(mine).toHaveTextContent('Điểm khóa luận8,33 · Giỏi');
+    expect(mine).toHaveTextContent('CBPB8.5');
+    expect(mine).toHaveTextContent('Điểm khóa luận8.33 · Giỏi');
     expect(svc.getResult).toHaveBeenCalledWith('top-1');
     expect(svc.get).not.toHaveBeenCalled();
   });

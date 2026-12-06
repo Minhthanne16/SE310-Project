@@ -31,13 +31,13 @@ const find = (code: string): Topic =>
   seedTopics().find((t) => t.code === code)!;
 
 it('computes the weighted total with two-decimal rounding', () => {
-  // (8 + 8,5 + 18 + 17) / 6 = 8,5833...
+  // (8 + 8.5 + 18 + 17) / 6 = 8.5833...
   expect(totalScore({ CTHĐ: 8, TKHĐ: 8.5, CBHD: 9, CBPB: 8.5 })).toBe(8.58);
-  // 50 / 6 = 8,3333...
+  // 50 / 6 = 8.3333...
   expect(totalScore({ CTHĐ: 7, TKHĐ: 8, CBHD: 8.5, CBPB: 9 })).toBe(8.33);
-  // 11 / 6 = 1,8333...
+  // 11 / 6 = 1.8333...
   expect(totalScore({ CTHĐ: 0, TKHĐ: 1, CBHD: 2, CBPB: 3 })).toBe(1.83);
-  // Hòa ở nửa trăm: (705 + 800 + 1700 + 1700) / 6 = 817,5 → 8,18.
+  // Hòa ở nửa trăm: (705 + 800 + 1700 + 1700) / 6 = 817.5 → 8.18.
   expect(totalScore({ CTHĐ: 7.05, TKHĐ: 8, CBHD: 8.5, CBPB: 8.5 })).toBe(8.18);
   expect(totalScore({ CTHĐ: 5, TKHĐ: 5, CBHD: 5, CBPB: 5 })).toBe(5);
   expect(totalScore({ CTHĐ: 10, TKHĐ: 10, CBHD: 10, CBPB: 10 })).toBe(10);
@@ -50,8 +50,8 @@ it('returns null unless all four scores are present', () => {
   expect(totalScore({ CTHĐ: 0, TKHĐ: 0, CBHD: 0, CBPB: 0 })).toBe(0);
 });
 
-it('formats scores with a decimal comma', () => {
-  expect(formatScore(8.5)).toBe('8,50');
+it('formats scores with a decimal point', () => {
+  expect(formatScore(8.5)).toBe('8.50');
   expect(formatScore(null)).toBe('—');
 });
 
@@ -92,9 +92,9 @@ it('describes thesis progress', () => {
 });
 
 it('formats component scores with one decimal, keeping hundredths', () => {
-  expect(formatComponentScore(8)).toBe('8,0');
-  expect(formatComponentScore(8.5)).toBe('8,5');
-  expect(formatComponentScore(7.05)).toBe('7,05');
+  expect(formatComponentScore(8)).toBe('8.0');
+  expect(formatComponentScore(8.5)).toBe('8.5');
+  expect(formatComponentScore(7.05)).toBe('7.05');
   expect(formatComponentScore(null)).toBe('—');
 });
 
@@ -129,7 +129,7 @@ const sc = (
 ) => ({ CTHĐ, TKHĐ, CBHD, CBPB });
 
 it('flags a score whose gap to the unrounded thesis score reaches the threshold (PDR-066)', () => {
-  // Điểm KL = (c + 40) / 6: c = 5,6 cách đúng 2,00 → lệch; 5,61 cách 1,99 → không.
+  // Điểm KL = (c + 40) / 6: c = 5.6 cách đúng 2.00 → lệch; 5.61 cách 1.99 → không.
   const at = scoreDeviations(sc(5.6, 8, 8, 8));
   expect(at.items).toEqual([{ role: 'CTHĐ', diff: 2 }]);
   expect([...at.roles]).toEqual(['CTHĐ']);
@@ -137,7 +137,7 @@ it('flags a score whose gap to the unrounded thesis score reaches the threshold 
 });
 
 it('follows the PDR-066 example and skips incomplete sheets', () => {
-  // CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7,33; chỉ CTHĐ lệch 2,33.
+  // CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7.33; chỉ CTHĐ lệch 2.33.
   expect(scoreDeviations(sc(5, 7, 8, 8)).items).toEqual([
     { role: 'CTHĐ', diff: 2.33 },
   ]);
@@ -154,7 +154,7 @@ it('uses the round weights and threshold', () => {
     reviewer: 1,
     deviationThreshold: 1.5,
   };
-  // Điểm KL 7,5: CTHĐ 6 cách đúng 1,5 → lệch.
+  // Điểm KL 7.5: CTHĐ 6 cách đúng 1.5 → lệch.
   expect(scoreDeviations(sc(6, 8, 8, 8), cfg).items).toEqual([
     { role: 'CTHĐ', diff: 1.5 },
   ]);
@@ -211,9 +211,9 @@ it('derives Đang cho điểm when any student still lacks one of the four score
   );
 });
 
-it('derives Đã cho điểm or Có lệch điểm from complete sheets at the 1,99 / 2,00 boundary', () => {
+it('derives Đã cho điểm or Có lệch điểm from complete sheets at the 1.99 / 2.00 boundary', () => {
   expect(gradingStatus(graded([good, good]))).toBe('Đã cho điểm');
-  // Lệch 1,99 chưa tính; đúng 2,00 thì lệch.
+  // Lệch 1.99 chưa tính; đúng 2.00 thì lệch.
   expect(gradingStatus(graded([good, sc(5.61, 8, 8, 8)]))).toBe('Đã cho điểm');
   expect(gradingStatus(graded([good, sc(5.6, 8, 8, 8)]))).toBe('Có lệch điểm');
   // Sửa hết lệch thì về Đã cho điểm.
@@ -291,7 +291,7 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
 it('lists the graders with deviating scores, both council members for a council score', () => {
   const t = graded([sc(5.5, 8, 8, 8), good]);
   const defense = { ...find('VB1-13').defense!, chair: 'TS. Chủ Tịch' };
-  // Chỉ CTHĐ lệch (2,08); lệch hội đồng thì báo cả Chủ tịch và Thư ký (PDR-066).
+  // Chỉ CTHĐ lệch (2.08); lệch hội đồng thì báo cả Chủ tịch và Thư ký (PDR-066).
   expect(deviationRecipients({ ...t, defense })).toEqual([
     'TS. Chủ Tịch',
     defense.secretary,

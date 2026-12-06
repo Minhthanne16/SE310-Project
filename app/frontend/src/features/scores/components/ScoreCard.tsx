@@ -18,6 +18,7 @@ import {
   toScale10,
 } from '@/features/scores/scoreSheet';
 import type { ScoreBoard, ScoreRole, ScoreTemplate } from '@/types/score';
+import { formatVnDateTime } from '@/lib/date';
 
 export type ScoreCardKind = 'supervisor' | 'reviewer' | 'council';
 
@@ -63,15 +64,7 @@ const SAVE_TEXT: Record<ScoreRole, string> = {
   Secretary: 'Lưu phiếu thư ký',
 };
 
-const dateTime = new Intl.DateTimeFormat('vi-VN', {
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-const formatTime = (iso: string) => dateTime.format(new Date(iso));
+const formatTime = (iso: string) => formatVnDateTime(iso);
 
 // Một thẻ phiếu chấm (canvas KhongGianDeTai-GV, tab Điểm số). Thẻ Hội đồng có hai phiếu riêng CTHĐ/TKHĐ cùng mẫu
 // (PDR-024), chọn bằng công tắc.

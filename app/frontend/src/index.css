@@ -2244,6 +2244,7 @@ textarea:disabled,
   color: var(--ink);
   font: inherit;
   text-align: left;
+  text-decoration: none;
 }
 
 .round-card.needs-action {
@@ -2424,6 +2425,65 @@ textarea:disabled,
 
 .home-attention-msg {
   color: var(--ink-2);
+}
+
+/* Mới cập nhật (PDR-079): danh sách gọn, không khung lồng. */
+.home-feed {
+  margin-bottom: 24px;
+}
+
+.home-feed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-feed-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.home-feed-row:hover .home-feed-text {
+  text-decoration: underline;
+}
+
+.home-feed-main {
+  display: grid;
+  flex: 1 1 280px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-feed-text {
+  font-weight: 600;
+}
+
+.home-feed-time {
+  color: var(--ink-2);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+}
+
+.home-feed-more {
+  margin-top: 12px;
+}
+
+a.home-attention-msg:hover {
+  color: var(--ink);
+}
+
+.home-attention-actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Thẻ đợt: số liệu nhanh (PDR-071) */

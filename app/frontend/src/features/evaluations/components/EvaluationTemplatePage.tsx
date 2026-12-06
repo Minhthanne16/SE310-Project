@@ -31,6 +31,7 @@ import {
   type TemplateAssignment,
 } from '@/types/evaluation';
 import type { Round } from '@/types/round';
+import { formatVnDate } from '@/lib/date';
 
 interface EvaluationTemplatePageProps {
   evaluationService?: EvaluationService;
@@ -50,12 +51,7 @@ type DrawerState =
 const countSubs = (t: EvaluationTemplate) =>
   t.criteria.reduce((n, c) => n + c.subCriteria.length, 0);
 
-const formatDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+const formatDate = (iso: string) => formatVnDate(iso);
 
 // Màn Mẫu phiếu đánh giá của Giáo vụ: mục trên là danh sách đợt khóa luận kèm
 // trạng thái gán phiếu cho từng vai trò chấm; mục dưới là danh sách mẫu phiếu,

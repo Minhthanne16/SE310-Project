@@ -38,6 +38,8 @@ import type {
   ReviewerLecturer,
   ReviewerTopicRow,
 } from '@/types/reviewer';
+import { formatDecimal } from '@/lib/number';
+import { formatVnDate } from '@/lib/date';
 
 export interface ReviewerPanelProps {
   mode?: 'edit' | 'view';
@@ -455,7 +457,7 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
                     Số đề tài phản biện của từng giảng viên
                   </h2>
                   <span className="app-muted">
-                    {`Trung bình ${average.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} đề tài mỗi giảng viên · tính cả phân công chưa lưu`}
+                    {`Trung bình ${formatDecimal(average, 1)} đề tài mỗi giảng viên · tính cả phân công chưa lưu`}
                   </span>
                 </div>
                 <ul className="rvw-load-list">
@@ -881,7 +883,7 @@ const ReviewerRow: React.FC<RowProps> = ({
           ) : row.reviewer ? (
             <span className="app-chip app-chip-active">
               {row.assignedAt
-                ? `Đã thông báo ${new Date(row.assignedAt).toLocaleDateString('vi-VN')}`
+                ? `Đã thông báo ${formatVnDate(row.assignedAt)}`
                 : 'Đã thông báo'}
             </span>
           ) : (

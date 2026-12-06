@@ -65,8 +65,8 @@ it('shows the header and the overview tab by default', async () => {
     await screen.findByRole('link', { name: 'Văn bằng 1 · HK2 2025–2026' }),
   ).toHaveAttribute('href', '/giao-vu/de-tai?dot=r-vb1-hk2-2025');
   expect(
-    screen.getByRole('link', { name: 'Xem ở trang Kết quả' }),
-  ).toHaveAttribute('href', '/giao-vu/ket-qua');
+    screen.getByRole('link', { name: 'Xem ở tab Đề tài của đợt' }),
+  ).toHaveAttribute('href', '/giao-vu/dot/r-vb1-hk2-2025?tab=de-tai');
   expect(screen.getByRole('tab', { name: 'Tổng quan' })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -219,8 +219,8 @@ it('shows per-role scores, the weighted total and the formula note', async () =>
   await renderDetail('t-vb1-25-01');
   tab('Điểm');
   const row = (await screen.findByText('Đinh Công Minh')).closest('tr')!;
-  // (8,5 + 8,5 + 2×9 + 2×8,5) / 6 = 8,67
-  for (const text of ['8,5', '9,0', '8,67'])
+  // (8.5 + 8.5 + 2×9 + 2×8.5) / 6 = 8.67
+  for (const text of ['8.5', '9.0', '8.67'])
     expect(within(row).getAllByText(text).length).toBeGreaterThan(0);
   expect(screen.getByText(/HD × 2/)).toBeInTheDocument();
   for (const name of [
@@ -238,7 +238,7 @@ it('shows "Chưa đủ điểm" when a score is missing', async () => {
   await renderDetail('t-vb1-18');
   tab('Điểm');
   expect(await screen.findAllByText('Chưa đủ điểm')).toHaveLength(2);
-  expect(screen.getAllByText('8,0').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('8.0').length).toBeGreaterThan(0);
 });
 
 it('shows an empty scores state when there are no score sheets', async () => {
@@ -355,19 +355,19 @@ it('shows the deviation chip, flagged cells and box for a deviating topic', asyn
   ).toBeInTheDocument();
   tab('Điểm');
   const row = (await screen.findByText('Lý Thùy Dung')).closest('tr')!;
-  // PDR-066: Điểm KL (5 + 7 + 16 + 16) / 6 = 7,33; chỉ CT 5 cách 2,33 nên lệch.
+  // PDR-066: Điểm KL (5 + 7 + 16 + 16) / 6 = 7.33; chỉ CT 5 cách 2.33 nên lệch.
   const flagged = Array.from(row.querySelectorAll('td.tpc-score-dev')).map(
     (td) => td.textContent,
   );
-  expect(flagged).toEqual(['5,0 (lệch)']);
+  expect(flagged).toEqual(['5.0 (lệch)']);
   const flaggedCell = row.querySelector('td.tpc-score-dev')!;
   expect(flaggedCell).toHaveAttribute('aria-describedby', 'tpc-dev-box');
   const box = document.getElementById('tpc-dev-box')!;
   expect(box).toHaveTextContent('Cờ lệch điểm');
   expect(box).toHaveTextContent(
-    'Lý Thùy Dung: CT 5,0 lệch 2,33 điểm so với điểm khóa luận',
+    'Lý Thùy Dung: CT 5.0 lệch 2.33 điểm so với điểm khóa luận',
   );
-  expect(box).not.toHaveTextContent('TK 7,0 lệch');
+  expect(box).not.toHaveTextContent('TK 7.0 lệch');
 });
 
 it('hides the deviation chip, cells and box when no pair deviates', async () => {
