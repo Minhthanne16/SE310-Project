@@ -288,7 +288,7 @@ public sealed class RejectProposalHandler(IRoundRepository rounds, ITopicReposit
 {
     public Task<TopicResult<TopicDto>> Handle(RejectProposalCommand request, CancellationToken cancellationToken) =>
         ProposalDecision.Handle(rounds, topics, groups, clock, request.LecturerId, request.ProposalId, TopicStatus.Rejected,
-            "Từ chối đề xuất", TopicRules.Clean(request.Reason), cancellationToken);
+            TopicHistoryActions.ProposalRejected, TopicRules.Clean(request.Reason), cancellationToken);
 }
 
 internal static class ProposalDecision

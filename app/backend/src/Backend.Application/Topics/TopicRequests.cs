@@ -60,6 +60,13 @@ public sealed class UpdateTopicValidator : AbstractValidator<UpdateTopicCommand>
 
 internal static class TopicMapping
 {
+    // Khối Cần xử lý và bộ lọc "nộp trễ" (PDR-079, OQ-041(c): tạm): bản mới nhất của một chặng nộp trễ
+    // mà GVHD chưa nhận xét/duyệt bản đó; GV xử lý xong thì hết.
+    public static bool LateUnreviewed(IEnumerable<TopicSubmission> submissions) =>
+        submissions.GroupBy(s => s.Kind)
+            .Select(g => g.OrderByDescending(s => s.VersionNo).First())
+            .Any(s => s.Late && s.ReviewedAt is null);
+
     public static TopicDto FillThesis(TopicDto dto, ThesisTopic topic, ThesisRound round, DateOnly today,
         IEnumerable<TopicSubmission> theses)
     {
@@ -205,7 +212,7 @@ public sealed class CreateTopicHandler(IRoundRepository rounds, ITopicRepository
             Status = TopicStatus.NotRegistered,
             CreatedAt = now
         };
-        topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Status, "Gửi đề tài", now));
+        topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Status, TopicHistoryActions.LecturerSubmitted, now));
         await topics.AddAsync(topic, cancellationToken);
 
         var saved = (await topics.GetByIdAsync(topic.Id, cancellationToken))!;
@@ -309,7 +316,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
         var visible = all.Where(t => t.Status != TopicStatus.Cancelled).ToList();
         var members = await groups.MembersOf(visible, cancellationToken);
-        var theses = (await submissions.ListThesesForTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken))
+        var versions = (await submissions.ListForTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken))
             .ToLookup(s => s.TopicId);
         var councils = await topics.GetActiveCouncilNamesAsync(visible.Select(t => t.Id).ToList(), cancellationToken);
         var sheets = (await scores.ListByTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken)).ToLookup(s => s.TopicId);
@@ -318,7 +325,9 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
             Round = TopicRules.RoundInfo(round, today, forLecturer: false),
             Items = visible.Select(t =>
             {
-                var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today, theses[t.Id]);
+                var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today,
+                    versions[t.Id].Where(s => s.Kind == SubmissionKind.Thesis));
+                dto.LateUnreviewed = TopicMapping.LateUnreviewed(versions[t.Id]);
                 dto.Scores = Backend.Application.Scores.ScoreMapping.Rows(dto.Group, sheets[t.Id].ToList(), round.GradingConfig);
                 dto.Council = councils.GetValueOrDefault(t.Id);
                 return dto;

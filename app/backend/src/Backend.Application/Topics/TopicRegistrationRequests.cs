@@ -181,7 +181,7 @@ public sealed class CancelRegistrationHandler(
             return Fail(TopicResultStatus.Conflict, TopicRules.OutlineSubmittedMessage);
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var history = TopicMapping.History(topic, me, TopicHistoryCategories.Group, "Hủy ghi danh", now, "Hủy cho cả nhóm; nhóm giữ nguyên thành viên.");
+        var history = TopicMapping.History(topic, me, TopicHistoryCategories.Group, TopicHistoryActions.RegistrationCancelled, now, "Hủy cho cả nhóm; nhóm giữ nguyên thành viên.");
         if (!await groups.CancelAsync(topic.Id, group.Id, me, now, history, cancellationToken))
             return Fail(TopicResultStatus.Conflict, await outlines.HasOutlineAsync(topic.Id, cancellationToken)
                 ? TopicRules.OutlineSubmittedMessage : TopicRules.NotRegisteredMessage);

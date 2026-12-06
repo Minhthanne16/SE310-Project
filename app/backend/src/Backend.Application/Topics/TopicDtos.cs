@@ -46,6 +46,8 @@ public class TopicDto
     public int ThesisVersionCount { get; set; }
     public int? FinalLockedVersionNo { get; set; }
     public bool ThesisWaitingException { get; set; }
+    // PDR-079 (OQ-041(c): tạm): có chặng mà bản mới nhất nộp trễ và GVHD chưa nhận xét/duyệt; chỉ danh sách đề tài của đợt điền.
+    public bool LateUnreviewed { get; set; }
     // Tên hội đồng của lượt bảo vệ có hiệu lực (gồm Nháp), chỉ điền ở danh sách đề tài của đợt (Giáo vụ).
     public string? Council { get; set; }
     // Chỉ có ở danh sách đề tài của GVHD (/api/topics/mine); null ở nơi khác.

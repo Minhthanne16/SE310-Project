@@ -501,7 +501,7 @@ public sealed class ScoreWorkflowTests : IDisposable
         var history = await History(t.Id);
         Assert.Equal(2, history.Count(h => h.Action == "Xác nhận kết quả"));
         Assert.Contains(history, h => h.Action == "Hủy xác nhận kết quả" && h.Detail!.Contains("Thư ký nhập nhầm"));
-        Assert.Contains(history, h => h.Action == "Sửa điểm TKHĐ" && h.Detail!.Contains("8 → 7,5"));
+        Assert.Contains(history, h => h.Action == "Sửa điểm TKHĐ" && h.Detail!.Contains("8 → 7.5"));
         Assert.Equal(8, await Read(db => db.ScoreSheets.CountAsync(s => s.TopicId == t.Id)));
 
         // Chưa có bản khóa luận: không công bố (PDR-011); có bản nhưng chưa chốt và chưa hết hạn chốt: không công bố.
@@ -732,12 +732,8 @@ public sealed class ScoreWorkflowTests : IDisposable
         foreach (var total in new[] { 9m, 6m, 8m })
             Assert.True(distribution.Buckets.Single(b => b.Grade == ThesisGrade.Classify(total, cfg)).Count > 0);
 
-        var csv = System.Text.Encoding.UTF8.GetString(Backend.Application.Statistics.StatisticsExport.Csv(
-            Backend.Application.Statistics.StatisticsExport.GradeHeader,
-            grades.Select(Backend.Application.Statistics.StatisticsExport.GradeRow)));
-        Assert.Equal(4, csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Contains("\"'=HYPERLINK(\"\"http://x\"\")\"", csv);
-        Assert.DoesNotContain(",=HYPERLINK", csv);
+        // Ô công thức được chặn khi xuất (Xuất hồ sơ đợt, ExcelCell.Safe; RoundExportTests).
+        Assert.Equal("'=HYPERLINK(\"http://x\")", Backend.Application.Common.Export.ExcelCell.Safe("=HYPERLINK(\"http://x\")"));
     }
 
     [Fact]

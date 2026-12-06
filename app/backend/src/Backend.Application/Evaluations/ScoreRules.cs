@@ -27,7 +27,6 @@ public static class ScoreRules
 {
     public const string UnknownItemMessage = "Có hạng mục không thuộc mẫu phiếu đang dùng. Tải lại phiếu.";
 
-    private static readonly CultureInfo Vi = CultureInfo.GetCultureInfo("vi-VN");
 
     public static GradingRole TemplateRole(ScoreRole role) => role switch
     {
@@ -99,5 +98,6 @@ public static class ScoreRules
             .ToList();
     }
 
-    public static string Format(decimal value) => value.ToString("0.##", Vi);
+    // Dấu chấm thập phân (DESIGN/02, 2026-12-06).
+    public static string Format(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 }

@@ -97,6 +97,17 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         return true;
     }
 
+    public async Task<IReadOnlyList<TopicHistoryEntry>> ListHistoryAsync(IReadOnlyCollection<Guid> topicIds, string? category = null,
+        IReadOnlyCollection<string>? actions = null, DateTime? since = null, CancellationToken cancellationToken = default)
+    {
+        if (topicIds.Count == 0) return [];
+        var query = context.TopicHistoryEntries.AsNoTracking().Where(h => topicIds.Contains(h.TopicId));
+        if (category is not null) query = query.Where(h => h.Category == category);
+        if (actions is not null) query = query.Where(h => actions.Contains(h.Action));
+        if (since is { } from) query = query.Where(h => h.CreatedAt >= from);
+        return await query.ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyDictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
     {
         if (userIds.Count == 0) return new Dictionary<Guid, string>();

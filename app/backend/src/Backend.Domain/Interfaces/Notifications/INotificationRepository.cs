@@ -14,7 +14,8 @@ public interface INotificationRepository
     // Lưu bài gửi và các dòng người nhận trong một lần; false khi Id đã có (gửi lặp/đồng thời), không lưu gì.
     Task<bool> AddPostAsync(NotificationPost post, IReadOnlyCollection<Notification> rows, CancellationToken cancellationToken = default);
     // Bài của đợt mà người xem nhận được, hoặc do người xem gửi và chưa ẩn; mới nhất trước.
-    Task<IReadOnlyList<NotificationPost>> ListPostsAsync(Guid roundId, Guid viewerId, CancellationToken cancellationToken = default);
+    // everyPost: Giáo vụ xem mọi bài của đợt ở tab Thông báo trang đợt (PDR-079); người khác chỉ bài mình gửi hoặc nhận.
+    Task<IReadOnlyList<NotificationPost>> ListPostsAsync(Guid roundId, Guid viewerId, bool everyPost = false, CancellationToken cancellationToken = default);
     // Bài có người nhận thuộc nhóm của đề tài; mới nhất trước.
     Task<IReadOnlyList<NotificationPost>> ListPostsForTopicAsync(Guid topicId, CancellationToken cancellationToken = default);
     // Ẩn khỏi "Tôi đã gửi" của chính người gửi (PDR-038); lặp lại không đổi thời điểm ẩn đầu tiên.
