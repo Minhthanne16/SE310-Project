@@ -17,7 +17,7 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
 - Mọi trang sau đăng nhập có sidebar cố định theo vai trò (rộng 256px, thu gọn được ở một số màn), thẻ tài khoản ở đáy mở menu **Xem hồ sơ / Đăng xuất**, thanh trên có **chuông thông báo** và avatar. Chi tiết ở file 02.
 - Trang chủ, Hồ sơ cá nhân, Chuông thông báo, Không gian đề tài dùng chung giữa các vai trò, chỉ khác dữ liệu và quyền.
 - Đăng nhập, Quên mật khẩu không có sidebar.
-- **Đã dựng trong repo (frontend):** khung sidebar theo vai trò cho `/sv`, `/gv`, `/giao-vu` và `/ho-so` (`app/frontend/src/features/navigation/`). Mục menu chưa có trang thật hiển thị biến thể "Đang xây dựng" của Trang404 qua route `app/frontend/app/(protected)/<vai-trò>/[...slug]`; trang thật đặt tại `app/frontend/app/(protected)/<vai-trò>/<mục>/page.tsx` được ưu tiên. `/quen-mat-khau` (`ForgotPasswordPage`) và chuông thông báo trên thanh trên (`NotificationBell` trong `AppShell`) đã dựng. `/giao-vu/hoi-dong` và `/gv/hoi-dong` đã dựng trên API thật (P06, [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md)).
+- **Đã dựng trong repo (frontend):** khung sidebar theo vai trò cho `/sv`, `/gv`, `/giao-vu` và `/ho-so` (`app/frontend/src/features/navigation/`). Mục menu chưa có trang thật hiển thị biến thể "Đang xây dựng" của Trang404 qua route `app/frontend/app/(protected)/<vai-trò>/[...slug]`; trang thật đặt tại `app/frontend/app/(protected)/<vai-trò>/<mục>/page.tsx` được ưu tiên. `/quen-mat-khau` (`ForgotPasswordPage`) và chuông thông báo trên thanh trên (`NotificationBell` trong `AppShell`) đã dựng. `/giao-vu/hoi-dong` và `/gv/hoi-dong` đã dựng trên API thật (P06, [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md)); `/giao-vu/hoi-dong` sẽ bỏ theo [PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md).
 
 ## Tầng 1 · Chung
 
@@ -92,22 +92,33 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
 
 ## Tầng 1 · Giảng viên
 
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** sidebar Giảng viên còn Trang chủ, Đề tài đang hướng dẫn, Đề xuất từ SV, Phản biện, Hội đồng. Bỏ `/gv/lich-su`, `/gv/thong-bao/gui`, `/gv/huong-dan` và trang tổng hợp `/gv/de-tai` (đích chuyển hướng liên kết cũ còn mở ở [OQ-041](../OPEN_QUESTIONS.md)(g)). Mô tả canvas cũ của các trang bỏ nằm trong file 03 (giữ làm lịch sử).
+
 **Nhóm menu: Đề tài**
 
 ### Trang chủ
 - Route gợi ý: `/gv`
 - Artboard: `TrangChu`
-  - Thẻ các đợt GV tham gia _(tab / khối)_
+  - Thẻ các đợt GV tham gia, bấm vào `/gv/dot/{id}` _(tab / khối)_
   - Việc cần xử lý, Bảng thông báo, Gantt _(tab / khối)_
   - Soạn thông báo _(popup / trạng thái)_
 
-### Đề tài của tôi
-- Route gợi ý: `/gv/de-tai`
-- Artboard: `GV-DeTai`
-  - Lọc đợt _(tab / khối)_
-  - Thêm / sửa đề tài _(popup / trạng thái)_
-  - Xóa đề tài (xác nhận) _(popup / trạng thái)_
-  - Mức số đề tài của đợt _(tab / khối)_
+### Trang đợt của Giảng viên
+- Route: `/gv/dot/{id}` _(trang riêng, không có mục sidebar; vào từ thẻ đợt ở Trang chủ)_
+- Artboard: chưa có canvas
+  - Tab Tổng quan: mốc, Gantt, hạn gửi đề tài, số đề tài so với mức, vai trò HD/PB/HĐ _(tab / khối)_
+  - Tab Đề tài của tôi: danh sách và nút Gửi đề tài (đợt gắn sẵn) _(tab / khối)_
+  - Gửi / sửa đề tài kèm chọn Sinh viên giữ chỗ _(popup / trạng thái)_
+  - Tab Sinh viên: ai có nhóm, chưa có nhóm, đang được giữ chỗ _(tab / khối)_
+  - Tab Đề xuất từ SV _(tab / khối)_
+  - Tab Thông báo: đọc, gửi cho mọi nhóm mình hướng dẫn hoặc chọn nhóm _(tab / khối)_
+
+### Đề tài đang hướng dẫn
+- Route: `/gv/dang-huong-dan` (tạm, chọn khi ghi tài liệu; không dùng lại `/gv/de-tai`)
+- Artboard: chưa có canvas
+  - Lọc chương trình, đợt _(tab / khối)_
+  - Bảng mỗi dòng một nhóm: các chặng nộp, điểm, huy hiệu Mới, số yêu cầu chờ _(tab / khối)_
+  - Side panel nhóm: tiến độ, yêu cầu mở, sự kiện mới nhất, Mở không gian đề tài, Gửi thông báo cho nhóm _(popup / trạng thái)_
 
 ### Đề xuất từ SV
 - Route gợi ý: `/gv/de-xuat`
@@ -117,19 +128,7 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
   - Chấp nhận _(popup / trạng thái)_
   - Từ chối kèm lý do _(popup / trạng thái)_
 
-### Lịch sử đề tài
-- Route gợi ý: `/gv/lich-su`
-- Artboard: `GV-LichSuDeTai`
-  - Lọc đợt, trạng thái _(tab / khối)_
-  - Dòng thời gian xử lý _(tab / khối)_
-
 **Nhóm menu: Đánh giá**
-
-### Hướng dẫn
-- Route gợi ý: `/gv/huong-dan`
-- Artboard: `GV-HuongDan`
-  - Lọc Cần xử lý _(tab / khối)_
-  - Không gian đề tài (GV): duyệt đề cương, nhận xét, chấm HD _(trang riêng)_
 
 ### Phản biện
 - Route gợi ý: `/gv/phan-bien`
@@ -144,35 +143,33 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
   - Không gian đề tài (GV): chấm hội đồng _(trang riêng)_
   - Thư ký nhập điểm; chủ tịch chỉ xem _(tab / khối)_
 
-### Gửi thông báo
-- Route gợi ý: `/gv/thong-bao/gui`
-- Artboard: `GV-ThongBao`
-  - Chọn nhóm hướng dẫn _(tab / khối)_
-  - Soạn tiêu đề, nội dung _(tab / khối)_
-  - Danh sách đã gửi _(tab / khối)_
-
 ## Tầng 1 · Giáo vụ
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** mỗi đợt một trang `/giao-vu/dot/{id}`; bỏ `/giao-vu?dot=`, `/giao-vu/phan-bien`, `/giao-vu/hoi-dong`, `/giao-vu/ket-qua`, `/giao-vu/thong-bao/gui`. Sidebar Giáo vụ còn Trang chủ, Đợt khóa luận, Phiếu đánh giá, Người dùng, Đề tài, Thống kê. Phản biện, hội đồng, xác nhận/công bố kết quả làm trong trang đợt (tab Đánh giá, tab Đề tài).
 
 **Nhóm menu: Quản lý**
 
 ### Trang chủ
 - Route gợi ý: `/giao-vu`
 - Artboard: `TrangChu`
-  - Thẻ các đợt (cả đợt Nháp) _(tab / khối)_
-  - Việc cần xử lý, Bảng thông báo, Gantt _(tab / khối)_
+  - Cần xử lý (mọi đợt, bấm dòng mở đúng tab của trang đợt; việc một nút làm ngay trên dòng) _(tab / khối)_
+  - Mới cập nhật (khoảng 10 dòng, chỉ sự kiện dẫn tới việc của Giáo vụ) _(tab / khối)_
+  - Thẻ các đợt (cả đợt Nháp), bấm vào `/giao-vu/dot/{id}` _(tab / khối)_
 
 ### Đợt khóa luận
 - Route gợi ý: `/giao-vu/dot`
 - Artboard: `GiaoVu-DanhSachDot`
   - Tạo đợt · Sao chép từ đợt cũ _(popup / trạng thái)_
   - Mở đợt (gửi thông báo) _(popup / trạng thái)_
-  - Chi tiết đợt _(trang riêng)_
+  - Chi tiết đợt `/giao-vu/dot/{id}` (trang duy nhất của đợt) _(trang riêng)_
   - Tab Tiến độ (Gantt) _(tab / khối)_
+  - Tab Thông báo: danh sách thông báo của đợt, soạn gửi toàn đợt _(tab / khối)_
+  - Xuất hồ sơ đợt (popup tick chọn sheet và thư mục PDF, đề xuất tạm; .zip, hoặc .xlsx khi chỉ chọn sheet: Excel bốn sheet + bản khóa luận cuối); hai trạng thái: không khóa (đã xác nhận hết đề tài) và khóa (còn N đề tài chưa xác nhận: ô Điểm chi tiết và PDF mờ, kèm liên kết sang tab Đề tài lọc "Chưa xác nhận"; API trả 409; quyết định 2026-12-06 14:41, giả định tạm OQ-042) _(popup / trạng thái)_
   - Tab Cấu hình mốc, Cho nộp trễ _(tab / khối)_
   - Tab Giảng viên · Sinh viên (nhập tệp xlsx/csv, hiện email và trạng thái tài khoản) _(tab / khối)_
   - Tab Đề tài (`?tab=de-tai`), chip giai đoạn của đợt _(tab / khối)_
   - Đóng & công bố danh sách đề tài (không hoàn tác) _(popup / trạng thái)_
-  - Xuất danh sách (Excel hai danh sách) _(popup / trạng thái)_
+  - ~~Xuất danh sách (Excel hai danh sách)~~ bỏ 2026-12-06, gộp vào Xuất hồ sơ đợt (PDR-079) _(popup / trạng thái)_
   - Xóa đợt Nháp _(popup / trạng thái)_
 
 ### Phiếu đánh giá
@@ -199,41 +196,10 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
 
 **Nhóm menu: Đánh giá**
 
-### Giảng viên phản biện
-- Route gợi ý: `/giao-vu/phan-bien`
-- Artboard: `GiaoVu-PhanBien`
-  - Phân công từng đề tài, hàng loạt _(tab / khối)_
-  - Tự gợi ý _(popup / trạng thái)_
-  - Chưa đủ điều kiện _(tab / khối)_
-  - Lưu và gửi thông báo _(popup / trạng thái)_
-
-### Hội đồng bảo vệ
-- Route gợi ý: `/giao-vu/hoi-dong`
-- Artboard: `GiaoVu-HoiDong`
-  - Danh sách hội đồng _(tab / khối)_
-  - Tạo / sửa hội đồng _(popup / trạng thái)_
-  - Chọn ngày bảo vệ (lịch tháng) _(popup / trạng thái)_
-  - Xếp thứ tự đề tài _(tab / khối)_
-  - Công bố lịch · Xóa hội đồng Nháp _(popup / trạng thái)_
-
-### Kết quả
-- Route gợi ý: `/giao-vu/ket-qua`
-- Artboard: `GiaoVu-KetQua`
-  - Chờ xác nhận · Chờ công bố · Đã công bố _(tab / khối)_
-  - Chi tiết người chấm (cờ lệch điểm) _(popup / trạng thái)_
-  - Xác nhận theo lô, công bố _(popup / trạng thái)_
-  - Xuất bảng điểm (Excel) _(popup / trạng thái)_
-
 ### Thống kê
 - Route gợi ý: `/giao-vu/thong-ke`
 - Artboard: `GiaoVu-ThongKe`
   - Đề tài theo trạng thái, 6 chặng _(tab / khối)_
   - Số đề tài từng GV _(tab / khối)_
   - Phân bố điểm _(tab / khối)_
-
-### Gửi thông báo
-- Route gợi ý: `/giao-vu/thong-bao/gui`
-- Artboard: `GiaoVu-ThongBao`
-  - Chọn đối tượng, lọc theo đợt _(tab / khối)_
-  - Soạn tiêu đề, nội dung _(tab / khối)_
-  - Danh sách đã gửi _(tab / khối)_
+  - Dòng chỉ dẫn "Xuất ở trang đợt › Xuất hồ sơ đợt" (2026-12-06: bỏ nút xuất bảng điểm, PDR-079) _(tab / khối)_

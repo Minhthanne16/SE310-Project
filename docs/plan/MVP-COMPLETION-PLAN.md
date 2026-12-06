@@ -309,8 +309,32 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G8.4 — Trang chủ Giáo vụ và Giảng viên (PDR-071)
 
+Trang chủ Giáo vụ (thẻ đợt mở trang nào, các khối) đổi theo G8.5; mục đầu dưới đây làm theo G8.5.
+
 - [ ] Trang chủ Giáo vụ: khối "Cần xử lý" gom bất thường mọi đợt (danh sách tạm, OQ-033), thẻ đợt có trạng thái và số liệu nhanh, mở đúng chỗ đã lọc đợt.
 - [ ] Trang chủ Giảng viên: đợt đang tham gia, việc cần làm có hạn, thay đổi mới nhất, lịch hội đồng, thông báo từ Giáo vụ; gộp một danh sách có nhãn vai trò.
+
+#### G8.5 — Thay đổi 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)): trang đợt là trung tâm, luồng Giảng viên và Giáo vụ
+
+Các checkbox dưới đây thêm sau lượt đếm 64 checkbox ở mục rà soát; số liệu lịch sử giữ nguyên, khi tính lại tiến độ thì cộng vào G8. Câu hỏi còn mở: OQ-041, OQ-042.
+
+- [ ] Giáo vụ: bỏ `/giao-vu?dot=`; thẻ đợt ở Trang chủ mở thẳng `/giao-vu/dot/{id}`; "Đợt khóa luận" chỉ để tạo, sao chép, quản lý đợt.
+- [ ] Trang chủ Giáo vụ: khối "Cần xử lý" thêm ba loại (nộp trễ, lệch điểm, giữ chỗ sắp hết hạn), bấm dòng mở đúng tab đã lọc, thao tác một nút (nhắc Giảng viên dưới tối thiểu, nhắc Sinh viên chưa có nhóm) làm ngay trên dòng; ô "đã có điểm", "có lệch" ở thẻ đợt là số thật.
+- [ ] Trang chủ Giáo vụ: khối "Mới cập nhật" (khoảng 10 dòng, chỉ sự kiện dẫn tới việc của Giáo vụ) cùng API nguồn sự kiện và liên kết tới đúng chỗ trong trang đợt.
+- [ ] Trang đợt Giáo vụ: tab "Thông báo" (danh sách thông báo của đợt, soạn gửi toàn đợt, ẩn phía người gửi theo PDR-038) và API thông báo theo đợt.
+- [ ] Trang đợt Giáo vụ: nút "Xuất hồ sơ đợt" mở popup chọn nội dung xuất bằng ô tick (đề xuất tạm: sheet Đề tài, Điểm chi tiết, Hội đồng, Giảng viên, thư mục PDF; mặc định tick tất cả; chỉ sheet thì tải `.xlsx`; chọn ít nhất một mục) và tải `.zip` gồm Excel bốn sheet (Đề tài, Điểm chi tiết, Hội đồng, Giảng viên) và thư mục bản khóa luận cuối mỗi đề tài; gộp thay `topics.csv`, `registrations.csv`, `grades.csv`; chỉ Giáo vụ; kiểm thử xuất khi đợt chưa kết thúc (phần không điểm).
+- [ ] Xuất hồ sơ đợt, chặn điểm khi chưa xác nhận hết (quyết định 2026-12-06 14:41, đóng OQ-041(h); giả định tạm OQ-042):
+  - [ ] Backend: API xuất trả **409** kèm số và danh sách đề tài chưa xác nhận khi yêu cầu có sheet Điểm chi tiết, điểm trong sheet Đề tài hoặc thư mục PDF mà đợt còn đề tài chưa Đã xác nhận/Đã hoàn tất (không tính "Không có nhóm", "Không đủ điều kiện công bố"); yêu cầu chỉ gồm Hội đồng, Giảng viên, Đề tài không điểm vẫn thành công; sheet Đề tài bỏ cột điểm khi chưa đủ.
+  - [ ] Frontend: popup khóa ô *Điểm chi tiết* và *PDF bản khóa luận cuối* (mờ, ghi lý do kèm số đề tài chưa xác nhận, liên kết sang tab Đề tài lọc sẵn); nút Xuất khóa khi không chọn mục nào; bắt 409 và hiện lại lý do.
+  - [ ] Kiểm thử: đủ xác nhận (xuất đủ), còn đề tài chưa xác nhận (409 cho yêu cầu có điểm/PDF, 200 cho mục không điểm), đề tài Không có nhóm/Không đủ điều kiện không chặn, gọi API trực tiếp không qua giao diện vẫn bị chặn, chỉ Giáo vụ.
+- [ ] Bỏ nút "Xuất danh sách" ở tab Đề tài (PDR-048) và hai nút xuất bảng điểm CSV/Excel ở Thống kê (PDR-078), thay bằng dòng chỉ dẫn "Xuất ở trang đợt › Xuất hồ sơ đợt"; cập nhật test tương ứng (quyết định 2026-12-06, phần gộp của OQ-041(e) đã chốt).
+- [ ] Giáo vụ: bỏ "Giảng viên phản biện", "Hội đồng bảo vệ", "Kết quả", "Gửi thông báo" khỏi sidebar và route; phân công phản biện, hội đồng, xác nhận/công bố kết quả chỉ ở trang đợt; chuyển hướng liên kết cũ.
+- [ ] Giảng viên: trang `/gv/dot/{id}` năm tab (Tổng quan, Đề tài của tôi, Sinh viên, Đề xuất từ SV, Thông báo); thẻ đợt ở Trang chủ Giảng viên mở trang này; API danh sách Sinh viên của đợt kèm trạng thái nhóm/giữ chỗ cho Giảng viên; API Giảng viên gửi thông báo cho mọi nhóm mình hướng dẫn trong đợt hoặc nhóm chọn (máy chủ chặn nhóm không thuộc mình).
+- [ ] Giảng viên: form gửi đề tài có ô chọn Sinh viên (tìm theo mã/tên, chỉ Sinh viên của đợt, ba trạng thái chưa có nhóm / đang giữ chỗ ở đề tài khác kèm cảnh báo / đã có nhóm không chọn được, tối đa theo số Sinh viên mỗi nhóm); giữ xác nhận giữ chỗ PDR-068.
+- [ ] Giảng viên: trang "Đề tài đang hướng dẫn" (`/gv/dang-huong-dan`) lọc chương trình/đợt, các chặng nộp có màu và ngày, huy hiệu Mới và số yêu cầu chờ, side panel nhóm (tiến độ, yêu cầu mở, ~5 sự kiện mới nhất, Mở không gian đề tài, Gửi thông báo cho nhóm); bộ đếm chưa xem theo Giảng viên.
+- [ ] Giảng viên: bỏ "Đề tài của tôi" tổng hợp, "Hướng dẫn", "Lịch sử đề tài", "Gửi thông báo" khỏi sidebar và route; sidebar còn Trang chủ, Đề tài đang hướng dẫn, Đề xuất từ SV, Phản biện, Hội đồng; giữ nguyên luồng RevisionRequest.
+- [ ] Đổi định dạng điểm sang dấu chấm thập phân ở FE/BE/xuất Excel (quyết định 2026-12-06 15:06, DESIGN 02): FE hiện đang dùng dấu phẩy ở `topics/topicUtils.ts` (`.toFixed(2).replace('.', ',')`), `statistics/statisticsData.ts`, `rounds/components/TopicResultPanel.tsx`, `evaluations/templateValidation.ts` (`formatInput`, `toLocaleString('vi-VN')`), `scores/scoreSheet.ts` (`Intl.NumberFormat('vi-VN')`); rà thêm BE và file xuất Excel; cập nhật test định dạng tương ứng (không đổi số có dấu phẩy là phân tách nghìn).
+- [ ] Cập nhật test (quyền theo đợt, xuất hồ sơ, chọn Sinh viên, huy hiệu Mới) và đồng bộ `docs/DESIGN/03` với canvas khi người dùng dựng canvas mới (ngày `dd/mm/yyyy`, không khung lồng nhau, chevron select).
 
 **Checkpoint G8 / Definition of Done:** Mọi tiêu chí tại mục 2 có bằng chứng test hoặc thao tác thực tế trên môi trường test cô lập; không còn lỗi Critical/High chưa có quyết định chấp nhận rủi ro bằng văn bản.
 

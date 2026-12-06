@@ -1,6 +1,6 @@
 # PDR-078 · Bảng điểm xuất và phân bố điểm ở Thống kê
 
-- Trạng thái: đã chốt (2026-12-02). Người dùng chọn phạm vi, cột và cách chia phân bố khi làm P08-S02; không lấy từ canvas.
+- Trạng thái: đã chốt (2026-12-02). Người dùng chọn phạm vi, cột và cách chia phân bố khi làm P08-S02; không lấy từ canvas. Hai nút xuất bảng điểm ở Thống kê bị thay bởi [PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md) ngày 2026-12-06, xem cuối file.
 - Liên quan: [PDR-008](PDR-008-lam-tron-diem-tong.md), [PDR-049](PDR-049-vong-doi-ket-qua-theo-nhom-de-tai.md), [PDR-065](PDR-065-cau-hinh-diem-theo-dot.md), [PDR-072](PDR-072-phieu-diem-theo-sinh-vien.md), [DESIGN/03 · Thống kê](../DESIGN/03-dac-ta-man-hinh.md#thống-kê), [Phase 08](../plan/phase-08-thong-bao-bao-cao-va-hoan-thien.md).
 
 ## Quyết định
@@ -18,3 +18,7 @@
 - API: `RoundStatisticsDto` bỏ `gradesAvailable`, thêm `grades` (danh sách dòng bảng điểm) và `gradeDistribution` (`topics`, `students`, `average`, `highest`, `lowest`, `buckets[{ grade, from, to, count }]`). `grades.csv` trả 200 thay cho 409.
 - Frontend: khối "Phân bố điểm khóa luận" và hai nút "Excel bảng điểm", "CSV bảng điểm" ở `/giao-vu/thong-ke`.
 - Chưa có nút xuất bảng điểm ở màn Kết quả (`/giao-vu/ket-qua`); màn đó vẫn là trang giữ chỗ.
+
+> **Cập nhật 2026-12-06:** hai nút "Excel bảng điểm" và "CSV bảng điểm" ở Thống kê bị bỏ; xuất điểm gộp vào nút "Xuất hồ sơ đợt" của trang đợt, nơi Giáo vụ chọn nội dung xuất (sheet Điểm chi tiết) ([PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md) mục 4). Phân bố điểm ở Thống kê giữ nguyên; Thống kê chỉ còn dòng chỉ dẫn tới "Xuất hồ sơ đợt". Cách ghi số, ngày và chặn công thức ở mục 3 và 6 vẫn áp dụng cho tệp xuất mới. Việc gỡ nút ở app chưa làm. (Câu hỏi sheet Điểm chi tiết có gồm đề tài chưa xác nhận không, ghi ở OQ-041(h), đã chốt lúc 14:41, xem ghi chú dưới.)
+>
+> **Cập nhật 2026-12-06 (14:41):** đóng OQ-041(h): xuất điểm trong "Xuất hồ sơ đợt" chỉ khi MỌI đề tài của đợt đã Đã xác nhận hoặc Đã hoàn tất (API trả 409 nếu chưa), nghĩa là không còn xuất điểm một phần; điều này thay phạm vi "đề tài Đã xác nhận hoặc Đã hoàn tất" ở mục 1 cho bản xuất mới (xuất từng đề tài đã xác nhận không còn). Mục 1 vẫn áp dụng cho phân bố điểm ở Thống kê (mục 7). Đề tài "Không có nhóm", "Không đủ điều kiện công bố" không chặn xuất là giả định tạm ở OQ-042. Xem [PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md) mục 4.
