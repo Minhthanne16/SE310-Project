@@ -37,7 +37,7 @@ public sealed class RoundStudentBoardDto
 public sealed record GetRoundStudentBoardQuery(Guid RoundId, Guid LecturerId, string? Search, int? Limit, int? Offset)
     : IRequest<TopicResult<RoundStudentBoardDto>>;
 
-public sealed class GetRoundStudentBoardHandler(IRoundRepository rounds, ITopicRepository topics, IGroupRepository groups)
+public sealed class GetRoundStudentBoardHandler(IRoundRepository rounds, ITopicRepository topics, IGroupRepository groups, TimeProvider clock)
     : IRequestHandler<GetRoundStudentBoardQuery, TopicResult<RoundStudentBoardDto>>
 {
     public const int MaxLimit = 200;
@@ -64,6 +64,11 @@ public sealed class GetRoundStudentBoardHandler(IRoundRepository rounds, ITopicR
             if (myGroups.TryGetValue(topic.GroupId!.Value, out var group))
                 foreach (var m in group.Members) myTopicOf[m.StudentId] = topic.Code;
 
+        // P9: sinh viên đang có lời mời giữ chỗ còn hiệu lực (chưa hết hạn) mà chưa vào nhóm.
+        var today = RoundRules.TodayVietnam(clock);
+        var reserved = ReservationRules.Expired(round, today)
+            ? new HashSet<Guid>()
+            : (await topics.ListPendingReservationsAsync([round.Id], ct)).Select(r => r.StudentId).ToHashSet();
         var keyword = Fold(request.Search);
         var rows = students
             .Where(s => keyword.Length == 0 || Fold(s.UserCode).Contains(keyword) || Fold(s.FullName).Contains(keyword))
@@ -71,7 +76,8 @@ public sealed class GetRoundStudentBoardHandler(IRoundRepository rounds, ITopicR
             .Select(s => new RoundStudentStatusDto
             {
                 Id = s.Id, Code = s.UserCode, Name = s.FullName, Unit = s.ClassName ?? string.Empty,
-                State = grouped.Contains(s.Id) ? RoundStudentStates.InGroup : RoundStudentStates.NoGroup,
+                State = grouped.Contains(s.Id) ? RoundStudentStates.InGroup
+                    : reserved.Contains(s.Id) ? RoundStudentStates.Reserved : RoundStudentStates.NoGroup,
                 TopicCode = myTopicOf.GetValueOrDefault(s.Id)
             }).ToList();
         var limit = Math.Clamp(request.Limit ?? 50, 1, MaxLimit);

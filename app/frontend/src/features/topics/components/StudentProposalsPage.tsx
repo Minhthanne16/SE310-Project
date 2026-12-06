@@ -5,6 +5,7 @@ import { Pencil, Plus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import '@/features/topics/topics.css';
 import { formatDateTime } from '@/features/rounds/roundUtils';
+import { ReservationInvites } from '@/features/topics/components/ReservationInvites';
 import { useSession } from '@/features/auth/session/SessionProvider';
 import { TopicStatusChip } from '@/features/topics/components/TopicChips';
 import { ProposalFormDialog } from '@/features/topics/components/ProposalFormDialog';
@@ -249,6 +250,10 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
           </button>
         </div>
       </div>
+      <ReservationInvites
+        roundId={round.id}
+        onChanged={() => void load(round.id)}
+      />
       {data && (
         <p className="tpc-publish-line" role="status">
           {data.round.roundName}

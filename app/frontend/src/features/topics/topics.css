@@ -1328,3 +1328,106 @@
   font-size: var(--font-size-body);
   line-height: 1.5;
 }
+
+/* Ô chọn Sinh viên giữ chỗ (PDR-068, P9d). */
+.tpc-form-field p {
+  margin: 0;
+}
+
+.tpc-picked,
+.tpc-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tpc-suggest {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.tpc-picked-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tpc-picked-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  margin: -12px -8px -12px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tpc-picked-warn {
+  color: var(--warn-ink);
+}
+
+.tpc-suggest-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tpc-suggest-item:hover:not(:disabled) {
+  background: var(--canvas);
+}
+
+.tpc-suggest-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Lời mời giữ chỗ của Sinh viên (PDR-068, P9b). */
+.tpc-invites {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+
+.tpc-invites h2 {
+  margin: 0;
+  font-size: var(--font-size-emphasis);
+}
+
+.tpc-invites ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tpc-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.tpc-invite p {
+  margin: 4px 0 0;
+}

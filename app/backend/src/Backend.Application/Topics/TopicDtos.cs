@@ -231,6 +231,8 @@ public class TopicRoundDto
     // GV đang xem có gửi thêm đề tài được không; lý do khi không được.
     public bool CanSubmit { get; set; }
     public string? SubmitBlockedReason { get; set; }
+    // PDR-069: số sinh viên tối đa mỗi nhóm (ô chọn sinh viên giữ chỗ, P9d).
+    public int MaxGroupSize { get; set; }
 }
 
 public class LecturerTopicsDto

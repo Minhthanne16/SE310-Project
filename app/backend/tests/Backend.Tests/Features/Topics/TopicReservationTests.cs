@@ -253,4 +253,14 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Empty(await Read(db => db.TopicReservations.ToListAsync()));
         Assert.Equal(2, await Read(db => db.Notifications.CountAsync(n => n.RecipientUserId == s[0] && n.Kind == NotificationKinds.Reservation)));
     }
+
+    [Fact]
+    public async Task StudentBoardShowsReservedStudents()
+    {
+        var (w, s) = await Setup();
+        await Create(w, w.A, s[0]);
+        var board = (await Send(new GetRoundStudentBoardQuery(w.RoundId, w.B, null, null, null))).Response.Data!;
+        Assert.Equal(RoundStudentStates.Reserved, board.Items.Single(i => i.Id == s[0]).State);
+        Assert.Equal(RoundStudentStates.NoGroup, board.Items.Single(i => i.Id == s[1]).State);
+    }
 }

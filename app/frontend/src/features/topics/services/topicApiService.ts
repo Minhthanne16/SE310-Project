@@ -236,6 +236,9 @@ const topicBody = (input: TopicInput) => ({
   field: input.field,
   description: input.description,
   requirements: input.requirements.trim() || null,
+  ...(input.reservedStudentIds
+    ? { reservedStudentIds: input.reservedStudentIds }
+    : {}),
 });
 
 export function createLecturerTopicService(): LecturerTopicService {

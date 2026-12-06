@@ -223,6 +223,13 @@ export interface TopicDto {
   finalLockedVersionNo?: number | null;
   thesisWaitingException?: boolean;
   lateUnreviewed?: boolean;
+  // PDR-068 mục 5: chỗ đang giữ chờ xác nhận và chỗ còn trống.
+  reservedCount?: number;
+  openSeats?: number;
+  // Chỉ GVHD: sinh viên được mời giữ chỗ.
+  reservations?: TopicReservation[] | null;
+  // Cảnh báo không chặn khi lưu (đang giữ chỗ ở đề tài khác...).
+  warnings?: string[] | null;
   // Chỉ có ở /api/topics/mine (đề tài có nhóm của GVHD); null ở nơi khác.
   outline?: OutlineSummary | null;
   // Tên hội đồng; chỉ có ở danh sách đề tài của đợt (Giáo vụ).
@@ -278,6 +285,8 @@ export interface TopicRoundInfo {
   registrationEnd: string;
   canSubmit: boolean;
   submitBlockedReason: string | null;
+  // PDR-069: số sinh viên tối đa mỗi nhóm.
+  maxGroupSize?: number;
 }
 
 export interface LecturerLoadDto {
@@ -305,6 +314,32 @@ export interface TopicInput {
   field: string;
   description: string;
   requirements: string;
+  // PDR-068 (P9d): sinh viên giữ chỗ khi GV gửi/sửa đề tài; bỏ trống = không đổi.
+  reservedStudentIds?: string[];
+}
+
+export type TopicReservationStatus =
+  'Pending' | 'Confirmed' | 'Declined' | 'Expired' | 'Cancelled' | 'Superseded';
+
+export interface TopicReservation {
+  id: string;
+  studentId: string;
+  code: string;
+  name: string;
+  status: TopicReservationStatus;
+}
+
+// Lời mời giữ chỗ của chính sinh viên (GET /api/topics/reservations/mine).
+export interface MyReservation {
+  id: string;
+  topicId: string;
+  topicCode: string;
+  topicTitle: string;
+  supervisor: string;
+  status: TopicReservationStatus;
+  createdAt: string;
+  deadline?: string | null;
+  canRespond: boolean;
 }
 
 // Hợp đồng P03-S03. Người gửi là đại diện khi tạo/sửa; bất kỳ thành viên nào hủy khi đơn còn chờ.

@@ -11,6 +11,10 @@ import {
   type LecturerTopicService,
 } from '@/features/topics/services/topicApiService';
 import { useDialogFocus } from '@/lib/useDialogFocus';
+import {
+  StudentPicker,
+  type PickedStudent,
+} from '@/features/topics/components/StudentPicker';
 import type { Round } from '@/types/round';
 import type { LecturerTopicList, TopicDto, TopicInput } from '@/types/topic';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
@@ -103,14 +107,27 @@ interface TopicFormProps {
   contentOnly: boolean;
   onCancel: () => void;
   onSubmit: (input: TopicInput) => Promise<void>;
+  // Có đợt và đang trong mốc gửi đề tài thì hiện ô chọn Sinh viên giữ chỗ (PDR-068, P9d).
+  reservation?: { roundId: string; maxGroupSize: number } | null;
 }
+
+type TextKey = Exclude<keyof TopicInput, 'reservedStudentIds'>;
 
 const TopicForm: React.FC<TopicFormProps> = ({
   topic,
   contentOnly,
   onCancel,
   onSubmit,
+  reservation = null,
 }) => {
+  const [picked, setPicked] = useState<PickedStudent[]>(
+    (topic?.reservations ?? []).map((r) => ({
+      id: r.studentId,
+      code: r.code,
+      name: r.name,
+      locked: r.status === 'Confirmed',
+    })),
+  );
   const [values, setValues] = useState<TopicInput>(
     topic
       ? {
@@ -126,7 +143,7 @@ const TopicForm: React.FC<TopicFormProps> = ({
   const [saving, setSaving] = useState(false);
   const dialogRef = useDialogFocus<HTMLDivElement>();
 
-  const set = (key: keyof TopicInput, value: string) => {
+  const set = (key: TextKey, value: string) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
     setServerError(null);
@@ -139,7 +156,11 @@ const TopicForm: React.FC<TopicFormProps> = ({
     if (Object.keys(found).length > 0 || saving) return;
     setSaving(true);
     try {
-      await onSubmit(values);
+      await onSubmit(
+        reservation
+          ? { ...values, reservedStudentIds: picked.map((p) => p.id) }
+          : values,
+      );
     } catch (err: unknown) {
       setServerError(errorText(err, 'Không lưu được đề tài.'));
       setSaving(false);
@@ -147,7 +168,7 @@ const TopicForm: React.FC<TopicFormProps> = ({
   };
 
   const field = (
-    key: keyof TopicInput,
+    key: TextKey,
     label: string,
     options: { required?: boolean; multiline?: boolean; locked?: boolean },
   ) => {
@@ -225,6 +246,15 @@ const TopicForm: React.FC<TopicFormProps> = ({
           </datalist>
           {field('description', 'Mô tả', { required: true, multiline: true })}
           {field('requirements', 'Yêu cầu', { multiline: true })}
+          {reservation && (
+            <StudentPicker
+              roundId={reservation.roundId}
+              maxGroupSize={reservation.maxGroupSize}
+              value={picked}
+              onChange={setPicked}
+              disabled={saving}
+            />
+          )}
           <div className="tpc-dialog-actions">
             <button
               type="button"
@@ -409,6 +439,13 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
     );
 
   const current = data && data.round.roundId === roundId ? data : null;
+  // Ô chọn Sinh viên chỉ có trong mốc gửi đề tài (trước công bố), PDR-068.
+  const reservationFor = (topic: TopicDto | null) =>
+    current?.round.canSubmit && (topic === null || topic.canEdit === 'all')
+      ? { roundId, maxGroupSize: current.round.maxGroupSize ?? 2 }
+      : null;
+  const warn = (saved: TopicDto) =>
+    (saved.warnings ?? []).forEach((w) => toast(w, { icon: '⚠️' }));
 
   return (
     <div className="tpc-page">
@@ -554,8 +591,10 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
           topic={null}
           contentOnly={false}
           onCancel={() => setDialog(null)}
+          reservation={reservationFor(null)}
           onSubmit={async (input) => {
-            await service.create(roundId, input);
+            const saved = await service.create(roundId, input);
+            warn(saved);
             await afterChange('Đã gửi đề tài.');
           }}
         />
@@ -565,8 +604,10 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
           topic={dialog.topic}
           contentOnly={dialog.topic.canEdit === 'content'}
           onCancel={() => setDialog(null)}
+          reservation={reservationFor(dialog.topic)}
           onSubmit={async (input) => {
-            await service.update(dialog.topic.id, input);
+            const saved = await service.update(dialog.topic.id, input);
+            warn(saved);
             await afterChange('Đã lưu đề tài.');
           }}
         />
