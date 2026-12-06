@@ -274,6 +274,8 @@ Hiện **chưa có** thực thể/endpoint giữ chỗ (PDR-068 mới là quyế
 3. Tick checkbox G8.5 trong `MVP-COMPLETION-PLAN.md` (từng dòng đủ bằng chứng; dòng còn thiếu giữ `[ ]` kèm ghi chú), cập nhật số liệu tiến độ hiện hành nếu có.
 4. Chạy toàn bộ: backend `dotnet test`, frontend typecheck/lint/test/build/format:check.
 
+
+**Trạng thái 2026-12-07:** P1–P9 đã triển khai trên `phuc` (xem ghi chú từng PDR và checkbox G8.5). P10 đã làm: chuyển test của `ReviewerAssignmentPage`/`CouncilBoardPage` thành `ReviewerPanel.test.tsx`/`CouncilPanel.test.tsx`, bỏ chế độ không nhúng (ô chọn đợt, `?dot=`, `router.replace`) khỏi hai Panel; xóa `SendNoticePage`, `SupervisionPage`, `ExportTopicsDialog`, `topicExport`, CSV lẻ. Còn để lại: `roundDemoService`/`topicDemoService` chỉ dùng cho test (chưa có trường giữ chỗ, seen); test `[PostgresFact]` cho giữ chỗ chưa có vì không có PostgreSQL local; email giữ chỗ (OQ-033(c)).
 ---
 
 ## 5. Điều kiện/giả định cần người dùng xác nhận

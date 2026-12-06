@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
@@ -28,11 +27,6 @@ import {
   reviewerService as defaultReviewerService,
   type ReviewerService,
 } from '@/features/reviewers/services/reviewerService';
-import {
-  roundService as defaultRoundService,
-  type RoundService,
-} from '@/features/rounds/services/roundService';
-import type { Round } from '@/types/round';
 import type {
   ReviewerAssignments,
   ReviewerLecturer,
@@ -41,12 +35,11 @@ import type {
 import { formatDecimal } from '@/lib/number';
 import { formatVnDate } from '@/lib/date';
 
+// Nhúng trong tab Đánh giá của trang đợt (PDR-079): đợt gắn sẵn, không còn trang lẻ ?dot= (P10).
 export interface ReviewerPanelProps {
   mode?: 'edit' | 'view';
-  roundId?: string;
-  embedded?: boolean;
+  roundId: string;
   service?: ReviewerService;
-  roundService?: Pick<RoundService, 'list'>;
 }
 
 type DialogState = 'suggest' | 'save' | null;
@@ -65,19 +58,11 @@ const LOCKED_CHIP = 'Đã khóa · có phiếu phản biện';
 
 export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
   mode = 'edit',
-  roundId: propRoundId,
-  embedded = false,
+  roundId,
   service = defaultReviewerService,
-  roundService = defaultRoundService,
 }) => {
   const isViewOnly = mode === 'view';
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname() ?? '';
-  const urlRound = searchParams?.get('dot') ?? '';
 
-  const [rounds, setRounds] = useState<Round[] | null>(null);
-  const [roundId, setRoundId] = useState(propRoundId ?? '');
   const [data, setData] = useState<ReviewerAssignments | null>(null);
   const [draft, setDraft] = useState<ReviewerDraft>({});
   const [suggested, setSuggested] = useState<string[]>([]);
@@ -92,35 +77,6 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (propRoundId) {
-      setRoundId(propRoundId);
-    }
-  }, [propRoundId]);
-
-  useEffect(() => {
-    if (propRoundId) return;
-    let cancelled = false;
-    roundService
-      .list()
-      .then((list) => {
-        if (cancelled) return;
-        const visible = list.filter((r) => r.status !== 'Nháp');
-        setRounds(visible);
-        const preferred =
-          visible.find((r) => r.id === urlRound) ??
-          visible.find((r) => r.status === 'Đang diễn ra') ??
-          visible[0];
-        setRoundId(preferred?.id ?? '');
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(errorText(err, 'Không tải được đợt.'));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [roundService, urlRound, propRoundId]);
 
   const load = useCallback(
     async (id: string, keep: ReviewerDraft = {}) => {
@@ -146,13 +102,6 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
     setFilter(null);
     void load(roundId);
   }, [roundId, load]);
-
-  const changeRound = (id: string) => {
-    setRoundId(id);
-    if (!propRoundId) {
-      router.replace(`${pathname}?dot=${encodeURIComponent(id)}`);
-    }
-  };
 
   const current = data && data.round.id === roundId ? data : null;
   const topics = useMemo(() => current?.topics ?? [], [current]);
@@ -369,54 +318,10 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
       </section>
     );
 
-  if (!propRoundId && rounds === null)
-    return (
-      <p role="status" className="app-muted">
-        Đang tải phân công phản biện…
-      </p>
-    );
-
   return (
     <div ref={edit.areaRef} className="rvw-page">
-      {!embedded && (
-        <div className="app-page-heading">
-          <h1>Giảng viên phản biện</h1>
-          <p>
-            {isViewOnly
-              ? 'Xem danh sách phân công giảng viên phản biện cho từng đề tài. Để phân công hoặc sửa, mở tab Đánh giá trong chi tiết đợt.'
-              : 'Phân công giảng viên phản biện cho từng đề tài đã duyệt đề cương. “Tự gợi ý” chỉ điền sẵn, chưa lưu cho tới khi bạn bấm “Lưu và gửi thông báo”.'}
-          </p>
-        </div>
-      )}
-
-      {!propRoundId && rounds && rounds.length === 0 ? (
-        <section className="status-state app-empty">
-          <h2>Chưa có đợt</h2>
-          <p>Chưa có đợt khóa luận nào đã mở để phân công phản biện.</p>
-        </section>
-      ) : (
+      {
         <>
-          {!propRoundId && rounds && (
-            <div className="rvw-toolbar">
-              <div className="tpc-round-row">
-                <label htmlFor="pb-round">Đợt</label>
-                <select
-                  id="pb-round"
-                  className="tpc-select"
-                  value={roundId}
-                  onChange={(e) => changeRound(e.target.value)}
-                  disabled={busy}
-                >
-                  {rounds.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-
           {!current ? (
             <p role="status" className="app-muted">
               Đang tải danh sách đề tài…
@@ -687,7 +592,7 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
             </>
           )}
         </>
-      )}
+      }
 
       {edit.confirm}
 

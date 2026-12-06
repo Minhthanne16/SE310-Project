@@ -203,3 +203,5 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
   - Số đề tài từng GV _(tab / khối)_
   - Phân bố điểm _(tab / khối)_
   - Dòng chỉ dẫn "Xuất ở trang đợt › Xuất hồ sơ đợt" (2026-12-06: bỏ nút xuất bảng điểm, PDR-079) _(tab / khối)_
+
+> **Đã triển khai 2026-12-07 (PDR-079 P1–P9, nhánh `phuc`):** route Giáo vụ `/giao-vu`, `/giao-vu/dot/{id}` (tab Thông báo, nút Xuất hồ sơ đợt), route cũ `/giao-vu?dot=`, `/giao-vu/phan-bien`, `/giao-vu/hoi-dong`, `/giao-vu/ket-qua`, `/giao-vu/thong-bao/gui` chuyển hướng; Giảng viên `/gv/dot/{id}` (năm tab), `/gv/dang-huong-dan`, route cũ `/gv?dot=`, `/gv/de-tai`, `/gv/huong-dan`, `/gv/lich-su` chuyển hướng, `/gv/thong-bao/gui` về `/gv`. Sidebar hai vai trò theo canvas TrangChu.

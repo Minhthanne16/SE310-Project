@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
@@ -28,19 +27,13 @@ import {
   CouncilConflictError,
   type CouncilService,
 } from '@/features/councils/services/councilService';
-import {
-  roundService as defaultRoundService,
-  type RoundService,
-} from '@/features/rounds/services/roundService';
-import type { Round } from '@/types/round';
 import type { Council, CouncilBoard, CouncilPoolTopic } from '@/types/council';
 
+// Nhúng trong tab Đánh giá của trang đợt (PDR-079): đợt gắn sẵn, không còn trang lẻ ?dot= (P10).
 export interface CouncilPanelProps {
   mode?: 'edit' | 'view';
-  roundId?: string;
-  embedded?: boolean;
+  roundId: string;
   service?: CouncilService;
-  roundService?: Pick<RoundService, 'list'>;
   checkDelayMs?: number;
 }
 
@@ -67,20 +60,12 @@ const councilColumns = (isViewOnly: boolean): DataTableColumn[] => [
 
 export const CouncilPanel: React.FC<CouncilPanelProps> = ({
   mode = 'edit',
-  roundId: propRoundId,
-  embedded = false,
+  roundId,
   service = defaultCouncilService,
-  roundService = defaultRoundService,
   checkDelayMs = 400,
 }) => {
   const isViewOnly = mode === 'view';
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname() ?? '';
-  const urlRound = searchParams?.get('dot') ?? '';
 
-  const [rounds, setRounds] = useState<Round[] | null>(null);
-  const [roundId, setRoundId] = useState(propRoundId ?? '');
   const [board, setBoard] = useState<CouncilBoard | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -92,35 +77,6 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (propRoundId) {
-      setRoundId(propRoundId);
-    }
-  }, [propRoundId]);
-
-  useEffect(() => {
-    if (propRoundId) return;
-    let cancelled = false;
-    roundService
-      .list()
-      .then((list) => {
-        if (cancelled) return;
-        const visible = list.filter((r) => r.status !== 'Nháp');
-        setRounds(visible);
-        const preferred =
-          visible.find((r) => r.id === urlRound) ??
-          visible.find((r) => r.status === 'Đang diễn ra') ??
-          visible[0];
-        setRoundId(preferred?.id ?? '');
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(errorText(err, 'Không tải được đợt.'));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [roundService, urlRound, propRoundId]);
 
   const load = useCallback(
     async (id: string, select?: string | null) => {
@@ -152,13 +108,6 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
     setProblems(null);
     void load(roundId);
   }, [roundId, load]);
-
-  const changeRound = (id: string) => {
-    setRoundId(id);
-    if (!propRoundId) {
-      router.replace(`${pathname}?dot=${encodeURIComponent(id)}`);
-    }
-  };
 
   const current = board && board.round.id === roundId ? board : null;
   const selected = useMemo<Council | null>(
@@ -342,13 +291,6 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
       </section>
     );
 
-  if (!propRoundId && rounds === null)
-    return (
-      <p role="status" className="app-muted">
-        Đang tải hội đồng bảo vệ…
-      </p>
-    );
-
   const drafts = current?.councils.filter((c) => c.status === 'Nháp') ?? [];
   const actions = !isViewOnly && (
     <div className="app-edit-actions">
@@ -376,45 +318,8 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
 
   return (
     <div className="cnc-page">
-      {!embedded && (
-        <div className="app-page-heading">
-          <h1>Hội đồng bảo vệ</h1>
-          <p>
-            {isViewOnly
-              ? 'Xem danh sách và lịch của các hội đồng bảo vệ khóa luận. Để tạo hoặc sửa hội đồng, mở tab Đánh giá trong chi tiết đợt.'
-              : 'Lập hội đồng gồm chủ tịch và thư ký, đặt ngày, phòng, giờ từng lượt và xếp thứ tự đề tài bảo vệ. Khi công bố, hệ thống gửi lịch cho hội đồng, GVHD, GVPB và các nhóm.'}
-          </p>
-        </div>
-      )}
-
-      {!propRoundId && rounds && rounds.length === 0 ? (
-        <section className="status-state app-empty">
-          <h2>Chưa có đợt</h2>
-          <p>Chưa có đợt khóa luận nào đã mở để lập hội đồng.</p>
-        </section>
-      ) : (
+      {
         <>
-          {!propRoundId && rounds && (
-            <div className="cnc-toolbar">
-              <div className="tpc-round-row">
-                <label htmlFor="hd-round">Đợt</label>
-                <select
-                  id="hd-round"
-                  className="tpc-select"
-                  value={roundId}
-                  disabled={busy}
-                  onChange={(e) => changeRound(e.target.value)}
-                >
-                  {rounds.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-
           {!current ? (
             <p role="status" className="app-muted">
               Đang tải danh sách hội đồng…
@@ -537,7 +442,7 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
             </>
           )}
         </>
-      )}
+      }
 
       {drawerOpen && current && (
         <CouncilDrawer

@@ -13,14 +13,12 @@ import {
   CouncilConflictError,
   type CouncilService,
 } from '@/features/councils/services/councilService';
-import type { Round } from '@/types/round';
 import type {
   Council,
   CouncilBoard,
   CouncilPoolTopic,
   CouncilSlot,
 } from '@/types/council';
-import { CouncilBoardPage } from './CouncilBoardPage';
 import { CouncilPanel } from './CouncilPanel';
 
 vi.mock('next/navigation', async () => {
@@ -31,7 +29,6 @@ vi.mock('next/navigation', async () => {
 beforeEach(() => resetNavigation('/giao-vu/hoi-dong'));
 afterEach(cleanup);
 
-const rounds = [{ id: 'r1', name: 'Đợt 1', status: 'Đang diễn ra' }] as Round[];
 const person = (id: string, name: string) => ({
   id,
   code: id.toUpperCase(),
@@ -177,14 +174,12 @@ function fakeService(
   return service;
 }
 
-const roundService = { list: vi.fn(async () => rounds) };
-
 async function renderPage(service: CouncilService) {
   render(
     <CouncilPanel
       mode="edit"
       service={service}
-      roundService={roundService}
+      roundId="r1"
       checkDelayMs={0}
     />,
   );
@@ -668,26 +663,13 @@ it('hiện xung đột hiện tại của hội đồng Nháp và trạng thái 
   expect(screen.getByText('Xung đột').nextSibling).toHaveTextContent('1');
 });
 
-it('báo khi chưa có đợt đã mở', async () => {
-  render(
-    <CouncilBoardPage
-      service={fakeService(boardOf([]))}
-      roundService={{ list: vi.fn(async () => []) }}
-      checkDelayMs={0}
-    />,
-  );
-  expect(
-    await screen.findByText('Chưa có đợt khóa luận nào đã mở để lập hội đồng.'),
-  ).toBeInTheDocument();
-});
-
-it('hiển thị chế độ xem cho trang lẻ và có liên kết tới tab Đánh giá', async () => {
+it('hiển thị chế độ xem và có liên kết tới tab Đánh giá', async () => {
   const service = fakeService(boardOf([council()]));
   render(
-    <CouncilBoardPage
+    <CouncilPanel
       mode="view"
       service={service}
-      roundService={roundService}
+      roundId="r1"
       checkDelayMs={0}
     />,
   );
@@ -711,7 +693,7 @@ it('đặt đề tài chưa xếp trong ngăn kéo, chỉ hiện trên trang khi
     <CouncilPanel
       mode="edit"
       service={fakeService(boardOf([council()]))}
-      roundService={roundService}
+      roundId="r1"
     />,
   );
   await screen.findByRole('table');
@@ -726,7 +708,7 @@ it('đặt đề tài chưa xếp trong ngăn kéo, chỉ hiện trên trang khi
     <CouncilPanel
       mode="edit"
       service={fakeService(boardOf([]))}
-      roundService={roundService}
+      roundId="r1"
     />,
   );
   expect(await screen.findByText('DT-002 · Đề tài 002')).toBeInTheDocument();
