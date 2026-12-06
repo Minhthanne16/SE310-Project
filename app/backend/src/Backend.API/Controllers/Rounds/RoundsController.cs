@@ -72,6 +72,22 @@ public sealed class RoundsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<RoundDto>>> Finish(Guid id, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new FinishRoundCommand(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
 
+    // Tab Sinh viên ở trang đợt của Giảng viên (PDR-079, P7): chỉ Giảng viên hướng dẫn của đợt (G2: tạm).
+    [HttpGet("{id:guid}/students/status")]
+    [Authorize(Roles = AppRoles.Lecturer)]
+    public async Task<IActionResult> StudentStatus(Guid id, [FromQuery] string? search, [FromQuery] int? limit,
+        [FromQuery] int? offset, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetRoundStudentBoardQuery(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value),
+            search, limit, offset), cancellationToken);
+        return result.Status switch
+        {
+            Backend.Application.Topics.TopicResultStatus.Ok => Ok(result.Response),
+            Backend.Application.Topics.TopicResultStatus.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result.Response),
+            _ => NotFound(result.Response)
+        };
+    }
+
     // Xuất hồ sơ đợt (PDR-079): sections = topics,scores,councils,lecturers,files. Không có files → .xlsx,
     // có files → .zip. 409 kèm danh sách đề tài chưa xác nhận khi đòi điểm/PDF mà đợt chưa xác nhận hết.
     [HttpGet("{id:guid}/export")]

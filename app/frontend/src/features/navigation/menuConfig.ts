@@ -11,7 +11,6 @@ import {
   Inbox,
   Presentation,
   Search,
-  Send,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -64,7 +63,6 @@ export const ROLE_MENUS: Record<UserRole, NavSection[]> = {
         { href: '/gv/huong-dan', label: 'Hướng dẫn', icon: Users },
         { href: '/gv/phan-bien', label: 'Phản biện', icon: FileSearch },
         { href: '/gv/hoi-dong', label: 'Hội đồng', icon: Presentation },
-        { href: '/gv/thong-bao/gui', label: 'Gửi thông báo', icon: Send },
       ],
     },
   ],

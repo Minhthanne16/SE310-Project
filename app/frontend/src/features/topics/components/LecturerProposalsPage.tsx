@@ -24,6 +24,8 @@ const LECTURER_PROPOSAL_COLUMNS: DataTableColumn[] = [
 
 interface LecturerProposalsPageProps {
   service?: LecturerProposalService;
+  // Nhúng trong trang đợt /gv/dot/{id} (PDR-079): đợt gắn sẵn, không có ô chọn đợt.
+  roundId?: string;
 }
 type Tab = 'pending' | 'processed';
 type Dialog = { kind: 'accept' | 'reject'; proposal: TopicDetailDto } | null;
@@ -149,9 +151,11 @@ const DecisionDialog: React.FC<{
 // GV-Đề xuất: server chỉ trả các đơn có SupervisorId là tài khoản đang đăng nhập.
 export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
   service = defaultService,
+  roundId: fixedRoundId,
 }) => {
-  const [rounds, setRounds] = useState<Round[] | null>(null);
-  const [roundId, setRoundId] = useState('');
+  const embedded = Boolean(fixedRoundId);
+  const [rounds, setRounds] = useState<Round[] | null>(embedded ? [] : null);
+  const [roundId, setRoundId] = useState(fixedRoundId ?? '');
   const [data, setData] = useState<LecturerProposals | null>(null);
   const [tab, setTab] = useState<Tab>('pending');
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -168,6 +172,7 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
     [service],
   );
   useEffect(() => {
+    if (embedded) return;
     let disposed = false;
     service
       .listRounds()
@@ -187,7 +192,7 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
     return () => {
       disposed = true;
     };
-  }, [service]);
+  }, [service, embedded]);
   useEffect(() => {
     if (roundId) void load(roundId);
   }, [load, roundId]);
@@ -212,7 +217,7 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
         Đang tải đề xuất...
       </p>
     );
-  if (rounds.length === 0)
+  if (!embedded && rounds.length === 0)
     return (
       <div className="tpc-page">
         <div className="tpc-head">
@@ -228,24 +233,30 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
     );
   return (
     <div className="tpc-page">
-      <div className="tpc-round-row">
-        <label htmlFor="proposal-round">Đợt</label>
-        <select
-          id="proposal-round"
-          className="tpc-select"
-          value={roundId}
-          onChange={(event) => setRoundId(event.target.value)}
-        >
-          {rounds.map((round) => (
-            <option key={round.id} value={round.id}>
-              {round.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!embedded && (
+        <div className="tpc-round-row">
+          <label htmlFor="proposal-round">Đợt</label>
+          <select
+            id="proposal-round"
+            className="tpc-select"
+            value={roundId}
+            onChange={(event) => setRoundId(event.target.value)}
+          >
+            {rounds.map((round) => (
+              <option key={round.id} value={round.id}>
+                {round.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="tpc-head">
         <div className="tpc-head-text">
-          <h1>Đề xuất từ sinh viên</h1>
+          {embedded ? (
+            <h2>Đề xuất từ sinh viên</h2>
+          ) : (
+            <h1>Đề xuất từ sinh viên</h1>
+          )}
           <p>Xử lý các đề xuất được gửi đích danh cho bạn.</p>
         </div>
       </div>

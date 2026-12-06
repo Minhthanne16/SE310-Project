@@ -624,7 +624,7 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
         <NoticeBoard
           roundId={selected.id}
           roundService={roundService}
-          composeHref={role === 'Lecturer' ? '/gv/thong-bao/gui' : null}
+          composeHref={null}
         />
 
         <section className="app-card" aria-labelledby="round-gantt-title">
@@ -706,8 +706,16 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
               overview={overview?.rounds.find((o) => o.roundId === r.id)}
               today={today}
               role={role ?? 'AcademicAffairs'}
-              href={staff ? manageHref(r.id) : undefined}
-              onOpen={staff ? undefined : () => setDotId(r.id)}
+              href={
+                staff
+                  ? manageHref(r.id)
+                  : role === 'Lecturer'
+                    ? `/gv/dot/${encodeURIComponent(r.id)}`
+                    : undefined
+              }
+              onOpen={
+                staff || role === 'Lecturer' ? undefined : () => setDotId(r.id)
+              }
             />
           ))}
         </section>

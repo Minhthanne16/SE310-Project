@@ -56,13 +56,12 @@ const renderPage = async (
   return service;
 };
 
-// Chi tiết đợt ngay tại Trang chủ chỉ còn cho Giảng viên/Sinh viên (Giáo vụ đi
-// thẳng /giao-vu/dot/{id}).
+// Chi tiết đợt ngay tại Trang chủ (?dot=) chỉ còn cho Sinh viên; thẻ của Giáo vụ
+// và Giảng viên đi thẳng trang đợt (PDR-079). /gv?dot= được trang /gv chuyển hướng
+// ở máy chủ nên ở đây chỉ đặt URL để kiểm phần hiển thị dùng chung.
 const openFirstRound = async () => {
   await renderParticipantHome('Lecturer');
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Mở đợt Văn bằng 1 HK1 2026–2027' }),
-  );
+  act(() => setUrl('/gv?dot=r-vb1-hk1'));
   await screen.findByRole('region', { name: 'Việc sắp đến hạn' });
 };
 
@@ -128,7 +127,14 @@ it('does not render the in-page round detail for AcademicAffairs even with ?dot=
   ).not.toBeInTheDocument();
 });
 
-it('opens the round detail from a card for Lecturer and goes back to all rounds', async () => {
+it('links each card of Lecturer to the lecturer round page (PDR-079, P7)', async () => {
+  await renderParticipantHome('Lecturer');
+  expect(
+    screen.getByRole('link', { name: 'Mở đợt Văn bằng 1 HK1 2026–2027' }),
+  ).toHaveAttribute('href', '/gv/dot/r-vb1-hk1');
+});
+
+it('shows the in-page round detail from ?dot= and goes back to all rounds', async () => {
   await openFirstRound();
   expect(currentUrl()).toBe('/gv?dot=r-vb1-hk1');
   expect(screen.getByText('Đợt')).toBeInTheDocument();
@@ -137,7 +143,7 @@ it('opens the round detail from a card for Lecturer and goes back to all rounds'
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Tất cả đợt' }));
   expect(
-    await screen.findByRole('button', { name: /^Mở đợt/ }),
+    await screen.findByRole('link', { name: /^Mở đợt/ }),
   ).toBeInTheDocument();
   expect(currentUrl()).toBe('/gv');
 });
@@ -148,7 +154,7 @@ it('shows a not-found state for an unknown ?dot=', async () => {
   expect(await screen.findByText('Không tìm thấy đợt')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Tất cả đợt' }));
   expect(
-    await screen.findByRole('button', {
+    await screen.findByRole('link', {
       name: 'Mở đợt Văn bằng 1 HK1 2026–2027',
     }),
   ).toBeInTheDocument();
@@ -240,7 +246,7 @@ it('follows a URL change made by Next navigation without popstate', async () => 
   // Ví dụ bấm "Trang chủ" trên sidebar: Link của Next đổi URL, không popstate.
   act(() => setUrl('/gv'));
   expect(
-    await screen.findByRole('button', { name: /^Mở đợt/ }),
+    await screen.findByRole('link', { name: /^Mở đợt/ }),
   ).toBeInTheDocument();
   act(() => setUrl('/gv?dot=r-vb1-hk1'));
   expect(
@@ -250,7 +256,9 @@ it('follows a URL change made by Next navigation without popstate', async () => 
 
 it('moves focus to the heading of the new view', async () => {
   await openFirstRound();
-  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus(),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Tất cả đợt' }));
   await waitFor(() =>
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
@@ -348,11 +356,14 @@ it.each([
     expect(
       screen.queryByRole('link', { name: 'Đến danh sách đợt' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: `Mở đợt ${round.program} ${round.name.slice(round.program.length + 3)}`,
-      }),
-    );
+    const cardName = `Mở đợt ${round.program} ${round.name.slice(round.program.length + 3)}`;
+    if (role === 'Lecturer') {
+      expect(screen.getByRole('link', { name: cardName })).toHaveAttribute(
+        'href',
+        `/gv/dot/${round.id}`,
+      );
+      act(() => setUrl(`/gv?dot=${round.id}`));
+    } else fireEvent.click(screen.getByRole('button', { name: cardName }));
     const tasks = await screen.findByRole('region', {
       name: 'Việc sắp đến hạn',
     });
@@ -368,17 +379,16 @@ it.each([
     expect(
       screen.getByRole('link', { name: 'Thao tác mốc Báo cáo giữa kỳ' }),
     ).toHaveAttribute('href', actionHref);
-    if (role === 'Student') {
-      expect(
-        screen.queryByRole('link', { name: 'Soạn thông báo' }),
-      ).not.toBeInTheDocument();
-    } else {
-      expect(
-        screen.getByRole('link', { name: 'Soạn thông báo' }),
-      ).toHaveAttribute('href', '/gv/thong-bao/gui');
-    }
+    // Giảng viên soạn thông báo ở tab Thông báo của trang đợt (PDR-079).
+    expect(
+      screen.queryByRole('link', { name: 'Soạn thông báo' }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tất cả đợt' }));
-    expect(screen.getAllByRole('button', { name: /^Mở đợt/ })).toHaveLength(1);
+    expect(
+      screen.getAllByRole(role === 'Lecturer' ? 'link' : 'button', {
+        name: /^Mở đợt/,
+      }),
+    ).toHaveLength(1);
   },
 );
 

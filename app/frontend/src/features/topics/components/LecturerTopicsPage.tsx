@@ -24,6 +24,8 @@ const MY_TOPIC_COLUMNS: DataTableColumn[] = [
 
 interface LecturerTopicsPageProps {
   service?: LecturerTopicService;
+  // Nhúng trong trang đợt /gv/dot/{id} (PDR-079): đợt gắn sẵn, không có ô chọn đợt.
+  roundId?: string;
 }
 
 // Gợi ý cho ô Lĩnh vực (vẫn nhập tự do).
@@ -322,14 +324,17 @@ type Dialog =
 // GV-DeTai: gửi đề tài vào đợt, sửa, xóa (P03-S01, PDR-053).
 export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
   service = defaultService,
+  roundId: fixedRoundId,
 }) => {
-  const [rounds, setRounds] = useState<Round[] | null>(null);
-  const [roundId, setRoundId] = useState('');
+  const embedded = Boolean(fixedRoundId);
+  const [rounds, setRounds] = useState<Round[] | null>(embedded ? [] : null);
+  const [roundId, setRoundId] = useState(fixedRoundId ?? '');
   const [data, setData] = useState<LecturerTopicList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
 
   useEffect(() => {
+    if (embedded) return;
     let cancelled = false;
     service
       .listRounds()
@@ -348,7 +353,7 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [service]);
+  }, [service, embedded]);
 
   const load = useCallback(
     async (id: string) => {
@@ -385,7 +390,7 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
         Đang tải đề tài...
       </p>
     );
-  if (rounds.length === 0)
+  if (!embedded && rounds.length === 0)
     return (
       <div className="tpc-page">
         <div className="tpc-head">
@@ -407,29 +412,31 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
 
   return (
     <div className="tpc-page">
-      <div className="tpc-round-row">
-        <label htmlFor="gv-round">Đợt</label>
-        <select
-          id="gv-round"
-          className="tpc-select"
-          value={roundId}
-          onChange={(e) => {
-            // Không xóa data: chỉ dữ liệu khớp đợt đang chọn mới hiện (current),
-            // chọn lại đúng đợt cũ thì effect không chạy lại.
-            setRoundId(e.target.value);
-          }}
-        >
-          {rounds.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!embedded && (
+        <div className="tpc-round-row">
+          <label htmlFor="gv-round">Đợt</label>
+          <select
+            id="gv-round"
+            className="tpc-select"
+            value={roundId}
+            onChange={(e) => {
+              // Không xóa data: chỉ dữ liệu khớp đợt đang chọn mới hiện (current),
+              // chọn lại đúng đợt cũ thì effect không chạy lại.
+              setRoundId(e.target.value);
+            }}
+          >
+            {rounds.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="tpc-head">
         <div className="tpc-head-text">
-          <h1>Đề tài của tôi</h1>
+          {embedded ? <h2>Đề tài của tôi</h2> : <h1>Đề tài của tôi</h1>}
           <p>
             Gửi đề tài vào đợt để Giáo vụ công bố cho sinh viên đăng ký. Số đề
             tài của bạn gồm đề tài bạn gửi và đề xuất của sinh viên bạn đã chấp

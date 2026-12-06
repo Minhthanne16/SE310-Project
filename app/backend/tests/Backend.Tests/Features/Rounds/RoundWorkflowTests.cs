@@ -67,7 +67,7 @@ public sealed class RoundWorkflowTests : IDisposable
         Assert.All(rows, n => Assert.Null(n.SenderUserId));
         Assert.All(rows, n => Assert.Contains("Đợt thông báo", n.Text));
         Assert.Equal("/sv", rows.Single(n => n.RecipientUserId == student).Href);
-        Assert.Equal("/gv", rows.Single(n => n.RecipientUserId == lecturer).Href);
+        Assert.Equal($"/gv/dot/{roundId}", rows.Single(n => n.RecipientUserId == lecturer).Href);
         Assert.DoesNotContain(rows, n => n.RecipientUserId == outsider);
     }
 

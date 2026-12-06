@@ -77,7 +77,7 @@ public static class ReminderRules
             .ToDictionary(x => x.UserId, x => x.Count);
 
     public static string Href(ParticipantKind kind, Guid roundId) =>
-        $"{(kind == ParticipantKind.Lecturer ? "/gv" : "/sv")}?dot={roundId}";
+        kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(roundId) : $"/sv?dot={roundId}";
 }
 
 public sealed class SendDueMilestoneRemindersHandler(IRoundRepository rounds, IReminderRepository reminders, TimeProvider clock,

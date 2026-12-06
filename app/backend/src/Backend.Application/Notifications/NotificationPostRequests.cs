@@ -164,7 +164,7 @@ public sealed class NoticeHandler(INotificationRepository notices, IRoundReposit
         {
             BatchId = post.Id, RecipientUserId = r.User, SenderUserId = request.ActorId, Kind = NotificationKinds.Post,
             Text = title, TopicId = r.Topic, CreatedAt = now,
-            Href = r.Topic is { } topicId ? $"/de-tai/{topicId}?tab=thong-bao" : r.Kind == ParticipantKind.Lecturer ? "/gv" : "/sv"
+            Href = r.Topic is { } topicId ? $"/de-tai/{topicId}?tab=thong-bao" : r.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : "/sv"
         }).ToList();
         await notices.AddPostAsync(post, rows, ct);
         var saved = (await notices.GetPostAsync(post.Id, ct))!;

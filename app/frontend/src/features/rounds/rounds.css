@@ -2716,3 +2716,31 @@ button.rnd-link {
 .rnd-dossier-file b {
   color: var(--ink);
 }
+
+/* Trang đợt của Giảng viên (PDR-079, artboard GV-ChiTietDot). */
+.gv-round-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.gv-round-stat {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+}
+
+.gv-round-stat-label {
+  color: var(--ink-2);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.gv-round-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
