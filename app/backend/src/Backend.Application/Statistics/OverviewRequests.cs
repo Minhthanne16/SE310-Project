@@ -305,6 +305,24 @@ public sealed class GetOverviewStatisticsHandler(
                     });
                 }
 
+                // i) ReservationExpiring (P9c; OQ-041(c): tạm 2 ngày): lời mời giữ chỗ còn chờ khi mốc đăng ký sắp kết thúc.
+                if (TopicRules.MilestoneEnd(round, MilestoneKey.TopicRegistration) is { } regEnd
+                    && regEnd >= today && regEnd.DayNumber - today.DayNumber <= ReservationExpiringDays
+                    && round.TopicsPublishedAt is not null)
+                {
+                    var waiting = (await topicRepository.ListPendingReservationsAsync([round.Id], cancellationToken)).Count;
+                    if (waiting > 0)
+                        alerts.Add(new AttentionAlertDto
+                        {
+                            Kind = AttentionAlertKinds.ReservationExpiring,
+                            RoundId = round.Id,
+                            RoundName = round.Name,
+                            Count = waiting,
+                            Target = $"/giao-vu/dot/{round.Id}?tab=sinh-vien",
+                            Message = $"{waiting} sinh viên giữ chỗ chưa xác nhận, hạn {RoundRules.FormatDate(regEnd)}"
+                        });
+                }
+
                 // f) MilestoneMissing (mốc kế tiếp chưa có ngày khi mốc trước còn <= 7 ngày hoặc đã kết thúc)
                 var ordered = RoundRules.OrderedKeys
                     .Select(k => round.Milestones.FirstOrDefault(m => m.Key == k))

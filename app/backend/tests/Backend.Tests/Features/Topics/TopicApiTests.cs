@@ -30,6 +30,32 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
 
     private sealed record Account(string Cookie, Guid Id, string Code, string Email);
 
+    // PDR-068 (P9b): lời mời giữ chỗ chỉ sinh viên được mời xử lý.
+    [Fact]
+    public async Task ReservationsOverHttp()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var student = await Login(UserRole.Student);
+        var roundId = await RunningRound(staff, [lecturer.Code], [student.Code]);
+        var missing = Guid.NewGuid();
+        foreach (var (method, url) in new[]
+                 {
+                     (HttpMethod.Get, $"/api/topics/reservations/mine?roundId={roundId}"),
+                     (HttpMethod.Post, $"/api/topics/reservations/{missing}/confirm"),
+                     (HttpMethod.Post, $"/api/topics/reservations/{missing}/decline")
+                 })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Send(method, url, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(method, url, staff)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(method, url, lecturer)).StatusCode);
+        }
+        var mine = await Send(HttpMethod.Get, $"/api/topics/reservations/mine?roundId={roundId}", student);
+        Assert.Equal(HttpStatusCode.OK, mine.StatusCode);
+        Assert.Empty((await ReadJson(mine)).GetProperty("data").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, $"/api/topics/reservations/{missing}/confirm", student)).StatusCode);
+    }
+
     // PDR-079 (P8): Đề tài đang hướng dẫn và đánh dấu đã xem chỉ dành cho Giảng viên.
     [Fact]
     public async Task SupervisedTopicsOverHttp()

@@ -43,6 +43,22 @@ public sealed class TopicsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<bool>>> Seen(Guid id, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new MarkTopicSeenCommand(CurrentUserId, id), cancellationToken));
 
+    // Giữ chỗ (PDR-068, P9b): lời mời của chính sinh viên, xác nhận/từ chối trong thời gian đăng ký.
+    [HttpGet("reservations/mine")]
+    [Authorize(Roles = AppRoles.Student)]
+    public async Task<ActionResult<ApiResponse<List<MyReservationDto>>>> MyReservations([FromQuery] Guid roundId, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new ListMyReservationsQuery(CurrentUserId, roundId), cancellationToken));
+
+    [HttpPost("reservations/{id:guid}/confirm")]
+    [Authorize(Roles = AppRoles.Student)]
+    public async Task<ActionResult<ApiResponse<List<MyReservationDto>>>> ConfirmReservation(Guid id, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new ConfirmReservationCommand(CurrentUserId, id), cancellationToken));
+
+    [HttpPost("reservations/{id:guid}/decline")]
+    [Authorize(Roles = AppRoles.Student)]
+    public async Task<ActionResult<ApiResponse<List<MyReservationDto>>>> DeclineReservation(Guid id, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new DeclineReservationCommand(CurrentUserId, id), cancellationToken));
+
     [HttpGet("published")]
     [Authorize(Roles = AppRoles.Student)]
     public async Task<ActionResult<ApiResponse<RoundTopicsDto>>> ListPublished([FromQuery] Guid roundId, CancellationToken cancellationToken) =>

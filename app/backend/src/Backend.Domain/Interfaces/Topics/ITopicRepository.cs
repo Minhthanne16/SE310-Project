@@ -24,6 +24,19 @@ public interface ITopicRepository
     // Lịch sử của các đề tài, không theo dõi thay đổi; lọc theo nhóm, hành động và thời điểm (UTC) nếu có.
     Task<IReadOnlyList<TopicHistoryEntry>> ListHistoryAsync(IReadOnlyCollection<Guid> topicIds, string? category = null,
         IReadOnlyCollection<string>? actions = null, DateTime? since = null, CancellationToken cancellationToken = default);
+    // Giữ chỗ (PDR-068): lời mời của các đề tài, mọi trạng thái, không theo dõi thay đổi.
+    Task<IReadOnlyList<TopicReservation>> ListReservationsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
+    // Lời mời của các sinh viên trong đợt (mọi đề tài, mọi trạng thái).
+    Task<IReadOnlyList<TopicReservation>> ListStudentReservationsAsync(Guid roundId, IReadOnlyCollection<Guid> studentIds, CancellationToken cancellationToken = default);
+    // Lời mời đang chờ của mọi đợt cho trước (tác vụ hết hạn, Cần xử lý).
+    Task<IReadOnlyList<TopicReservation>> ListPendingReservationsAsync(IReadOnlyCollection<Guid> roundIds, CancellationToken cancellationToken = default);
+    Task<TopicReservation?> GetReservationAsync(Guid id, CancellationToken cancellationToken = default);
+    // Thêm lời mời mới, hủy lời mời đang chờ (chỉ khi còn Pending), ghi lịch sử và thông báo trong một transaction.
+    Task SaveReservationChangesAsync(IReadOnlyCollection<TopicReservation> added, IReadOnlyCollection<Guid> cancelIds, DateTime now,
+        IReadOnlyCollection<TopicHistoryEntry> history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
+    // Chuyển Pending sang trạng thái mới có điều kiện; false khi lời mời không còn chờ. Kèm lịch sử và thông báo.
+    Task<bool> CloseReservationAsync(Guid id, ReservationStatus status, DateTime now, IReadOnlyCollection<TopicHistoryEntry> history,
+        IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
     // Lần xem cuối của người dùng với các đề tài (huy hiệu "Mới", PDR-079).
     Task<IReadOnlyDictionary<Guid, DateTime>> GetSeenAsync(Guid userId, IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
     // Ghi nhận đã xem, idempotent và đơn điệu (giữ thời điểm muộn hơn); hai yêu cầu đồng thời không lỗi.
