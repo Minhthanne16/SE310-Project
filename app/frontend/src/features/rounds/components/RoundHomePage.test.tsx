@@ -434,7 +434,10 @@ it('shows AttentionList with alerts and action links for AcademicAffairs', async
 
   await renderPage(service);
   const attention = await screen.findByRole('region', { name: 'Cần xử lý' });
-  expect(within(attention).getByText('CHƯA CÓ PHẢN BIỆN')).toBeInTheDocument();
+  // Khối vẽ rỗng trước khi overview về; chờ dòng xuất hiện.
+  expect(
+    await within(attention).findByText('CHƯA CÓ PHẢN BIỆN'),
+  ).toBeInTheDocument();
   expect(within(attention).getByText('HK1 2026–2027')).toBeInTheDocument();
   expect(
     within(attention).getByText('3 đề tài chưa có phản biện'),
@@ -504,7 +507,8 @@ it('lists late and deviation rows that open the filtered topics tab, with real c
   service.getOverview = vi.fn().mockResolvedValue(p3Overview);
   await renderPage(service);
   const attention = await screen.findByRole('region', { name: 'Cần xử lý' });
-  expect(within(attention).getByText('NỘP TRỄ')).toBeInTheDocument();
+  // Khối vẽ rỗng trước khi overview về; chờ dòng xuất hiện.
+  expect(await within(attention).findByText('NỘP TRỄ')).toBeInTheDocument();
   expect(within(attention).getByText('LỆCH ĐIỂM')).toBeInTheDocument();
   expect(
     within(attention).getByRole('link', { name: '2 đề tài có lệch điểm' }),
