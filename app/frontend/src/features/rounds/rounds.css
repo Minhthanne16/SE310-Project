@@ -2439,16 +2439,13 @@ button.rnd-link {
   border-color: var(--danger-ink);
 }
 
+/* Không khung ngoài: chỉ bảng ví dụ bên trong có khung. */
 .rnd-example-box {
-  padding: var(--space-3, 12px) var(--space-4, 16px);
-  background: var(--surface-subtle, var(--surface));
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 8px);
   margin-bottom: var(--space-4, 16px);
 }
 
 .rnd-example-box h4 {
-  margin: 0 0 var(--space-1, 4px);
+  margin: 0 0 8px;
   font-size: var(--font-size-body);
   font-weight: 600;
 }
@@ -2643,4 +2640,163 @@ button.rnd-link {
 .rnd-sample-table tbody tr.rnd-sample-bad td,
 .rnd-sample-table tbody tr.rnd-sample-bad th {
   background: var(--danger-bg-soft);
+}
+
+/* Bộ lọc gộp mở từ Trang chủ Giáo vụ (PDR-079, ?loc=). */
+.rnd-preset {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Popup Xuất hồ sơ đợt (PDR-079, artboard GiaoVu-DotKhoaLuan). */
+.rnd-dossier-options {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rnd-dossier-options legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.rnd-dossier-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.rnd-dossier-option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+}
+
+.rnd-dossier-option > span {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.rnd-dossier-option b {
+  color: var(--ink);
+}
+
+.rnd-dossier-option.is-locked {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.rnd-dossier-why {
+  margin: 0 0 8px 32px;
+  color: var(--warn-ink);
+  line-height: 1.5;
+}
+
+.rnd-dossier-file {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.rnd-dossier-file b {
+  color: var(--ink);
+}
+
+/* Trang đợt của Giảng viên (PDR-079, artboard GV-ChiTietDot). */
+.gv-round-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.gv-round-stat {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+}
+
+.gv-round-stat-label {
+  color: var(--ink-2);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.gv-round-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Đề tài đang hướng dẫn (PDR-079, artboard GV-DeTai). */
+.gv-sup-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.gv-sup-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.gv-sup-open {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gv-sup-open:hover {
+  text-decoration: underline;
+}
+
+.gv-sup-open:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.gv-sup-stage {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.gv-sup-panel-list {
+  display: grid;
+  gap: 12px;
+}
+
+.gv-sup-panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }

@@ -236,7 +236,17 @@ export const TopicListPage: React.FC<TopicListPageProps> = ({
             <h1>Đề tài</h1>
             <InfoTip label="Giải thích danh sách đề tài">
               Bấm tên đề tài để xem chi tiết và lịch sử. Xác nhận và công bố kết
-              quả ở trang <Link href="/giao-vu/ket-qua">Kết quả</Link>.
+              quả ở tab Đề tài của{' '}
+              <Link
+                href={
+                  roundId
+                    ? `/giao-vu/dot/${encodeURIComponent(roundId)}?tab=de-tai`
+                    : '/giao-vu/dot'
+                }
+              >
+                trang đợt
+              </Link>
+              .
               <span className="app-info-pop-line">
                 Khóa luận: Chưa nộp, Đã nộp (kèm số phiên bản) hoặc Chốt bản
                 cuối. Cờ cam là cảnh báo giảng viên nhận vượt hoặc chưa đạt số

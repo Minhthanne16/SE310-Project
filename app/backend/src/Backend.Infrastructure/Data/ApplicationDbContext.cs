@@ -25,6 +25,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<ThesisTopic> ThesisTopics => Set<ThesisTopic>();
     public DbSet<TopicHistoryEntry> TopicHistoryEntries => Set<TopicHistoryEntry>();
+    public DbSet<TopicSeenMarker> TopicSeenMarkers => Set<TopicSeenMarker>();
+    public DbSet<TopicReservation> TopicReservations => Set<TopicReservation>();
     public DbSet<ThesisGroup> ThesisGroups => Set<ThesisGroup>();
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<TopicRegistration> TopicRegistrations => Set<TopicRegistration>();
@@ -190,6 +192,25 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.FairMin).HasPrecision(5, 2).HasDefaultValue(7m).ValueGeneratedNever();
             entity.Property(e => e.AverageMin).HasPrecision(5, 2).HasDefaultValue(5m).ValueGeneratedNever();
             entity.HasOne(e => e.UpdatedBy).WithMany().HasForeignKey(e => e.UpdatedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TopicReservation>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
+            // Một lời mời đang chờ cho mỗi cặp (đề tài, sinh viên); chốt "một SV một nhóm" là chỉ mục của GroupMembers.
+            entity.HasIndex(e => new { e.TopicId, e.StudentId }).HasDatabaseName("IX_TopicReservations_PendingTopicStudent")
+                .HasFilter("\"Status\" = 'Pending'").IsUnique();
+            entity.HasIndex(e => new { e.RoundId, e.StudentId, e.Status });
+            entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TopicSeenMarker>(entity =>
+        {
+            entity.HasKey(e => new { e.TopicId, e.UserId });
+            entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<RoundAuditEntry>(entity =>

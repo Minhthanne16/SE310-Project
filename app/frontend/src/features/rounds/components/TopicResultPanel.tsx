@@ -21,6 +21,7 @@ import {
 } from '@/features/topics/topicUtils';
 import type { RoundGrading } from '@/types/round';
 import type { ScoreRole, Topic } from '@/types/topic';
+import { formatDecimal } from '@/lib/number';
 
 interface TopicResultPanelProps {
   topic: Topic;
@@ -47,8 +48,8 @@ const COLUMNS: {
   { role: 'TKHĐ', label: 'TK', name: 'Thư ký HĐ', weight: 'weightSecretary' },
 ];
 
-// Số cấu hình (hệ số, ngưỡng) viết kiểu Việt, không thêm số 0 thừa: 1,5 / 2.
-const num = (n: number) => String(n).replace('.', ',');
+// Số cấu hình (hệ số, ngưỡng), không thêm số 0 thừa: 1.5 / 2 (DESIGN/02).
+const num = (n: number) => formatDecimal(n);
 
 // Lời nhắc theo cách xét lệch của PDR-066 và ngưỡng hiện hành của đợt (PDR-065).
 export const defaultMessage = (t: Topic, grading: RoundGrading) =>

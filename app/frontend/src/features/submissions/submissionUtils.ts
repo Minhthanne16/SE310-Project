@@ -1,4 +1,5 @@
 import type { SubmissionKindState } from '@/types/submission';
+import { formatVnDateTime } from '@/lib/date';
 
 // PDR-039/040. Backend kiểm tra lại nội dung tệp; phần này chỉ để báo sớm.
 export const MAX_SUBMISSION_BYTES = 20 * 1024 * 1024;
@@ -26,7 +27,7 @@ export function fileError(
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 // yyyy-MM-dd → dd/MM/yyyy.
@@ -35,18 +36,8 @@ export function formatDay(iso: string): string {
   return y && m && d ? `${d}/${m}/${y}` : 'chưa đặt';
 }
 
-const vnDateTime = new Intl.DateTimeFormat('vi-VN', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
-export const formatSubmittedAt = (iso: string) =>
-  vnDateTime.format(new Date(iso));
+// dd/MM/yyyy HH:mm giờ Việt Nam (DESIGN/02).
+export const formatSubmittedAt = (iso: string) => formatVnDateTime(iso);
 
 // Một câu về hạn của mốc, hiển thị cho mọi người xem (PDR-041).
 export function deadlineText(kind: SubmissionKindState): string {

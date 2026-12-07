@@ -234,6 +234,30 @@ describe('WorkspacePage', () => {
 
   afterEach(cleanup);
 
+  // PDR-079 (P8): GVHD mở không gian đề tài thì đánh dấu đã xem (huy hiệu Mới).
+  it('đánh dấu đã xem khi GVHD mở không gian đề tài, thành viên thì không', async () => {
+    const markSeen = vi.fn().mockResolvedValue(undefined);
+    render(
+      <WorkspacePage
+        topicId="top-1"
+        service={createMockService({ viewerRole: 'supervisor' })}
+        markSeen={markSeen}
+      />,
+    );
+    await waitFor(() => expect(markSeen).toHaveBeenCalledWith('top-1'));
+    cleanup();
+    const memberSeen = vi.fn().mockResolvedValue(undefined);
+    render(
+      <WorkspacePage
+        topicId="top-1"
+        service={createMockService()}
+        markSeen={memberSeen}
+      />,
+    );
+    await screen.findAllByRole('heading', { level: 1 });
+    expect(memberSeen).not.toHaveBeenCalled();
+  });
+
   it('hiển thị trạng thái loading khi đang tải dữ liệu', () => {
     const service: WorkspaceService = {
       load: () => new Promise(() => {}),
@@ -264,8 +288,8 @@ describe('WorkspacePage', () => {
     ).toHaveAttribute('href', '/sv/dang-ky');
   });
 
-  it('R2: hiển thị link về trang nhóm hướng dẫn khi giảng viên gặp màn không tìm thấy đề tài', async () => {
-    setUrl('/gv/huong-dan/top-unknown');
+  it('R2: hiển thị link về Đề tài đang hướng dẫn khi giảng viên gặp màn không tìm thấy đề tài', async () => {
+    setUrl('/gv/dang-huong-dan/top-unknown');
     const service: WorkspaceService = {
       load: vi.fn().mockRejectedValue(new WorkspaceNotFoundError()),
       cancelRegistration: vi.fn(),
@@ -276,8 +300,8 @@ describe('WorkspacePage', () => {
       await screen.findByRole('heading', { name: 'Không tìm thấy đề tài' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Về trang nhóm hướng dẫn' }),
-    ).toHaveAttribute('href', '/gv/huong-dan');
+      screen.getByRole('link', { name: 'Về Đề tài đang hướng dẫn' }),
+    ).toHaveAttribute('href', '/gv/dang-huong-dan');
   });
 
   it('R2: hiển thị link về danh sách đề tài khi giáo vụ gặp màn không tìm thấy đề tài', async () => {

@@ -12,6 +12,8 @@ public interface ISubmissionRepository
     // Báo cáo giữa kỳ và cuối kỳ của đề tài, không theo dõi thay đổi.
     Task<IReadOnlyList<TopicSubmission>> ListReportsAsync(Guid topicId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TopicSubmission>> ListThesesForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
+    // Mọi phiên bản nộp (mọi chặng) của các đề tài, không theo dõi thay đổi; dùng cho khối Cần xử lý (PDR-079).
+    Task<IReadOnlyList<TopicSubmission>> ListForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
     Task<TopicSubmission?> GetReportAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, SubmitterInfo>> GetSubmittersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     // Gán VersionNo kế tiếp trong (TopicId, Kind) rồi lưu bài nộp cùng các liên kết yêu cầu chỉnh sửa đang mở và mục lịch sử trong một lần lưu;

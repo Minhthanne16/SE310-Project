@@ -1,5 +1,4 @@
 import {
-  Award,
   BarChart3,
   BookOpen,
   CalendarRange,
@@ -7,13 +6,10 @@ import {
   FileSearch,
   FileText,
   FolderOpen,
-  History,
   House,
   Inbox,
   Presentation,
   Search,
-  Send,
-  UserCheck,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,7 +28,8 @@ export interface NavSection {
 }
 
 // Menu theo vai trò, theo docs/DESIGN/02-thiet-ke-dung-chung.md và route gợi ý
-// trong 01-sitemap.md. Ẩn menu không phải phân quyền; quyền kiểm tra ở backend.
+// trong 01-sitemap.md. Giáo vụ theo canvas TrangChu (PDR-079): phản biện, hội
+// đồng, kết quả, thông báo nằm trong trang đợt /giao-vu/dot/{id}. Ẩn menu không phải phân quyền; quyền kiểm tra ở backend.
 export const ROLE_MENUS: Record<UserRole, NavSection[]> = {
   Student: [
     {
@@ -54,18 +51,20 @@ export const ROLE_MENUS: Record<UserRole, NavSection[]> = {
       title: 'Đề tài',
       items: [
         { href: '/gv', label: 'Trang chủ', icon: House },
-        { href: '/gv/de-tai', label: 'Đề tài của tôi', icon: BookOpen },
+        {
+          href: '/gv/dang-huong-dan',
+          label: 'Đề tài đang hướng dẫn',
+          icon: BookOpen,
+        },
         { href: '/gv/de-xuat', label: 'Đề xuất từ SV', icon: Inbox },
-        { href: '/gv/lich-su', label: 'Lịch sử đề tài', icon: History },
       ],
     },
     {
+      // PDR-079 (P8), canvas TrangChu: bỏ "Đề tài của tôi", "Lịch sử đề tài", "Hướng dẫn".
       title: 'Đánh giá',
       items: [
-        { href: '/gv/huong-dan', label: 'Hướng dẫn', icon: Users },
         { href: '/gv/phan-bien', label: 'Phản biện', icon: FileSearch },
         { href: '/gv/hoi-dong', label: 'Hội đồng', icon: Presentation },
-        { href: '/gv/thong-bao/gui', label: 'Gửi thông báo', icon: Send },
       ],
     },
   ],
@@ -85,21 +84,9 @@ export const ROLE_MENUS: Record<UserRole, NavSection[]> = {
       ],
     },
     {
-      title: 'Đánh giá',
+      title: 'Báo cáo',
       items: [
-        {
-          href: '/giao-vu/phan-bien',
-          label: 'Giảng viên phản biện',
-          icon: UserCheck,
-        },
-        {
-          href: '/giao-vu/hoi-dong',
-          label: 'Hội đồng bảo vệ',
-          icon: Presentation,
-        },
-        { href: '/giao-vu/ket-qua', label: 'Kết quả', icon: Award },
         { href: '/giao-vu/thong-ke', label: 'Thống kê', icon: BarChart3 },
-        { href: '/giao-vu/thong-bao/gui', label: 'Gửi thông báo', icon: Send },
       ],
     },
   ],

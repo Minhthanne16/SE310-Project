@@ -92,6 +92,9 @@ public static class ResultRules
         return null;
     }
 
-    // Dấu phẩy thập phân kiểu Việt, không phụ thuộc dữ liệu văn hóa của máy chủ.
-    public static string Format(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',');
+    // Dấu chấm thập phân (DESIGN/02, 2026-12-06), tối đa hai chữ số, không phụ thuộc văn hóa của máy chủ.
+    public static string Format(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    // Điểm tổng (Điểm KL) luôn đủ hai chữ số thập phân: 9.00, 7.13 (DESIGN/02).
+    public static string FormatTotal(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 }

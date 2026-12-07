@@ -184,7 +184,7 @@ it('submits a valid PDF and appends the new version', async () => {
   expect(await screen.findByText('Đã nộp bản 1.')).toBeInTheDocument();
   expect(screen.getByText('Bản 1')).toBeInTheDocument();
   expect(screen.getByText('Mới nhất')).toBeInTheDocument();
-  expect(screen.getByText('1,5 MB')).toBeInTheDocument();
+  expect(screen.getByText('1.5 MB')).toBeInTheDocument();
 });
 
 it('enforces a change note on the final report stage', async () => {
@@ -475,5 +475,5 @@ it('describes deadlines and validates files', () => {
   expect(fileError({ name: 'a.pdf', size: 10, type: 'image/png' })).toBe(
     'Tệp không phải PDF. Chỉ nhận tệp PDF.',
   );
-  expect(formatBytes(1536 * 1024)).toBe('1,5 MB');
+  expect(formatBytes(1536 * 1024)).toBe('1.5 MB');
 });

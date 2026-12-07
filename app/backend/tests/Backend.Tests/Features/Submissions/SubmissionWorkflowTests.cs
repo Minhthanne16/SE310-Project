@@ -637,6 +637,8 @@ public sealed class SubmissionWorkflowTests : IDisposable
             inner.ListReportsAsync(topicId, cancellationToken);
         public Task<IReadOnlyList<TopicSubmission>> ListThesesForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
             inner.ListThesesForTopicsAsync(topicIds, cancellationToken);
+        public Task<IReadOnlyList<TopicSubmission>> ListForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
+            inner.ListForTopicsAsync(topicIds, cancellationToken);
         public Task<TopicSubmission?> GetReportAsync(Guid id, CancellationToken cancellationToken = default) => inner.GetReportAsync(id, cancellationToken);
         public Task<IReadOnlyDictionary<Guid, SubmitterInfo>> GetSubmittersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default) =>
             inner.GetSubmittersAsync(userIds, cancellationToken);

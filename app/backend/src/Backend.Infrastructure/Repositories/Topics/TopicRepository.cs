@@ -97,6 +97,102 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         return true;
     }
 
+    public async Task<IReadOnlyList<TopicReservation>> ListReservationsAsync(IReadOnlyCollection<Guid> topicIds,
+        CancellationToken cancellationToken = default) =>
+        topicIds.Count == 0 ? [] : await context.TopicReservations.AsNoTracking()
+            .Where(r => topicIds.Contains(r.TopicId)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<TopicReservation>> ListStudentReservationsAsync(Guid roundId, IReadOnlyCollection<Guid> studentIds,
+        CancellationToken cancellationToken = default) =>
+        studentIds.Count == 0 ? [] : await context.TopicReservations.AsNoTracking()
+            .Where(r => r.RoundId == roundId && studentIds.Contains(r.StudentId)).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<TopicReservation>> ListPendingReservationsAsync(IReadOnlyCollection<Guid> roundIds,
+        CancellationToken cancellationToken = default) =>
+        roundIds.Count == 0 ? [] : await context.TopicReservations.AsNoTracking()
+            .Where(r => roundIds.Contains(r.RoundId) && r.Status == ReservationStatus.Pending).ToListAsync(cancellationToken);
+
+    public Task<TopicReservation?> GetReservationAsync(Guid id, CancellationToken cancellationToken = default) =>
+        context.TopicReservations.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+
+    public async Task SaveReservationChangesAsync(IReadOnlyCollection<TopicReservation> added, IReadOnlyCollection<Guid> cancelIds,
+        DateTime now, IReadOnlyCollection<TopicHistoryEntry> history, IReadOnlyCollection<Notification> notifications,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (cancelIds.Count > 0)
+            await context.TopicReservations
+                .Where(r => cancelIds.Contains(r.Id) && r.Status == ReservationStatus.Pending)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Cancelled)
+                    .SetProperty(r => r.RespondedAt, now), cancellationToken);
+        context.TopicReservations.AddRange(added);
+        context.TopicHistoryEntries.AddRange(history);
+        context.Notifications.AddRange(notifications);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<bool> CloseReservationAsync(Guid id, ReservationStatus status, DateTime now,
+        IReadOnlyCollection<TopicHistoryEntry> history, IReadOnlyCollection<Notification> notifications,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var updated = await context.TopicReservations
+            .Where(r => r.Id == id && r.Status == ReservationStatus.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.RespondedAt, now), cancellationToken);
+        if (updated == 0)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+        context.TopicHistoryEntries.AddRange(history);
+        context.Notifications.AddRange(notifications);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, DateTime>> GetSeenAsync(Guid userId, IReadOnlyCollection<Guid> topicIds,
+        CancellationToken cancellationToken = default) =>
+        topicIds.Count == 0
+            ? new Dictionary<Guid, DateTime>()
+            : await context.TopicSeenMarkers.AsNoTracking()
+                .Where(m => m.UserId == userId && topicIds.Contains(m.TopicId))
+                .ToDictionaryAsync(m => m.TopicId, m => DateTime.SpecifyKind(m.SeenAt, DateTimeKind.Utc), cancellationToken);
+
+    public async Task MarkSeenAsync(Guid topicId, Guid userId, DateTime now, CancellationToken cancellationToken = default)
+    {
+        // Cập nhật có điều kiện trước (đơn điệu); chưa có dòng thì thêm, thua tranh chấp khóa chính thì cập nhật lại.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var updated = await context.TopicSeenMarkers
+                .Where(m => m.TopicId == topicId && m.UserId == userId)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.SeenAt, m => m.SeenAt < now ? now : m.SeenAt), cancellationToken);
+            if (updated > 0) return;
+            context.TopicSeenMarkers.Add(new TopicSeenMarker { TopicId = topicId, UserId = userId, SeenAt = now });
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateException)
+            {
+                context.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    public async Task<IReadOnlyList<TopicHistoryEntry>> ListHistoryAsync(IReadOnlyCollection<Guid> topicIds, string? category = null,
+        IReadOnlyCollection<string>? actions = null, DateTime? since = null, CancellationToken cancellationToken = default)
+    {
+        if (topicIds.Count == 0) return [];
+        var query = context.TopicHistoryEntries.AsNoTracking().Where(h => topicIds.Contains(h.TopicId));
+        if (category is not null) query = query.Where(h => h.Category == category);
+        if (actions is not null) query = query.Where(h => actions.Contains(h.Action));
+        if (since is { } from) query = query.Where(h => h.CreatedAt >= from);
+        return await query.ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyDictionary<Guid, string>> GetUserNamesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
     {
         if (userIds.Count == 0) return new Dictionary<Guid, string>();

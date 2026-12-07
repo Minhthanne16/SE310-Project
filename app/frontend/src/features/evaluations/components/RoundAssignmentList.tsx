@@ -54,7 +54,7 @@ export const RoundAssignmentList: React.FC<RoundAssignmentListProps> = ({
   };
 
   return (
-    <section className="app-card eval-section" aria-labelledby="eval-rounds-h">
+    <section className="eval-section" aria-labelledby="eval-rounds-h">
       <div className="eval-section-head">
         <div>
           <h2 id="eval-rounds-h">Gán mẫu theo đợt khóa luận</h2>

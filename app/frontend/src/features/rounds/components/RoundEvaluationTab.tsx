@@ -136,7 +136,7 @@ export const RoundEvaluationTab: React.FC<RoundEvaluationTabProps> = ({
           <ReviewerPanel
             mode="edit"
             roundId={round.id}
-            embedded={true}
+
             service={reviewerService}
           />
         )}
@@ -145,7 +145,7 @@ export const RoundEvaluationTab: React.FC<RoundEvaluationTabProps> = ({
           <CouncilPanel
             mode="edit"
             roundId={round.id}
-            embedded={true}
+
             service={councilService}
           />
         )}

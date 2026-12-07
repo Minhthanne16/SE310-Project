@@ -148,7 +148,7 @@ Nhóm không nộp bản khóa luận nào sau hạn bổ sung ──► Không 
 | Chung | Đăng nhập (kèm Quên mật khẩu), Xem / Cập nhật thông tin cá nhân, Đổi mật khẩu |
 | Sinh viên | Xem danh sách đề tài đã công bố, Ghi danh, Đề xuất đề tài, Hủy đăng ký / đề xuất, Xem chi tiết đề tài, Nộp đề cương, Nộp báo cáo giữa kỳ / cuối kỳ (và chốt bản cuối), Xem nhận xét, Xem lịch bảo vệ, Xem điểm, Xem thông báo |
 | Giảng viên | Thêm / Sửa / Xóa đề tài, Duyệt đề xuất, Xem lịch sử đề tài, Xem thông tin nhóm (Hướng dẫn, Phản biện, Hội đồng), Nhận xét / duyệt đề cương, Xem đề tài phản biện, hội đồng và lịch, Xem báo cáo và nhận xét phản biện, Chấm điểm, Gửi / Xem thông báo |
-| Giáo vụ | Quản lý đợt, Quản lý người tham gia đợt, Quản lý phiếu và tiêu chí, Thêm / Sửa / Xóa người dùng, Xem danh sách và chi tiết đề tài, Xem lịch sử đề tài, Đóng và công bố danh sách, Xuất danh sách đề tài, Phân công phản biện, Quản lý hội đồng, Lập lịch bảo vệ, Thống kê, Xác nhận kết quả, Công bố kết quả, Xuất bảng điểm, Gửi thông báo |
+| Giáo vụ | Quản lý đợt, Quản lý người tham gia đợt, Quản lý phiếu và tiêu chí, Thêm / Sửa / Xóa người dùng, Xem danh sách và chi tiết đề tài, Xem lịch sử đề tài, Đóng và công bố danh sách, Xuất hồ sơ đợt (chọn nội dung xuất bằng ô tick: Đề tài, Điểm chi tiết, Hội đồng, Giảng viên, thư mục PDF; phần điểm và PDF bị khóa, API trả 409 cho đến khi mọi đề tài của đợt đã xác nhận hoặc đã hoàn tất, tạm không tính đề tài Không có nhóm và Không đủ điều kiện công bố theo OQ-042; thay nút Xuất danh sách và Xuất bảng điểm cũ; PDR-079), Phân công phản biện, Quản lý hội đồng, Lập lịch bảo vệ, Thống kê, Xác nhận kết quả, Công bố kết quả, Gửi thông báo |
 
 ## 7. Màn hình (tóm tắt chương 3.1)
 

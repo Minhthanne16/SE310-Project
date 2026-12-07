@@ -13,6 +13,7 @@ import type { OutlineViewerRole } from '@/types/outline';
 import type { ScoreBoard, ScoreRole, TopicResult } from '@/types/score';
 import { SCORE_ROLES } from '@/types/topic';
 import type { TopicDetailDto } from '@/types/topic';
+import { formatScore as formatTotal } from '@/lib/number';
 
 interface ScoresTabProps {
   topic: TopicDetailDto;
@@ -264,7 +265,7 @@ const StudentResultView: React.FC<{
       <div className="wsp-member-score-row">
         <dt className="wsp-member-score-name">Điểm khóa luận</dt>
         <dd className="wsp-member-score-status">
-          <b>{formatScore(mine.total)}</b>
+          <b>{formatTotal(mine.total)}</b>
           {mine.grade ? ` · ${mine.grade}` : ''}
         </dd>
       </div>

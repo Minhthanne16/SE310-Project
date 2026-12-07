@@ -21,7 +21,10 @@ const BACK_LINKS: Record<
   { href: (id: string) => string; label: string }
 > = {
   member: { href: () => '/sv/de-tai', label: 'Đề tài của tôi' },
-  supervisor: { href: () => '/gv/huong-dan', label: 'Nhóm hướng dẫn' },
+  supervisor: {
+    href: () => '/gv/dang-huong-dan',
+    label: 'Đề tài đang hướng dẫn',
+  },
   reviewer: { href: () => '/gv/phan-bien', label: 'Đề tài phản biện' },
   council: { href: () => '/gv/hoi-dong', label: 'Hội đồng bảo vệ' },
   staff: {

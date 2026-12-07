@@ -18,6 +18,7 @@ import { createRoundService } from '@/features/rounds/services/roundDemoService'
 import { seedRounds } from '@/features/rounds/services/roundSeed';
 import type { EvaluationService } from '@/features/evaluations/services/evaluationService';
 import { createTopicService } from '@/features/topics/services/topicDemoService';
+import type { NoticeService } from '@/features/notices/services/noticeService';
 import { RoundDetailPage } from './RoundDetailPage';
 
 vi.mock('next/navigation', async () => {
@@ -114,6 +115,77 @@ it('switches between the four tabs and honours ?tab=', async () => {
     screen.getByRole('button', { name: 'Cấu hình mốc Đề cương' }),
   );
   tabSelected('Cấu hình');
+});
+
+// PDR-079 (P5): Giáo vụ soạn thông báo toàn đợt ngay trong trang đợt.
+it('opens the notice tab from ?tab=thong-bao and sends to the whole round', async () => {
+  setUrl('/giao-vu/dot/x?tab=thong-bao');
+  const noticeService: NoticeService = {
+    list: vi.fn(async () => ({ items: [], total: 0 })),
+    send: vi.fn(async (input: { id: string; title: string }) => ({
+      id: input.id,
+      roundId: 'x',
+      title: input.title,
+      body: '',
+      sender: 'Giáo vụ',
+      source: 'Từ giáo vụ' as const,
+      mine: true,
+      createdAt: '2026-12-06T03:00:00Z',
+      audience: 'Tất cả người dùng của đợt',
+      recipientCount: 5,
+    })),
+    hide: vi.fn(),
+    forTopic: vi.fn(async () => []),
+  };
+  render(
+    <RoundDetailPage
+      roundId="r-vb1-hk1"
+      roundService={createRoundService()}
+      noticeService={noticeService}
+    />,
+  );
+  await screen.findByRole('heading', { level: 1 });
+  tabSelected('Thông báo');
+  expect(
+    screen.getByRole('heading', { name: 'Soạn thông báo cho đợt' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/^Gửi cho toàn bộ đợt · /)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Tiêu đề'), {
+    target: { value: 'Lịch nộp đề cương' },
+  });
+  fireEvent.change(screen.getByLabelText('Nội dung'), {
+    target: { value: 'Hạn 18/10/2026.' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi thông báo' }));
+  await waitFor(() => expect(noticeService.send).toHaveBeenCalled());
+  expect(vi.mocked(noticeService.send).mock.calls[0][0]).toMatchObject({
+    audience: 'all',
+    title: 'Lịch nộp đề cương',
+  });
+});
+
+// PDR-079 (P6b): nút Xuất hồ sơ đợt ở mọi trạng thái; ?xuat=1 mở sẵn popup.
+it('shows the dossier export button for draft, running and finished rounds', async () => {
+  for (const id of ['r-vb2-hk2-nhap', 'r-vb1-hk1', 'r-vb1-hk2-2025']) {
+    cleanup();
+    resetNavigation('/giao-vu/dot/x');
+    await renderDetail(id);
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất hồ sơ đợt' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName(/^Xuất hồ sơ đợt /);
+    expect(currentUrl()).toBe('/giao-vu/dot/x?xuat=1');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(currentUrl()).toBe('/giao-vu/dot/x');
+  }
+});
+
+it('opens the dossier export popup from ?xuat=1', async () => {
+  setUrl('/giao-vu/dot/x?xuat=1');
+  await renderDetail();
+  expect(await screen.findByRole('dialog')).toHaveAccessibleName(
+    /^Xuất hồ sơ đợt /,
+  );
 });
 
 it('starts on the tab named in the URL', async () => {
@@ -673,7 +745,7 @@ const renderWithServices = async (
   await screen.findByRole('heading', { level: 1 });
 };
 
-it('lists six tabs with the topic count and shows the finish button as primary', async () => {
+it('lists seven tabs with the topic count and shows the finish button as primary', async () => {
   await renderDetail();
   const names = screen.getAllByRole('tab').map((t) => t.textContent);
   expect(names).toEqual([
@@ -683,6 +755,7 @@ it('lists six tabs with the topic count and shows the finish button as primary',
     expect.stringMatching(/^Sinh viên \(\d+\)$/),
     expect.stringMatching(/^Đề tài \(\d+\)$/),
     'Đánh giá',
+    'Thông báo',
   ]);
   expect(screen.getByRole('button', { name: 'Kết thúc đợt' })).toHaveClass(
     'app-button-primary',

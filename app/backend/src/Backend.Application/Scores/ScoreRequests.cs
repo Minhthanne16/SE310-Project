@@ -82,7 +82,7 @@ public static class ScoreMapping
 
     internal static string Totals(ResultContext c) => string.Join("; ", c.Students.Select(s =>
         ResultRules.Final(ResultRules.ScoresOf(c.Sheets, s.Id), c.Config) is { } total
-            ? $"{c.StudentCodes[s.Id]}: {ResultRules.Format(total)} ({ThesisGrade.Classify(total, c.Config)})"
+            ? $"{c.StudentCodes[s.Id]}: {ResultRules.FormatTotal(total)} ({ThesisGrade.Classify(total, c.Config)})"
             : $"{c.StudentCodes[s.Id]}: chưa đủ điểm"));
 }
 

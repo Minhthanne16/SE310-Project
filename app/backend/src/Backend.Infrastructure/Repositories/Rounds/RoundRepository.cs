@@ -54,6 +54,12 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
     public void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details) =>
         Audit(roundId, actorId, "MilestonesUpdated", now, details: details);
 
+    public async Task AuditExportAsync(Guid roundId, Guid actorId, DateTime now, string sections, CancellationToken cancellationToken = default)
+    {
+        Audit(roundId, actorId, "DossierExported", now, details: sections);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<OpenRoundOutcome> OpenAsync(ThesisRound round, DateTime now, Guid? actorId,
         Func<IReadOnlyList<RoundParticipant>, IReadOnlyList<Notification>> notifications, CancellationToken cancellationToken = default)
     {

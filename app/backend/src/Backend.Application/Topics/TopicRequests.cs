@@ -60,6 +60,13 @@ public sealed class UpdateTopicValidator : AbstractValidator<UpdateTopicCommand>
 
 internal static class TopicMapping
 {
+    // Khối Cần xử lý và bộ lọc "nộp trễ" (PDR-079, OQ-041(c): tạm): bản mới nhất của một chặng nộp trễ
+    // mà GVHD chưa nhận xét/duyệt bản đó; GV xử lý xong thì hết.
+    public static bool LateUnreviewed(IEnumerable<TopicSubmission> submissions) =>
+        submissions.GroupBy(s => s.Kind)
+            .Select(g => g.OrderByDescending(s => s.VersionNo).First())
+            .Any(s => s.Late && s.ReviewedAt is null);
+
     public static TopicDto FillThesis(TopicDto dto, ThesisTopic topic, ThesisRound round, DateOnly today,
         IEnumerable<TopicSubmission> theses)
     {
@@ -158,7 +165,7 @@ public sealed class ListMyTopicsHandler(IRoundRepository rounds, ITopicRepositor
         var mine = all.Where(t => t.SupervisorId == request.LecturerId && t.Status != TopicStatus.Cancelled).ToList();
         var members = await groups.MembersOf(mine, cancellationToken);
         var summaries = await outlines.SummaryAsync(mine.Where(t => t.GroupId is not null).Select(t => t.Id).ToList(), cancellationToken);
-        return TopicResult<LecturerTopicsDto>.Ok(new LecturerTopicsDto
+        var result = new LecturerTopicsDto
         {
             Round = TopicRules.RoundInfo(round, today, forLecturer: true),
             Items = mine.Select(t =>
@@ -174,11 +181,13 @@ public sealed class ListMyTopicsHandler(IRoundRepository rounds, ITopicRepositor
                 return dto;
             }).ToList(),
             Load = TopicRules.Load(request.LecturerId, all, round)
-        });
+        };
+        await ReservationPlanner.FillAsync(result.Items, round, today, withNames: true, topics, cancellationToken);
+        return TopicResult<LecturerTopicsDto>.Ok(result);
     }
 }
 
-public sealed class CreateTopicHandler(IRoundRepository rounds, ITopicRepository topics, TimeProvider clock)
+public sealed class CreateTopicHandler(IRoundRepository rounds, ITopicRepository topics, IGroupRepository groups, TimeProvider clock)
     : IRequestHandler<CreateTopicCommand, TopicResult<TopicDto>>
 {
     public async Task<TopicResult<TopicDto>> Handle(CreateTopicCommand request, CancellationToken cancellationToken)
@@ -191,6 +200,8 @@ public sealed class CreateTopicHandler(IRoundRepository rounds, ITopicRepository
         var today = RoundRules.TodayVietnam(clock);
         if (TopicRules.SubmitBlocker(round, today) is { } blocker)
             return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, blocker);
+        var plan = await ReservationPlanner.PlanAsync(round, null, request.Topic.ReservedStudentIds ?? [], today, topics, groups, cancellationToken);
+        if (plan.FailStatus is { } failStatus) return TopicResult<TopicDto>.Fail(failStatus, plan.FailMessage!);
 
         var now = clock.GetUtcNow().UtcDateTime;
         var topic = new ThesisTopic
@@ -205,8 +216,9 @@ public sealed class CreateTopicHandler(IRoundRepository rounds, ITopicRepository
             Status = TopicStatus.NotRegistered,
             CreatedAt = now
         };
-        topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Status, "Gửi đề tài", now));
+        topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Status, TopicHistoryActions.LecturerSubmitted, now));
         await topics.AddAsync(topic, cancellationToken);
+        await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, now, topics, cancellationToken);
 
         var saved = (await topics.GetByIdAsync(topic.Id, cancellationToken))!;
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
@@ -215,11 +227,14 @@ public sealed class CreateTopicHandler(IRoundRepository rounds, ITopicRepository
         var message = load.Level == "over"
             ? $"Đã gửi đề tài. Lưu ý: bạn đang có {load.Count} đề tài, vượt mức tối đa {load.Max} đề tài của đợt."
             : "Đã gửi đề tài";
-        return TopicResult<TopicDto>.Created(TopicMapping.ToDto(saved, round, today, viewerIsSupervisor: true), message);
+        var dto = TopicMapping.ToDto(saved, round, today, viewerIsSupervisor: true);
+        await ReservationPlanner.FillAsync([dto], round, today, withNames: true, topics, cancellationToken);
+        if (plan.Warnings.Count > 0) dto.Warnings = plan.Warnings;
+        return TopicResult<TopicDto>.Created(dto, message);
     }
 }
 
-public sealed class UpdateTopicHandler(IRoundRepository rounds, ITopicRepository topics, TimeProvider clock)
+public sealed class UpdateTopicHandler(IRoundRepository rounds, ITopicRepository topics, IGroupRepository groups, TimeProvider clock)
     : IRequestHandler<UpdateTopicCommand, TopicResult<TopicDto>>
 {
     private static readonly (string Label, Func<ThesisTopic, string?> Get)[] Fields =
@@ -251,6 +266,11 @@ public sealed class UpdateTopicHandler(IRoundRepository rounds, ITopicRepository
                 return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedContentOnlyMessage);
         }
 
+        var plan = request.Topic.ReservedStudentIds is { } reserved
+            ? await ReservationPlanner.PlanAsync(round, topic, reserved, today, topics, groups, cancellationToken)
+            : new ReservationPlan(null, null, [], [], []);
+        if (plan.FailStatus is { } failStatus) return TopicResult<TopicDto>.Fail(failStatus, plan.FailMessage!);
+
         var before = Fields.Select(f => f.Get(topic)).ToArray();
         topic.Title = title;
         topic.Field = field;
@@ -269,8 +289,12 @@ public sealed class UpdateTopicHandler(IRoundRepository rounds, ITopicRepository
                 string.Join("; ", changes)));
             await topics.SaveAsync(cancellationToken);
         }
-        return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(topic, round, today, viewerIsSupervisor: true),
-            changes.Count > 0 ? "Đã lưu đề tài" : "Không có thay đổi");
+        await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, clock.GetUtcNow().UtcDateTime, topics, cancellationToken);
+        var members = await groups.MembersOf([topic], cancellationToken);
+        var dto = TopicMapping.ToDto(topic, round, today, viewerIsSupervisor: true, members);
+        await ReservationPlanner.FillAsync([dto], round, today, withNames: true, topics, cancellationToken);
+        if (plan.Warnings.Count > 0) dto.Warnings = plan.Warnings;
+        return TopicResult<TopicDto>.Ok(dto, changes.Count > 0 || plan.Changed ? "Đã lưu đề tài" : "Không có thay đổi");
     }
 }
 
@@ -291,6 +315,17 @@ public sealed class DeleteTopicHandler(IRoundRepository rounds, ITopicRepository
             return TopicResult<bool>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedNoDeleteMessage);
 
         // Trước công bố sinh viên chưa thấy và chưa có nhóm nên xóa hẳn cùng lịch sử của đề tài (PDR-053).
+        // Lời mời giữ chỗ đang chờ bị hủy theo (PDR-068) và sinh viên được báo.
+        var pending = (await topics.ListReservationsAsync([topic.Id], cancellationToken))
+            .Where(r => r.Status == ReservationStatus.Pending).ToList();
+        if (pending.Count > 0)
+            await topics.SaveReservationChangesAsync([], pending.Select(r => r.Id).ToList(), DateTime.UtcNow, [],
+                pending.Select(r => new Notification
+                {
+                    BatchId = topic.Id, RecipientUserId = r.StudentId, SenderUserId = request.LecturerId,
+                    Kind = NotificationKinds.Reservation, CreatedAt = DateTime.UtcNow,
+                    Text = $"Đề tài “{topic.Title}” đã bị xóa nên lời mời giữ chỗ của bạn bị hủy.", Href = "/sv/don-dang-ky"
+                }).ToList(), cancellationToken);
         await topics.DeleteAsync(topic, cancellationToken);
         return TopicResult<bool>.Ok(true, "Đã xóa đề tài");
     }
@@ -309,7 +344,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
         var visible = all.Where(t => t.Status != TopicStatus.Cancelled).ToList();
         var members = await groups.MembersOf(visible, cancellationToken);
-        var theses = (await submissions.ListThesesForTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken))
+        var versions = (await submissions.ListForTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken))
             .ToLookup(s => s.TopicId);
         var councils = await topics.GetActiveCouncilNamesAsync(visible.Select(t => t.Id).ToList(), cancellationToken);
         var sheets = (await scores.ListByTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken)).ToLookup(s => s.TopicId);
@@ -318,7 +353,9 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
             Round = TopicRules.RoundInfo(round, today, forLecturer: false),
             Items = visible.Select(t =>
             {
-                var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today, theses[t.Id]);
+                var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today,
+                    versions[t.Id].Where(s => s.Kind == SubmissionKind.Thesis));
+                dto.LateUnreviewed = TopicMapping.LateUnreviewed(versions[t.Id]);
                 dto.Scores = Backend.Application.Scores.ScoreMapping.Rows(dto.Group, sheets[t.Id].ToList(), round.GradingConfig);
                 dto.Council = councils.GetValueOrDefault(t.Id);
                 return dto;
@@ -328,7 +365,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
     }
 }
 
-public sealed class ListPublishedTopicsHandler(IRoundRepository rounds, ITopicRepository topics, TimeProvider clock)
+public sealed class ListPublishedTopicsHandler(IRoundRepository rounds, ITopicRepository topics, IGroupRepository groups, TimeProvider clock)
     : IRequestHandler<ListPublishedTopicsQuery, TopicResult<RoundTopicsDto>>
 {
     public async Task<TopicResult<RoundTopicsDto>> Handle(ListPublishedTopicsQuery request, CancellationToken cancellationToken)
@@ -343,12 +380,19 @@ public sealed class ListPublishedTopicsHandler(IRoundRepository rounds, ITopicRe
 
         var today = RoundRules.TodayVietnam(clock);
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
+        var published = all.Where(t => t.Source == TopicSource.Lecturer).ToList();
+        var members = await groups.MembersOf(published, cancellationToken);
+        // Đề xuất của sinh viên khác (chờ duyệt, bị từ chối) không thuộc danh sách công bố.
+        // Sinh viên không thấy thành viên nhóm khác; chỉ dùng số thành viên để tính chỗ.
+        var items = published.Select(t => TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false)).ToList();
+        var counts = published.ToDictionary(t => t.Id,
+            t => t.GroupId is { } g && members.TryGetValue(g, out var group) ? group.Members.Count : 0);
+        // PDR-068 mục 5: số chỗ đã giữ và còn trống.
+        await ReservationPlanner.FillAsync(items, round, today, withNames: false, topics, cancellationToken, counts);
         return TopicResult<RoundTopicsDto>.Ok(new RoundTopicsDto
         {
             Round = TopicRules.RoundInfo(round, today, forLecturer: false),
-            // Đề xuất của sinh viên khác (chờ duyệt, bị từ chối) không thuộc danh sách công bố.
-            Items = all.Where(t => t.Source == TopicSource.Lecturer)
-                .Select(t => TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false)).ToList()
+            Items = items
         });
     }
 }

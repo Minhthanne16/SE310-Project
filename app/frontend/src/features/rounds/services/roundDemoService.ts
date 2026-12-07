@@ -691,7 +691,7 @@ export function createRoundService(
         }
       }
 
-      return { rounds: list, alerts };
+      return { rounds: list, alerts, feed: [] };
     },
   };
 }

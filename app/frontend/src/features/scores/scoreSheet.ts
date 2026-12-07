@@ -7,6 +7,7 @@ import type {
 } from '@/types/score';
 import { scoreDeviations } from '@/features/topics/topicUtils';
 import type { RoleScores } from '@/types/topic';
+import { formatDecimal, normalizeDecimalInput } from '@/lib/number';
 
 // Ô đang nhập theo hạng mục cấp cuối (chuỗi người dùng gõ).
 export type SheetDraft = Record<string, string>;
@@ -18,15 +19,14 @@ export const ROLE_LABEL: Record<ScoreRole, string> = {
   Secretary: 'TKHĐ',
 };
 
-const vi = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
-
+// Điểm phiếu: tối đa hai chữ số, dấu chấm thập phân (DESIGN/02).
 export function formatScore(value: number | null | undefined): string {
-  return value === null || value === undefined ? '—' : vi.format(value);
+  return formatDecimal(value);
 }
 
-// Nhận cả dấu phẩy thập phân kiểu Việt Nam. null = bỏ trống, NaN = không phải số.
+// Nhận cả "7,5" lẫn "7.5". null = bỏ trống, NaN = không phải số.
 export function parseScore(raw: string): number | null {
-  const text = raw.trim().replace(',', '.');
+  const text = normalizeDecimalInput(raw);
   if (text === '') return null;
   if (!/^\d+(\.\d+)?$/.test(text)) return Number.NaN;
   return Number(text);

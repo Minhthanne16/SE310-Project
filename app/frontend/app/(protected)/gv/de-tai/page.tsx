@@ -1,10 +1,6 @@
-import type { Metadata } from 'next';
-import { LecturerTopicsPage } from '@/features/topics/components/LecturerTopicsPage';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'Đề tài của tôi · QLKLTN',
-};
-
-export default function LecturerTopics() {
-  return <LecturerTopicsPage />;
+// Route đã bỏ (PDR-079, P8; OQ-041(g): tạm): chuyển tới Đề tài đang hướng dẫn.
+export default function Page() {
+  redirect('/gv/dang-huong-dan');
 }

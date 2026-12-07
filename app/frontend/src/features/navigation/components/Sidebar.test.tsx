@@ -36,7 +36,7 @@ const renderSidebar = (role: UserRole, pathname: string) =>
 describe.each<[UserRole, string, string[]]>([
   ['Student', '/sv', []],
   ['Lecturer', '/gv', ['Đề tài', 'Đánh giá']],
-  ['AcademicAffairs', '/giao-vu', ['Quản lý', 'Đánh giá']],
+  ['AcademicAffairs', '/giao-vu', ['Quản lý', 'Báo cáo']],
 ])('menu for %s', (role, home, groups) => {
   it('shows only the links of that role', () => {
     renderSidebar(role, home);
@@ -50,6 +50,23 @@ describe.each<[UserRole, string, string[]]>([
       expect(within(nav).getByText(group)).toBeInTheDocument();
     }
   });
+});
+
+it('gives AcademicAffairs only the six pages of PDR-079', () => {
+  renderSidebar('AcademicAffairs', '/giao-vu');
+  const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
+  expect(
+    within(nav)
+      .getAllByRole('link')
+      .map((a) => [a.textContent, a.getAttribute('href')]),
+  ).toEqual([
+    ['Trang chủ', '/giao-vu'],
+    ['Đợt khóa luận', '/giao-vu/dot'],
+    ['Phiếu đánh giá', '/giao-vu/phieu-danh-gia'],
+    ['Người dùng', '/giao-vu/nguoi-dung'],
+    ['Đề tài', '/giao-vu/de-tai'],
+    ['Thống kê', '/giao-vu/thong-ke'],
+  ]);
 });
 
 it('marks the current page and keeps the home link exact', () => {

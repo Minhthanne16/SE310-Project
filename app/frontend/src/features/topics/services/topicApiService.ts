@@ -94,6 +94,7 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
     finalLockedVersionNo: dto.finalLockedVersionNo ?? null,
     thesisVersionCount: dto.thesisVersionCount,
     thesisWaitingException: dto.thesisWaitingException,
+    lateUnreviewed: dto.lateUnreviewed ?? false,
     submissions:
       'submissions' in dto
         ? dto.submissions.map((s) => ({
@@ -235,6 +236,9 @@ const topicBody = (input: TopicInput) => ({
   field: input.field,
   description: input.description,
   requirements: input.requirements.trim() || null,
+  ...(input.reservedStudentIds
+    ? { reservedStudentIds: input.reservedStudentIds }
+    : {}),
 });
 
 export function createLecturerTopicService(): LecturerTopicService {

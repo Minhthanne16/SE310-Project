@@ -307,8 +307,11 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
               Mở không gian đề tài
             </Link>
           )}
-          <Link className="tpc-btn" href="/giao-vu/ket-qua">
-            Xem ở trang Kết quả
+          <Link
+            className="tpc-btn"
+            href={`/giao-vu/dot/${encodeURIComponent(topic.roundId)}?tab=de-tai`}
+          >
+            Xem ở tab Đề tài của đợt
           </Link>
         </div>
       </div>

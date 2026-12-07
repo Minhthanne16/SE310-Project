@@ -164,7 +164,7 @@ public sealed class NoticeHandler(INotificationRepository notices, IRoundReposit
         {
             BatchId = post.Id, RecipientUserId = r.User, SenderUserId = request.ActorId, Kind = NotificationKinds.Post,
             Text = title, TopicId = r.Topic, CreatedAt = now,
-            Href = r.Topic is { } topicId ? $"/de-tai/{topicId}?tab=thong-bao" : r.Kind == ParticipantKind.Lecturer ? "/gv" : "/sv"
+            Href = r.Topic is { } topicId ? $"/de-tai/{topicId}?tab=thong-bao" : r.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : "/sv"
         }).ToList();
         await notices.AddPostAsync(post, rows, ct);
         var saved = (await notices.GetPostAsync(post.Id, ct))!;
@@ -179,7 +179,9 @@ public sealed class NoticeHandler(INotificationRepository notices, IRoundReposit
         if (round is null || (!request.ViewerIsStaff && !RoundMapping.CanView(round, request.ViewerId)))
             return TopicResult<NoticePageDto>.Fail(TopicResultStatus.NotFound, RoundRules.NotFoundMessage);
         var keyword = TopicRules.Clean(request.Search).ToLowerInvariant();
-        var items = (await notices.ListPostsAsync(round.Id, request.ViewerId, ct))
+        // Giáo vụ (không lọc "mine") xem mọi bài của đợt, kể cả bài giảng viên gửi nhóm (PDR-079, tab Thông báo).
+        var everyPost = request.ViewerIsStaff && request.Source != "mine";
+        var items = (await notices.ListPostsAsync(round.Id, request.ViewerId, everyPost, ct))
             .Where(p => request.Source switch
             {
                 "giaovu" => p.SenderRole == NotificationSenderRoles.AcademicAffairs,

@@ -36,6 +36,7 @@ Bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md) (nguồn chuẩ
   - Sinh viên: Trang chủ, Đăng ký đề tài, Đơn đăng ký của tôi, Đề tài của tôi.
   - Giảng viên: nhóm Đề tài (Trang chủ, Đề tài của tôi, Đề xuất từ SV có số đếm, Lịch sử đề tài), nhóm Đánh giá (Hướng dẫn, Phản biện, Hội đồng, Gửi thông báo).
   - Giáo vụ: nhóm Quản lý (Trang chủ, Đợt khóa luận, Phiếu đánh giá, Người dùng, Đề tài), nhóm Đánh giá (Giảng viên phản biện, Hội đồng bảo vệ, Kết quả, Thống kê, Gửi thông báo).
+  - *Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):* Giảng viên còn Trang chủ, Đề tài đang hướng dẫn, Đề xuất từ SV, Phản biện, Hội đồng; Giáo vụ còn Trang chủ, Đợt khóa luận, Phiếu đánh giá, Người dùng, Đề tài, Thống kê. Hai danh sách trên là bản cũ, giữ để đối chiếu code hiện có.
 
 ## Thành phần lặp lại
 
@@ -63,6 +64,11 @@ Bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md) (nguồn chuẩ
 - Mọi vùng điều hướng có `aria-label`; mục hiện tại có `aria-current="page"`; nút bật tắt dùng `aria-pressed`, menu dùng `aria-haspopup`, `aria-expanded`.
 - Vùng bấm tối thiểu 40–44px; thông tin không chỉ dựa vào màu (chip luôn có chữ, trạng thái lỗi kèm câu mô tả).
 - Ảnh/biểu tượng trang trí không có nhãn; biểu tượng có ý nghĩa có chữ đi kèm.
+
+## Định dạng số và ngày
+
+- **Ngày** hiển thị `dd/mm/yyyy` (giờ `HH:mm` khi cần).
+- **Dấu thập phân là dấu chấm** (quyết định 2026-12-06 15:06): điểm và mọi số lẻ hiển thị `7.13`, `3.25`, `1.25`, `9.00`, không dùng dấu phẩy. Điểm hiển thị đủ hai chữ số thập phân khi là điểm tổng; ô nhập và ô tổng dùng cùng một dạng. Áp dụng cho màn hình, bảng, thống kê và file xuất. Không dùng dấu phẩy phân tách hàng nghìn trong điểm.
 
 ## Điểm cần thống nhất khi dựng
 

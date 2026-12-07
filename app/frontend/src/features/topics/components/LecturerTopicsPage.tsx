@@ -11,6 +11,10 @@ import {
   type LecturerTopicService,
 } from '@/features/topics/services/topicApiService';
 import { useDialogFocus } from '@/lib/useDialogFocus';
+import {
+  StudentPicker,
+  type PickedStudent,
+} from '@/features/topics/components/StudentPicker';
 import type { Round } from '@/types/round';
 import type { LecturerTopicList, TopicDto, TopicInput } from '@/types/topic';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
@@ -24,6 +28,8 @@ const MY_TOPIC_COLUMNS: DataTableColumn[] = [
 
 interface LecturerTopicsPageProps {
   service?: LecturerTopicService;
+  // Nhúng trong trang đợt /gv/dot/{id} (PDR-079): đợt gắn sẵn, không có ô chọn đợt.
+  roundId?: string;
 }
 
 // Gợi ý cho ô Lĩnh vực (vẫn nhập tự do).
@@ -101,14 +107,27 @@ interface TopicFormProps {
   contentOnly: boolean;
   onCancel: () => void;
   onSubmit: (input: TopicInput) => Promise<void>;
+  // Có đợt và đang trong mốc gửi đề tài thì hiện ô chọn Sinh viên giữ chỗ (PDR-068, P9d).
+  reservation?: { roundId: string; maxGroupSize: number } | null;
 }
+
+type TextKey = Exclude<keyof TopicInput, 'reservedStudentIds'>;
 
 const TopicForm: React.FC<TopicFormProps> = ({
   topic,
   contentOnly,
   onCancel,
   onSubmit,
+  reservation = null,
 }) => {
+  const [picked, setPicked] = useState<PickedStudent[]>(
+    (topic?.reservations ?? []).map((r) => ({
+      id: r.studentId,
+      code: r.code,
+      name: r.name,
+      locked: r.status === 'Confirmed',
+    })),
+  );
   const [values, setValues] = useState<TopicInput>(
     topic
       ? {
@@ -124,7 +143,7 @@ const TopicForm: React.FC<TopicFormProps> = ({
   const [saving, setSaving] = useState(false);
   const dialogRef = useDialogFocus<HTMLDivElement>();
 
-  const set = (key: keyof TopicInput, value: string) => {
+  const set = (key: TextKey, value: string) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
     setServerError(null);
@@ -137,7 +156,11 @@ const TopicForm: React.FC<TopicFormProps> = ({
     if (Object.keys(found).length > 0 || saving) return;
     setSaving(true);
     try {
-      await onSubmit(values);
+      await onSubmit(
+        reservation
+          ? { ...values, reservedStudentIds: picked.map((p) => p.id) }
+          : values,
+      );
     } catch (err: unknown) {
       setServerError(errorText(err, 'Không lưu được đề tài.'));
       setSaving(false);
@@ -145,7 +168,7 @@ const TopicForm: React.FC<TopicFormProps> = ({
   };
 
   const field = (
-    key: keyof TopicInput,
+    key: TextKey,
     label: string,
     options: { required?: boolean; multiline?: boolean; locked?: boolean },
   ) => {
@@ -223,6 +246,15 @@ const TopicForm: React.FC<TopicFormProps> = ({
           </datalist>
           {field('description', 'Mô tả', { required: true, multiline: true })}
           {field('requirements', 'Yêu cầu', { multiline: true })}
+          {reservation && (
+            <StudentPicker
+              roundId={reservation.roundId}
+              maxGroupSize={reservation.maxGroupSize}
+              value={picked}
+              onChange={setPicked}
+              disabled={saving}
+            />
+          )}
           <div className="tpc-dialog-actions">
             <button
               type="button"
@@ -322,14 +354,17 @@ type Dialog =
 // GV-DeTai: gửi đề tài vào đợt, sửa, xóa (P03-S01, PDR-053).
 export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
   service = defaultService,
+  roundId: fixedRoundId,
 }) => {
-  const [rounds, setRounds] = useState<Round[] | null>(null);
-  const [roundId, setRoundId] = useState('');
+  const embedded = Boolean(fixedRoundId);
+  const [rounds, setRounds] = useState<Round[] | null>(embedded ? [] : null);
+  const [roundId, setRoundId] = useState(fixedRoundId ?? '');
   const [data, setData] = useState<LecturerTopicList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
 
   useEffect(() => {
+    if (embedded) return;
     let cancelled = false;
     service
       .listRounds()
@@ -348,7 +383,7 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [service]);
+  }, [service, embedded]);
 
   const load = useCallback(
     async (id: string) => {
@@ -385,7 +420,7 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
         Đang tải đề tài...
       </p>
     );
-  if (rounds.length === 0)
+  if (!embedded && rounds.length === 0)
     return (
       <div className="tpc-page">
         <div className="tpc-head">
@@ -404,32 +439,41 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
     );
 
   const current = data && data.round.roundId === roundId ? data : null;
+  // Ô chọn Sinh viên chỉ có trong mốc gửi đề tài (trước công bố), PDR-068.
+  const reservationFor = (topic: TopicDto | null) =>
+    current?.round.canSubmit && (topic === null || topic.canEdit === 'all')
+      ? { roundId, maxGroupSize: current.round.maxGroupSize ?? 2 }
+      : null;
+  const warn = (saved: TopicDto) =>
+    (saved.warnings ?? []).forEach((w) => toast(w, { icon: '⚠️' }));
 
   return (
     <div className="tpc-page">
-      <div className="tpc-round-row">
-        <label htmlFor="gv-round">Đợt</label>
-        <select
-          id="gv-round"
-          className="tpc-select"
-          value={roundId}
-          onChange={(e) => {
-            // Không xóa data: chỉ dữ liệu khớp đợt đang chọn mới hiện (current),
-            // chọn lại đúng đợt cũ thì effect không chạy lại.
-            setRoundId(e.target.value);
-          }}
-        >
-          {rounds.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!embedded && (
+        <div className="tpc-round-row">
+          <label htmlFor="gv-round">Đợt</label>
+          <select
+            id="gv-round"
+            className="tpc-select"
+            value={roundId}
+            onChange={(e) => {
+              // Không xóa data: chỉ dữ liệu khớp đợt đang chọn mới hiện (current),
+              // chọn lại đúng đợt cũ thì effect không chạy lại.
+              setRoundId(e.target.value);
+            }}
+          >
+            {rounds.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="tpc-head">
         <div className="tpc-head-text">
-          <h1>Đề tài của tôi</h1>
+          {embedded ? <h2>Đề tài của tôi</h2> : <h1>Đề tài của tôi</h1>}
           <p>
             Gửi đề tài vào đợt để Giáo vụ công bố cho sinh viên đăng ký. Số đề
             tài của bạn gồm đề tài bạn gửi và đề xuất của sinh viên bạn đã chấp
@@ -547,8 +591,10 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
           topic={null}
           contentOnly={false}
           onCancel={() => setDialog(null)}
+          reservation={reservationFor(null)}
           onSubmit={async (input) => {
-            await service.create(roundId, input);
+            const saved = await service.create(roundId, input);
+            warn(saved);
             await afterChange('Đã gửi đề tài.');
           }}
         />
@@ -558,8 +604,10 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
           topic={dialog.topic}
           contentOnly={dialog.topic.canEdit === 'content'}
           onCancel={() => setDialog(null)}
+          reservation={reservationFor(dialog.topic)}
           onSubmit={async (input) => {
-            await service.update(dialog.topic.id, input);
+            const saved = await service.update(dialog.topic.id, input);
+            warn(saved);
             await afterChange('Đã lưu đề tài.');
           }}
         />

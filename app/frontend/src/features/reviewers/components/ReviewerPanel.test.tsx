@@ -7,27 +7,21 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { currentUrl, resetNavigation } from '@/test/navigationMock';
-import type { Round } from '@/types/round';
+import { resetNavigation } from '@/test/navigationMock';
 import type {
   ReviewerAssignments,
   ReviewerLecturer,
   ReviewerTopicRow,
 } from '@/types/reviewer';
-import { ReviewerAssignmentPage } from './ReviewerAssignmentPage';
+import { ReviewerPanel } from './ReviewerPanel';
 
 vi.mock('next/navigation', async () => {
   const mod = await import('@/test/navigationMock');
   return mod.navigationModule;
 });
 
-beforeEach(() => resetNavigation('/giao-vu/phan-bien'));
+beforeEach(() => resetNavigation('/giao-vu/dot/r1?tab=danh-gia&muc=phan-bien'));
 afterEach(cleanup);
-
-const rounds = [
-  { id: 'r1', name: 'Đợt 1', status: 'Đang diễn ra' },
-  { id: 'r2', name: 'Đợt 2', status: 'Đã kết thúc' },
-] as Round[];
 
 const person = (id: string, name: string) => ({
   id,
@@ -105,12 +99,7 @@ const renderPage = async (
   service: ReturnType<typeof fakeService>,
   startEditing = true,
 ) => {
-  render(
-    <ReviewerAssignmentPage
-      service={service}
-      roundService={{ list: vi.fn().mockResolvedValue(rounds) }}
-    />,
-  );
+  render(<ReviewerPanel roundId="r1" service={service} />);
   await screen.findByRole('table');
   // Mở chế độ sửa (PDR-075).
   if (!startEditing) return;
@@ -164,24 +153,22 @@ it('shows eligible rows, locked rows with their reason and the not eligible bloc
   expect(supervisorOption).toBeDisabled();
 });
 
-it('selects the round from ?dot= and updates the URL when the round changes', async () => {
-  resetNavigation('/giao-vu/phan-bien?dot=r2');
+// P10: panel nhúng trong trang đợt, đợt gắn sẵn (không còn ô chọn đợt hay ?dot=).
+it('loads the given round and locks editing when the round has ended', async () => {
   const service = fakeService(data([row('1')]));
   service.list.mockResolvedValue({
     ...data([row('1')]),
-    round: { id: 'r2', name: 'Đợt 2', status: 'Đã kết thúc', loadMax: 0 },
+    round: { id: 'r1', name: 'Đợt 1', status: 'Đã kết thúc', loadMax: 0 },
   });
   await renderPage(service, false);
 
-  expect(service.list).toHaveBeenCalledWith('r2');
+  expect(service.list).toHaveBeenCalledWith('r1');
+  expect(screen.queryByLabelText('Đợt')).toBeNull();
   // Đợt đã kết thúc: nút Chỉnh sửa tắt, lý do ngay dưới tiêu đề (PDR-075).
   const locked = screen.getByRole('button', { name: /^Chỉnh sửa/ });
   expect(locked).toBeDisabled();
   expect(locked).toHaveAccessibleDescription(/Đợt đã kết thúc/);
   expect(selectOf('DT-001')).toBeDisabled();
-  fireEvent.change(screen.getByLabelText('Đợt'), { target: { value: 'r1' } });
-  expect(currentUrl()).toBe('/giao-vu/phan-bien?dot=r1');
-  await waitFor(() => expect(service.list).toHaveBeenLastCalledWith('r1'));
 });
 
 it('suggests into a draft without saving, then saves after confirmation and toasts', async () => {
@@ -375,11 +362,6 @@ it('warns when the draft pushes a lecturer over the round maximum', async () => 
 
 it('shows an empty state when the round has no topics', async () => {
   const service = fakeService(data([]));
-  render(
-    <ReviewerAssignmentPage
-      service={service}
-      roundService={{ list: vi.fn().mockResolvedValue(rounds) }}
-    />,
-  );
+  render(<ReviewerPanel roundId="r1" service={service} />);
   expect(await screen.findByText('Chưa có đề tài')).toBeInTheDocument();
 });

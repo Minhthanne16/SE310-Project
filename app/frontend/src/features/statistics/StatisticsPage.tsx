@@ -2,28 +2,16 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  BarChart3,
-  Download,
-  FileSpreadsheet,
-  RefreshCw,
-  Search,
-} from 'lucide-react';
-import toast from 'react-hot-toast';
+import { BarChart3, FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
 import { apiRequest } from '@/api/request';
 import { formatDateTime } from '@/features/rounds/roundUtils';
 import { roundService } from '@/features/rounds/services/roundService';
-import { exportFileName } from '@/features/topics/topicExport';
-import { downloadXlsx, slugify } from '@/lib/xlsx';
 import type { Round } from '@/types/round';
 import {
   STAGES,
   bucketRange,
   filterStatistics,
   formatScore,
-  gradeStatisticsTable,
-  registrationStatisticsTable,
-  topicStatisticsTable,
   type RoundStatistics,
   type StatisticsFilters,
 } from './statisticsData';
@@ -62,7 +50,6 @@ export function StatisticsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [filters, setFilters] = useState(initialFilters);
-  const [exporting, setExporting] = useState(false);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -129,95 +116,6 @@ export function StatisticsPage() {
     setRoundId(id);
     setFilters(initialFilters);
   };
-  const exportExcel = async (kind: 'topics' | 'registrations') => {
-    if (!data || exporting) return;
-    setExporting(true);
-    try {
-      const table =
-        kind === 'topics'
-          ? topicStatisticsTable(rows)
-          : registrationStatisticsTable(data);
-      await downloadXlsx(exportFileName(kind, data.roundName), table);
-      toast.success(
-        `Đã xuất ${kind === 'topics' ? rows.length + ' đề tài theo bộ lọc' : data.students.length + ' sinh viên toàn đợt'}.`,
-      );
-    } catch (reason: unknown) {
-      toast.error(errorMessage(reason));
-    } finally {
-      setExporting(false);
-    }
-  };
-  const downloadCsv = async (
-    path: string,
-    fileName: string,
-    success: string,
-  ) => {
-    if (!data || exporting) return;
-    setExporting(true);
-    try {
-      const response = await fetch(
-        `/api/statistics/${encodeURIComponent(data.roundId)}/${path}`,
-        { cache: 'no-store' },
-      );
-      if (!response.ok)
-        throw new Error(
-          response.status === 403
-            ? 'Bạn không có quyền xuất dữ liệu này.'
-            : 'Không xuất được CSV.',
-        );
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-      toast.success(success);
-    } catch (reason: unknown) {
-      toast.error(errorMessage(reason));
-    } finally {
-      setExporting(false);
-    }
-  };
-  const exportCsv = () => {
-    if (!data) return;
-    const params = new URLSearchParams();
-    if (filters.status) params.set('status', filters.status);
-    if (filters.supervisorId) params.set('supervisorId', filters.supervisorId);
-    if (filters.search.trim()) params.set('search', filters.search.trim());
-    return downloadCsv(
-      `topics.csv?${params}`,
-      `danh-sach-de-tai-${data.roundId}.csv`,
-      `Đã xuất CSV gồm ${rows.length} đề tài theo bộ lọc.`,
-    );
-  };
-  // Bảng điểm (PDR-078): Excel dùng đúng các dòng của lần tải gần nhất; CSV lấy lại dữ liệu mới từ máy chủ.
-  const gradeFileName = (ext: 'xlsx' | 'csv') => {
-    const slug = data ? slugify(data.roundName) : '';
-    return `bang-diem${slug ? `-${slug}` : ''}.${ext}`;
-  };
-  const exportGradesExcel = async () => {
-    if (!data || exporting) return;
-    setExporting(true);
-    try {
-      await downloadXlsx(
-        gradeFileName('xlsx'),
-        gradeStatisticsTable(data.grades),
-      );
-      toast.success(`Đã xuất bảng điểm của ${data.grades.length} sinh viên.`);
-    } catch (reason: unknown) {
-      toast.error(errorMessage(reason));
-    } finally {
-      setExporting(false);
-    }
-  };
-  const exportGradesCsv = () =>
-    downloadCsv(
-      'grades.csv',
-      gradeFileName('csv'),
-      'Đã xuất bảng điểm CSV theo dữ liệu hiện tại.',
-    );
   const distribution = data?.gradeDistribution;
   const gradeTotal = distribution?.students ?? 0;
 
@@ -228,6 +126,20 @@ export function StatisticsPage() {
           <h1>Thống kê</h1>
           <p>
             Theo dõi đề tài, tiến độ khóa luận và tải giảng viên theo từng đợt.
+          </p>
+          {/* PDR-079 (P6b): xuất gộp vào trang đợt, Thống kê chỉ để xem. */}
+          <p className="app-muted statistics-export-hint">
+            Muốn xuất bảng điểm?{' '}
+            <Link
+              href={
+                roundId
+                  ? `/giao-vu/dot/${encodeURIComponent(roundId)}?xuat=1`
+                  : '/giao-vu/dot'
+              }
+            >
+              Xuất ở trang đợt › Xuất hồ sơ đợt
+            </Link>
+            . Điểm chi tiết chỉ xuất được khi đã xác nhận hết đề tài của đợt.
           </p>
         </div>
         <div className="statistics-round">
@@ -482,25 +394,6 @@ export function StatisticsPage() {
                   </p>
                 </div>
               )}
-              <div className="statistics-actions">
-                <button
-                  type="button"
-                  className="app-button app-button-primary"
-                  disabled={exporting || data.grades.length === 0}
-                  onClick={() => void exportGradesExcel()}
-                >
-                  <FileSpreadsheet size={16} aria-hidden="true" /> Excel bảng
-                  điểm
-                </button>
-                <button
-                  type="button"
-                  className="app-button"
-                  disabled={exporting || data.grades.length === 0}
-                  onClick={() => void exportGradesCsv()}
-                >
-                  <Download size={16} aria-hidden="true" /> CSV bảng điểm
-                </button>
-              </div>
             </section>
           </div>
 
@@ -508,10 +401,7 @@ export function StatisticsPage() {
             <div className="app-card-header statistics-detail-heading">
               <div>
                 <h2 id="detail-title">Danh sách đề tài chi tiết</h2>
-                <p className="app-muted">
-                  Dữ liệu đối chiếu với biểu đồ; xuất đề tài theo bộ lọc đang
-                  chọn.
-                </p>
+                <p className="app-muted">Dữ liệu đối chiếu với biểu đồ.</p>
               </div>
               <div className="statistics-actions">
                 <button
@@ -520,31 +410,6 @@ export function StatisticsPage() {
                   onClick={() => setRevision((n) => n + 1)}
                 >
                   <RefreshCw size={16} aria-hidden="true" /> Làm mới
-                </button>
-                <button
-                  type="button"
-                  className="app-button"
-                  disabled={exporting || totals === 0}
-                  onClick={() => void exportCsv()}
-                >
-                  <Download size={16} aria-hidden="true" /> CSV
-                </button>
-                <button
-                  type="button"
-                  className="app-button app-button-primary"
-                  disabled={exporting || totals === 0}
-                  onClick={() => void exportExcel('topics')}
-                >
-                  <FileSpreadsheet size={16} aria-hidden="true" /> Excel đề tài
-                </button>
-                <button
-                  type="button"
-                  className="app-button"
-                  disabled={exporting || data.students.length === 0}
-                  onClick={() => void exportExcel('registrations')}
-                >
-                  <Download size={16} aria-hidden="true" /> Excel đăng ký · toàn
-                  đợt
                 </button>
               </div>
             </div>

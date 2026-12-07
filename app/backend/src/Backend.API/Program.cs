@@ -13,6 +13,7 @@ builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddHostedService<Backend.API.ThesisFinalizationJob>();
 builder.Services.AddHostedService<Backend.API.MilestoneReminderJob>();
+builder.Services.AddHostedService<Backend.API.ReservationExpiryJob>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddJwtCookieAuthentication(builder.Configuration);

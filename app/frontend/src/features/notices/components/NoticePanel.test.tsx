@@ -7,22 +7,27 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { SendNoticePage } from '@/features/notices/components/SendNoticePage';
+import {
+  NoticePanel,
+  type NoticePanelProps,
+} from '@/features/notices/components/NoticePanel';
 import { NoticeTab } from '@/features/workspace/components/tabs/NoticeTab';
 import type {
   Notice,
   NoticeService,
   SendNoticeInput,
 } from '@/features/notices/services/noticeService';
-import type { Round } from '@/types/round';
 import type { TopicDto } from '@/types/topic';
 
 afterEach(cleanup);
 
-const rounds = [
-  { id: 'r-old', name: 'Đợt cũ', status: 'Đã kết thúc' },
-  { id: 'r1', name: 'VB1 HK1', status: 'Đang diễn ra' },
-] as Round[];
+const running: NoticePanelProps['round'] = {
+  id: 'r1',
+  status: 'Đang diễn ra',
+  program: 'Văn bằng 1',
+  lecturerIds: ['g1', 'g2'],
+  studentIds: ['s1', 's2', 's3'],
+} as NoticePanelProps['round'];
 
 const groups = [
   { id: 't1', code: 'DT-001', group: [{ id: 's1', name: 'Nguyễn An' }] },
@@ -51,7 +56,12 @@ const fake = (sent: Notice[] = []) => {
       total: store.length,
     })),
     send: vi.fn(async (input: SendNoticeInput) => {
-      const n = notice({ id: input.id, title: input.title, recipientCount: 2 });
+      const n = notice({
+        id: input.id,
+        title: input.title,
+        body: input.body,
+        recipientCount: 2,
+      });
       store.unshift(n);
       return n;
     }),
@@ -66,33 +76,75 @@ const fake = (sent: Notice[] = []) => {
   return service;
 };
 
+const fill = (title: string, body: string) => {
+  fireEvent.change(screen.getByLabelText('Tiêu đề'), {
+    target: { value: title },
+  });
+  fireEvent.change(screen.getByLabelText('Nội dung'), {
+    target: { value: body },
+  });
+};
+
+const openMine = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Tôi đã gửi' }));
+  return screen.findByRole('region', { name: 'Thông báo của đợt' });
+};
+
+// G5 (2026-12-06): danh sách mọi thông báo của đợt kèm người gửi; nút Ẩn chỉ ở "Tôi đã gửi".
+it('lists every notice of the round with its sender and hides only from the sent view', async () => {
+  const service = fake([
+    notice({
+      id: 'n2',
+      title: 'Họp nhóm DT-003',
+      sender: 'TS. B',
+      source: 'Từ giảng viên',
+      mine: false,
+      audience: null,
+      recipientCount: null,
+    }),
+  ]);
+  render(<NoticePanel mode="staff" round={running} service={service} />);
+  const list = await screen.findByRole('region', {
+    name: 'Thông báo của đợt (1)',
+  });
+  expect(await within(list).findByText('Họp nhóm DT-003')).toBeInTheDocument();
+  expect(list).toHaveTextContent('TS. B · Từ giảng viên · ');
+  expect(within(list).queryByRole('button', { name: 'Ẩn' })).toBeNull();
+  expect(service.list).toHaveBeenCalledWith({
+    roundId: 'r1',
+    source: 'all',
+    limit: 20,
+  });
+  expect(screen.getByRole('button', { name: 'Tất cả' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await openMine();
+  expect(service.list).toHaveBeenLastCalledWith({
+    roundId: 'r1',
+    source: 'mine',
+    limit: 20,
+  });
+});
+
 it('lets a lecturer send only to chosen supervised groups with a single send id', async () => {
   const service = fake();
   render(
-    <SendNoticePage
-      staff={false}
+    <NoticePanel
+      mode="lecturer"
+      round={running}
       service={service}
-      loadRounds={async () => rounds}
       loadGroups={async () => groups}
     />,
   );
-  // Chỉ đợt đang diễn ra.
-  expect(
-    await screen.findByRole('option', { name: 'VB1 HK1' }),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole('option', { name: 'Đợt cũ' })).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: 'Gửi thông báo' }));
   expect(await screen.findByText('Nhập tiêu đề.')).toBeInTheDocument();
   expect(screen.getByText('Chọn ít nhất một nhóm.')).toBeInTheDocument();
   expect(service.send).not.toHaveBeenCalled();
 
   fireEvent.click(await screen.findByRole('checkbox', { name: /DT-002/ }));
-  fireEvent.change(screen.getByLabelText('Tiêu đề'), {
-    target: { value: 'Họp nhóm' },
-  });
-  fireEvent.change(screen.getByLabelText('Nội dung'), {
-    target: { value: 'Thứ Hai 8 giờ.' },
-  });
+  fill('Họp nhóm', 'Thứ Hai 8 giờ.');
   fireEvent.click(screen.getByRole('button', { name: 'Gửi thông báo' }));
 
   expect(
@@ -107,38 +159,80 @@ it('lets a lecturer send only to chosen supervised groups with a single send id'
   });
   expect(input.id).toMatch(/[0-9a-f-]{36}/);
   expect(input.audience).toBeUndefined();
+  expect(screen.queryByText(/Gửi cho toàn bộ đợt/)).toBeNull();
 });
 
-it('lets staff choose the audience of the round', async () => {
+// PDR-079: Giáo vụ gửi toàn đợt như loa chung, không chọn phạm vi hay nhóm.
+it('sends staff notices to the whole round without an audience choice', async () => {
   const service = fake();
-  render(
-    <SendNoticePage staff service={service} loadRounds={async () => rounds} />,
-  );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Tất cả giảng viên' }),
-  );
+  render(<NoticePanel mode="staff" round={running} service={service} />);
   expect(
-    screen.getByRole('button', { name: 'Tất cả giảng viên' }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.change(screen.getByLabelText('Tiêu đề'), {
-    target: { value: 'Họp' },
-  });
-  fireEvent.change(screen.getByLabelText('Nội dung'), {
-    target: { value: 'Nội dung' },
-  });
+    await screen.findByText('Gửi cho toàn bộ đợt · 2 giảng viên, 3 sinh viên'),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Tất cả giảng viên' }),
+  ).toBeNull();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+
+  fill('Họp', 'Nội dung');
   fireEvent.click(screen.getByRole('button', { name: 'Gửi thông báo' }));
   await screen.findByText('Đã gửi thông báo tới 2 người.');
   expect(vi.mocked(service.send).mock.calls[0][0]).toMatchObject({
-    audience: 'lecturers',
+    roundId: 'r1',
+    audience: 'all',
   });
+  expect(vi.mocked(service.send).mock.calls[0][0].topicIds).toBeUndefined();
+
+  // Bài vừa gửi mở sẵn nội dung trong danh sách.
+  const sent = screen.getByRole('region', { name: /^Thông báo của đợt/ });
+  expect(
+    await within(sent).findByRole('button', { name: /Họp/, expanded: true }),
+  ).toBeInTheDocument();
+  expect(sent).toHaveTextContent('Nội dung');
 });
+
+it('keeps a new send id per compose so retrying the same send reuses it', async () => {
+  const service = fake();
+  vi.mocked(service.send).mockRejectedValueOnce(new Error('Mất kết nối.'));
+  render(<NoticePanel mode="staff" round={running} service={service} />);
+  fill('Họp', 'Nội dung');
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi thông báo' }));
+  expect(await screen.findByText('Mất kết nối.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi thông báo' }));
+  await screen.findByText('Đã gửi thông báo tới 2 người.');
+  const [first, second] = vi.mocked(service.send).mock.calls;
+  expect(second[0].id).toBe(first[0].id);
+});
+
+it.each([
+  ['Nháp', 'Đợt đang Nháp, giảng viên và sinh viên chưa thấy đợt'],
+  ['Đã kết thúc', 'Đợt đã kết thúc nên không gửi thêm thông báo.'],
+] as const)(
+  'locks the composer of a %s round with the reason',
+  async (status, reason) => {
+    const service = fake();
+    render(
+      <NoticePanel
+        mode="staff"
+        round={{ ...running, status }}
+        service={service}
+      />,
+    );
+    const note = await screen.findByRole('note');
+    expect(note).toHaveTextContent(reason);
+    expect(screen.getByLabelText('Tiêu đề')).toBeDisabled();
+    expect(screen.getByLabelText('Nội dung')).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Gửi thông báo' }),
+    ).toBeDisabled();
+    expect(service.send).not.toHaveBeenCalled();
+  },
+);
 
 it('hides a sent notice only after confirming it is not a recall', async () => {
   const service = fake([notice()]);
-  render(
-    <SendNoticePage staff service={service} loadRounds={async () => rounds} />,
-  );
-  const sent = await screen.findByRole('region', { name: 'Tôi đã gửi' });
+  render(<NoticePanel mode="staff" round={running} service={service} />);
+  const sent = await openMine();
   expect(await within(sent).findByText('Lịch nộp')).toBeInTheDocument();
   expect(sent).toHaveTextContent('Nhóm DT-001 · 1 người nhận');
 
@@ -168,10 +262,8 @@ it('loads older sent notices page by page so any of them can be hidden', async (
     notice({ id: `n${i + 1}`, title: `Bài ${i + 1}` }),
   );
   const service = fake(many);
-  render(
-    <SendNoticePage staff service={service} loadRounds={async () => rounds} />,
-  );
-  const sent = await screen.findByRole('region', { name: 'Tôi đã gửi' });
+  render(<NoticePanel mode="staff" round={running} service={service} />);
+  const sent = await openMine();
   expect(await within(sent).findByText('Bài 20')).toBeInTheDocument();
   expect(within(sent).queryByText('Bài 21')).toBeNull();
 

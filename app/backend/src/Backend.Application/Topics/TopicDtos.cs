@@ -8,6 +8,8 @@ public class TopicInputDto
     public string? Field { get; set; }
     public string? Description { get; set; }
     public string? Requirements { get; set; }
+    // PDR-068 (P9a): Sinh viên giữ chỗ (id). null = không đổi (sửa) / không mời (gửi mới).
+    public List<Guid>? ReservedStudentIds { get; set; }
 }
 
 public class TopicPersonDto
@@ -46,6 +48,15 @@ public class TopicDto
     public int ThesisVersionCount { get; set; }
     public int? FinalLockedVersionNo { get; set; }
     public bool ThesisWaitingException { get; set; }
+    // PDR-079 (OQ-041(c): tạm): có chặng mà bản mới nhất nộp trễ và GVHD chưa nhận xét/duyệt; chỉ danh sách đề tài của đợt điền.
+    public bool LateUnreviewed { get; set; }
+    // PDR-068 mục 5: số chỗ đang giữ chờ xác nhận và số chỗ còn trống.
+    public int ReservedCount { get; set; }
+    public int OpenSeats { get; set; }
+    // Chỉ GVHD: sinh viên được mời giữ chỗ (chờ/đã xác nhận).
+    public List<TopicReservationDto>? Reservations { get; set; }
+    // Cảnh báo không chặn khi lưu (ví dụ sinh viên đang được giữ chỗ ở đề tài khác).
+    public List<string>? Warnings { get; set; }
     // Tên hội đồng của lượt bảo vệ có hiệu lực (gồm Nháp), chỉ điền ở danh sách đề tài của đợt (Giáo vụ).
     public string? Council { get; set; }
     // Chỉ có ở danh sách đề tài của GVHD (/api/topics/mine); null ở nơi khác.
@@ -220,6 +231,8 @@ public class TopicRoundDto
     // GV đang xem có gửi thêm đề tài được không; lý do khi không được.
     public bool CanSubmit { get; set; }
     public string? SubmitBlockedReason { get; set; }
+    // PDR-069: số sinh viên tối đa mỗi nhóm (ô chọn sinh viên giữ chỗ, P9d).
+    public int MaxGroupSize { get; set; }
 }
 
 public class LecturerTopicsDto

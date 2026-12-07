@@ -20,8 +20,16 @@ public static class AttentionAlertKinds
     public const string CouncilConflicts = "CouncilConflicts";
     public const string MilestoneMissing = "MilestoneMissing";
     public const string LateSubmissions = "LateSubmissions";
-    // TODO sau B1: ReservationExpiring
-    // TODO sau C1: ScoreDeviation
+    public const string ScoreDeviation = "ScoreDeviation";
+    // PDR-079: giữ chỗ sắp hết hạn. Chỉ khai báo; tính thật ở P9c khi có bảng giữ chỗ.
+    public const string ReservationExpiring = "ReservationExpiring";
+}
+
+// Thao tác một nút trên dòng Cần xử lý (PDR-077, PDR-079); dùng lại endpoint nhắc đã có.
+public static class AttentionAlertActions
+{
+    public const string RemindStudents = "RemindStudents"; // POST /api/rounds/{id}/reminders/unassigned-students
+    public const string RemindLecturers = "RemindLecturers"; // POST /api/rounds/{id}/reminders/lecturers-below-min
 }
 
 public sealed class RoundOverviewDto
@@ -34,8 +42,10 @@ public sealed class RoundOverviewDto
     public int StudentsWithGroup { get; set; }
     public int StudentCount { get; set; }
     public int TopicsWithReviewer { get; set; }
-    public int? TopicsScored { get; set; } // null khi chưa có hệ thống chấm (Phase 07)
-    public int? TopicsWithDeviation { get; set; } // null khi chưa có hệ thống chấm (Phase 07)
+    // Đề tài đủ bốn điểm: trạng thái hiệu lực Đã cho điểm, Có lệch điểm, Đã xác nhận, Đã hoàn tất.
+    public int? TopicsScored { get; set; }
+    // Đề tài có trạng thái hiệu lực Có lệch điểm.
+    public int? TopicsWithDeviation { get; set; }
 }
 
 public sealed class AttentionAlertDto
@@ -46,21 +56,53 @@ public sealed class AttentionAlertDto
     public int Count { get; set; }
     public string Target { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;
+    // Một trong AttentionAlertActions, null khi dòng chỉ là liên kết.
+    public string? Action { get; set; }
+}
+
+// Khối "Mới cập nhật" (PDR-079, OQ-041(a): tạm bốn loại, giữ 7 ngày, tối đa 10 dòng).
+public static class OverviewFeedKinds
+{
+    public const string LecturerSubmitted = "LecturerSubmitted";
+    public const string RegistrationCancelled = "RegistrationCancelled";
+    public const string ScoresComplete = "ScoresComplete";
+    public const string ProposalRejected = "ProposalRejected";
+}
+
+public sealed class OverviewFeedItemDto
+{
+    public string Kind { get; set; } = string.Empty;
+    public Guid RoundId { get; set; }
+    public string RoundName { get; set; } = string.Empty;
+    public Guid? TopicId { get; set; }
+    public string Text { get; set; } = string.Empty;
+    public DateTime At { get; set; }
+    public string Target { get; set; } = string.Empty;
 }
 
 public sealed class OverviewStatisticsDto
 {
     public List<RoundOverviewDto> Rounds { get; set; } = [];
     public List<AttentionAlertDto> Alerts { get; set; } = [];
+    // Mới nhất trước, tối đa FeedLimit dòng, chỉ đợt đang diễn ra.
+    public List<OverviewFeedItemDto> Feed { get; set; } = [];
 }
 
 public sealed class GetOverviewStatisticsHandler(
     IRoundRepository rounds,
+    ITopicRepository topicRepository,
     ISender sender,
     TimeProvider clock)
     : IRequestHandler<GetOverviewStatisticsQuery, TopicResult<OverviewStatisticsDto>>
 {
     public const int UpcomingThresholdDays = 7; // OQ-033(d)
+    // OQ-041(c): tạm 2 ngày; dùng ở P9c khi tính ReservationExpiring.
+    public const int ReservationExpiringDays = 2;
+    // OQ-041(a): tạm giữ 7 ngày, tối đa 10 dòng.
+    public const int FeedDays = 7;
+    public const int FeedLimit = 10;
+    private static readonly string[] ScoredLabels = ["Đã cho điểm", "Có lệch điểm", "Đã xác nhận", "Đã hoàn tất"];
+    private const string DeviationLabel = "Có lệch điểm";
 
     public async Task<TopicResult<OverviewStatisticsDto>> Handle(GetOverviewStatisticsQuery request, CancellationToken cancellationToken)
     {
@@ -69,6 +111,7 @@ public sealed class GetOverviewStatisticsHandler(
 
         var roundOverviews = new List<RoundOverviewDto>();
         var alerts = new List<AttentionAlertDto>();
+        var runningTopics = new List<(ThesisRound Round, List<TopicDto> Topics)>();
 
         foreach (var round in allRounds)
         {
@@ -109,13 +152,15 @@ public sealed class GetOverviewStatisticsHandler(
                 StudentsWithGroup = studentsWithGroup,
                 StudentCount = studentCount,
                 TopicsWithReviewer = topicsWithReviewer,
-                TopicsScored = null,
-                TopicsWithDeviation = null
+                // TopicDto.Status là nhãn của trạng thái hiệu lực (TopicRules.Effective), không phải cột thô.
+                TopicsScored = topics.Count(t => ScoredLabels.Contains(t.Status)),
+                TopicsWithDeviation = topics.Count(t => t.Status == DeviationLabel)
             });
 
             // Chỉ tính cảnh báo cho đợt đang diễn ra
             if (round.Status == RoundStatus.Running)
             {
+                runningTopics.Add((round, topics));
                 // a) LecturerBelowMin & LecturerAboveMax (khi đã qua mốc Gửi đề tài)
                 var topicSubMilestone = round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.TopicSubmission);
                 if (topicSubMilestone?.EndDate is { } endSub && today > endSub)
@@ -130,7 +175,8 @@ public sealed class GetOverviewStatisticsHandler(
                             RoundName = round.Name,
                             Count = belowCount,
                             Target = $"/giao-vu/dot/{round.Id}?tab=giang-vien",
-                            Message = $"{belowCount} giảng viên chưa đủ số đề tài tối thiểu"
+                            Message = $"{belowCount} giảng viên chưa đủ số đề tài tối thiểu",
+                            Action = AttentionAlertActions.RemindLecturers
                         });
                     }
 
@@ -163,7 +209,8 @@ public sealed class GetOverviewStatisticsHandler(
                             RoundName = round.Name,
                             Count = withoutGroup,
                             Target = $"/giao-vu/dot/{round.Id}?tab=sinh-vien",
-                            Message = $"{withoutGroup} sinh viên chưa có nhóm"
+                            Message = $"{withoutGroup} sinh viên chưa có nhóm",
+                            Action = AttentionAlertActions.RemindStudents
                         });
                     }
                 }
@@ -226,6 +273,56 @@ public sealed class GetOverviewStatisticsHandler(
                     }
                 }
 
+                // g) LateSubmissions (OQ-041(c): tạm): đề tài có chặng mà bản mới nhất nộp trễ và GVHD
+                // chưa nhận xét/duyệt bản đó; GV xử lý xong thì dòng tự hết.
+                // Cùng cờ với bộ lọc loc=nop-tre ở tab Đề tài nên số trên dòng khớp số dòng sau lọc.
+                var lateTopics = topics.Count(t => t.LateUnreviewed);
+                if (lateTopics > 0)
+                {
+                    alerts.Add(new AttentionAlertDto
+                    {
+                        Kind = AttentionAlertKinds.LateSubmissions,
+                        RoundId = round.Id,
+                        RoundName = round.Name,
+                        Count = lateTopics,
+                        Target = $"/giao-vu/dot/{round.Id}?tab=de-tai&loc=nop-tre",
+                        Message = $"{lateTopics} đề tài nộp trễ chưa được nhận xét"
+                    });
+                }
+
+                // h) ScoreDeviation: đề tài Có lệch điểm (trạng thái hiệu lực), Giáo vụ chưa xác nhận được (PDR-066).
+                var deviations = topics.Count(t => t.Status == DeviationLabel);
+                if (deviations > 0)
+                {
+                    alerts.Add(new AttentionAlertDto
+                    {
+                        Kind = AttentionAlertKinds.ScoreDeviation,
+                        RoundId = round.Id,
+                        RoundName = round.Name,
+                        Count = deviations,
+                        Target = $"/giao-vu/dot/{round.Id}?tab=de-tai&loc=lech-diem",
+                        Message = $"{deviations} đề tài có lệch điểm"
+                    });
+                }
+
+                // i) ReservationExpiring (P9c; OQ-041(c): tạm 2 ngày): lời mời giữ chỗ còn chờ khi mốc đăng ký sắp kết thúc.
+                if (TopicRules.MilestoneEnd(round, MilestoneKey.TopicRegistration) is { } regEnd
+                    && regEnd >= today && regEnd.DayNumber - today.DayNumber <= ReservationExpiringDays
+                    && round.TopicsPublishedAt is not null)
+                {
+                    var waiting = (await topicRepository.ListPendingReservationsAsync([round.Id], cancellationToken)).Count;
+                    if (waiting > 0)
+                        alerts.Add(new AttentionAlertDto
+                        {
+                            Kind = AttentionAlertKinds.ReservationExpiring,
+                            RoundId = round.Id,
+                            RoundName = round.Name,
+                            Count = waiting,
+                            Target = $"/giao-vu/dot/{round.Id}?tab=sinh-vien",
+                            Message = $"{waiting} sinh viên giữ chỗ chưa xác nhận, hạn {RoundRules.FormatDate(regEnd)}"
+                        });
+                }
+
                 // f) MilestoneMissing (mốc kế tiếp chưa có ngày khi mốc trước còn <= 7 ngày hoặc đã kết thúc)
                 var ordered = RoundRules.OrderedKeys
                     .Select(k => round.Milestones.FirstOrDefault(m => m.Key == k))
@@ -260,7 +357,66 @@ public sealed class GetOverviewStatisticsHandler(
         return TopicResult<OverviewStatisticsDto>.Ok(new OverviewStatisticsDto
         {
             Rounds = roundOverviews,
-            Alerts = alerts
+            Alerts = alerts,
+            Feed = await Feed(runningTopics, cancellationToken)
         });
+    }
+
+    // "Mới cập nhật": chỉ sự kiện có thể dẫn tới việc của Giáo vụ, tính lúc đọc nên dòng hết điều kiện tự biến mất.
+    private async Task<List<OverviewFeedItemDto>> Feed(List<(ThesisRound Round, List<TopicDto> Topics)> running, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var since = now.AddDays(-FeedDays);
+        var byId = running.SelectMany(r => r.Topics.Select(t => (r.Round, Topic: t))).ToDictionary(x => x.Topic.Id);
+        var feed = new List<OverviewFeedItemDto>();
+        OverviewFeedItemDto Item(string kind, ThesisRound round, Guid? topicId, string text, DateTime at, string target) => new()
+        {
+            Kind = kind, RoundId = round.Id, RoundName = round.Name, TopicId = topicId, Text = text,
+            At = DateTime.SpecifyKind(at, DateTimeKind.Utc), Target = target
+        };
+        string TopicTarget(ThesisRound round, Guid topicId) => $"/giao-vu/dot/{round.Id}?tab=de-tai&topic={topicId}";
+
+        var events = await topicRepository.ListHistoryAsync(byId.Keys.ToList(), actions:
+            [TopicHistoryActions.LecturerSubmitted, TopicHistoryActions.RegistrationCancelled, TopicHistoryActions.ProposalRejected],
+            since: since, cancellationToken: ct);
+        var names = await topicRepository.GetUserNamesAsync(
+            events.Where(e => e.ActorUserId is not null).Select(e => e.ActorUserId!.Value).Distinct().ToList(), ct);
+        string Actor(TopicHistoryEntry e) => e.ActorUserId is { } id && names.TryGetValue(id, out var n) ? n : "Tài khoản đã xóa";
+
+        // Giảng viên gửi đề tài: gom theo (GV, đợt, ngày giờ Việt Nam).
+        foreach (var g in events.Where(e => e.Action == TopicHistoryActions.LecturerSubmitted)
+                     .GroupBy(e => (Actor: e.ActorUserId, byId[e.TopicId].Round, Day: DateOnly.FromDateTime(e.CreatedAt.AddHours(7)))))
+        {
+            var last = g.MaxBy(e => e.CreatedAt)!;
+            var count = g.Count();
+            feed.Add(Item(OverviewFeedKinds.LecturerSubmitted, g.Key.Round, count == 1 ? last.TopicId : null,
+                count == 1 ? $"{Actor(last)} đã gửi đề tài {byId[last.TopicId].Topic.Code}" : $"{Actor(last)} đã gửi {count} đề tài",
+                last.CreatedAt, count == 1 ? TopicTarget(g.Key.Round, last.TopicId) : $"/giao-vu/dot/{g.Key.Round.Id}?tab=de-tai"));
+        }
+        foreach (var e in events.Where(e => e.Action == TopicHistoryActions.RegistrationCancelled))
+        {
+            var (round, topic) = byId[e.TopicId];
+            feed.Add(Item(OverviewFeedKinds.RegistrationCancelled, round, topic.Id,
+                $"Nhóm {topic.Code} hủy ghi danh", e.CreatedAt, TopicTarget(round, topic.Id)));
+        }
+        foreach (var e in events.Where(e => e.Action == TopicHistoryActions.ProposalRejected))
+        {
+            var (round, topic) = byId[e.TopicId];
+            // Nhóm có đề xuất bị từ chối về lại danh sách chưa có đề tài: mở tab Sinh viên.
+            feed.Add(Item(OverviewFeedKinds.ProposalRejected, round, topic.Id,
+                $"Đề xuất {topic.Code} bị {Actor(e)} từ chối", e.CreatedAt, $"/giao-vu/dot/{round.Id}?tab=sinh-vien"));
+        }
+
+        // Đủ bốn điểm, chưa lệch: sẵn sàng xác nhận; còn ở đây tới khi Giáo vụ xác nhận (không theo 7 ngày).
+        var graded = byId.Values.Where(x => x.Topic.Status == "Đã cho điểm").ToList();
+        var lastScore = (await topicRepository.ListHistoryAsync(graded.Select(x => x.Topic.Id).ToList(),
+                category: TopicHistoryCategories.Score, cancellationToken: ct))
+            .GroupBy(h => h.TopicId).ToDictionary(g => g.Key, g => g.Max(h => h.CreatedAt));
+        foreach (var (round, topic) in graded)
+            feed.Add(Item(OverviewFeedKinds.ScoresComplete, round, topic.Id,
+                $"{topic.Code} đã nhập đủ điểm, sẵn sàng xác nhận",
+                lastScore.GetValueOrDefault(topic.Id, topic.UpdatedAt ?? topic.CreatedAt), TopicTarget(round, topic.Id)));
+
+        return feed.OrderByDescending(f => f.At).ThenBy(f => f.Text, StringComparer.Ordinal).Take(FeedLimit).ToList();
     }
 }

@@ -4,12 +4,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { ChevronLeft, Lock } from 'lucide-react';
+import { ChevronLeft, Download, Lock } from 'lucide-react';
 import '@/features/rounds/rounds.css';
 import { StatusState } from '@/components/ui/StatusState';
 import { RoundStatusPill } from '@/features/rounds/components/RoundChips';
 import { RoundConfigTab } from '@/features/rounds/components/RoundConfigTab';
 import { RoundEvaluationTab } from '@/features/rounds/components/RoundEvaluationTab';
+import { ExportDossierDialog } from '@/features/rounds/components/ExportDossierDialog';
 import { RoundGantt } from '@/features/rounds/components/RoundGantt';
 import {
   RoundLifecycleDialog,
@@ -17,6 +18,8 @@ import {
 } from '@/features/rounds/components/RoundLifecycleDialog';
 import { RoundParticipantsTab } from '@/features/rounds/components/RoundParticipantsTab';
 import { RoundTopicsTab } from '@/features/rounds/components/RoundTopicsTab';
+import { NoticePanel } from '@/features/notices/components/NoticePanel';
+import type { NoticeService } from '@/features/notices/services/noticeService';
 import {
   deriveTasks,
   formatDate,
@@ -43,6 +46,7 @@ interface RoundDetailPageProps {
   evaluationService?: EvaluationService;
   reviewerService?: ReviewerService;
   councilService?: CouncilService;
+  noticeService?: NoticeService;
 }
 
 const TAB_IDS: RoundTab[] = [
@@ -52,6 +56,7 @@ const TAB_IDS: RoundTab[] = [
   'sinh-vien',
   'de-tai',
   'danh-gia',
+  'thong-bao',
 ];
 
 const isTab = (value: string | null): value is RoundTab =>
@@ -65,8 +70,8 @@ const GANTT_FOOTER_DONE =
   'Đợt đã kết thúc nên chỉ xem: không còn nút thao tác, không sửa mốc. Giảng viên và sinh viên vẫn xem được đợt.';
 
 // Màn Chi tiết đợt khóa luận của Giáo vụ (docs/DESIGN/03; artboard
-// GiaoVu-DotKhoaLuan): sáu tab Tiến độ, Cấu hình, Giảng viên, Sinh viên, Đề tài,
-// Đánh giá và các thao tác Mở / Kết thúc / Xóa đợt.
+// GiaoVu-DotKhoaLuan): bảy tab Tiến độ, Cấu hình, Giảng viên, Sinh viên, Đề tài,
+// Đánh giá, Thông báo (PDR-079) và các thao tác Mở / Kết thúc / Xóa đợt.
 export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
   roundId,
   roundService = defaultRoundService,
@@ -74,9 +79,13 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
   evaluationService,
   reviewerService,
   councilService,
+  noticeService,
 }) => {
   const router = useRouter();
   const [tabParam, setTabParam] = useUrlParam('tab');
+  // ?xuat=1 (liên kết từ Thống kê) mở sẵn popup Xuất hồ sơ đợt.
+  const [exportParam, setExportParam] = useUrlParam('xuat');
+  const exporting = exportParam === '1';
   const tab: RoundTab = isTab(tabParam) ? tabParam : 'tien-do';
 
   const [round, setRound] = useState<Round | null>(null);
@@ -180,6 +189,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
     },
     { id: 'de-tai', label: `Đề tài (${topicSummary.total})` },
     { id: 'danh-gia', label: 'Đánh giá' },
+    { id: 'thong-bao', label: 'Thông báo' },
   ];
 
   const onTabKey = (e: React.KeyboardEvent, index: number) => {
@@ -244,6 +254,17 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           </span>
         </div>
         <div className="rnd-actions">
+          {/* PDR-079: hiện ở mọi trạng thái đợt; điểm/PDF tự khóa trong popup. */}
+          <button
+            type="button"
+            className="app-button"
+            aria-haspopup="dialog"
+            data-leaves-edit
+            onClick={() => setExportParam('1', 'replace')}
+          >
+            <Download size={16} aria-hidden="true" />
+            Xuất hồ sơ đợt
+          </button>
           {round.status === 'Nháp' && (
             <>
               <button
@@ -462,7 +483,18 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             onChanged={setRound}
           />
         )}
+
+        {tab === 'thong-bao' && (
+          <NoticePanel mode="staff" round={round} service={noticeService} />
+        )}
       </div>
+
+      {exporting && (
+        <ExportDossierDialog
+          round={round}
+          onClose={() => setExportParam(null, 'replace')}
+        />
+      )}
 
       {dialog && (
         <RoundLifecycleDialog

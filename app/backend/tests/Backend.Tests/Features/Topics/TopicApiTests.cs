@@ -30,6 +30,123 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
 
     private sealed record Account(string Cookie, Guid Id, string Code, string Email);
 
+    // PDR-068 (P9b): lời mời giữ chỗ chỉ sinh viên được mời xử lý.
+    [Fact]
+    public async Task ReservationsOverHttp()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var student = await Login(UserRole.Student);
+        var roundId = await RunningRound(staff, [lecturer.Code], [student.Code]);
+        var missing = Guid.NewGuid();
+        foreach (var (method, url) in new[]
+                 {
+                     (HttpMethod.Get, $"/api/topics/reservations/mine?roundId={roundId}"),
+                     (HttpMethod.Post, $"/api/topics/reservations/{missing}/confirm"),
+                     (HttpMethod.Post, $"/api/topics/reservations/{missing}/decline")
+                 })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Send(method, url, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(method, url, staff)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(method, url, lecturer)).StatusCode);
+        }
+        var mine = await Send(HttpMethod.Get, $"/api/topics/reservations/mine?roundId={roundId}", student);
+        Assert.Equal(HttpStatusCode.OK, mine.StatusCode);
+        Assert.Empty((await ReadJson(mine)).GetProperty("data").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, $"/api/topics/reservations/{missing}/confirm", student)).StatusCode);
+    }
+
+    // PDR-079 (P8): Đề tài đang hướng dẫn và đánh dấu đã xem chỉ dành cho Giảng viên.
+    [Fact]
+    public async Task SupervisedTopicsOverHttp()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var student = await Login(UserRole.Student);
+        await RunningRound(staff, [lecturer.Code], [student.Code]);
+        var missing = Guid.NewGuid();
+        foreach (var (method, url) in new[] { (HttpMethod.Get, "/api/topics/supervised"), (HttpMethod.Get, $"/api/topics/{missing}/supervision"), (HttpMethod.Post, $"/api/topics/{missing}/seen") })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Send(method, url, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(method, url, staff)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await Send(method, url, student)).StatusCode);
+        }
+        var list = await Send(HttpMethod.Get, "/api/topics/supervised", lecturer);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Empty((await ReadJson(list)).GetProperty("data").GetProperty("items").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, $"/api/topics/{missing}/seen", lecturer)).StatusCode);
+    }
+
+    // PDR-079 (P7): tab Sinh viên trang đợt Giảng viên; chỉ Giảng viên hướng dẫn của đợt (G2: tạm).
+    [Fact]
+    public async Task LecturerRoundStudentsOverHttp()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var outsider = await Login(UserRole.Lecturer);
+        var student = await Login(UserRole.Student);
+        var roundId = await RunningRound(staff, [lecturer.Code], [student.Code]);
+        var url = $"/api/rounds/{roundId}/students/status";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, url, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, staff)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, student)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, url, outsider)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/rounds/{Guid.NewGuid()}/students/status", lecturer)).StatusCode);
+        var ok = await Send(HttpMethod.Get, $"{url}?search={Uri.EscapeDataString(student.Code)}", lecturer);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var data = (await ReadJson(ok)).GetProperty("data");
+        Assert.Equal(1, data.GetProperty("total").GetInt32());
+        var row = data.GetProperty("items")[0];
+        Assert.Equal(student.Code, row.GetProperty("code").GetString());
+        Assert.Equal("NoGroup", row.GetProperty("state").GetString());
+    }
+
+    // PDR-079 (P6a): Xuất hồ sơ đợt chỉ Giáo vụ; điểm/PDF bị chặn 409 kèm dữ liệu khi chưa xác nhận hết.
+    [Fact]
+    public async Task RoundDossierExportOverHttp()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var student = await Login(UserRole.Student);
+        var roundId = await RunningRound(staff, [lecturer.Code], [student.Code]);
+        var url = $"/api/rounds/{roundId}/export?sections=councils,lecturers";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, url, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, student)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
+        var missing = await Send(HttpMethod.Get, $"/api/rounds/{Guid.NewGuid()}/export?sections=topics", staff);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.False((await ReadJson(missing)).GetProperty("success").GetBoolean());
+        foreach (var bad in new[] { "", "topics,topics", "topics,x" })
+        {
+            var invalid = await Send(HttpMethod.Get, $"/api/rounds/{roundId}/export?sections={bad}", staff);
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+            Assert.False((await ReadJson(invalid)).GetProperty("success").GetBoolean());
+        }
+
+        // Đợt chưa có đề tài nào xác nhận: đòi điểm hoặc PDF trả 409, unconfirmedCount = 0 (OQ-042(c)).
+        foreach (var blocked in new[] { "scores", "topics,files" })
+        {
+            var conflict = await Send(HttpMethod.Get, $"/api/rounds/{roundId}/export?sections={blocked}", staff);
+            Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+            var body = await ReadJson(conflict);
+            Assert.False(body.GetProperty("success").GetBoolean());
+            Assert.Equal(0, body.GetProperty("data").GetProperty("unconfirmedCount").GetInt32());
+            Assert.Equal(0, body.GetProperty("data").GetProperty("topics").GetArrayLength());
+        }
+
+        // Mục không điểm vẫn xuất được: tệp .xlsx.
+        var ok = await Send(HttpMethod.Get, url, staff);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ok.Content.Headers.ContentType!.MediaType);
+        Assert.StartsWith("ho-so-dot-", ok.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
+        Assert.EndsWith(".xlsx", ok.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
+        var bytes = await ok.Content.ReadAsByteArrayAsync();
+        Assert.Equal((byte)'P', bytes[0]);
+        Assert.Equal((byte)'K', bytes[1]);
+    }
+
     [Fact]
     public async Task StatisticsAndAllExportsRequireAcademicAffairsOverHttp()
     {
@@ -38,13 +155,25 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var student = await Login(UserRole.Student);
         var roundId = await RunningRound(staff, [lecturer.Code], [student.Code]);
 
-        foreach (var suffix in new[] { "", "/topics.csv", "/registrations.csv", "/grades.csv" })
+        // CSV lẻ (topics/registrations/grades.csv) đã bỏ ở P6b, thay bằng Xuất hồ sơ đợt (RoundDossierExportOverHttp).
         {
-            var url = $"/api/statistics/{roundId}{suffix}";
+            var url = $"/api/statistics/{roundId}";
             Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, url, null)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, student)).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
         }
+
+        // Trang chủ Giáo vụ (PDR-079 P3): chỉ Giáo vụ; thẻ đợt có số thật, dòng có trường action.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, "/api/statistics/overview", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, "/api/statistics/overview", student)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, "/api/statistics/overview", lecturer)).StatusCode);
+        var overview = (await ReadJson(await Send(HttpMethod.Get, "/api/statistics/overview", staff))).GetProperty("data");
+        var card = overview.GetProperty("rounds").EnumerateArray().Single(r => r.GetProperty("roundId").GetGuid() == roundId);
+        Assert.Equal(0, card.GetProperty("topicsScored").GetInt32());
+        Assert.Equal(0, card.GetProperty("topicsWithDeviation").GetInt32());
+        Assert.All(overview.GetProperty("alerts").EnumerateArray(), a => Assert.True(a.TryGetProperty("action", out _)));
+        // Khối "Mới cập nhật" (P4) nằm trong cùng response.
+        Assert.Equal(System.Text.Json.JsonValueKind.Array, overview.GetProperty("feed").ValueKind);
 
         var snapshot = (await ReadJson(await Send(HttpMethod.Get, $"/api/statistics/{roundId}", staff)))
             .GetProperty("data");
@@ -53,17 +182,11 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(1, snapshot.GetProperty("loads").GetArrayLength());
         Assert.Empty(snapshot.GetProperty("grades").EnumerateArray());
         Assert.Equal(0, snapshot.GetProperty("gradeDistribution").GetProperty("students").GetInt32());
-        // Đợt chưa có đề tài xác nhận: Giáo vụ vẫn tải được tệp, chỉ có dòng tiêu đề (PDR-078).
-        var grades = await Send(HttpMethod.Get, $"/api/statistics/{roundId}/grades.csv", staff);
-        Assert.Equal(HttpStatusCode.OK, grades.StatusCode);
-        Assert.Equal("text/csv", grades.Content.Headers.ContentType!.MediaType);
-        var gradeCsv = await grades.Content.ReadAsStringAsync();
-        Assert.Single(gradeCsv.Split('\n', StringSplitOptions.RemoveEmptyEntries));
-        Assert.Contains("Điểm KL", gradeCsv);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/statistics/{roundId}/grades.csv", staff)).StatusCode);
     }
 
     [Fact]
-    public async Task StatisticsTotalsAndCsvMatchPersistedGroupsAndFilters()
+    public async Task StatisticsTotalsMatchPersistedGroups()
     {
         var staff = await Login(UserRole.AcademicAffairs);
         var lecturer = await Login(UserRole.Lecturer);
@@ -91,24 +214,6 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(2, grouped.GetProperty("topic").GetProperty("group").GetArrayLength());
         Assert.True(grouped.GetProperty("stages")[0].GetBoolean());
         Assert.Equal(1, items.Count(item => item.GetProperty("stages")[0].GetBoolean()));
-
-        var status = grouped.GetProperty("topic").GetProperty("status").GetString()!;
-        var filteredCsv = await Send(HttpMethod.Get,
-            $"/api/statistics/{roundId}/topics.csv?status={Uri.EscapeDataString(status)}&search={Uri.EscapeDataString("nhóm hai")}", staff);
-        Assert.Equal(HttpStatusCode.OK, filteredCsv.StatusCode);
-        var csv = await filteredCsv.Content.ReadAsStringAsync();
-        Assert.Equal(2, csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Contains("Đề tài nhóm hai SV", csv);
-        Assert.DoesNotContain("Đề tài chưa đăng ký", csv);
-
-        var registrations = await Send(HttpMethod.Get, $"/api/statistics/{roundId}/registrations.csv", staff);
-        Assert.Equal(HttpStatusCode.OK, registrations.StatusCode);
-        var registrationCsv = await registrations.Content.ReadAsStringAsync();
-        Assert.Equal(4, registrationCsv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Contains(rep.Code, registrationCsv);
-        Assert.Contains(partner.Code, registrationCsv);
-        Assert.Contains($"{unassigned.Code},", registrationCsv);
-        Assert.Contains("Chưa có đề tài", registrationCsv);
     }
 
     [Fact]

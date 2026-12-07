@@ -2,6 +2,8 @@
 
 Kế hoạch triển khai tổng hợp có thứ tự phụ thuộc, baseline hiện tại và cổng nghiệm thu MVP: [MVP-COMPLETION-PLAN.md](MVP-COMPLETION-PLAN.md). Các file phase bên dưới vẫn là checklist chi tiết theo từng luồng nghiệp vụ. Plan code cho agent theo từng đợt thay đổi: [khong-gian-de-tai.md](khong-gian-de-tai.md) (16/11), [giao-vu-23-11.md](giao-vu-23-11.md) (23/11, PDR-065–071, ưu tiên trang Giáo vụ).
 
+Plan code Trang đợt là trung tâm, luồng Giảng viên và Giáo vụ (06/12, PDR-079, OQ-041/042): [dot-gv-giao-vu-06-12.md](dot-gv-giao-vu-06-12.md).
+
 **Trạng thái audit hiện hành (29/11/2026):** [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) ghi tiến độ có bằng chứng, phát hiện, câu hỏi mở và điều kiện production. Các số liệu lịch sử ở plan không thay thế kết quả audit hiện hành.
 
 **Đồng bộ tiến độ mới nhất (02/12/2026, sau merge `main`):** xem mục "Đồng bộ tiến độ sau merge" trong [MVP-COMPLETION-PLAN.md](MVP-COMPLETION-PLAN.md); audit 29/11 giữ làm số liệu lịch sử.

@@ -14,7 +14,7 @@ import { TopicResultPanel, defaultMessage } from './TopicResultPanel';
 
 afterEach(cleanup);
 
-// Đợt tùy chỉnh (PDR-065): hệ số 1 : 1 : 1 : 1, ngưỡng lệch 1,5.
+// Đợt tùy chỉnh (PDR-065): hệ số 1 : 1 : 1 : 1, ngưỡng lệch 1.5.
 const CUSTOM: RoundGrading = {
   weightChair: 1,
   weightSecretary: 1,
@@ -31,7 +31,7 @@ const deviating = () => seedTopics().find((t) => t.code === 'VB1-13')!;
 
 it('describes the reminder with the round threshold and the PDR-066 rule', () => {
   const text = defaultMessage(deviating(), CUSTOM);
-  expect(text).toContain('lệch từ 1,5 điểm trở lên so với điểm khóa luận');
+  expect(text).toContain('lệch từ 1.5 điểm trở lên so với điểm khóa luận');
   expect(text).toContain('trung bình có hệ số của đợt, chưa làm tròn');
   expect(text).not.toContain('giữa hội đồng và giảng viên');
   expect(
@@ -67,5 +67,5 @@ it('shows the round weights on the score columns and prefills the composer from 
   });
   expect(
     (within(composer).getByRole('textbox') as HTMLTextAreaElement).value,
-  ).toContain('lệch từ 1,5 điểm trở lên so với điểm khóa luận');
+  ).toContain('lệch từ 1.5 điểm trở lên so với điểm khóa luận');
 });

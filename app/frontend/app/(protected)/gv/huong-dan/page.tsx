@@ -1,10 +1,6 @@
-import type { Metadata } from 'next';
-import { SupervisionPage } from '@/features/outline/components/SupervisionPage';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'Nhóm hướng dẫn · QLKLTN',
-};
-
+// Route đã bỏ (PDR-079, P8; OQ-041(g): tạm): chuyển tới Đề tài đang hướng dẫn.
 export default function Page() {
-  return <SupervisionPage />;
+  redirect('/gv/dang-huong-dan');
 }

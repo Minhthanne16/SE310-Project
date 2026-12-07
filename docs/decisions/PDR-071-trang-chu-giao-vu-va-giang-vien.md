@@ -4,6 +4,8 @@
 
 Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-11-23. Danh sách trường hợp bất thường là **tạm**, xem [OQ-033](../OPEN_QUESTIONS.md).
 
+> **Cập nhật 2026-12-06 ([PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** thay một phần. Thẻ đợt ở Trang chủ Giáo vụ mở thẳng `/giao-vu/dot/{id}` (bỏ `/giao-vu?dot=`); Trang chủ Giáo vụ gồm ba khối Cần xử lý (thêm nộp trễ, lệch điểm, giữ chỗ sắp hết hạn; có thao tác một nút ngay trên dòng), Mới cập nhật và Thẻ đợt. Trang chủ Giảng viên: thẻ đợt mở `/gv/dot/{id}`; các mục 1–5 của Trang chủ Giảng viên dưới đây không đổi. Việc theo dõi các nhóm đang hướng dẫn có thêm trang riêng "Đề tài đang hướng dẫn".
+
 ## Quyết định
 
 ### Trang chủ Giáo vụ

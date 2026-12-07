@@ -129,7 +129,8 @@ public static partial class EvaluationTemplateRules
 
     private static string Clean(string? name) => (name ?? string.Empty).Trim();
 
-    private static string Format(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+    // Dấu chấm thập phân (DESIGN/02, 2026-12-06).
+    private static string Format(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 public abstract class EvaluationTemplateInputValidator<T> : AbstractValidator<T>

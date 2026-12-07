@@ -128,6 +128,64 @@ public sealed class NoticeWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.NotFound, (await Post(w.Staff, true, Guid.NewGuid(), "all")).Status);
     }
 
+    // PDR-079 (P5): tab Thông báo của trang đợt, Giáo vụ gửi toàn đợt; đợt Nháp/Kết thúc không gửi được;
+    // giảng viên ngoài đợt không đọc được thông báo của đợt.
+    [Fact]
+    public async Task StaffBroadcastReachesEveryStudentAndLecturerOnlyWhileTheRoundRuns()
+    {
+        var (w, t) = await Setup();
+
+        var all = await Post(w.Staff, true, w.RoundId, "all");
+
+        Assert.Equal(TopicResultStatus.Ok, all.Status);
+        Assert.Equal("Tất cả người dùng của đợt", all.Response.Data!.Audience);
+        var students = await Post(w.Staff, true, w.RoundId, "students");
+        var lecturers = await Post(w.Staff, true, w.RoundId, "lecturers");
+        Assert.Equal(students.Response.Data!.RecipientCount + lecturers.Response.Data!.RecipientCount, all.Response.Data.RecipientCount);
+        var reached = await Read(db => db.Notifications.Where(n => n.BatchId == all.Response.Data.Id).Select(n => n.RecipientUserId).ToListAsync());
+        Assert.Contains(w.A, reached);
+        Assert.Contains(w.B, reached);
+        Assert.All(t.SelectMany(x => x.Students), s => Assert.Contains(s, reached));
+
+        var outsider = await Read(db => RoundWorkflowTests.SeedUser(db, UserRole.Lecturer, $"GVX{Guid.NewGuid():N}"[..12]));
+        Assert.Equal(TopicResultStatus.NotFound, (await Send(new ListNoticesQuery(outsider, false, w.RoundId, null, null, null))).Status);
+        Assert.Equal(3, (await Board(w.Staff, w.RoundId, "mine", staff: true)).Count);
+
+        await SetStatus(w.RoundId, RoundStatus.Finished);
+        Assert.Equal(TopicResultStatus.Conflict, (await Post(w.Staff, true, w.RoundId, "all")).Status);
+        await SetStatus(w.RoundId, RoundStatus.Draft);
+        Assert.Equal(TopicResultStatus.NotFound, (await Post(w.Staff, true, w.RoundId, "all")).Status);
+        Assert.Equal(3, await Read(db => db.NotificationPosts.CountAsync()));
+    }
+
+    // PDR-079 (P5, G5): tab Thông báo trang đợt liệt kê mọi bài của đợt cho Giáo vụ; "Tôi đã gửi" vẫn chỉ bài mình chưa ẩn.
+    [Fact]
+    public async Task StaffSeesEveryNoticeOfTheRoundButHidesOnlyTheirOwn()
+    {
+        var (w, t) = await Setup();
+        var group = await Post(w.A, false, w.RoundId, topics: [t[0].Id]);
+        var mine = await Post(w.Staff, true, w.RoundId, "all");
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new HideNoticeCommand(w.Staff, mine.Response.Data!.Id))).Status);
+
+        var round = await Board(w.Staff, w.RoundId, staff: true);
+        Assert.Equal([mine.Response.Data.Id, group.Response.Data!.Id], round.Select(n => n.Id));
+        var fromLecturer = round.Single(n => n.Id == group.Response.Data.Id);
+        Assert.False(fromLecturer.Mine);
+        Assert.Equal("Từ giảng viên", fromLecturer.Source);
+        Assert.Null(fromLecturer.Audience);
+        Assert.Empty(await Board(w.Staff, w.RoundId, "mine", staff: true));
+        Assert.Equal(TopicResultStatus.NotFound, (await Send(new HideNoticeCommand(w.Staff, group.Response.Data.Id))).Status);
+        // Giảng viên khác vẫn chỉ thấy bài mình nhận hoặc gửi.
+        Assert.Equal([mine.Response.Data.Id], (await Board(w.B, w.RoundId)).Select(n => n.Id));
+    }
+
+    private Task<int> SetStatus(Guid roundId, RoundStatus status) => Read(async db =>
+    {
+        var round = await db.ThesisRounds.SingleAsync(r => r.Id == roundId);
+        round.Status = status;
+        return await db.SaveChangesAsync();
+    });
+
     [Fact]
     public async Task LecturerSendsOnlyToGroupsTheySupervise()
     {
