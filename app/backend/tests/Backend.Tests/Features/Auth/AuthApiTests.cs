@@ -429,7 +429,6 @@ internal static class TestConfiguration
     {
         ["ConnectionStrings:DefaultConnection"] = "Host=localhost;Database=se310_test;Username=test;Password=test",
         ["InitializeDatabase"] = "false",
-        ["SeedSampleProducts"] = "false",
         ["Authentication:Jwt:SigningKey"] = "test-signing-key-that-is-at-least-32-bytes-long",
         ["Authentication:Jwt:Issuer"] = "se310-api",
         ["Authentication:Jwt:Audience"] = "se310-web"

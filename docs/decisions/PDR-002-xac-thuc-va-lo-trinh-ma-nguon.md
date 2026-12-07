@@ -15,7 +15,7 @@ Nhiệm vụ backend yêu cầu "API đăng nhập cục bộ (JWT/Session) và 
 ## Quyết định
 
 1. **Vai trò:** giữ đúng PDR-001. Ba vai trò tài khoản là `Student` (Sinh viên), `Lecturer` (Giảng viên), `AcademicAffairs` (Giáo vụ). Tên User/Admin/Operator trong thẻ công việc chỉ là cách gọi chung, **không** tạo vai trò Admin.
-2. **Lộ trình mã (đóng OQ-008):** QLKLTN được xây thành mô-đun mới đặt cạnh mã mẫu Products. Products giữ nguyên cho tới khi có quyết định gỡ bỏ. Migration mới chỉ được thêm bảng, không sửa `InitialCreate`.
+2. **Lộ trình mã (đóng OQ-008):** QLKLTN được xây thành mô-đun mới đặt cạnh mã mẫu Products. Products giữ nguyên cho tới khi có quyết định gỡ bỏ (đã gỡ ngày 2026-12-07, xem [PDR-080](PDR-080-go-bo-ma-mau-products.md)). Migration mới chỉ được thêm bảng, không sửa `InitialCreate`.
 3. **Phiên đăng nhập:** đăng nhập bằng email + mật khẩu. Backend cấp JWT (HS256) và đặt vào cookie `qlkltn_access` với `HttpOnly`, `SameSite=Lax`, `Path=/`, cùng `Secure` ở mọi môi trường trừ Development qua http. Frontend không đọc hay lưu token. Thời gian sống mặc định là 60 phút (`Authentication:Jwt:AccessTokenMinutes`); đây là cấu hình kỹ thuật, không phải chỉ tiêu phi chức năng (OQ-007 vẫn mở). Chưa có refresh token.
 4. **Khóa ký bắt buộc:** API không khởi động khi thiếu `Authentication:Jwt:SigningKey` (tối thiểu 32 byte), Issuer hoặc Audience.
 5. **Đổi mật khẩu lần đầu:** tài khoản mới có `MustChangePassword = true`, mật khẩu ban đầu là mã người dùng. Token của tài khoản này không mang claim vai trò, nên chỉ gọi được `GET /api/auth/me` và `POST /api/auth/change-initial-password`. Mật khẩu mới phải có tối thiểu 8 ký tự, gồm cả chữ và số, và khác mật khẩu hiện tại lẫn mã người dùng (giống `passwordRules` ở frontend).
@@ -42,5 +42,5 @@ Nhiệm vụ backend yêu cầu "API đăng nhập cục bộ (JWT/Session) và 
 ## Hệ quả
 
 - Tạo tài khoản (nhập CSV, gửi email kích hoạt) là tác vụ riêng và phải tuân theo vai trò, mật khẩu ban đầu và `MustChangePassword` ở trên.
-- Products vẫn ẩn danh. Endpoint QLKLTN mới phải tự khai báo `[Authorize]`, vì chưa đặt fallback policy toàn cục để giữ nguyên mã mẫu.
+- Products vẫn ẩn danh (đã gỡ theo [PDR-080](PDR-080-go-bo-ma-mau-products.md)). Endpoint QLKLTN mới phải tự khai báo `[Authorize]`, vì chưa đặt fallback policy toàn cục để giữ nguyên mã mẫu.
 - `SeedDevelopmentUsers=true` tạo ba tài khoản mẫu, chỉ dùng cho database local. Cả ba tài khoản seed được đánh dấu đã kích hoạt (`MustChangePassword = false`) để thử giao diện mà không phụ thuộc email/OTP; ngoại lệ này không áp dụng cho tài khoản nhập CSV, Neon hoặc dữ liệu thật. Không bật seed trên Neon hoặc dữ liệu thật.

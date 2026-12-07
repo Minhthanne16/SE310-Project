@@ -36,7 +36,7 @@ Ngoài tiêu chí nghiệp vụ, mọi lát cắt MVP phải có migration đư�
 | Đợt, đề tài, đăng ký, tài liệu, hội đồng, điểm, kết quả | Có nhiều màn frontend/demo và một phần mẫu phiếu đánh giá. | Chưa có mô hình dữ liệu/API nghiệp vụ end-to-end; không được nối trực tiếp UI demo vào nghiệm thu. |
 | Hạ tầng dùng chung | PostgreSQL local/Neon hướng dẫn, email và Docker Compose đã có. | Cấu hình storage, migration có kiểm soát, môi trường test cô lập, secret, sao lưu/khôi phục theo phạm vi được chốt. |
 
-`Products` là mô-đun mẫu/legacy được giữ theo PDR-002; không lấy nó làm tiêu chí MVP QLKLTN và không tự xóa trong kế hoạch này.
+`Products` là mô-đun mẫu/legacy; đã gỡ ngày 2026-12-07 theo PDR-080 (migration `RemoveProducts`), không thuộc tiêu chí MVP QLKLTN.
 
 ## 4. Thứ tự phụ thuộc
 
@@ -305,7 +305,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 - [ ] Chạy kịch bản E2E đầy đủ cho nhóm 1/2 SV cùng các ngoại lệ PDR chính.
 - [ ] Chạy test/backend/frontend build tương ứng, review migration SQL và verify cấu hình DB, email, MinIO, secret, CORS/cookie.
-- [ ] Loại kho demo/stub khỏi tất cả màn nghiệp vụ được gắn mốc MVP; giữ Products legacy theo PDR-002.
+- [ ] Loại kho demo/stub khỏi tất cả màn nghiệp vụ được gắn mốc MVP; Products legacy đã gỡ theo PDR-080 (2026-12-07).
 
 #### G8.4 — Trang chủ Giáo vụ và Giảng viên (PDR-071)
 

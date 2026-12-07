@@ -1,5 +1,5 @@
 using Backend.Application.Auth;
-using Backend.Application.Products;
+using Backend.Application.Common;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,10 +11,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(GetProductsQuery).Assembly));
-        services.AddValidatorsFromAssemblyContaining<CreateProductValidator>();
+        var assembly = typeof(DependencyInjection).Assembly;
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(assembly));
+        services.AddValidatorsFromAssembly(assembly);
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
-        services.AddAutoMapper(cfg => {}, typeof(ProductProfile).Assembly);
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IActivationCodeGenerator, RandomActivationCodeGenerator>();
         return services;

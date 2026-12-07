@@ -26,14 +26,10 @@
   --p-gray-900-a12: rgba(26, 26, 26, 0.12);
   --p-gray-900-a18: rgba(26, 26, 26, 0.18);
   --p-gray-900-a40: rgba(26, 26, 26, 0.4);
-  --p-black-a05: rgb(0 0 0 / 0.05);
-  --p-black-a10: rgb(0 0 0 / 0.1);
-  --p-slate-100: #f1f5f9;
   --p-lime-300: #d4f26a;
   --p-lime-300-a33: rgba(212, 242, 106, 0.33);
   --p-blue-100: #e3ecfb;
   --p-blue-400: #5b8def;
-  --p-blue-600-a15: rgba(37, 99, 235, 0.15);
   --p-blue-700: #1f5fbf;
   --p-blue-750: #1f4fa0;
   --p-blue-800: #174a94;
@@ -53,10 +49,8 @@
   --p-teal-800: #1d5e52;
   --p-red-50: #fbeeec;
   --p-red-100: #fdecea;
-  --p-red-200: #fecaca;
   --p-red-300: #e8b4ae;
   --p-red-800: #a8281c;
-  --p-red-900: #991b1b;
 
   /* Cỡ chữ (PDR-076) */
   --p-font-size-12: 12px;
@@ -181,32 +175,6 @@
   --font-mono:
     var(--font-jetbrains-mono), ui-monospace, 'Cascadia Mono', Consolas,
     monospace;
-
-  /* Bí danh cho phần Products cũ (route legacy), không dùng cho code mới */
-  --primary: var(--ink);
-  --primary-hover: var(--ink-2);
-  --primary-light: var(--surface-2);
-  --success: var(--ok-ink);
-  --danger: var(--danger-ink);
-  --danger-hover: var(--danger-ink);
-  --bg-main: var(--canvas);
-  --text-primary: var(--ink);
-  --text-secondary: var(--muted);
-  --text-muted: var(--muted-2);
-  --border: var(--line);
-  --radius-sm: var(--p-radius-8);
-  --radius-md: var(--p-radius-8);
-  --radius-lg: var(--p-radius-16);
-  --shadow-sm: 0 1px 2px 0 var(--p-black-a05);
-  --shadow-md:
-    0 4px 6px -1px var(--p-black-a10), 0 2px 4px -2px var(--p-black-a10);
-  --shadow-lg:
-    0 10px 15px -3px var(--p-black-a10), 0 4px 6px -4px var(--p-black-a10);
-  /* Màu chỉ phần Products cũ dùng */
-  --legacy-focus-tint: var(--p-blue-600-a15);
-  --legacy-hover-bg: var(--p-slate-100);
-  --legacy-error-line: var(--p-red-200);
-  --legacy-error-ink: var(--p-red-900);
 }
 
 /* Lớp 3, thành phần: chỉ cho thành phần dùng chung, trỏ về lớp ngữ nghĩa. */
@@ -303,8 +271,8 @@
 
 body {
   font-family: var(--font-sans);
-  background-color: var(--bg-main);
-  color: var(--text-primary);
+  background-color: var(--canvas);
+  color: var(--ink);
   font-size: var(--font-size-body);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -336,8 +304,8 @@ button {
 input,
 textarea {
   font-family: inherit;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
   padding: 8px 12px;
   outline: none;
   width: 100%;
@@ -347,11 +315,7 @@ textarea {
     box-shadow 0.15s ease;
 }
 
-input:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--legacy-focus-tint);
-}
-
+input:focus,
 textarea:focus {
   border-color: var(--field-line-focus);
   box-shadow: var(--field-focus-ring);
@@ -368,114 +332,6 @@ textarea:disabled,
 .dialog textarea:disabled {
   background: var(--field-disabled-bg);
   color: var(--field-disabled-ink);
-}
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 16px;
-  font-weight: 500;
-  font-size: var(--font-size-body);
-  border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
-}
-
-.btn-primary {
-  background-color: var(--primary);
-  color: var(--surface);
-}
-.btn-primary:hover {
-  background-color: var(--primary-hover);
-}
-
-.btn-outline {
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  background: var(--surface);
-}
-.btn-outline:hover {
-  background-color: var(--legacy-hover-bg);
-  color: var(--text-primary);
-}
-
-.btn-danger {
-  background-color: var(--danger);
-  color: var(--surface);
-}
-.btn-danger:hover {
-  background-color: var(--danger-hover);
-}
-
-.btn-danger-ghost {
-  color: var(--danger);
-  padding: 8px;
-  border-radius: var(--radius-sm);
-}
-
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 32px 24px;
-  width: 100%;
-  flex: 1;
-}
-
-.product-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 20px;
-}
-
-.search-box {
-  position: relative;
-  max-width: 400px;
-  margin-bottom: 20px;
-}
-
-.search-box input {
-  padding-left: 40px;
-}
-
-.search-box svg {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-}
-
-.error-banner {
-  background-color: var(--danger-bg-soft);
-  border: 1px solid var(--legacy-error-line);
-  color: var(--legacy-error-ink);
-  border-radius: var(--radius-md);
-  padding: 16px;
-  margin-bottom: 20px;
-  display: flex;
-  gap: 12px;
-}
-
-.empty-state {
-  background-color: var(--surface);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  padding: 52px 20px;
-  text-align: center;
-  color: var(--text-secondary);
-}
-
-.btn-danger-ghost:hover {
-  background-color: var(--danger-bg-soft);
-}
-
-.btn-icon {
-  padding: 8px;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-}
-.btn-icon:hover {
-  background-color: var(--legacy-hover-bg);
-  color: var(--text-primary);
 }
 
 /* Đăng nhập */
@@ -2403,7 +2259,7 @@ textarea:disabled,
   gap: 16px;
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   background: var(--surface);
 }
 

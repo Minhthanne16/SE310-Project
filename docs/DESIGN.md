@@ -94,7 +94,7 @@ Hex trong các bảng dưới là giá trị đã giải qua `--p-*`.
 | Nguy hiểm, lỗi, từ chối, lệch điểm | `--danger-bg`, `--danger-bg-soft`, `--danger-line`, `--danger-ink` |
 | Trung tính, chưa có | `--surface-2` + `--ink-2` hoặc `--muted` |
 
-Token `--legacy-*` và các bí danh `--primary`, `--bg-main`, `--text-*`... chỉ dành cho phần Products cũ.
+Token và class mẫu của Products cũ đã gỡ ([PDR-080](decisions/PDR-080-go-bo-ma-mau-products.md)).
 
 ### Cỡ chữ
 
@@ -249,7 +249,7 @@ Hộp thoại cho xác nhận hoặc nhập ngắn; ngăn kéo cho form dài. Ti
 
 ## Phần cũ không dùng làm mẫu
 
-Trang mẫu Products (route `(legacy-products)` và `features/products/`) đã bị xóa; `/` chuyển thẳng sang `/login`. Các class `btn-*`, `container`, `product-grid`, `error-banner`, `search-box` và token `--legacy-*` còn sót trong `index.css` là mã mẫu cũ, không dùng cho màn QLKLTN.
+Mã mẫu Products (route `(legacy-products)`, `features/products/`, class `btn-*`, `container`, `product-grid`, `search-box`, `error-banner`, token `--legacy-*` và các bí danh `--primary`, `--bg-main`, `--text-*`, `--border`, `--radius-sm/md/lg`) đã gỡ ngày 2026-12-07 ([PDR-080](decisions/PDR-080-go-bo-ma-mau-products.md)); `/` chuyển thẳng sang `/login`.
 
 ## Khi cần thêm hoặc đổi giá trị thiết kế
 

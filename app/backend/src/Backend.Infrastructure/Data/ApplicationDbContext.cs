@@ -10,7 +10,6 @@ public class ApplicationDbContext : DbContext
     {
     }
 
-    public DbSet<Product> Products => Set<Product>();
     public DbSet<User> Users => Set<User>();
     public DbSet<EvaluationTemplate> EvaluationTemplates => Set<EvaluationTemplate>();
     public DbSet<EvaluationCriterion> EvaluationCriteria => Set<EvaluationCriterion>();
@@ -48,13 +47,6 @@ public class ApplicationDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
-        modelBuilder.Entity<Product>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
-            entity.Property(e => e.Price).HasPrecision(18, 2);
-        });
 
         modelBuilder.Entity<User>(entity =>
         {
