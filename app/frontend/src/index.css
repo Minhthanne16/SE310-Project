@@ -3146,9 +3146,12 @@ a.home-attention-msg:hover {
   color: var(--ink);
 }
 
+/* Khối không khung ngoài: chỉ bảng bên trong có khung. */
 .eval-section {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  padding: 20px 24px;
+  min-width: 0;
 }
 
 .eval-section-head {

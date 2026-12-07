@@ -248,10 +248,7 @@ export const EvaluationTemplatePage: React.FC<EvaluationTemplatePageProps> = ({
             }}
           />
 
-          <section
-            className="app-card eval-section"
-            aria-labelledby="eval-templates-h"
-          >
+          <section className="eval-section" aria-labelledby="eval-templates-h">
             <div className="eval-section-head">
               <div>
                 <h2 id="eval-templates-h">Danh sách mẫu phiếu</h2>

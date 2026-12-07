@@ -2439,16 +2439,13 @@ button.rnd-link {
   border-color: var(--danger-ink);
 }
 
+/* Không khung ngoài: chỉ bảng ví dụ bên trong có khung. */
 .rnd-example-box {
-  padding: var(--space-3, 12px) var(--space-4, 16px);
-  background: var(--surface-subtle, var(--surface));
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 8px);
   margin-bottom: var(--space-4, 16px);
 }
 
 .rnd-example-box h4 {
-  margin: 0 0 var(--space-1, 4px);
+  margin: 0 0 8px;
   font-size: var(--font-size-body);
   font-weight: 600;
 }
