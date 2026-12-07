@@ -249,7 +249,7 @@ Hộp thoại cho xác nhận hoặc nhập ngắn; ngăn kéo cho form dài. Ti
 
 ## Phần cũ không dùng làm mẫu
 
-Route `(legacy-products)`, các class `btn-*`, `container`, `product-grid`, `error-banner`, `search-box` và style inline trong `features/products/` là mã mẫu Products. Không sao chép sang màn QLKLTN.
+Trang mẫu Products (route `(legacy-products)` và `features/products/`) đã bị xóa; `/` chuyển thẳng sang `/login`. Các class `btn-*`, `container`, `product-grid`, `error-banner`, `search-box` và token `--legacy-*` còn sót trong `index.css` là mã mẫu cũ, không dùng cho màn QLKLTN.
 
 ## Khi cần thêm hoặc đổi giá trị thiết kế
 
