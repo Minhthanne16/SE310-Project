@@ -347,7 +347,7 @@ Ghi nhận, chưa quyết định cách xử lý. Câu hỏi thiết kế nằm 
 **Trạng thái chưa định nghĩa** ([OQ-035](../OPEN_QUESTIONS.md))
 
 1. Không thành phần nào có `:active`.
-2. Chưa có lớp ô chữ dùng chung; `input` ngoài các vùng ứng dụng vẫn theo kiểu Products cũ (viền `--primary`, bóng `--legacy-focus-tint`).
+2. Chưa có lớp ô chữ dùng chung; `input` ngoài các vùng ứng dụng dùng kiểu focus chung với `textarea` (`--field-line-focus`, `--field-focus-ring`) từ khi gỡ Products ([PDR-080](../decisions/PDR-080-go-bo-ma-mau-products.md)).
 3. Chưa có kiểu chung cho đang tải của nút, bảng, ngăn kéo; chưa có skeleton; toast chưa có kiểu đang tải hay cảnh báo.
 
 **Lệch quy tắc hoặc chưa thống nhất**

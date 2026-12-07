@@ -22,7 +22,7 @@
 app/
   frontend/
     app/                       Next.js App Router
-    src/features/products/     Giao diện và client cho sản phẩm
+    src/features/              Tính năng QLKLTN (auth, rounds, topics, ...)
     src/api/                   HTTP client qua Next.js proxy
     Dockerfile
   backend/

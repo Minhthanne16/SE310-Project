@@ -57,10 +57,6 @@ if (app.Configuration.GetValue<bool>("InitializeDatabase"))
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
 }
-if (app.Configuration.GetValue<bool>("SeedSampleProducts"))
-{
-    await DataSeeder.SeedAsync(app.Services);
-}
 if (app.Configuration.GetValue<bool>("SeedDevelopmentUsers"))
 {
     await DataSeeder.SeedDevelopmentUsersAsync(app.Services);
