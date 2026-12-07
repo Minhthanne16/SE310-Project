@@ -336,18 +336,24 @@ const StudentsTab: React.FC<{
 
   return (
     <section className="rnd-stack-18" aria-label="Sinh viên trong đợt">
-      <div className="rnd-people-search">
-        <Search size={20} aria-hidden="true" />
-        <label htmlFor="gv-round-student-q" className="app-visually-hidden">
-          Tìm sinh viên
-        </label>
-        <input
-          id="gv-round-student-q"
-          type="search"
-          placeholder="Tìm theo mã hoặc tên sinh viên"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div
+        className="rnd-people-tools"
+        role="search"
+        aria-label="Tìm sinh viên"
+      >
+        <div className="rnd-people-search">
+          <Search size={20} aria-hidden="true" />
+          <label htmlFor="gv-round-student-q" className="app-visually-hidden">
+            Tìm sinh viên
+          </label>
+          <input
+            id="gv-round-student-q"
+            type="search"
+            placeholder="Tìm theo mã hoặc tên sinh viên"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
       </div>
       {error ? (
         <p role="alert" className="rnd-note rnd-note-bad">

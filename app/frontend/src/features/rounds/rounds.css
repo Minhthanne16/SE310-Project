@@ -2681,7 +2681,10 @@ button.rnd-link {
 
 .rnd-dossier-option input {
   flex: none;
-  margin-top: 4px;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
 }
 
 .rnd-dossier-option > span {
