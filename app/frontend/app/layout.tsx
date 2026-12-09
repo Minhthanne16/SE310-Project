@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
-import { Be_Vietnam_Pro, JetBrains_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import '../src/index.css';
 
-// Phông theo docs/DESIGN.md: Be Vietnam Pro cho giao diện, JetBrains Mono chỉ cho mã, route, tên tệp.
-const beVietnamPro = Be_Vietnam_Pro({
+// Phông theo docs/DESIGN.md: Inter cho giao diện, JetBrains Mono chỉ cho mã, route, tên tệp.
+const inter = Inter({
   subsets: ['vietnamese', 'latin'],
-  weight: ['400', '500', '600', '700', '800'],
   display: 'swap',
-  variable: '--font-be-vietnam-pro',
+  variable: '--font-inter',
 });
 
 const jetBrainsMono = JetBrains_Mono({
@@ -26,10 +25,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="vi"
-      className={`${beVietnamPro.variable} ${jetBrainsMono.variable}`}
-    >
+    <html lang="vi" className={`${inter.variable} ${jetBrainsMono.variable}`}>
       <body suppressHydrationWarning>{children}</body>
     </html>
   );

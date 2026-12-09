@@ -1,5 +1,6 @@
 import { addDays } from '@/features/rounds/roundUtils';
 import {
+  DEFAULT_GRADE_BOUNDS,
   MILESTONE_DEFS,
   TOPIC_STATUSES,
   isSettledTopicStatus,
@@ -27,6 +28,7 @@ export function buildMilestones(dates: DatePair[]): Milestone[] {
     endDate: dates[index]?.[1] ?? '',
     notifyAudience: 'Tất cả',
     allowLate: def.hasLateToggle ? def.key !== 'finalize' : null,
+    remindDaysBefore: def.key === 'final' ? 7 : 3,
     // PDR-041: mốc bật nộp trễ có hạn trễ riêng, ở dữ liệu mẫu là 3 ngày sau hạn thường.
     ...(def.hasLateToggle && def.key !== 'finalize' && dates[index]?.[1]
       ? { lateEndDate: addDays(dates[index]![1], 3) }
@@ -147,6 +149,7 @@ const DEFAULT_GRADING = {
   weightSupervisor: 2,
   weightReviewer: 2,
   deviationThreshold: 2,
+  ...DEFAULT_GRADE_BOUNDS,
 };
 
 export function seedRounds(): Round[] {

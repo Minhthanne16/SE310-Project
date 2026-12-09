@@ -4,6 +4,10 @@
 
 Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-11-23. Bổ sung [PDR-053](PDR-053-de-tai-giang-vien-va-cong-bo-danh-sach.md) và [PDR-054](PDR-054-ghi-danh-nhom-de-tai-cong-bo.md). Một số chi tiết triển khai còn mở ở [OQ-033](../OPEN_QUESTIONS.md).
 
+> **Cập nhật 2026-12-06 ([PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** thay một phần mục 1. Giảng viên chọn Sinh viên giữ chỗ bằng ô tìm theo mã hoặc tên, chỉ gợi ý Sinh viên của đợt, kèm trạng thái (chưa có nhóm; đang được giữ chỗ ở đề tài khác, chọn được kèm cảnh báo; đã có nhóm, không chọn được), thay cho ô nhập mã. Các mục 2–5 giữ nguyên.
+
+> **Đã triển khai 2026-12-07 (PDR-079 P9, nhánh `phuc`):** bảng `TopicReservations` (migration `AddTopicReservations`, chỉ tạo), lời mời khi GV gửi/sửa đề tài, xác nhận/từ chối trong ứng dụng, hết hạn cuối ngày kết thúc mốc đăng ký (tính lười + tác vụ nền), số chỗ đã giữ/còn trống ở danh sách công bố. Mô hình nhóm theo phương án mặc định G1 của plan: Sinh viên xác nhận đầu tiên tạo nhóm và làm đại diện, người xác nhận sau vào nhóm đó, chỗ còn trống mở cho Sinh viên chưa có nhóm vào chính nhóm này. Chưa làm: email xác nhận (OQ-033(c)).
+
 ## Bối cảnh
 
 Sinh viên thường liên hệ Giảng viên trước để nhận đề tài. Hiện đề tài GV gửi chỉ được ghi danh sau khi công bố, nên Sinh viên đã thỏa thuận vẫn phải tranh chỗ với người khác.

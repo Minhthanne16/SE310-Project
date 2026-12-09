@@ -50,9 +50,9 @@ public sealed class NotificationRepository(ApplicationDbContext context) : INoti
         }
     }
 
-    public async Task<IReadOnlyList<NotificationPost>> ListPostsAsync(Guid roundId, Guid viewerId, CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<NotificationPost>> ListPostsAsync(Guid roundId, Guid viewerId, bool everyPost = false, CancellationToken cancellationToken = default) =>
         await context.NotificationPosts.AsNoTracking().Include(p => p.Sender)
-            .Where(p => p.RoundId == roundId && ((p.SenderId == viewerId && p.HiddenAt == null)
+            .Where(p => p.RoundId == roundId && (everyPost || (p.SenderId == viewerId && p.HiddenAt == null)
                 || context.Notifications.Any(n => n.BatchId == p.Id && n.RecipientUserId == viewerId)))
             .OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Id)
             .ToListAsync(cancellationToken);

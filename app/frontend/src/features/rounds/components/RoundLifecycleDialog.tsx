@@ -27,6 +27,8 @@ interface RoundLifecycleDialogProps {
   // Chuyển sang tab Cấu hình ngay trong trang chi tiết; không truyền thì dùng
   // liên kết tới trang chi tiết của đợt.
   onGoToConfig?: () => void;
+  // Như trên, cho tab Đề tài khi còn đề tài chưa công bố kết quả.
+  onGoToTopics?: () => void;
 }
 
 // Hộp xác nhận Mở đợt / Kết thúc đợt / Xóa đợt dùng chung cho danh sách và
@@ -41,6 +43,7 @@ export const RoundLifecycleDialog: React.FC<RoundLifecycleDialogProps> = ({
   onClose,
   onDone,
   onGoToConfig,
+  onGoToTopics,
 }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +98,7 @@ export const RoundLifecycleDialog: React.FC<RoundLifecycleDialogProps> = ({
       <button
         ref={cancelRef}
         type="button"
-        className="rnd-btn"
+        className="app-button"
         disabled={busy}
         onClick={onClose}
       >
@@ -103,7 +106,7 @@ export const RoundLifecycleDialog: React.FC<RoundLifecycleDialogProps> = ({
       </button>
       <button
         type="button"
-        className={`rnd-btn ${confirmClass}`}
+        className={`app-button ${confirmClass}`}
         disabled={busy || confirmDisabled}
         aria-busy={busy}
         onClick={() => void run()}
@@ -139,9 +142,7 @@ export const RoundLifecycleDialog: React.FC<RoundLifecycleDialogProps> = ({
         </p>
         {blockers.length > 0 && (
           <div role="alert" className="rnd-note rnd-note-bad">
-            <b>
-              Chưa mở được đợt: chín mốc phải có ngày hợp lệ và đúng thứ tự.
-            </b>
+            <b>Chưa mở được đợt: các mốc phải có ngày hợp lệ và đúng thứ tự.</b>
             <ul>
               {blockers.map((b) => (
                 <li key={b}>{b}</li>
@@ -171,7 +172,7 @@ export const RoundLifecycleDialog: React.FC<RoundLifecycleDialogProps> = ({
           )
         )}
         {errorBox}
-        {actions('Để sau', 'Mở đợt', 'rnd-btn-primary', blockers.length > 0)}
+        {actions('Để sau', 'Mở đợt', 'app-button-primary', blockers.length > 0)}
       </RoundModal>
     );
   }
@@ -197,12 +198,21 @@ export const RoundLifecycleDialog: React.FC<RoundLifecycleDialogProps> = ({
         </p>
         {blocked ? (
           <div role="alert" className="rnd-note rnd-note-bad">
-            <b>Còn {pending} đề tài chưa công bố kết quả.</b> Công bố hết ở
-            trang{' '}
-            <Link className="rnd-link" href="/giao-vu/ket-qua">
-              Kết quả
-            </Link>{' '}
-            rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính.
+            <b>Còn {pending} đề tài chưa công bố kết quả.</b> Đề tài Không có
+            nhóm không tính. Xác nhận và công bố hết ở{' '}
+            {onGoToTopics ? (
+              <button type="button" className="rnd-link" onClick={onGoToTopics}>
+                tab Đề tài
+              </button>
+            ) : (
+              <Link
+                className="rnd-link"
+                href={`/giao-vu/dot/${encodeURIComponent(round.id)}?tab=de-tai`}
+              >
+                tab Đề tài
+              </Link>
+            )}{' '}
+            rồi mới kết thúc được đợt.
             {round.topicSummary.pendingTopics &&
               round.topicSummary.pendingTopics.length > 0 && (
                 <ul>
@@ -222,7 +232,7 @@ export const RoundLifecycleDialog: React.FC<RoundLifecycleDialogProps> = ({
           )
         )}
         {errorBox}
-        {actions('Để sau', 'Kết thúc đợt', 'rnd-btn-primary', blocked)}
+        {actions('Để sau', 'Kết thúc đợt', 'app-button-primary', blocked)}
       </RoundModal>
     );
   }
@@ -243,7 +253,7 @@ export const RoundLifecycleDialog: React.FC<RoundLifecycleDialogProps> = ({
         cứu.
       </p>
       {errorBox}
-      {actions('Hủy', 'Xóa đợt', 'rnd-btn-danger')}
+      {actions('Hủy', 'Xóa đợt', 'app-button-danger')}
     </RoundModal>
   );
 };

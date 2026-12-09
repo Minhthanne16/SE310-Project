@@ -15,7 +15,17 @@ public class ScoreRepository(ApplicationDbContext context) : IScoreRepository
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         if (context.Database.IsNpgsql())
             await context.Database.ExecuteSqlAsync($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = {topicId} FOR UPDATE", cancellationToken);
-        var result = await action();
+        T result;
+        try
+        {
+            result = await action();
+        }
+        catch
+        {
+            // Giao dịch tự hoàn tác khi hủy; bỏ cả bản ghi lỗi để không đi theo đề tài kế tiếp của lô.
+            context.ChangeTracker.Clear();
+            throw;
+        }
         await transaction.CommitAsync(cancellationToken);
         return result;
     }
@@ -37,12 +47,14 @@ public class ScoreRepository(ApplicationDbContext context) : IScoreRepository
                 .SetProperty(t => t.UpdatedAt, now), cancellationToken)
         };
         if (updated == 0) return false;
-        await AddNoticesAsync(history, notifications, cancellationToken);
+        await AddNoticesAsync(history, notifications, null, cancellationToken);
         return true;
     }
 
-    public async Task AddNoticesAsync(TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
+    public async Task AddNoticesAsync(TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications,
+        IReadOnlyCollection<ReminderDispatch>? dispatches = null, CancellationToken cancellationToken = default)
     {
+        if (dispatches is not null) context.ReminderDispatches.AddRange(dispatches);
         context.TopicHistoryEntries.Add(history);
         context.Notifications.AddRange(notifications);
         await context.SaveChangesAsync(cancellationToken);

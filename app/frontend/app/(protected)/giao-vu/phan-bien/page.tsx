@@ -1,16 +1,12 @@
-import { Suspense } from 'react';
-import type { Metadata } from 'next';
-import { ReviewerAssignmentPage } from '@/features/reviewers/components/ReviewerAssignmentPage';
+import { redirect } from 'next/navigation';
+import { legacyGiaoVuTarget } from '@/features/navigation/legacyRedirects';
 
-export const metadata: Metadata = {
-  title: 'Giảng viên phản biện · QLKLTN',
-};
-
-// Dùng useSearchParams (?dot=) nên bọc trong Suspense.
-export default function Page() {
-  return (
-    <Suspense fallback={null}>
-      <ReviewerAssignmentPage mode="view" />
-    </Suspense>
-  );
+// Route đã bỏ (PDR-079): chuyển sang tab Đánh giá của trang đợt.
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ dot?: string | string[] }>;
+}) {
+  const { dot } = await searchParams;
+  redirect(legacyGiaoVuTarget('/giao-vu/phan-bien', dot) ?? '/giao-vu');
 }

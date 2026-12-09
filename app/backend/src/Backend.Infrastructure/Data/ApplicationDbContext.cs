@@ -10,7 +10,6 @@ public class ApplicationDbContext : DbContext
     {
     }
 
-    public DbSet<Product> Products => Set<Product>();
     public DbSet<User> Users => Set<User>();
     public DbSet<EvaluationTemplate> EvaluationTemplates => Set<EvaluationTemplate>();
     public DbSet<EvaluationCriterion> EvaluationCriteria => Set<EvaluationCriterion>();
@@ -25,6 +24,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<ThesisTopic> ThesisTopics => Set<ThesisTopic>();
     public DbSet<TopicHistoryEntry> TopicHistoryEntries => Set<TopicHistoryEntry>();
+    public DbSet<TopicSeenMarker> TopicSeenMarkers => Set<TopicSeenMarker>();
+    public DbSet<TopicReservation> TopicReservations => Set<TopicReservation>();
     public DbSet<ThesisGroup> ThesisGroups => Set<ThesisGroup>();
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<TopicRegistration> TopicRegistrations => Set<TopicRegistration>();
@@ -33,6 +34,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<RevisionRequestLink> RevisionRequestLinks => Set<RevisionRequestLink>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ReminderDispatch> ReminderDispatches => Set<ReminderDispatch>();
     public DbSet<DefenseCouncil> DefenseCouncils => Set<DefenseCouncil>();
     public DbSet<DefenseSlot> DefenseSlots => Set<DefenseSlot>();
     public DbSet<DefenseCouncilLog> DefenseCouncilLogs => Set<DefenseCouncilLog>();
@@ -45,13 +47,6 @@ public class ApplicationDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
-        modelBuilder.Entity<Product>(entity =>
-        {
-            entity.HasKey(e => e.Id);
-            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
-            entity.Property(e => e.Price).HasPrecision(18, 2);
-        });
 
         modelBuilder.Entity<User>(entity =>
         {
@@ -138,6 +133,11 @@ public class ApplicationDbContext : DbContext
                 cfg.Property(p => p.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
                 cfg.Property(p => p.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
                 cfg.Property(p => p.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
+                // ValueGeneratedNever: cận 0 hợp lệ, không để EF thay bằng mặc định của cột khi thêm mới.
+                cfg.Property(p => p.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
+                cfg.Property(p => p.GoodMin).HasPrecision(5, 2).HasDefaultValue(8m).ValueGeneratedNever();
+                cfg.Property(p => p.FairMin).HasPrecision(5, 2).HasDefaultValue(7m).ValueGeneratedNever();
+                cfg.Property(p => p.AverageMin).HasPrecision(5, 2).HasDefaultValue(5m).ValueGeneratedNever();
             });
             entity.HasIndex(e => e.NormalizedName).IsUnique();
             entity.HasIndex(e => e.Status);
@@ -179,7 +179,30 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
             entity.Property(e => e.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
             entity.Property(e => e.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
+            entity.Property(e => e.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
+            entity.Property(e => e.GoodMin).HasPrecision(5, 2).HasDefaultValue(8m).ValueGeneratedNever();
+            entity.Property(e => e.FairMin).HasPrecision(5, 2).HasDefaultValue(7m).ValueGeneratedNever();
+            entity.Property(e => e.AverageMin).HasPrecision(5, 2).HasDefaultValue(5m).ValueGeneratedNever();
             entity.HasOne(e => e.UpdatedBy).WithMany().HasForeignKey(e => e.UpdatedById).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TopicReservation>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
+            // Một lời mời đang chờ cho mỗi cặp (đề tài, sinh viên); chốt "một SV một nhóm" là chỉ mục của GroupMembers.
+            entity.HasIndex(e => new { e.TopicId, e.StudentId }).HasDatabaseName("IX_TopicReservations_PendingTopicStudent")
+                .HasFilter("\"Status\" = 'Pending'").IsUnique();
+            entity.HasIndex(e => new { e.RoundId, e.StudentId, e.Status });
+            entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<TopicSeenMarker>(entity =>
+        {
+            entity.HasKey(e => new { e.TopicId, e.UserId });
+            entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<RoundAuditEntry>(entity =>
@@ -189,6 +212,16 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Details).HasColumnType("text");
             entity.HasIndex(e => new { e.RoundId, e.CreatedAt });
             entity.HasOne<ThesisRound>().WithMany().HasForeignKey(e => e.RoundId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReminderDispatch>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Key).IsRequired().HasMaxLength(64);
+            entity.HasIndex(e => new { e.RoundId, e.Key, e.DueDate, e.RecipientUserId }).IsUnique();
+            entity.HasIndex(e => e.RecipientUserId);
+            entity.HasOne<ThesisRound>().WithMany().HasForeignKey(e => e.RoundId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<User>().WithMany().HasForeignKey(e => e.RecipientUserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Notification>(entity =>

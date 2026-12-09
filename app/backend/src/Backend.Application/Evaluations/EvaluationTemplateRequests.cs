@@ -129,7 +129,8 @@ public static partial class EvaluationTemplateRules
 
     private static string Clean(string? name) => (name ?? string.Empty).Trim();
 
-    private static string Format(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+    // Dấu chấm thập phân (DESIGN/02, 2026-12-06).
+    private static string Format(decimal value) => value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }
 
 public abstract class EvaluationTemplateInputValidator<T> : AbstractValidator<T>
@@ -249,6 +250,7 @@ internal static class EvaluationMapping
     public const string NotFoundMessage = "Không tìm thấy mẫu phiếu.";
     public const string DuplicateNameMessage = "Tên mẫu phiếu đã tồn tại. Đặt tên khác.";
     public const string CannotTransitionMessage = "Mẫu đã đóng không chuyển về nháp.";
+    public const string FinishedRoundAssignmentMessage = "Đợt đã kết thúc nên không gán hoặc gỡ mẫu phiếu được.";
     public const string AssignedKeepValidMessage = "Phiên bản mẫu đã được khóa. Hãy tạo phiên bản mới để chỉnh sửa.";
     public const string ScoredAssignmentMessage =
         "Đợt đã có phiếu điểm dùng mẫu của vai trò này; không đổi hay gỡ mẫu đang dùng (PDR-026).";
@@ -506,6 +508,8 @@ public sealed class AssignEvaluationTemplateHandler(IEvaluationTemplateRepositor
         EvaluationTemplateRules.TryParseRole(request.Role, out var role);
         return repository.WithAssignmentLockAsync(request.RoundId, role, request.TemplateId, async () =>
         {
+            if (await repository.IsRoundFinishedAsync(request.RoundId, cancellationToken))
+                return EvaluationResult<EvaluationAssignmentDto>.Fail(EvaluationResultStatus.Conflict, EvaluationMapping.FinishedRoundAssignmentMessage);
             var template = await repository.GetByIdAsync(request.TemplateId, cancellationToken);
             if (template is null)
                 return EvaluationResult<EvaluationAssignmentDto>.Fail(EvaluationResultStatus.NotFound, EvaluationMapping.NotFoundMessage);
@@ -542,6 +546,8 @@ public sealed class UnassignEvaluationTemplateHandler(IEvaluationTemplateReposit
         EvaluationTemplateRules.TryParseRole(request.Role, out var role);
         return repository.WithAssignmentLockAsync(request.RoundId, role, null, async () =>
         {
+            if (await repository.IsRoundFinishedAsync(request.RoundId, cancellationToken))
+                return EvaluationResult<bool>.Fail(EvaluationResultStatus.Conflict, EvaluationMapping.FinishedRoundAssignmentMessage);
             var assignment = await repository.GetAssignmentAsync(request.RoundId, role, cancellationToken);
             if (assignment is null)
                 return EvaluationResult<bool>.Fail(EvaluationResultStatus.NotFound, "Vai trò này chưa được gán mẫu phiếu.");

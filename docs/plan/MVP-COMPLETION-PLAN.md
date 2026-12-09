@@ -36,7 +36,7 @@ Ngoài tiêu chí nghiệp vụ, mọi lát cắt MVP phải có migration đư�
 | Đợt, đề tài, đăng ký, tài liệu, hội đồng, điểm, kết quả | Có nhiều màn frontend/demo và một phần mẫu phiếu đánh giá. | Chưa có mô hình dữ liệu/API nghiệp vụ end-to-end; không được nối trực tiếp UI demo vào nghiệm thu. |
 | Hạ tầng dùng chung | PostgreSQL local/Neon hướng dẫn, email và Docker Compose đã có. | Cấu hình storage, migration có kiểm soát, môi trường test cô lập, secret, sao lưu/khôi phục theo phạm vi được chốt. |
 
-`Products` là mô-đun mẫu/legacy được giữ theo PDR-002; không lấy nó làm tiêu chí MVP QLKLTN và không tự xóa trong kế hoạch này.
+`Products` là mô-đun mẫu/legacy; đã gỡ ngày 2026-12-07 theo PDR-080 (migration `RemoveProducts`), không thuộc tiêu chí MVP QLKLTN.
 
 ## 4. Thứ tự phụ thuộc
 
@@ -147,7 +147,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G2.3 — Cấu hình đợt theo PDR-065/067/069/070 (thay đổi 2026-11-23)
 
 - [ ] Tự điền chín mốc từ ngày bắt đầu theo độ dài mặc định (tạm, OQ-033), cảnh báo và gợi ý ngày khi sửa mốc gây xung đột; mốc sau giữ thứ tự, riêng mốc 8 song song mốc 6–7 theo PDR-067; mở đợt với ba mốc đầu, mốc 4–9 cấu hình sau; chức năng phụ thuộc mốc trống bị chặn, thay đổi mốc có thông báo. *(Audit R08/R19/R49/R50; mâu thuẫn mục 1–2 PDR-067 cần diễn đạt rõ.)*
-- [ ] Cấu hình điểm theo đợt: bốn hệ số, ngưỡng lệch, bảng xếp loại; khóa khi mở đợt; hỏi lưu mặc định theo chương trình (PDR-065; backend xong 2026-11-23). *(Audit R18/R41/R42/R48: bảng xếp loại cố định, hệ số sai miền giá trị, lưu mặc định chưa độc lập và race với mở đợt.)*
+- [ ] Cấu hình điểm theo đợt: bốn hệ số, ngưỡng lệch, bảng xếp loại; khóa khi mở đợt; hỏi lưu mặc định theo chương trình (PDR-065; backend xong 2026-11-23). *(Audit R18/R41/R42/R48: bảng xếp loại cố định, hệ số sai miền giá trị, lưu mặc định chưa độc lập và race với mở đợt. 2026-12-01: phần bảng xếp loại cố định đã xử lý, cận cấu hình được (migration `AddRoundGradeBounds` chưa áp database); các điểm còn lại chưa kiểm lại.)*
 - [ ] Số Sinh viên tối đa mỗi nhóm theo đợt (mặc định 2, tối thiểu 1), áp cho ghi danh, đề xuất và phiếu chấm (PDR-069; backend xong 2026-11-23). *(Audit R16/R42/R44/R48: UI và phiếu chấm chưa theo nhóm động, mặc định chưa độc lập, giới hạn 10 cần xác nhận và race với mở đợt.)*
 - [ ] Ba vai trò Hướng dẫn/Phản biện/Hội đồng cho từng Giảng viên trong đợt, chọn phản biện/hội đồng theo vai trò, nhập vai trò hàng loạt bằng `.xlsx` có bước xem trước, và khóa GVHD khỏi phản biện/hội đồng của đề tài mình (PDR-070).
 
@@ -188,9 +188,9 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G3.4 — Giữ chỗ Sinh viên khi Giảng viên gửi đề tài (PDR-068)
 
-- [ ] GV nhập mã Sinh viên khi gửi đề tài, hiện họ tên, kiểm tra thuộc đợt/chưa có nhóm/không vượt số tối đa.
-- [ ] Sinh viên xác nhận qua email (liên kết dùng một lần) hoặc trong ứng dụng trong thời gian đăng ký; từ chối hoặc hết hạn thì chỗ mở lại, GV nhận thông báo; người đã xác nhận giữ chỗ.
-- [ ] Đóng đăng ký (PDR-064) chuyển lời mời chưa xác nhận sang hết hạn, có lịch sử và không trùng khi chạy lại.
+- [x] GV nhập mã Sinh viên khi gửi đề tài, hiện họ tên, kiểm tra thuộc đợt/chưa có nhóm/không vượt số tối đa. Đã triển khai P9 (2026-12-07, nhánh `phuc`), thay ô nhập mã bằng ô tìm theo PDR-079: `reservedStudentIds` ở `POST/PUT /api/topics`, kiểm vai trò HD, mốc gửi đề tài, SV của đợt, trùng, số tối đa (tính cả SV đã vào nhóm và đang giữ chỗ), SV đã có nhóm (409); đang giữ chỗ ở đề tài khác chỉ cảnh báo (PDR-079). Bằng chứng: `TopicReservationTests.LecturerInvitesStudentsWithChecksAndSeatCounts`, `StudentPicker.test.tsx`.
+- [ ] Sinh viên xác nhận qua email (liên kết dùng một lần) hoặc trong ứng dụng trong thời gian đăng ký; từ chối hoặc hết hạn thì chỗ mở lại, GV nhận thông báo; người đã xác nhận giữ chỗ. Phần trong ứng dụng đã triển khai P9b (2026-12-07): `GET /api/topics/reservations/mine`, `POST .../{id}/confirm|decline` (chỉ SV được mời, ngoài hạn 409, gọi lặp an toàn); xác nhận theo G1 mặc định (người đầu tạo nhóm làm đại diện, người sau vào nhóm đó), từ chối/hết hạn trả chỗ và báo GV; chỗ trống mở cho SV chưa có nhóm vào nhóm sẵn có; thẻ lời mời ở `/sv/don-dang-ky`. Bằng chứng: `TopicReservationTests` (6 ca), `TopicApiTests.ReservationsOverHttp`, `ReservationInvites.test.tsx`. Còn mở: email kèm liên kết dùng một lần (chờ OQ-033(c)); test đồng thời `[PostgresFact]` chưa viết/chạy vì không có PostgreSQL local (xác nhận đã khóa dòng đề tài `FOR UPDATE` và dựa chỉ mục duy nhất `GroupMembers`).
+- [x] Đóng đăng ký (PDR-064) chuyển lời mời chưa xác nhận sang hết hạn, có lịch sử và không trùng khi chạy lại. Đã triển khai P9c (2026-12-07): hết hạn tính lười (qua ngày kết thúc mốc đăng ký) trong mọi truy vấn/xác nhận, `ReservationExpiryJob` 5 phút/lần ghi Expired có điều kiện `Status = Pending`, lịch sử tác nhân hệ thống, báo GV; chạy lại không nhân đôi. Job "đóng đăng ký" chung của PDR-064 vẫn chưa có (đóng đăng ký tính lười). Bằng chứng: `TopicReservationTests.ReservedSeatsBlockOtherGroupsUntilTheyExpire`, `ConfirmBeforePublicationOrOnTheLastDayBehaves`.
 
 **Nghiệm thu:** Hai thao tác đồng thời trên cùng chỗ chỉ một bên thành công; chỉ một trong hai Sinh viên xác nhận thì chỗ còn lại mở cho người khác.
 
@@ -237,7 +237,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G5.2 — Phân công phản biện
 
 - [ ] Phân công sau duyệt đề cương; chặn GVHD tự phản biện; triển khai batch có báo cáo từng dòng (P05-S02, PDR-062; test workflow, API và PostgreSQL). *(Audit 29/11: ReviewerRules dùng IsSupervisor thay cho IsReviewer theo PDR-070. )*
-- [ ] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; P07-S01 (2026-12-01, PDR-072) đặt dấu khóa bằng UPDATE có điều kiện `ReviewerId = @me` cùng transaction với phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ; có test đồng thời PostgreSQL.)*
+- [x] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; P07-S01 (2026-12-01, PDR-072) đặt dấu khóa bằng UPDATE có điều kiện `ReviewerId = @me` cùng transaction với phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ; có test đồng thời PostgreSQL.)* *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `ScoreSheetWorkflowTests.FirstReviewerSheetLocksChangingTheReviewer`, `ReviewerWaitsForTheFinalReportButNotForMidtermOrFinalisedThesis`, `ReviewerAssignmentWorkflowTests.ChangeBeforeFirstScoreWritesHistoryAndNotifiesOldAndNewReviewerOnly`.)*
 
 **Checkpoint G5:** Danh sách phản biện cho GV lấy từ API thật, permissions và điều kiện PDR-021–023 có test.
 
@@ -274,13 +274,13 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G7.2 — Công thức, cảnh báo và trạng thái đề tài
 
-- [x] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008). *(2026-12-01: `ScoreRules.Final`, `ThesisGrade.Classify`; test 7,125 → 7,13 và hệ số khác mặc định.)*
+- [x] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008). *(2026-12-01: `ScoreRules.Final`, `ThesisGrade.Classify`; test 7,125 → 7,13 và hệ số khác mặc định.)* *(Đồng bộ merge 02/12 trên nhánh `phuc`: xếp loại theo cận của đợt (PDR-065), `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`.)*
 - [x] Khi đủ bốn điểm, so từng điểm với điểm khóa luận có hệ số; lệch từ ngưỡng của đợt trở lên thì cảnh báo trước khi lưu, chặn lưu nếu điểm đang nhập bị lệch, lưu-gắn cờ-thông báo nếu điểm của người khác bị lệch; chặn Giáo vụ xác nhận đề tài khi còn lệch (PDR-066, PDR-049). *(2026-12-01: biên 2,00/1,99, chặn/gắn cờ/thông báo, chặn xác nhận có test backend và frontend.)*
 
 #### G7.3 — Xác nhận/công bố đơn lẻ và theo lô
 
 - [x] Xác nhận/công bố theo từng đề tài hoặc lô đề tài, báo lý do từng đề tài bỏ qua; hủy xác nhận trước công bố cần lý do/history và khóa sau công bố (PDR-049). *(2026-12-01, P07-S03: `/api/topics/results/*`; lô hỗn hợp, lặp/đồng thời ghi một lần có test.)*
-- [x] Không công bố khi thiếu điều kiện bản cuối; chỉ SV liên quan xem điểm sau công bố. *(2026-12-01: không có bản/chưa chốt mà chưa hết hạn/Không đủ điều kiện công bố bị bỏ qua kèm lý do; SV chỉ nhận dòng của mình sau công bố.)*
+- [x] Không công bố khi thiếu điều kiện bản cuối; chỉ SV liên quan xem điểm sau công bố. *(2026-12-01: không có bản/chưa chốt mà chưa hết hạn/Không đủ điều kiện công bố bị bỏ qua kèm lý do; SV chỉ nhận dòng của mình sau công bố.)* *(Đồng bộ merge 02/12 trên nhánh `phuc`: đã bịt lỗi lộ điểm qua lịch sử đề tài, mục loại `Điểm` không trả cho Sinh viên — `ScoreWorkflowTests.StudentsNeverSeeScoreHistoryOfTheirOwnProposal`.)*
 
 **Nghiệm thu:** Đề tài 2 SV có điểm riêng từng người nhưng dùng trạng thái xác nhận/công bố chung của đề tài; các mốc 1,99/2,00 và giá trị làm tròn giữa có test ở API/UI/export.
 
@@ -298,25 +298,49 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G8.2 — Thống kê và xuất dữ liệu
 
-- [ ] Báo cáo trạng thái đề tài, sáu chặng, tải GV và phân bố điểm từ DB thật.
-- [ ] Xuất theo quyền/filter/đợt và chống CSV/Excel formula injection cho giá trị bắt đầu `=`, `+`, `-`, `@`.
+- [x] Báo cáo trạng thái đề tài, sáu chặng, tải GV và phân bố điểm từ DB thật. *(2026-12-02, P08-S02 / [PDR-078](../decisions/PDR-078-bang-diem-va-phan-bo-diem.md).)*
+- [x] Xuất theo quyền/filter/đợt và chống CSV/Excel formula injection cho giá trị bắt đầu `=`, `+`, `-`, `@`. *(2026-12-02: `TopicApiTests`, `StatisticsExportTests`, `ScoreWorkflowTests.GradebookAndDistributionCoverOnlyConfirmedOrPublishedTopics`, `statisticsData.test.ts`.)*
 
 #### G8.3 — E2E, vận hành và dọn demo
 
 - [ ] Chạy kịch bản E2E đầy đủ cho nhóm 1/2 SV cùng các ngoại lệ PDR chính.
 - [ ] Chạy test/backend/frontend build tương ứng, review migration SQL và verify cấu hình DB, email, MinIO, secret, CORS/cookie.
-- [ ] Loại kho demo/stub khỏi tất cả màn nghiệp vụ được gắn mốc MVP; giữ Products legacy theo PDR-002.
+- [ ] Loại kho demo/stub khỏi tất cả màn nghiệp vụ được gắn mốc MVP; Products legacy đã gỡ theo PDR-080 (2026-12-07).
 
 #### G8.4 — Trang chủ Giáo vụ và Giảng viên (PDR-071)
 
-- [ ] Trang chủ Giáo vụ: khối "Cần xử lý" gom bất thường mọi đợt (danh sách tạm, OQ-033), thẻ đợt có trạng thái và số liệu nhanh, mở đúng chỗ đã lọc đợt.
+Trang chủ Giáo vụ (thẻ đợt mở trang nào, các khối) đổi theo G8.5; mục đầu dưới đây làm theo G8.5.
+
+- [x] Trang chủ Giáo vụ: khối "Cần xử lý" gom bất thường mọi đợt (danh sách tạm, OQ-033), thẻ đợt có trạng thái và số liệu nhanh, mở đúng chỗ đã lọc đợt. Đã triển khai đủ ở P3 (2026-12-06, nhánh `phuc`): `GET /api/statistics/overview` trả dòng cho mọi đợt đang diễn ra, thẻ đợt có số thật (`TopicsScored`, `TopicsWithDeviation`), dòng mở `/giao-vu/dot/{id}` đúng tab đã lọc; bằng chứng `OverviewAlertsTests`, `OverviewStatisticsTests`, `TopicApiTests.StatisticsAndAllExportsRequireAcademicAffairsOverHttp` (401/403), `RoundHomePage.test.tsx`.
 - [ ] Trang chủ Giảng viên: đợt đang tham gia, việc cần làm có hạn, thay đổi mới nhất, lịch hội đồng, thông báo từ Giáo vụ; gộp một danh sách có nhãn vai trò.
+
+#### G8.5 — Thay đổi 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)): trang đợt là trung tâm, luồng Giảng viên và Giáo vụ
+
+Các checkbox dưới đây thêm sau lượt đếm 64 checkbox ở mục rà soát; số liệu lịch sử giữ nguyên, khi tính lại tiến độ thì cộng vào G8. Câu hỏi còn mở: OQ-041, OQ-042.
+
+- [x] Giáo vụ: bỏ `/giao-vu?dot=`; thẻ đợt ở Trang chủ mở thẳng `/giao-vu/dot/{id}`; "Đợt khóa luận" chỉ để tạo, sao chép, quản lý đợt. Đã triển khai 2026-12-06 (P1, nhánh `phuc`, chưa commit): `RoundHomePage` thẻ đợt Giáo vụ là link, `legacyRedirects.test.ts`, `RoundHomePage.test.tsx`; `npm test` 688/689 (lỗi còn lại là timeout `xlsx.test.ts`, chạy riêng đạt), typecheck/lint/format/build đạt, `dotnet test` 556 đạt/41 bỏ qua.
+- [x] Trang chủ Giáo vụ: khối "Cần xử lý" thêm ba loại (nộp trễ, lệch điểm, giữ chỗ sắp hết hạn), bấm dòng mở đúng tab đã lọc, thao tác một nút (nhắc Giảng viên dưới tối thiểu, nhắc Sinh viên chưa có nhóm) làm ngay trên dòng; ô "đã có điểm", "có lệch" ở thẻ đợt là số thật. Đã triển khai P3 (2026-12-06, nhánh `phuc`, chưa commit) trừ giữ chỗ: `LateSubmissions` (bản mới nhất của chặng nộp trễ, GVHD chưa nhận xét; OQ-041(c) tạm) và `ScoreDeviation` (trạng thái hiệu lực Có lệch điểm) mở `?tab=de-tai&loc=nop-tre|lech-diem`; `RoundTopicsTab` đọc `loc` (`nop-tre`, `lech-diem`, `chua-xac-nhan`) và `topic`; dòng Sinh viên chưa có nhóm / GV dưới tối thiểu có `action` và nút "Gửi nhắc SV"/"Nhắc GV" gọi endpoint PDR-077 (toast kết quả, 409 hiện lý do, khóa khi đang gửi); thẻ đợt có số thật. Bằng chứng: `OverviewAlertsTests` (2 ca), `RoundHomePage.test.tsx` (3 ca mới), `RoundTopicsTab.test.tsx` (4 ca mới). Còn mở: `ReservationExpiring` chỉ khai báo, tính ở P9c. Cập nhật P9c (2026-12-07): `ReservationExpiring` tính thật (lời mời chờ khi mốc đăng ký kết thúc trong ≤ 2 ngày, OQ-041(c) tạm), mở `?tab=sinh-vien`; test trong `TopicReservationTests.ReservedSeatsBlockOtherGroupsUntilTheyExpire`.
+- [x] Trang chủ Giáo vụ: khối "Mới cập nhật" (khoảng 10 dòng, chỉ sự kiện dẫn tới việc của Giáo vụ) cùng API nguồn sự kiện và liên kết tới đúng chỗ trong trang đợt. Đã triển khai P4 (2026-12-06, nhánh `phuc`, chưa commit; OQ-041(a) dùng phương án tạm): `OverviewStatisticsDto.feed` trong `GET /api/statistics/overview` (chỉ Giáo vụ), bốn loại `LecturerSubmitted` (gom theo GV, đợt, ngày), `RegistrationCancelled`, `ProposalRejected` lấy từ `TopicHistoryEntry` 7 ngày qua (hằng `TopicHistoryActions`, giữ nguyên chuỗi đã lưu) và `ScoresComplete` (trạng thái hiệu lực Đã cho điểm, hết khi xác nhận), chỉ đợt đang diễn ra, tối đa 10 dòng mới nhất; dòng mở `?tab=de-tai&topic={id}` hoặc `?tab=sinh-vien`. Bằng chứng: `OverviewAlertsTests.FeedListsTheFourEventKindsOfTheLastSevenDaysNewestFirst`, `FeedKeepsAtMostTenRowsAndSkipsDraftRounds`, `TopicApiTests` (401/403, có `feed`), `RoundHomePage.test.tsx` (2 ca).
+- [x] Trang đợt Giáo vụ: tab "Thông báo" (danh sách thông báo của đợt, soạn gửi toàn đợt, ẩn phía người gửi theo PDR-038) và API thông báo theo đợt. Đã triển khai P5 (2026-12-06, nhánh `phuc`, chưa commit): `NoticePanel` (`mode="staff"`, gửi `audience: "all"`, khóa kèm lý do ở đợt Nháp/Kết thúc) trong tab `?tab=thong-bao` của `RoundDetailPage`; danh sách "Thông báo của đợt" lọc Tất cả (mọi bài của đợt, người gửi, ngày `dd/mm/yyyy`) / Tôi đã gửi (nút Ẩn); `GET /api/notifications/posts` trả mọi bài của đợt cho Giáo vụ khi `source` khác `mine` (G5). Bằng chứng: `NoticePanel.test.tsx`, `RoundDetailPage.test.tsx`, `NoticeWorkflowTests.StaffBroadcastReachesEveryStudentAndLecturerOnlyWhileTheRoundRuns`, `NoticeWorkflowTests.StaffSeesEveryNoticeOfTheRoundButHidesOnlyTheirOwn`. Phần Giảng viên ở P7.
+- [x] Trang đợt Giáo vụ: nút "Xuất hồ sơ đợt" mở popup chọn nội dung xuất bằng ô tick (đề xuất tạm: sheet Đề tài, Điểm chi tiết, Hội đồng, Giảng viên, thư mục PDF; mặc định tick tất cả; chỉ sheet thì tải `.xlsx`; chọn ít nhất một mục) và tải `.zip` gồm Excel bốn sheet (Đề tài, Điểm chi tiết, Hội đồng, Giảng viên) và thư mục bản khóa luận cuối mỗi đề tài; gộp thay `topics.csv`, `registrations.csv`, `grades.csv`; chỉ Giáo vụ; kiểm thử xuất khi đợt chưa kết thúc (phần không điểm). Phần backend đã triển khai ở P6a (2026-12-06, nhánh `phuc`, chưa commit): `GET /api/rounds/{id}/export?sections=topics,scores,councils,lecturers,files` (chỉ Giáo vụ), Excel bốn sheet tự ghi bằng `System.IO.Compression` (không thêm gói NuGet), `.zip` gồm `ho-so-dot.xlsx` và `tep/{mã}/{tên tệp}` bản khóa luận đã chốt; tên `ho-so-dot-{slug}.xlsx|.zip`; ghi `RoundAuditEntry` "DossierExported". Còn popup và nút ở trang đợt (P6b). Đã triển khai đủ ở P6b (2026-12-06): nút "Xuất hồ sơ đợt" ở đầu trang đợt mọi trạng thái, popup `ExportDossierDialog` (5 ô tick, mặc định tick hết, tên tệp và mô tả theo lựa chọn, `.xlsx`/`.zip`), tải qua `rounds/dossierExport.ts`; `?xuat=1` mở sẵn popup (liên kết từ Thống kê). Bằng chứng: `ExportDossierDialog.test.tsx` (6 ca), `RoundDetailPage.test.tsx` (2 ca).
+- [x] Xuất hồ sơ đợt, chặn điểm khi chưa xác nhận hết (quyết định 2026-12-06 14:41, đóng OQ-041(h); giả định tạm OQ-042): Đủ cả backend (P6a) và frontend (P6b).
+  - [x] Backend: API xuất trả **409** kèm số và danh sách đề tài chưa xác nhận khi yêu cầu có sheet Điểm chi tiết, điểm trong sheet Đề tài hoặc thư mục PDF mà đợt còn đề tài chưa Đã xác nhận/Đã hoàn tất (không tính "Không có nhóm", "Không đủ điều kiện công bố"); yêu cầu chỉ gồm Hội đồng, Giảng viên, Đề tài không điểm vẫn thành công; sheet Đề tài bỏ cột điểm khi chưa đủ. Đã triển khai P6a: `ApiResponse<ExportBlockedDto>.FailWithData` (`unconfirmedCount`, tối đa 50 đề tài), luật ở `ExportRules` (OQ-042 tạm); `RoundExportTests.UnconfirmedTopicsBlockScoresAndFilesButNotTheOtherSheets`, `TopicApiTests.RoundDossierExportOverHttp`.
+  - [x] Frontend: popup khóa ô *Điểm chi tiết* và *PDF bản khóa luận cuối* (mờ, ghi lý do kèm số đề tài chưa xác nhận, liên kết sang tab Đề tài lọc sẵn); nút Xuất khóa khi không chọn mục nào; bắt 409 và hiện lại lý do. Đã triển khai P6b: ô Điểm chi tiết và PDF mờ, bỏ chọn, lý do "Còn N đề tài chưa xác nhận…" và liên kết "Xem N đề tài chưa xác nhận" tới `?tab=de-tai&loc=chua-xac-nhan` (bộ lọc dùng cùng `UNCONFIRMED_STATUSES` với `ExportRules` nên N khớp); chưa có đề tài nào xác nhận cũng khóa; nút Xuất khóa khi không chọn mục nào; 409 giữ popup, hiện lý do và khóa lại.
+  - [x] Kiểm thử: đủ xác nhận (xuất đủ), còn đề tài chưa xác nhận (409 cho yêu cầu có điểm/PDF, 200 cho mục không điểm), đề tài Không có nhóm/Không đủ điều kiện không chặn, gọi API trực tiếp không qua giao diện vẫn bị chặn, chỉ Giáo vụ. Phần backend đạt ở P6a: `RoundExportTests` (đủ xác nhận xuất đủ bốn sheet + PDF bản cuối, NoGroup/Ineligible không chặn, 409 cho scores/files, 200 cho mục không điểm, tệp mất ghi danh sách, chặn công thức, tên tệp độc hại) và `TopicApiTests.RoundDossierExportOverHttp` (401, 403 Giảng viên/Sinh viên gọi trực tiếp, 404, 400, 409 `unconfirmedCount = 0`, 200 `.xlsx`). Kiểm thử popup ở P6b.
+- [x] Bỏ nút "Xuất danh sách" ở tab Đề tài (PDR-048) và hai nút xuất bảng điểm CSV/Excel ở Thống kê (PDR-078), thay bằng dòng chỉ dẫn "Xuất ở trang đợt › Xuất hồ sơ đợt"; cập nhật test tương ứng (quyết định 2026-12-06, phần gộp của OQ-041(e) đã chốt). Đã triển khai P6b: bỏ "Xuất danh sách" (`ExportTopicsDialog`, `topicExport` + test) ở tab Đề tài và mọi nút CSV/Excel ở Thống kê (bảng điểm, đề tài, đăng ký), thay bằng dòng "Muốn xuất bảng điểm? Xuất ở trang đợt › Xuất hồ sơ đợt" như canvas GiaoVu-ThongKe; xóa `topics.csv`, `registrations.csv`, `grades.csv` ở `StatisticsController` và `StatisticsExport` (test CSV chuyển thành test ExcelCell/RoundExport). Bằng chứng: `StatisticsPage.test.tsx`, `RoundTopicsTab.test.tsx`, `TopicApiTests` (grades.csv trả 404).
+- [x] Giáo vụ: bỏ "Giảng viên phản biện", "Hội đồng bảo vệ", "Kết quả", "Gửi thông báo" khỏi sidebar và route; phân công phản biện, hội đồng, xác nhận/công bố kết quả chỉ ở trang đợt; chuyển hướng liên kết cũ. Đã triển khai P1 + P5 (2026-12-06, nhánh `phuc`): sidebar 6 mục (`Sidebar.test.tsx`), bốn route cũ chỉ còn chuyển hướng (`legacyRedirects.test.ts`, kể cả `/giao-vu/thong-bao/gui?dot=` → `?tab=thong-bao`). Còn dọn (không ảnh hưởng tiêu chí): `ReviewerAssignmentPage`/`CouncilBoardPage` không còn route nào dùng nhưng test của chúng đang phủ `ReviewerPanel`/`CouncilPanel` ở chế độ không nhúng (`?dot=`). P10 (2026-12-07): đã gỡ `ReviewerAssignmentPage`/`CouncilBoardPage` (test chuyển sang `ReviewerPanel.test.tsx`/`CouncilPanel.test.tsx`) và chế độ `?dot=` của hai Panel.
+- [x] Giảng viên: trang `/gv/dot/{id}` năm tab (Tổng quan, Đề tài của tôi, Sinh viên, Đề xuất từ SV, Thông báo); thẻ đợt ở Trang chủ Giảng viên mở trang này; API danh sách Sinh viên của đợt kèm trạng thái nhóm/giữ chỗ cho Giảng viên; API Giảng viên gửi thông báo cho mọi nhóm mình hướng dẫn trong đợt hoặc nhóm chọn (máy chủ chặn nhóm không thuộc mình). Đã triển khai P7 (2026-12-06/07, nhánh `phuc`): `LecturerRoundPage` (5 tab qua `?tab=`, Tổng quan có hạn gửi đề tài, số đề tài so với mức, vai trò; Đề tài của tôi và Đề xuất từ SV nhúng trang cũ với đợt gắn sẵn; Thông báo dùng `NoticePanel mode="lecturer"`), thẻ đợt ở Trang chủ GV mở `/gv/dot/{id}`, `/gv?dot=` chuyển hướng; `GET /api/rounds/{id}/students/status` (chỉ GV hướng dẫn, G2 mặc định; nhóm của GV khác chỉ "Đã có nhóm"); thông báo backend cho GV trỏ `/gv/dot/{id}`; bỏ `SendNoticePage`, `/gv/thong-bao/gui` chuyển về `/gv`. Bằng chứng: `RoundStudentBoardTests` (3 ca), `TopicApiTests.LecturerRoundStudentsOverHttp` (401/403/404), `LecturerRoundPage.test.tsx` (5 ca), `RoundHomePage.test.tsx`, `RoundWorkflowTests` (Href).
+- [x] Giảng viên: form gửi đề tài có ô chọn Sinh viên (tìm theo mã/tên, chỉ Sinh viên của đợt, ba trạng thái chưa có nhóm / đang giữ chỗ ở đề tài khác kèm cảnh báo / đã có nhóm không chọn được, tối đa theo số Sinh viên mỗi nhóm); giữ xác nhận giữ chỗ PDR-068. Đã triển khai P9d (2026-12-07): `StudentPicker` trong form của tab Đề tài của tôi (chỉ trong mốc gửi đề tài): tìm theo mã/tên qua `GET /api/rounds/{id}/students/status`, chip Chưa có nhóm / Đang được giữ chỗ ở đề tài khác (chọn được, cảnh báo) / Đã có nhóm (không chọn được), tối đa `maxGroupSize` (k/n), SV đã xác nhận không gỡ được; cảnh báo từ máy chủ hiện toast. Bằng chứng: `StudentPicker.test.tsx` (3 ca), `LecturerTopicsPage.test.tsx`.
+- [x] Giảng viên: trang "Đề tài đang hướng dẫn" (`/gv/dang-huong-dan`) lọc chương trình/đợt, các chặng nộp có màu và ngày, huy hiệu Mới và số yêu cầu chờ, side panel nhóm (tiến độ, yêu cầu mở, ~5 sự kiện mới nhất, Mở không gian đề tài, Gửi thông báo cho nhóm); bộ đếm chưa xem theo Giảng viên. Đã triển khai P8 (2026-12-07, nhánh `phuc`): `GET /api/topics/supervised`, `GET /api/topics/{id}/supervision`, `POST /api/topics/{id}/seen` (chỉ Giảng viên, đề tài của GV khác 404), bảng `TopicSeenMarkers` (migration `AddTopicSeenMarkers`, chỉ tạo, chưa áp lên DB dùng chung); trang `SupervisedTopicsPage` (lọc chương trình/đợt/chỉ nhóm có việc mới, tìm kiếm, bốn chặng có màu và ngày, Mới N, N yêu cầu chờ, điểm KL khi đã xác nhận) và side panel (tiến độ, yêu cầu mở, 5 sự kiện, Mở không gian đề tài, Gửi thông báo cho nhóm); đánh dấu đã xem khi mở panel hoặc không gian đề tài (OQ-041(b) tạm). Bằng chứng: `SupervisedTopicsTests` (2 ca), `TopicApiTests.SupervisedTopicsOverHttp`, `SupervisedTopicsPage.test.tsx` (3 ca), `WorkspacePage.test.tsx`.
+- [x] Giảng viên: bỏ "Đề tài của tôi" tổng hợp, "Hướng dẫn", "Lịch sử đề tài", "Gửi thông báo" khỏi sidebar và route; sidebar còn Trang chủ, Đề tài đang hướng dẫn, Đề xuất từ SV, Phản biện, Hội đồng; giữ nguyên luồng RevisionRequest. Đã triển khai P7–P8: sidebar GV hai nhóm theo canvas TrangChu (Đề tài: Trang chủ, Đề tài đang hướng dẫn, Đề xuất từ SV; Đánh giá: Phản biện, Hội đồng); `/gv/de-tai`, `/gv/huong-dan`, `/gv/lich-su` chuyển tới `/gv/dang-huong-dan`, `/gv/thong-bao/gui` về `/gv`; xóa `SupervisionPage`, `SendNoticePage`; `LecturerTopicsPage` giữ làm tab Đề tài của tôi ở trang đợt. RevisionRequest giữ nguyên.
+- [x] Đổi định dạng điểm sang dấu chấm thập phân ở FE/BE/xuất Excel (quyết định 2026-12-06 15:06, DESIGN 02): FE hiện đang dùng dấu phẩy ở `topics/topicUtils.ts` (`.toFixed(2).replace('.', ',')`), `statistics/statisticsData.ts`, `rounds/components/TopicResultPanel.tsx`, `evaluations/templateValidation.ts` (`formatInput`, `toLocaleString('vi-VN')`), `scores/scoreSheet.ts` (`Intl.NumberFormat('vi-VN')`); rà thêm BE và file xuất Excel; cập nhật test định dạng tương ứng (không đổi số có dấu phẩy là phân tách nghìn). Đã triển khai P2 (2026-12-06, nhánh `phuc`, chưa commit): hàm chung `src/lib/number.ts` (`formatScore` hai chữ số cho điểm tổng, `formatDecimal`, `normalizeDecimalInput` nhận cả `7,5`), `src/lib/date.ts` (`formatVnDate`, `formatVnDateTime` dd/MM/yyyy HH:mm giờ Việt Nam) thay `toLocale*('vi-VN')`; BE `ResultRules.Format`/`FormatTotal`, `ScoreRules.Format`, `EvaluationTemplateRequests.Format` dùng `InvariantCulture`, `grades.csv` ghi Điểm KL `0.00`. Bằng chứng: `npm test` 696/696, `dotnet test` 558 đạt/41 bỏ qua; grep không còn `replace('.', ',')` hay `vi-VN` cho số/ngày (trừ `legacy-products/ProductCard`).
+- [x] Cập nhật test (quyền theo đợt, xuất hồ sơ, chọn Sinh viên, huy hiệu Mới) và đồng bộ `docs/DESIGN/03` với canvas khi người dùng dựng canvas mới (ngày `dd/mm/yyyy`, không khung lồng nhau, chevron select). Đã làm cùng P1–P10 (2026-12-07, nhánh `phuc`): test quyền theo đợt (`RoundStudentBoardTests`, `TopicApiTests` các ca `*OverHttp`), xuất hồ sơ (`RoundExportTests`, `ExportDossierDialog.test.tsx`), chọn Sinh viên (`StudentPicker.test.tsx`, `TopicReservationTests`), huy hiệu Mới (`SupervisedTopicsTests`, `SupervisedTopicsPage.test.tsx`); `DESIGN/03` có ghi chú triển khai từng màn đối chiếu canvas (ngày `dd/mm/yyyy`, danh sách gọn không khung lồng).
 
 **Checkpoint G8 / Definition of Done:** Mọi tiêu chí tại mục 2 có bằng chứng test hoặc thao tác thực tế trên môi trường test cô lập; không còn lỗi Critical/High chưa có quyết định chấp nhận rủi ro bằng văn bản.
 
 ### Rà soát codebase ngày 2026-11-29 — tiến độ và điều kiện nghiệm thu
 
-Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **22/64 = 34,4%** (cập nhật 2026-12-01 sau P07 và P08-S01; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **22/68 = 32,4%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
+Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **23/64 = 35,9%** (cập nhật 2026-12-02 sau khi merge `main` vào `phuc`; 22/64 theo P07 và P08-S01 của `main` ngày 2026-12-01; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **23/68 = 33,8%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
 
 | Nhóm | Đã đánh dấu / tổng | Phần có thể chứng minh | Phần chưa đủ để nghiệm thu |
 | --- | ---: | --- | --- |
@@ -325,7 +349,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | G2 | 4/10 | Mốc và người tham gia có API/test | PDR-065/067/069/070: cấu hình điểm, mốc, nhóm, vai trò; xóa đợt để lại gán mẫu |
 | G3 | 3/10 | Luồng chính đề tài, nhóm, hủy và đề xuất lại có code | Deadline/công bố, lifecycle lưu DB, reservation, test đồng thời và UI nhóm động |
 | G4 | 2/6 | Version đề cương và ngoại lệ có nền tảng | Race chốt bản, PDF thực, mốc thiếu, storage và E2E |
-| G5 | 0/4 | API/UI mẫu, lịch sử và phân công có nền tảng | Tổng điểm 10, version/legacy, snapshot, đúng vai trò và khóa phiếu thật |
+| G5 | 1/4 | API/UI mẫu, lịch sử và phân công có nền tảng | Tổng điểm 10, version/legacy, snapshot, đúng vai trò và khóa phiếu thật |
 | G6 | 1/4 | Ràng buộc lịch và kiểm tra xung đột đã có test | PDR-070, khóa theo phiếu đầu tiên, E2E |
 | G7 | 6/6 | Bốn phiếu, tính điểm/lệch theo đợt, xác nhận/hủy/công bố theo lô có API, test SQLite/PostgreSQL/HTTP và UI (2026-12-01) | Checkpoint G7 (E2E 1 SV/2 SV qua giao diện), nhất quán với xuất bảng điểm (P08-S02) |
 | G8 | 2/9 | Thông báo thủ công, sự kiện nghiệp vụ, ẩn phía người gửi (P08-S01, 2026-12-01) | Báo cáo/export bảng điểm, E2E, migration, tải, release gate |
@@ -367,6 +391,46 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 | Mẫu phiếu đánh giá | Tạo hoặc xem mẫu đã lưu, làm rõ giới hạn hiện tại của G5 | Tải lại danh mục và kiểm tra thông tin mẫu |
 
 **Bằng chứng lịch sử (trước lượt audit hiện hành):** `dotnet test Backend.sln --no-restore` **329 pass, 7 skip** (các ca PostgreSQL cần môi trường); frontend `npm.cmd run typecheck` **pass**, `npm.cmd run lint` **pass** (1 cảnh báo unused import), `npm.cmd test` **471 pass / 48 files**. `npm.cmd run build` **không thành công do mạng không tải được** Be Vietnam Pro/JetBrains Mono từ Google Fonts qua `next/font`. Đã phát hiện lệch `canCancel` so với quy tắc hủy sau khi nộp đề cương, nguy cơ race condition khi mở đồng thời hai đợt có chung SV, và các thao tác kết quả G7 còn stub. Đã sửa mô tả backlog G7 theo PDR-049/050. Chưa thực hiện E2E đầy đủ với PostgreSQL/MinIO/SMTP thật, migration lên DB test hoặc đánh giá an toàn triển khai; vì vậy **chưa đạt G8**.
+
+### Đồng bộ tiến độ ngày 2026-12-01 (ảnh chụp nhánh `phuc` trước merge, số liệu lịch sử; số liệu hiện hành ở mục kế tiếp)
+
+Phạm vi: HEAD `ea20b0f` cùng thay đổi chưa commit (kết quả P07-S03, nhắc hạn PDR-077), so với audit 29/11 tại `fe57c8f`. Đối chiếu mã, test và hợp đồng bằng cách đọc; số lượt chạy dùng của phiên chính: `dotnet test` 544 đạt, 39 ca PostgreSQL bỏ qua; frontend 670/670, typecheck, lint, build đạt. Hai migration `AddRoundGradeBounds`, `AddMilestoneReminders` chưa áp database nào; chưa thử trên trình duyệt với backend thật. Phần mã không đổi từ audit chỉ kiểm lại chọn lọc, giữ trạng thái cũ.
+
+| Phase | Đã tick/tổng | Còn mở |
+| --- | ---: | ---: |
+| 00 | 12/18 | 6 |
+| 01 | 5/22 | 17 |
+| 02 | 9/25 | 16 |
+| 03 | 12/22 | 10 |
+| 04 | 14/23 | 9 |
+| 05 | 12/20 | 8 |
+| 06 | 14/21 | 7 |
+| 07 | 13/25 | 12 |
+| 08 | 0/20 | 20 |
+
+Phase 00–08: **91/196**. MVP G0–G8: **18/64** (G0 1/6, G1 3/9, G2 4/10, G3 3/10, G4 2/6, G5 1/4, G6 1/4, G7 3/6, G8 0/9). Chưa checkpoint nào mới đạt.
+
+**Ưu tiên P1 mới:** sinh viên đọc được Điểm khóa luận của cả nhóm trước khi công bố qua lịch sử đề tài ([Phase 07](phase-07-cham-diem-va-ket-qua.md)). P1 cũ còn thấy trong mã: R02, R03, R05, R07, R08, R13, R30, R41, R50. **Đã sửa 01/12: mục xác nhận/hủy xác nhận thuộc loại `Điểm`, API không trả loại này cho sinh viên; test `StudentsNeverSeeScoreHistoryOfTheirOwnProposal` (backend 545 đạt, 39 test PostgreSQL bỏ qua).** Mục vẫn mở vì chưa kiểm chứng UI→API→DB.
+
+### Đồng bộ tiến độ sau merge `main` ngày 2026-12-02 (số liệu hiện hành)
+
+Phạm vi: nhánh `phuc` (HEAD `ce11f44`) merge `origin/main` (`9476c1c`, gồm PR #55 chấm điểm/kết quả, PR #56 thông báo, #54, #57), chưa commit. Quy tắc: phần cả hai nhánh cùng làm (xác nhận, hủy xác nhận, công bố, nhắc lệch điểm, tổng hợp điểm, kết quả của Sinh viên) lấy cài đặt của `main` làm gốc; cài đặt `ResultsController`/`ResultRepository`/`results/mine` của nhánh `phuc` bị bỏ, chỉ giữ phần `main` còn thiếu: xếp loại theo cận của đợt (PDR-065), ẩn mục lịch sử loại `Điểm` khỏi Sinh viên, nhắc lệch điểm tối đa một lần mỗi người, mỗi đề tài, mỗi ngày, cô lập lỗi ngoài dự kiến trong lô. Các mục chỉ có ở `phuc` (nhắc hạn PDR-077, cận xếp loại, khóa gán mẫu của đợt đã kết thúc, giao diện Chi tiết đợt theo canvas) giữ nguyên. Số lượt chạy dùng: `dotnet test` 554 đạt, 41 ca PostgreSQL bỏ qua; frontend 677/677 (77 file), typecheck, lint, build đạt; `dotnet ef migrations has-pending-model-changes` không có thay đổi. Không áp migration lên database nào; chưa thử trên trình duyệt với backend thật.
+
+| Phase | Đã tick/tổng | Còn mở |
+| --- | ---: | ---: |
+| 00 | 12/18 | 6 |
+| 01 | 5/22 | 17 |
+| 02 | 9/25 | 16 |
+| 03 | 12/22 | 10 |
+| 04 | 14/23 | 9 |
+| 05 | 10/20 | 10 |
+| 06 | 14/21 | 7 |
+| 07 | 21/25 | 4 |
+| 08 | 6/20 | 14 |
+
+Phase 00–08: **103/196**. MVP G0–G8: **23/64** (G0 1/6, G1 3/9, G2 4/10, G3 3/10, G4 2/6, G5 1/4, G6 1/4, G7 6/6, G8 2/9). Chưa checkpoint nào đạt.
+
+Hai mục Phase 05 (HD/PB dùng đúng mẫu; không sửa trực tiếp tiêu chí mẫu đã gán) giữ chưa tick theo trạng thái của `main` dù nhánh `phuc` có bằng chứng test (ghi cạnh mục); các mục Phase 07 do `main` đã tick được giữ vì lý do chưa tick của `phuc` (thiếu cảnh báo/chặn lưu lệch, lộ điểm qua lịch sử) đã hết sau merge và có test.
 
 ## 6. Chuẩn kiểm thử bắt buộc cho từng lát cắt
 

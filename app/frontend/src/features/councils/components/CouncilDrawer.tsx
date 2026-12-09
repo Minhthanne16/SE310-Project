@@ -120,6 +120,7 @@ export const CouncilDrawer: React.FC<CouncilDrawerProps> = ({
           ) : council ? (
             <CouncilDetail
               council={council}
+              pool={board.pool}
               busy={busy}
               readOnly={readOnly}
               onEdit={onEdit}

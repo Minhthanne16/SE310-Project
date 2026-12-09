@@ -16,6 +16,7 @@ import {
   seedParticipants,
   seedRounds,
 } from '@/features/rounds/services/roundSeed';
+import { DEFAULT_GRADE_BOUNDS } from '@/types/round';
 import {
   DuplicateRoundNameError,
   MilestoneOrderError,
@@ -85,6 +86,21 @@ export function createRoundService(
   let rounds = options.rounds ?? seedRounds();
   const notifications = seedNotifications();
   let nextId = rounds.length + 1;
+  // Số sinh viên mỗi nhóm mặc định theo chương trình.
+  const groupDefaults = new Map<string, number>();
+  // Nhắc thủ công đã gửi (đợt + loại); kho demo chỉ mô phỏng một lần mỗi ngày.
+  const reminded = new Set<string>();
+  const remind = (id: string, kind: string, count: number) => {
+    const round = find(id);
+    if (round.status !== 'Đang diễn ra')
+      throw new RoundRuleError('Chỉ nhắc được khi đợt đang diễn ra.');
+    if (reminded.has(`${id}:${kind}`))
+      throw new RoundRuleError(
+        'Đã nhắc hôm nay. Mỗi người chỉ được nhắc một lần mỗi ngày.',
+      );
+    reminded.add(`${id}:${kind}`);
+    return { sent: count, alreadyRemindedToday: 0 };
+  };
 
   const find = (id: string): Round => {
     const round = rounds.find((r) => r.id === id);
@@ -226,13 +242,15 @@ export function createRoundService(
         status: 'Nháp',
         lecturerLoadMin: source?.lecturerLoadMin ?? 0,
         lecturerLoadMax: source?.lecturerLoadMax ?? 0,
-        maxGroupSize: source?.maxGroupSize ?? 2,
+        maxGroupSize:
+          source?.maxGroupSize ?? groupDefaults.get(input.program) ?? 2,
         grading: source?.grading ?? {
           weightChair: 1,
           weightSecretary: 1,
           weightSupervisor: 2,
           weightReviewer: 2,
           deviationThreshold: 2,
+          ...DEFAULT_GRADE_BOUNDS,
         },
         topicsPublishedAt: null,
         milestones: source
@@ -243,6 +261,7 @@ export function createRoundService(
                     ...m,
                     notifyAudience: old.notifyAudience,
                     allowLate: m.allowLate === null ? null : old.allowLate,
+                    remindDaysBefore: old.remindDaysBefore,
                   }
                 : m;
             })
@@ -276,6 +295,11 @@ export function createRoundService(
         )
       )
         throw new DuplicateRoundNameError();
+      if (raw.saveGroupSizeAsProgramDefault)
+        groupDefaults.set(
+          input.program,
+          raw.maxGroupSize ?? round.maxGroupSize,
+        );
       return save({
         ...round,
         name: input.name,
@@ -351,6 +375,7 @@ export function createRoundService(
                 startDate: next.startDate.trim(),
                 endDate: next.endDate.trim(),
                 notifyAudience: next.notifyAudience,
+                remindDaysBefore: next.remindDaysBefore ?? m.remindDaysBefore,
                 allowLate: m.allowLate === null ? null : !!next.allowLate,
                 lateEndDate:
                   m.allowLate === null
@@ -375,6 +400,10 @@ export function createRoundService(
           weightSupervisor: input.weightSupervisor,
           weightReviewer: input.weightReviewer,
           deviationThreshold: input.deviationThreshold,
+          excellentMin: input.excellentMin,
+          goodMin: input.goodMin,
+          fairMin: input.fairMin,
+          averageMin: input.averageMin,
         },
       });
     },
@@ -580,6 +609,14 @@ export function createRoundService(
       return save({ ...round, topicsPublishedAt: `${today}T08:00:00.000Z` });
     },
 
+    async remindUnassignedStudents(id) {
+      return remind(id, 'students', find(id).studentIds.length);
+    },
+
+    async remindLecturersBelowMin(id) {
+      return remind(id, 'lecturers', find(id).lecturerIds.length);
+    },
+
     // Đề xuất: GET /api/notifications?roundId=&source=all|giaovu|mine&search=&limit=
     // → { items, total }, mới nhất trước. Bảng thông báo không có trả lời và
     // không có số người đã xem.
@@ -654,7 +691,7 @@ export function createRoundService(
         }
       }
 
-      return { rounds: list, alerts };
+      return { rounds: list, alerts, feed: [] };
     },
   };
 }

@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-11-03; cập nhật điều kiện công bố và khóa thao tác theo quyết định ngày 2026-11-18 (OQ-025(c)).
+Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-11-03; cập nhật điều kiện công bố và khóa thao tác theo quyết định ngày 2026-11-18 (OQ-025(c)). Phần xuất danh sách (mục 1, mục 9) bị thay bởi [PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md) ngày 2026-12-06, xem cuối file.
 
 ## Bối cảnh
 
@@ -24,3 +24,5 @@
 
 - Backend lưu `TopicsPublishedAt` và có `POST /rounds/{id}/topics/publish`; API người tham gia nhận mã hoặc email và trả `email`, `accountStatus`.
 - Kiểm thử chặn công bố trước/khi chưa hết hạn GV gửi đề tài; khóa thêm/sửa/xóa tại hạn GV gửi và sau công bố; cho công bố thủ công trong cửa sổ sau hạn GV gửi và trước hạn đăng ký; chặn công bố khi hết hạn đăng ký, đợt không có đề tài, công bố lặp và chặn kết thúc đợt.
+
+> **Cập nhật 2026-12-06:** nút "Xuất danh sách" ở tab Đề tài bị gộp vào nút "Xuất hồ sơ đợt" của trang đợt, nơi Giáo vụ chọn nội dung cần xuất ([PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md) mục 4; phần gộp của OQ-041(e) đã chốt, còn cách chọn trong popup là đề xuất tạm chờ xác nhận). Mục 1 (phần xuất) và mục 9 không còn hiệu lực cho giao diện. Phần công bố danh sách ở tab Đề tài giữ nguyên.

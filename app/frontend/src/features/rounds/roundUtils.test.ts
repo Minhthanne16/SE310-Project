@@ -121,7 +121,7 @@ describe('warnings and tasks', () => {
     const vb1 = round('r-vb1-hk1');
     expect(vb1.topicSummary.pendingResultCount).toBe(12);
     expect(finishBlockedMessage(vb1)).toBe(
-      'Còn 12 đề tài chưa công bố kết quả. Công bố hết ở trang Kết quả (/giao-vu/ket-qua) rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính.',
+      'Còn 12 đề tài chưa công bố kết quả. Công bố hết ở tab Đề tài của đợt rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính.',
     );
     expect(
       finishBlockedMessage(withSummary(vb1, { pendingResultCount: 0 })),

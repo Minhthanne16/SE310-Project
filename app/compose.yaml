@@ -82,7 +82,6 @@ services:
       Email__LocalDomainPort: "1025"
       FrontendOrigin: http://localhost:3000
       InitializeDatabase: "true"
-      SeedSampleProducts: "true"
       SeedDevelopmentUsers: "true"
     depends_on:
       db:

@@ -4,6 +4,8 @@
 
 Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-10-28.
 
+> **Cập nhật 2026-12-06 ([PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** trang "Gửi thông báo" riêng của Giáo vụ và Giảng viên bị bỏ; thông báo soạn trong tab Thông báo của trang đợt (Giáo vụ gửi toàn đợt, Giảng viên gửi nhóm mình hướng dẫn) và từ side panel nhóm. Quy tắc "Xóa chỉ ẩn phía người gửi" giữ nguyên cho danh sách đã gửi ở đó.
+
 ## Bối cảnh
 
 DESIGN có thao tác “Xóa” ở danh sách thông báo đã gửi nhưng chưa xác định tác động tới người nhận. Nếu xóa bản gửi gốc hoặc bản của người nhận, nội dung họ đã thấy và lịch sử gửi sẽ bị mất.

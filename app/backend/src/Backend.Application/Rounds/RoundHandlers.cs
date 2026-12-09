@@ -60,7 +60,7 @@ internal static class RoundMapping
             RecipientUserId = p.UserId,
             Kind = NotificationKinds.Schedule,
             Text = $"Đợt khóa luận “{round.Name}” đã mở.",
-            Href = p.Kind == ParticipantKind.Lecturer ? "/gv" : "/sv",
+            Href = p.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : "/sv",
             CreatedAt = now
         }).ToList();
     }
@@ -92,12 +92,15 @@ internal static class RoundMapping
                 SenderUserId = actorId,
                 Kind = NotificationKinds.Deadline,
                 Text = $"Đợt “{round.Name}” đổi mốc: {string.Join("; ", x.Lines)}.",
-                Href = x.Participant.Kind == ParticipantKind.Lecturer ? "/gv" : "/sv",
+                Href = x.Participant.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : "/sv",
                 CreatedAt = now
             }).ToList();
     }
 
     // Đợt Nháp chỉ Giáo vụ thấy (docs/DESIGN/03); GV/SV thấy đợt đã mở mà mình có tên.
+    // Trang đợt của Giảng viên (PDR-079, P7); liên kết cũ /gv?dot= vẫn được chuyển hướng ở frontend.
+    public static string LecturerRoundHref(Guid roundId) => $"/gv/dot/{roundId}";
+
     public static bool CanView(ThesisRound round, Guid? viewerId) =>
         viewerId is not { } id || (round.Status != RoundStatus.Draft && round.Participants.Any(p => p.UserId == id));
 
@@ -117,7 +120,11 @@ internal static class RoundMapping
             WeightSecretary = round.GradingConfig.WeightSecretary,
             WeightSupervisor = round.GradingConfig.WeightSupervisor,
             WeightReviewer = round.GradingConfig.WeightReviewer,
-            DeviationThreshold = round.GradingConfig.DeviationThreshold
+            DeviationThreshold = round.GradingConfig.DeviationThreshold,
+            ExcellentMin = round.GradingConfig.ExcellentMin,
+            GoodMin = round.GradingConfig.GoodMin,
+            FairMin = round.GradingConfig.FairMin,
+            AverageMin = round.GradingConfig.AverageMin
         },
         TopicsPublishedAt = round.TopicsPublishedAt is { } published
             ? DateTime.SpecifyKind(published, DateTimeKind.Utc).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture)
@@ -130,7 +137,8 @@ internal static class RoundMapping
             EndDate = RoundRules.FormatDate(m.EndDate),
             NotifyAudience = RoundRules.Label(m.NotifyAudience),
             AllowLate = m.AllowLate,
-            LateEndDate = RoundRules.FormatDate(m.LateEndDate)
+            LateEndDate = RoundRules.FormatDate(m.LateEndDate),
+            RemindDaysBefore = m.RemindDaysBefore
         }).ToList(),
         LecturerIds = IdsOf(round, ParticipantKind.Lecturer),
         StudentIds = IdsOf(round, ParticipantKind.Student),
@@ -226,11 +234,16 @@ internal static class RoundMapping
                 WeightSecretary = defaults.WeightSecretary,
                 WeightSupervisor = defaults.WeightSupervisor,
                 WeightReviewer = defaults.WeightReviewer,
-                DeviationThreshold = defaults.DeviationThreshold
+                DeviationThreshold = defaults.DeviationThreshold,
+                ExcellentMin = defaults.ExcellentMin,
+                GoodMin = defaults.GoodMin,
+                FairMin = defaults.FairMin,
+                AverageMin = defaults.AverageMin
             } : new RoundGradingConfig()),
             CopiedFromId = source?.Id
         };
-        // Đủ 9 mốc theo thứ tự cố định. Sao chép (PDR-034) chỉ lấy đối tượng thông báo và công tắc nộp trễ.
+        // Đủ 9 mốc theo thứ tự cố định. Sao chép (PDR-034, PDR-077) chỉ lấy đối tượng thông báo, số ngày
+        // nhắc trước hạn và công tắc nộp trễ.
         round.Milestones = RoundRules.OrderedKeys.Select(key =>
         {
             var old = source?.Milestones.FirstOrDefault(m => m.Key == key);
@@ -239,6 +252,7 @@ internal static class RoundMapping
                 RoundId = round.Id,
                 Key = key,
                 NotifyAudience = old?.NotifyAudience ?? NotifyAudience.All,
+                RemindDaysBefore = old?.RemindDaysBefore ?? ReminderRules.DefaultDays(key),
                 AllowLate = ThesisRound.HasLateToggle(key) ? old?.AllowLate ?? (key != MilestoneKey.Finalize) : null
             };
         }).ToList();
@@ -335,6 +349,9 @@ public sealed class UpdateRoundHandler(IRoundRepository repository, TimeProvider
         round.LecturerLoadMax = request.Round.LecturerLoadMax ?? round.LecturerLoadMax;
         round.MaxGroupSize = request.Round.MaxGroupSize ?? round.MaxGroupSize;
         round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
+        if (request.Round.SaveGroupSizeAsProgramDefault)
+            await repository.StageProgramGroupSizeAsync(round.Program, round.MaxGroupSize, request.ActorId,
+                clock.GetUtcNow().UtcDateTime, cancellationToken);
         try
         {
             await repository.SaveAsync(cancellationToken);
@@ -388,6 +405,7 @@ public sealed class UpdateRoundMilestonesHandler(IRoundRepository repository, Ti
             milestone.EndDate = RoundRules.TryParseDate(next.EndDate, out var end) ? end : null;
             milestone.NotifyAudience = audience;
             milestone.AllowLate = LateSwitch(milestone.Key);
+            milestone.RemindDaysBefore = next.RemindDaysBefore ?? milestone.RemindDaysBefore;
             milestone.LateEndDate = ThesisRound.HasLateToggle(milestone.Key) && RoundRules.TryParseDate(next.LateEndDate, out var lateEnd)
                 ? lateEnd
                 : null;
@@ -754,6 +772,21 @@ public sealed class UpdateRoundGradingHandler(IRoundRepository repository, TimeP
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, "Đợt đã mở nên không sửa cấu hình điểm được nữa.");
 
         var input = request.Input;
+        // Cận không gửi lên thì giữ giá trị đang lưu, nên thứ tự phải kiểm trên bộ đã gộp.
+        var excellentMin = input.ExcellentMin ?? round.GradingConfig.ExcellentMin;
+        var goodMin = input.GoodMin ?? round.GradingConfig.GoodMin;
+        var fairMin = input.FairMin ?? round.GradingConfig.FairMin;
+        var averageMin = input.AverageMin ?? round.GradingConfig.AverageMin;
+        if (!(excellentMin > goodMin && goodMin > fairMin && fairMin > averageMin))
+        {
+            const string orderMessage = "Cận xếp loại phải giảm dần: Xuất sắc > Giỏi > Khá > Trung bình.";
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, orderMessage, [orderMessage]);
+        }
+
+        round.GradingConfig.ExcellentMin = excellentMin;
+        round.GradingConfig.GoodMin = goodMin;
+        round.GradingConfig.FairMin = fairMin;
+        round.GradingConfig.AverageMin = averageMin;
         round.GradingConfig.WeightChair = input.WeightChair;
         round.GradingConfig.WeightSecretary = input.WeightSecretary;
         round.GradingConfig.WeightSupervisor = input.WeightSupervisor;
@@ -767,12 +800,15 @@ public sealed class UpdateRoundGradingHandler(IRoundRepository repository, TimeP
             await repository.SaveProgramDefaultsAsync(new ProgramRoundDefaults
             {
                 Program = round.Program,
-                MaxGroupSize = round.MaxGroupSize,
                 WeightChair = input.WeightChair,
                 WeightSecretary = input.WeightSecretary,
                 WeightSupervisor = input.WeightSupervisor,
                 WeightReviewer = input.WeightReviewer,
                 DeviationThreshold = input.DeviationThreshold,
+                ExcellentMin = excellentMin,
+                GoodMin = goodMin,
+                FairMin = fairMin,
+                AverageMin = averageMin,
                 UpdatedAt = clock.GetUtcNow().UtcDateTime,
                 UpdatedById = request.ActorId
             }, cancellationToken);
@@ -797,7 +833,11 @@ public sealed class GetProgramDefaultsHandler(IRoundRepository repository)
             WeightSecretary = d?.WeightSecretary ?? 1,
             WeightSupervisor = d?.WeightSupervisor ?? 2,
             WeightReviewer = d?.WeightReviewer ?? 2,
-            DeviationThreshold = d?.DeviationThreshold ?? 2
+            DeviationThreshold = d?.DeviationThreshold ?? 2,
+            ExcellentMin = d?.ExcellentMin ?? 9,
+            GoodMin = d?.GoodMin ?? 8,
+            FairMin = d?.FairMin ?? 7,
+            AverageMin = d?.AverageMin ?? 5
         };
         return ApiResponse<ProgramRoundDefaultsDto>.Ok(dto);
     }

@@ -6,7 +6,6 @@ using Backend.Infrastructure.Data;
 using Backend.Infrastructure.Repositories.Councils;
 using Backend.Infrastructure.Repositories.Evaluations;
 using Backend.Infrastructure.Repositories.Notifications;
-using Backend.Infrastructure.Repositories.Products;
 using Backend.Infrastructure.Repositories.Rounds;
 using Backend.Infrastructure.Repositories.Submissions;
 using Backend.Infrastructure.Repositories.Topics;
@@ -33,7 +32,6 @@ public static class DependencyInjection
             options.UseNpgsql(connectionString);
         });
 
-        services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IPasswordResetRepository, PasswordResetRepository>();
         services.AddScoped<IEvaluationTemplateRepository, EvaluationTemplateRepository>();
@@ -46,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<ICouncilRepository, CouncilRepository>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IReminderRepository, ReminderRepository>();
         services.AddScoped<IScoreRepository, ScoreRepository>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IGoogleIdentityVerifier, GoogleIdentityVerifier>();

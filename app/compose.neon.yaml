@@ -11,7 +11,6 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       FrontendOrigin: http://localhost:3000
       InitializeDatabase: "false"
-      SeedSampleProducts: "false"
       SeedDevelopmentUsers: "false"
       Authentication__Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY (at least 32 bytes)}
       Authentication__Jwt__Issuer: se310-api

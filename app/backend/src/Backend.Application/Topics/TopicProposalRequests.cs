@@ -85,7 +85,10 @@ internal static class ProposalMapping
             Name = round.Name,
             Status = RoundRules.Label(round.Status)
         };
-        dto.History = History(topic, names);
+        // viewerIsSupervisor = false là sinh viên: ẩn mục loại Điểm.
+        dto.History = viewerIsSupervisor
+            ? History(topic, names)
+            : History(topic, names).Where(h => h.Category != TopicHistoryCategories.Score).ToList();
         return dto;
     }
 
@@ -176,7 +179,7 @@ public sealed class CreateProposalHandler(
             CreatedAt = now
         };
         proposal.History.Add(TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status,
-            "Gửi đề xuất", now, "Đề xuất đang chờ giảng viên hướng dẫn duyệt."));
+            TopicHistoryActions.ProposalSubmitted, now, "Đề xuất đang chờ giảng viên hướng dẫn duyệt."));
         var created = await groups.CreateProposalAsync(group, newGroup, proposal, cancellationToken);
         if (created == ProposalCreateOutcome.MemberTaken)
             return Fail(TopicResultStatus.Conflict, "Bạn hoặc thành viên vừa vào một nhóm khác trong đợt. Tải lại trang rồi thử lại.");
@@ -285,7 +288,7 @@ public sealed class RejectProposalHandler(IRoundRepository rounds, ITopicReposit
 {
     public Task<TopicResult<TopicDto>> Handle(RejectProposalCommand request, CancellationToken cancellationToken) =>
         ProposalDecision.Handle(rounds, topics, groups, clock, request.LecturerId, request.ProposalId, TopicStatus.Rejected,
-            "Từ chối đề xuất", TopicRules.Clean(request.Reason), cancellationToken);
+            TopicHistoryActions.ProposalRejected, TopicRules.Clean(request.Reason), cancellationToken);
 }
 
 internal static class ProposalDecision

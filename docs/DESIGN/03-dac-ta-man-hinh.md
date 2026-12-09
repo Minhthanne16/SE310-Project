@@ -90,6 +90,9 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Ghi chú triển khai (2026-11-07): dùng API thật theo [PDR-052](../decisions/PDR-052-hop-dong-quen-mat-khau-va-lich-su-tai-khoan.md). Liên kết dạng `/quen-mat-khau#token=…`; trang đọc token rồi xóa khỏi thanh địa chỉ. Có đủ các màn Nhập email · Đã gửi liên kết (nút gửi lại đếm 60 giây) · Đặt mật khẩu mới · Liên kết hết hạn · Liên kết đã được dùng · Đã đổi mật khẩu; thêm màn "Liên kết không còn hiệu lực" cho token sai hoặc tài khoản đã thay đổi sau khi phát. Màn nhập email luôn có ghi chú liên hệ Giáo vụ khi không nhận được thư (PDR-045), giống nhau cho mọi email.
 
 ## Trang chủ
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** Trang chủ Giáo vụ và Giảng viên đổi cấu trúc; xem mục "Thay đổi 2026-12-06" cuối file. Thẻ đợt mở thẳng trang đợt (`/giao-vu/dot/{id}`, `/gv/dot/{id}`), không còn `?dot=`.
+
 - **Vai trò:** Chung (3 vai trò)
 - **Route gợi ý:** `/sv · /gv · /giao-vu (một component, nhận vai trò từ phiên đăng nhập)`
 - **Artboard:** `project/TrangChu.dc.html`
@@ -348,10 +351,14 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Chốt bản cuối sau bảo vệ.
 - Mọi phiên bản đã nộp tiếp tục được giữ sau khi kết thúc đợt, không tự xóa khi có bản mới hoặc kết quả đã công bố theo [PDR-042](../decisions/PDR-042-giu-moi-phien-ban-tai-lieu-khong-tu-xoa.md).
 - Sinh viên chỉ thấy điểm sau khi giáo vụ công bố kết quả.
+- Ghi chú triển khai (2026-12-01, P07-S03): thẻ Kết quả của tab Điểm số đọc `GET /api/topics/{id}/results` (Giáo vụ, giảng viên chấm của đề tài và sinh viên thuộc nhóm đọc được; sinh viên khác và giảng viên khác nhận 404; sinh viên chỉ thấy dòng của mình, sau khi công bố). Chưa công bố thì không có dòng điểm; đã công bố thì hiện điểm HD, PB, CTHĐ, TKHĐ, Điểm khóa luận và xếp loại của chính Sinh viên đó (việc Sinh viên thấy bốn điểm thành phần là tạm, chờ người dùng xác nhận: [OQ-039](../OPEN_QUESTIONS.md)c). Mục lịch sử loại `Điểm` (điểm số, lý do hủy xác nhận, nhắc lệch) không bao giờ trả cho Sinh viên ở chi tiết đề tài lẫn danh sách đề xuất của tôi.
 - Có nút Hủy ghi danh cho mỗi thành viên khi còn mở đăng ký và chưa nộp đề cương; hủy xong nhóm vẫn tồn tại để ghi danh lại theo PDR-047.
 - Ghi chú triển khai (2026-11-16, [PDR-061](../decisions/PDR-061-khong-gian-de-tai-khung-va-tab.md), cập nhật theo [PDR-060](../decisions/PDR-060-nhan-xet-va-yeu-cau-chinh-sua-giua-ky-cuoi-ky.md)): `/de-tai/[id]` dùng chung cho nhóm (`member`), GVHD (`supervisor`) và Giáo vụ (`staff`, chỉ xem); `/sv/de-tai` mở không gian của nhóm trong đợt Đang diễn ra (`embedded=true`). Màn hình bao gồm: khung tiến độ 6 chặng (thu gọn/mở rộng, tính toán từ dữ liệu API); 4 tab Tổng quan đề tài, Thông báo (trạng thái trống khi chưa có dữ liệu nhóm), Hoạt động (chặng Đề cương, Báo cáo giữa kỳ và Báo cáo cuối kỳ/khóa luận theo PDR-057/058/060, với nhận xét và checklist yêu cầu chỉnh sửa ở cả 3 chặng), Điểm số (phù hợp vai trò người xem); cột thông tin bên phải (aside) cho GVHD, nhóm, GV phản biện và Hội đồng; nút Hủy ghi danh cho thành viên nhóm khi đủ điều kiện (PDR-047). Chốt bản cuối thuộc P04-S03; phản biện và hội đồng mở rộng ở Phase 05–06.
 
 ## Đề tài của tôi
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** mục sidebar này bỏ. Phần gửi, sửa, xóa đề tài chuyển vào tab "Đề tài của tôi" của `/gv/dot/{id}`; form gửi đề tài thêm ô chọn Sinh viên. Xem cuối file.
+
 - **Vai trò:** Giảng viên
 - **Route gợi ý:** `/gv/de-tai`
 - **Artboard:** `project/GV-DeTai.dc.html`
@@ -398,6 +405,9 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Chấp nhận thì tính vào số đề tài của GV.
 
 ## Lịch sử đề tài
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** màn bỏ (trang trống), không dựng.
+
 - **Vai trò:** Giảng viên
 - **Route gợi ý:** `/gv/lich-su`
 - **Artboard:** `project/GV-LichSuDeTai.dc.html`
@@ -413,6 +423,9 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Ba trạng thái: Tất cả đợt, Lọc Đã hoàn tất, Chưa có đề tài.
 
 ## Nhóm hướng dẫn
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** thay bằng trang "Đề tài đang hướng dẫn" (`/gv/dang-huong-dan`); xem cuối file. Quy tắc mở Không gian đề tài, yêu cầu chỉnh sửa giữ nguyên.
+
 - **Vai trò:** Giảng viên
 - **Route gợi ý:** `/gv/huong-dan`
 - **Artboard:** `project/GV-HuongDan.dc.html`
@@ -473,6 +486,9 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Ghi chú triển khai (2026-11-17, [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md)): màn dùng `GET /api/councils/mine`, chỉ hiện hội đồng đã công bố hoặc đã hủy (kèm lý do) và đính chính. Cột "Điểm hội đồng" hiện "Chưa nhập điểm" / "Thư ký chưa nhập" cho tới khi có phiếu ở P07. Bộ lọc theo điểm được triển khai cùng P07, chưa hiện trong P06 vì API chưa có trạng thái điểm từng lượt. Nút "Mở" dẫn tới Không gian đề tài, nơi Chủ tịch/Thư ký chỉ xem (`viewerRole = council`).
 
 ## Gửi thông báo (giảng viên)
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** trang riêng bỏ; gửi thông báo nằm ở tab Thông báo của `/gv/dot/{id}` và nút "Gửi thông báo cho nhóm" ở side panel. Quy tắc PDR-038 giữ nguyên.
+
 - **Vai trò:** Giảng viên
 - **Route gợi ý:** `/gv/thong-bao/gui`
 - **Artboard:** `project/GV-ThongBao.dc.html`
@@ -520,6 +536,9 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Cập nhật giao diện theo artboard: bỏ ô tìm kiếm; bộ lọc trạng thái dạng dải nút có số đếm kèm lọc Chương trình; mỗi đợt là một hàng (Đợt, Trạng thái, Tiến độ, Giảng viên, Sinh viên, Cần xử lý); 6 đợt/trang; "Sao chép từ đợt cũ" mở hộp thoại với đợt đã kết thúc gần nhất chọn sẵn; tên đợt lưu dạng "Chương trình · Tên đợt". Chưa có ô "Ngày bắt đầu tuần 1" vì service không nhận ngày.
 
 ## Chi tiết đợt khóa luận
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** đây là trang duy nhất của đợt cho Giáo vụ; thêm tab Thông báo và nút "Xuất hồ sơ đợt"; phân công phản biện, hội đồng, xác nhận/công bố kết quả chỉ làm tại đây. Xem cuối file.
+
 - **Vai trò:** Giáo vụ
 - **Route gợi ý:** `/giao-vu/dot/[id]`
 - **Artboard:** `project/GiaoVu-DotKhoaLuan.dc.html`
@@ -538,17 +557,29 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - **Chip "Giai đoạn: …"** cạnh chip trạng thái, chỉ với đợt Đang diễn ra, suy ra từ ngày và việc công bố: *GV gửi đề tài* (chưa công bố, chưa hết hạn mốc "GV gửi đề tài") → *Chờ công bố danh sách* (chưa công bố, đã hết hạn GV gửi) → *SV đăng ký* (đã công bố, mốc đăng ký chưa kết thúc) → *Thực hiện* → *Sẵn sàng kết thúc* (có đề tài và không còn đề tài chờ kết quả). Giảng viên gửi được đề tài từ **ngày bắt đầu** mốc "GV gửi đề tài".
 - Tab Tiến độ: khi đợt Đang diễn ra, chưa công bố và đã hết hạn GV gửi đề tài hiện khung "Việc cần làm: đã hết hạn giảng viên gửi đề tài. Xem lại danh sách rồi đóng và công bố để sinh viên đăng ký." với nút "Xem và công bố" chuyển sang tab Đề tài; việc này cũng nằm trong "Cần xử lý" của danh sách đợt và Trang chủ (đích: tab Đề tài). Nút "Đề tài của đợt" ở đầu trang chuyển sang tab Đề tài (không rời trang).
 - Tab Đề tài: giáo vụ xem đề tài của đợt ngay tại đây (tìm theo mã, tên đề tài, giảng viên; lọc theo trạng thái kèm số đề tài; cột Đề tài, GV hướng dẫn, GV phản biện, Hội đồng, Khóa luận, Trạng thái); nút "Mở trang Đề tài" mở trang đó với đợt đang xem. **"Đóng & công bố danh sách" và "Xuất danh sách" (Excel) làm ngay tại tab này** (người dùng chốt 2026-11-03, chuyển từ trang Đề tài; xem [PDR-048](../decisions/PDR-048-cong-bo-de-tai-o-chi-tiet-dot.md)). Phân công phản biện và hội đồng vẫn làm ở trang riêng.
+  - **Cập nhật 2026-12-06:** nút "Xuất danh sách" (Excel) ở tab này **bỏ**; mọi chức năng xuất gộp vào nút "Xuất hồ sơ đợt" ở đầu trang đợt (xem mục Trang đợt của Giáo vụ bên dưới). Tab Đề tài không còn nút xuất nào.
   - **Dải trạng thái** phía trên bảng, theo giai đoạn: *Giảng viên đang gửi đề tài* (xám, đến 23:59 ngày kết thúc mốc "GV gửi đề tài"; chưa thể công bố); *Đã hết hạn giảng viên gửi đề tài* (vàng, đã khóa thao tác GV, chờ Giáo vụ công bố); *Chưa công bố và hạn đăng ký đã qua* (đỏ, có nút "Mở tab Cấu hình"); *Đã công bố danh sách đề tài* (xanh, vừa công bố: SV đã nhận thông báo, đăng ký được đến 23:59 ngày kết thúc mốc đăng ký); *Đã công bố danh sách ngày dd/MM/yyyy* (xanh, công bố từ trước: đăng ký đã tự đóng, đề tài chưa có nhóm chuyển `Không có nhóm`). Chỉ hiện với đợt Đang diễn ra.
-  - **Nút công bố** chỉ hiện với đợt Đang diễn ra (ẩn với Nháp, Đã kết thúc); tắt khi chưa hết hạn GV gửi đề tài, chưa có đề tài, đã công bố ("Đã công bố danh sách") hoặc đã hết hạn đăng ký. **Xuất danh sách** vẫn dùng được ở mọi trạng thái đợt và tắt khi đợt chưa có đề tài.
+  - **Nút công bố** chỉ hiện với đợt Đang diễn ra (ẩn với Nháp, Đã kết thúc); tắt khi chưa hết hạn GV gửi đề tài, chưa có đề tài, đã công bố ("Đã công bố danh sách") hoặc đã hết hạn đăng ký.
   - **Popup công bố:** nêu số đề tài sẽ hiện cho sinh viên, không hoàn tác được; *Sinh viên còn n ngày để đăng ký, đến 23:59 ngày dd/MM/yyyy* (n tính cả hôm nay, theo mốc "Công bố đề tài · SV đăng ký"); cảnh báo giảng viên chưa đạt số đề tài tối thiểu (không chặn). **Chặn** khi chưa hết hạn GV gửi đề tài (nêu ngày khóa thao tác GV) hoặc khi ngày kết thúc mốc đăng ký đã qua (còn 0 ngày): giải thích và nút "Mở tab Cấu hình" để điều chỉnh mốc nếu cần; nút xác nhận bị khóa.
-  - **Popup xuất Excel:** chọn một trong hai danh sách rồi "Tải tệp .xlsx": *Danh sách đề tài* (Mã, Tên đề tài, Lĩnh vực, GV hướng dẫn, Nhóm, Nguồn, Trạng thái, Tiến độ khóa luận; theo bộ lọc đang chọn của bảng) và *Danh sách đăng ký* (mỗi sinh viên của đợt một dòng: MSSV, Họ tên, Lớp, Mã đề tài, Tên đề tài, GV hướng dẫn, Trạng thái đăng ký: Đã đăng ký / Chờ GV duyệt / Bị từ chối / Chưa có đề tài; không phụ thuộc bộ lọc). Tên tệp có tên đợt (ví dụ `danh-sach-de-tai-van-bang-1-hk1-2026-2027.xlsx`). Ô bắt đầu bằng `=`, `+`, `-`, `@` được chặn công thức. Tải xong hiện toast thành công.
+  - *(Bỏ 2026-12-06 theo PDR-079, giữ để đối chiếu code hiện có; thay bằng popup "Xuất hồ sơ đợt".)* **Popup xuất Excel:** chọn một trong hai danh sách rồi "Tải tệp .xlsx": *Danh sách đề tài* (Mã, Tên đề tài, Lĩnh vực, GV hướng dẫn, Nhóm, Nguồn, Trạng thái, Tiến độ khóa luận; theo bộ lọc đang chọn của bảng) và *Danh sách đăng ký* (mỗi sinh viên của đợt một dòng: MSSV, Họ tên, Lớp, Mã đề tài, Tên đề tài, GV hướng dẫn, Trạng thái đăng ký: Đã đăng ký / Chờ GV duyệt / Bị từ chối / Chưa có đề tài; không phụ thuộc bộ lọc). Tên tệp có tên đợt (ví dụ `danh-sach-de-tai-van-bang-1-hk1-2026-2027.xlsx`). Ô bắt đầu bằng `=`, `+`, `-`, `@` được chặn công thức. Tải xong hiện toast thành công.
   - **Kết quả ngay trong tab Đề tài** (người dùng duyệt canvas 2026-11-03, [PDR-049](../decisions/PDR-049-vong-doi-ket-qua-theo-nhom-de-tai.md)): cột Trạng thái dùng vòng đời mới (`Đang thực hiện`, `Đang cho điểm`, `Đã cho điểm`, `Có lệch điểm`, `Đã xác nhận`, `Đã hoàn tất`, `Không có nhóm`…); không còn cột Kết quả riêng. Khi đợt đã có đề tài ở trạng thái chấm điểm, bảng có cột chọn (checkbox từng dòng và chọn tất cả) và cột Thao tác với nút "Chi tiết"/"Thu gọn".
-  - **Mở rộng inline** dưới dòng (thay bảng trượt cũ): lưới điểm từng sinh viên (HD, PB, CT, TK, Điểm KL; ô thiếu là "—", ô thuộc cặp lệch tô đỏ), danh sách người chấm, hộp "Cờ lệch điểm hội đồng (≥ 2 điểm)" liệt kê từng cặp hoặc "Không có cặp điểm lệch.", tình trạng báo cáo cuối kỳ và liên kết sang Chi tiết đề tài. Theo trạng thái: `Đã cho điểm` có nút "Xác nhận kết quả"; `Có lệch điểm` khóa nút xác nhận kèm lý do "Còn cặp điểm lệch từ 2 điểm…" và có "Gửi thông báo" (soạn sẵn tiêu đề/nội dung, chỉ gửi cho giảng viên trong cặp lệch, không gửi sinh viên); `Đã xác nhận` có "Hủy xác nhận" (lý do bắt buộc, cả nhóm về `Đã cho điểm`) và "Công bố kết quả" (khóa khi nhóm chưa chốt bản cuối và chưa hết hạn chốt; hỏi xác nhận trước khi công bố); `Đã hoàn tất` chỉ xem.
+  - **Mở rộng inline** dưới dòng (thay bảng trượt cũ): lưới điểm từng sinh viên (HD, PB, CT, TK, Điểm KL; ô thiếu là "—", ô lệch tô đỏ), danh sách người chấm, hộp "Cờ lệch điểm (≥ ngưỡng của đợt so với Điểm KL)" liệt kê từng điểm lệch hoặc "Không có điểm lệch." ([PDR-066](../decisions/PDR-066-lech-diem-so-voi-diem-khoa-luan.md), thay bốn cặp chéo trên canvas), tình trạng báo cáo cuối kỳ và liên kết sang Chi tiết đề tài. Theo trạng thái: `Đã cho điểm` có nút "Xác nhận kết quả"; `Có lệch điểm` khóa nút xác nhận kèm lý do "Còn điểm lệch từ … điểm so với Điểm KL…" và có "Gửi thông báo" (soạn sẵn tiêu đề/nội dung, chỉ gửi người chấm có điểm lệch, không gửi sinh viên); `Đã xác nhận` có "Hủy xác nhận" (lý do bắt buộc, cả nhóm về `Đã cho điểm`) và "Công bố kết quả" (khóa khi nhóm chưa có bản khóa luận, hoặc chưa chốt bản cuối và chưa hết hạn chốt; hỏi xác nhận trước khi công bố); `Đã hoàn tất` chỉ xem.
   - **Thanh thao tác theo lô** khi chọn ≥ 1 đề tài: "Xác nhận (n)", "Công bố (n)", "Gửi nhắc lệch điểm (n)", "Bỏ chọn"; mỗi nút đếm số đề tài hợp lệ trong lựa chọn. Chạy xong hiện **báo cáo theo từng đề tài** (thành công / bị bỏ qua kèm lý do).
   - **Sau hạn đăng ký**, đề xuất `Bị từ chối` không hiện trong bảng và bộ lọc; ghi chú dưới bảng cho biết số đề xuất đã gỡ và vẫn xem được trong lịch sử đề tài. Tác vụ đóng hạn lưu đề tài `Đã đăng ký` thành `Đang thực hiện`; đề xuất `Chờ GV duyệt` tự chuyển `Đã hủy` và rời danh sách chờ, tất cả kèm lịch sử theo [PDR-064](../decisions/PDR-064-dong-dang-ky-va-luu-trang-thai-het-han.md).
-  - Ghi chú triển khai frontend (2026-11-03): tab Đề tài đã dựng cột chọn, thanh thao tác theo lô, báo cáo theo từng đề tài và phần mở rộng inline theo canvas (`RoundTopicsTab.tsx`, `TopicResultPanel.tsx`). Chỉ chạy trên kho demo trong bộ nhớ (`topicService`, mất khi tải lại trang): `TopicService` thêm `confirmResults`, `unconfirmResult`, `publishResults`, `remindDeviations`; trạng thái chấm điểm suy ra từ phiếu bằng `gradingStatus` (`topicUtils.ts`) và được kiểm tra lại ở phía service khi xác nhận/công bố; việc gửi nhắc lệch điểm chỉ ghi lịch sử đề tài, chưa tạo thông báo thật. "Hạn chốt bản cuối" tạm hiểu là hết ngày kết thúc mốc "Chốt bản cuối · công bố" (xem `finalLockClosed`). Sau hạn đăng ký, `Đã đăng ký`/`Chờ GV duyệt` còn lưu trong dữ liệu mẫu chỉ được hiển thị là `Đang thực hiện` (hành vi mô phỏng cũ, chưa đáp ứng PDR-064). Dữ liệu mẫu VB1 có đủ các trạng thái chấm điểm dù mốc "Thời gian cho điểm" chưa tới (chỉ để minh họa). Endpoint đề xuất, chưa triển khai: `POST /api/topics/results/confirm`, `POST /api/topics/results/publish` (body `{ topicIds }`, trả kết quả từng đề tài), `POST /api/topics/{id}/results/unconfirm` (body `{ reason }`), `POST /api/topics/{id}/deviation-reminders`; backend phải tính lại trạng thái từ phiếu điểm, không tin trạng thái do giao diện gửi.
+  - Ghi chú triển khai frontend (2026-11-03): tab Đề tài đã dựng cột chọn, thanh thao tác theo lô, báo cáo theo từng đề tài và phần mở rộng inline theo canvas (`RoundTopicsTab.tsx`, `TopicResultPanel.tsx`). Chỉ chạy trên kho demo trong bộ nhớ (`topicService`, mất khi tải lại trang): `TopicService` thêm `confirmResults`, `unconfirmResult`, `publishResults`, `remindDeviations`; trạng thái chấm điểm suy ra từ phiếu bằng `gradingStatus` (`topicUtils.ts`) và được kiểm tra lại ở phía service khi xác nhận/công bố; việc gửi nhắc lệch điểm chỉ ghi lịch sử đề tài, chưa tạo thông báo thật. "Hạn chốt bản cuối" tạm hiểu là hết ngày kết thúc mốc "Chốt bản cuối · công bố" (xem `finalLockClosed`). Sau hạn đăng ký, `Đã đăng ký`/`Chờ GV duyệt` còn lưu trong dữ liệu mẫu chỉ được hiển thị là `Đang thực hiện` (hành vi mô phỏng cũ, chưa đáp ứng PDR-064). Dữ liệu mẫu VB1 có đủ các trạng thái chấm điểm dù mốc "Thời gian cho điểm" chưa tới (chỉ để minh họa). Endpoint đề xuất, chưa triển khai: `POST /api/topics/results/confirm`, `POST /api/topics/results/publish` (body `{ topicIds }`, trả kết quả từng đề tài), `POST /api/topics/{id}/results/unconfirm` (body `{ reason }`), `POST /api/topics/results/remind`; backend phải tính lại trạng thái từ phiếu điểm, không tin trạng thái do giao diện gửi.
   - Ghi chú triển khai (2026-12-01, P07-S03): `TopicService` của màn này gọi API thật `POST /api/topics/results/confirm`, `POST /api/topics/results/publish`, `POST /api/topics/results/remind` (body `{ topicIds, message? }`, trả kết quả từng đề tài) và `POST /api/topics/{id}/results/unconfirm` (body `{ reason }`); danh sách `/api/topics?roundId=` trả thêm `scores` từng sinh viên (điểm bốn vai trò, Điểm KL, điểm lệch kèm độ lệch do máy chủ tính theo hệ số/ngưỡng của đợt). Ô lệch và hộp "Cờ lệch điểm" theo PDR-066 (so với Điểm KL), không còn bốn cặp chéo; "Gửi thông báo" gửi người có điểm lệch, lệch hội đồng gửi cả Chủ tịch và Thư ký. Tiêu đề cột HD/PB/CT/TK ghi hệ số thực của đợt; lời nhắc soạn sẵn nêu ngưỡng lệch hiện hành của đợt và cách so với Điểm KL có hệ số, chưa làm tròn (review PR #55). Ghi chú kho demo (2026-11-03) ở trên chỉ còn đúng cho test.
-- Tab Đánh giá: chỉ tóm tắt ba thẻ (Phiếu đánh giá: đã gán n/3 vai trò; Phản biện: n/m đề tài đã có phản biện; Hội đồng bảo vệ: số hội đồng, số đề tài chưa xếp) và mở sang các trang riêng với bộ lọc đợt đang xem; thao tác chi tiết làm ở các trang đó.
+- Tab Đánh giá: bốn mục con (Cấu hình điểm, Mẫu phiếu, Phản biện, Hội đồng) làm ngay trong đợt; mục nhúng không có ô chọn đợt. Đợt Nháp ở Phản biện, Hội đồng chỉ hiện ghi chú chưa có đề tài.
+- **Bố cục theo canvas duyệt 2026-12-01** (thay các mô tả cũ hơn trong mục này khi khác nhau):
+  - *Cấu hình:* một khối "Thông tin đợt" (Chương trình, Tên đợt, Ngày bắt đầu tuần 1; "Số đề tài mỗi giảng viên nhận hướng dẫn"; "Số sinh viên tối đa mỗi nhóm") với một chế độ sửa và một lần lưu (`PUT /api/rounds/{id}`); khối "Mốc thời gian" canh đỉnh từng hàng, ô hạn nộp trễ dưới công tắc.
+  - *Mục bị khóa:* chip "Chỉ xem", nút Chỉnh sửa tắt, lý do ngay dưới tiêu đề.
+  - *Giảng viên, Sinh viên:* có trạng thái đang tải và lỗi (nút Thử lại); lọc vai trò giảng viên bằng nút Bộ lọc; nút "Nhập theo mã / Excel" ở tab Sinh viên.
+  - *Đề tài:* cột Hội đồng lấy `council` của `GET /api/topics?roundId=` (gồm hội đồng Nháp); thanh lô "Xác nhận kết quả (n)", "Công bố kết quả (n)" (hỏi bằng hộp thoại), "Nhắc lệch điểm (n)"; hộp Kết thúc đợt dẫn về tab Đề tài.
+  - *Cấu hình điểm:* một khối gồm Hệ số điểm (kèm công thức), Ngưỡng lệch điểm (kèm ví dụ), Xếp loại. Bảng Xếp loại có cột Xếp loại, Mức điểm, Ghi chú; cận dưới của Xuất sắc, Giỏi, Khá, Trung bình (đạt) là ô nhập theo cùng chế độ xem/sửa của khối, lỗi hiện dưới ô và khóa nút Lưu; hàng Không đạt không có ô nhập ([PDR-065](../decisions/PDR-065-cau-hinh-diem-theo-dot.md)).
+  - *Mẫu phiếu:* ba thẻ theo vai trò, "Xem và sửa" mở ngăn kéo. Đổi mẫu được ở đợt Nháp và Đang diễn ra cho tới phiếu điểm đầu tiên của vai trò (PDR-026; máy chủ trả 409 kèm lý do); đợt đã kết thúc chỉ xem.
+    Từ 2026-12-01 máy chủ cũng từ chối gán và gỡ mẫu của đợt `Đã kết thúc` (`PUT`/`DELETE /api/evaluation-templates/assignments/{roundId}/{role}` trả 409 "Đợt đã kết thúc nên không gán hoặc gỡ mẫu phiếu được.").
+  - *Phản biện:* thẻ số liệu; số đề tài phản biện của từng giảng viên; lọc Chưa thông báo / Đã thông báo / Tất cả; cột Đề tài · Nhóm, Hướng dẫn, Điều kiện, Phản biện, Trạng thái; khung "Chưa đủ điều kiện phân công" ẩn/hiện được. Điều kiện phân công vẫn là đề cương đã duyệt (PDR-021), không theo câu "đủ 3 điều kiện" của canvas.
+  - *Hội đồng:* thẻ số liệu; khối "Danh sách hội đồng" có nút Tạo hội đồng, Công bố lịch bảo vệ; đề tài chưa xếp nằm trong ngăn kéo chi tiết (khi chưa có hội đồng thì hiện trên trang).
+  - *Nhắc hạn và số liệu (2026-12-01, [PDR-077](../decisions/PDR-077-nhac-han-va-nhac-thu-cong-trong-dot.md)):* đã có cột "Nhắc trước hạn", ô lưu mặc định số sinh viên mỗi nhóm, cột "Đề tài nhận / mức", cột Đề tài / Đăng ký / Trạng thái đề tài của sinh viên, hai nút nhắc và khối "Theo giảng viên · số đề tài đã gửi". Khác canvas: kết quả nhắc báo bằng toast (PDR-056) rồi khóa nút; "Nhắc sinh viên chưa có đề tài" gửi ngay, không mở màn soạn; nút lưu mốc là "Lưu cấu hình mốc" và chân biểu đồ chỉ nói nhắc trước hạn vì chưa có thông báo mở mốc, hết hạn (thông báo đổi mốc của P08-S01 đã có, tách khỏi nhắc trước hạn; OQ-040).
 - Khi đợt đã mở (không còn Nháp), "Thông tin đợt" và "Số đề tài mỗi giảng viên nhận hướng dẫn" chỉ xem, có ghi chú; giáo vụ chỉ tiếp tục cập nhật các mốc thời gian (người dùng chốt 2026-11-02). Nút "Kết thúc đợt" ở đầu trang là nút chính (nền đen).
 - Cấu hình: 9 mốc, kiểm tra thứ tự mốc (trạng thái "Có mốc sai thứ tự"); cột "Thông báo cho" chọn được; công tắc "Cho nộp trễ" và hạn trễ riêng cho từng mốc Đề cương, Giữa kỳ, Cuối kỳ và Chốt bản cuối theo PDR-041/059.
 - Thêm giảng viên và sinh viên (chọn trong danh sách hoặc dán **mã hoặc email**, không phân biệt hoa thường, có bước kiểm tra; cùng một người nhập bằng mã rồi email chỉ tính một lần; có nút "Chọn tệp Excel/CSV" đọc cột đầu tiên của tệp .xlsx/.csv, tự bỏ dòng tiêu đề), gỡ khỏi đợt, Kết thúc đợt, Xóa đợt. Danh sách người tham gia hiện email dưới tên và cột trạng thái tài khoản (Đang hoạt động, Chưa đăng nhập, Vô hiệu hóa).
@@ -561,7 +592,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - CSDL: `period_milestones.allow_late` mặc định TRUE.
 - Công bố danh sách đề tài: Giáo vụ chỉ được công bố thủ công **sau khi hết hạn "GV gửi đề tài"**, khi đợt Đang diễn ra, có ít nhất 1 đề tài, chưa công bố và mốc "Công bố đề tài · SV đăng ký" chưa kết thúc; không có công bố sớm, không hoàn tác. GV chỉ xem sau công bố, Sinh viên bắt đầu đăng ký (PDR-048/053, OQ-025(c)).
 - Đăng ký tự đóng cuối ngày kết thúc mốc "Công bố đề tài · SV đăng ký"; đề tài đã công bố mà chưa có nhóm khi đó chuyển `Không có nhóm`.
-- **Kết thúc đợt bị chặn** khi còn đề tài chưa ở trạng thái kết thúc: `Đã hoàn tất`, `Không đủ điều kiện công bố` và `Không có nhóm` được chấp nhận, đề xuất `Bị từ chối` cũng không tính (PDR-031, PDR-048). Hộp xác nhận khóa nút và hiện "Còn n đề tài chưa công bố kết quả. Công bố hết ở trang Kết quả rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính."; backend/dịch vụ demo từ chối kết thúc với cùng nội dung.
+- **Kết thúc đợt bị chặn** khi còn đề tài chưa ở trạng thái kết thúc: `Đã hoàn tất`, `Không đủ điều kiện công bố` và `Không có nhóm` được chấp nhận, đề xuất `Bị từ chối` cũng không tính (PDR-031, PDR-048). Hộp xác nhận khóa nút và hiện "Còn n đề tài chưa công bố kết quả. Đề tài Không có nhóm không tính. Xác nhận và công bố hết ở tab Đề tài rồi mới kết thúc được đợt."; backend/dịch vụ demo từ chối kết thúc với cùng nội dung.
 - SV có dữ liệu chỉ không gỡ được khỏi đợt (không có trạng thái "Ngừng tham gia").
 - Ghi chú triển khai frontend (`/giao-vu/dot/[id]`): chạy trên kho demo, endpoint đã có `POST /api/rounds/{id}/finish`, `PUT /api/rounds/{id}/milestones`, `POST|DELETE /api/rounds/{id}/lecturers|students`, `POST /api/rounds/{id}/{lecturers|students}/check` (mã **hoặc email**; kết quả trả `code` đúng như nhập; `participant` có thêm `email`, `accountStatus`), và `POST /api/rounds/{id}/topics/publish` (chỉ Giáo vụ; trả `RoundDto` có `topicsPublishedAt` ISO; 404 không có đợt; 409 khi không Đang diễn ra, đã công bố hoặc mốc đăng ký đã kết thúc trước hôm nay giờ Việt Nam). `RoundDto.topicsPublishedAt` (null nếu chưa công bố) thay vai trò "đã công bố danh sách" của `topicSummary.unpublishedCount`, còn `topicSummary.pendingResultCount` (số đề tài chưa ở trạng thái kết thúc; backend hiện luôn 0 vì chưa có mô-đun đề tài, và khi có mô-đun đó phải bổ sung kiểm tra "có ít nhất 1 đề tài" khi công bố và chặn kết thúc đợt khi > 0) thay phần "kết quả chưa công bố". "Cho nộp trễ" lưu `allow_late` kèm hạn trễ riêng `lateEndDate` của từng mốc (2026-11-12, PDR-041, [PDR-058](../decisions/PDR-058-nop-bao-cao-giua-ky-cuoi-ky.md)): ô "Hạn nộp trễ" hiện dưới công tắc khi bật, phải sau ngày kết thúc mốc; mở đợt và lưu cấu hình của đợt Đang diễn ra bị chặn khi mốc bật nộp trễ mà chưa có hạn trễ. Kiểm tra thứ tự mốc: mỗi mốc bắt đầu ≤ kết thúc và ngày bắt đầu không giảm theo thứ tự 9 mốc. Khóa gỡ "có dữ liệu" tính theo từng đợt và chỉ áp dụng cho sinh viên (đúng như quy tắc trên); giảng viên gỡ được khỏi đợt, và sao chép từ đợt cũ không mang theo khóa. Thêm sinh viên vào đợt Nháp không kiểm tra đợt khác; quy tắc "một đợt đang diễn ra" kiểm khi thêm vào đợt đang diễn ra và khi mở đợt (không mở được nếu sinh viên đang ở đợt đang diễn ra khác). Mở đợt bị chặn khi còn mốc thiếu hoặc sai ngày (PDR-032; demo và API cùng trả lỗi liệt kê từng mốc), còn thiếu người chỉ cảnh báo (PDR-033). Sao chép từ đợt cũ không mang theo giảng viên (PDR-034). Với API thật (`NEXT_PUBLIC_ROUNDS_API=true`) frontend gọi: `GET /api/rounds/{id}`, `PUT /api/rounds/{id}` (thông tin đợt, chỉ khi Nháp), `PUT /api/rounds/{id}/milestones`, `POST /api/rounds/{id}/open|finish`, `GET /api/rounds/people/lecturers|students`, `GET /api/rounds/{id}/lecturers|students/candidates`, `POST /api/rounds/{id}/lecturers|students/check`, `POST|DELETE /api/rounds/{id}/lecturers|students[/{userId}]`; lỗi 404 thành "Không tìm thấy đợt", lỗi 409 thành lỗi quy tắc hoặc trùng tên đợt. Thông báo của đợt và công bố đề tài vẫn chạy trên kho demo vì backend chưa có. Tab Giảng viên/Sinh viên và cấu hình chỉ xem được khi đợt đã kết thúc.
 - Cập nhật giao diện theo artboard: breadcrumb + chip trạng thái, tab `role=tab` có điều hướng phím mũi tên và số đếm; đợt đã kết thúc ẩn nút thêm/gỡ và hiện dải "chỉ xem"; đợt Nháp xóa bằng thanh xác nhận ngay trên trang rồi về danh sách. Tab Đề tài và Đánh giá (2026-11-02) lấy dữ liệu từ kho demo đề tài và API gán mẫu phiếu; số đề tài mỗi giảng viên (tối thiểu/tối đa) lưu theo từng đợt, sửa được khi đợt còn Nháp với nút "Lưu số đề tài" (số nguyên 0–50, tối thiểu ≤ tối đa; 0 = chưa đặt mức, chưa cảnh báo; đợt mới mặc định 0, sao chép đợt thì lấy mức của đợt nguồn; người dùng chốt 2026-11-02, thay cho bản chỉ xem trước đó). Màn Đề tài cảnh báo theo mức của đợt; "Thông tin đợt" (Chương trình, Tên đợt) sửa được khi đợt còn Nháp với nút "Lưu thông tin đợt" (kiểm tra bắt buộc và trùng tên như khi tạo), sang trạng thái khác thì khóa kèm ghi chú; "Ngày bắt đầu tuần 1" chỉ xem vì suy ra từ các mốc. Chưa có: cột nhắc trước hạn, tải Excel, nhắc sinh viên chưa có đề tài (chưa có dữ liệu/API). Nghiệp vụ giữ theo docs khi khác artboard: kết thúc đợt chỉ cảnh báo đề tài chưa công bố (PDR-031, vì đề tài chưa có trong backend), giảng viên luôn gỡ được (PDR-030 cần dữ liệu đề tài mới chặn được).
@@ -637,7 +668,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 **Hành vi**
 
-- Lọc đợt, GVHD, trạng thái (gồm `Không đủ điều kiện công bố`, `Không có nhóm`); phân trang. Dòng giới thiệu nói công bố và xuất Excel làm ở Chi tiết đợt, tab Đề tài; khi chọn một đợt hiện một dòng ngắn về tình trạng công bố ("đã công bố cho sinh viên ngày …" hoặc "chưa công bố") kèm liên kết "Mở tab Đề tài của đợt" tới `/giao-vu/dot/{id}?tab=de-tai`. Xuất danh sách ở trang này **tạm gỡ**. Chưa làm chế độ xem "mọi đợt".
+- Lọc đợt, GVHD, trạng thái (gồm `Không đủ điều kiện công bố`, `Không có nhóm`); phân trang. Dòng giới thiệu nói công bố làm ở Chi tiết đợt, tab Đề tài, còn xuất làm ở nút "Xuất hồ sơ đợt"; khi chọn một đợt hiện một dòng ngắn về tình trạng công bố ("đã công bố cho sinh viên ngày …" hoặc "chưa công bố") kèm liên kết "Mở tab Đề tài của đợt" tới `/giao-vu/dot/{id}?tab=de-tai`. Trang này không có nút xuất. Chưa làm chế độ xem "mọi đợt".
 - Cột Khóa luận thay cột tiến độ; cờ cam "GV vượt mức".
 
 **Quy tắc nghiệp vụ**
@@ -663,10 +694,13 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Bốn tab: Tổng quan, Báo cáo (các phiên bản), Điểm, Lịch sử.
 - Tab Lịch sử: lọc trạng thái, nhóm, bài nộp, phân công, điểm; có trạng thái trống.
 
-- Ghi chú triển khai frontend (`/giao-vu/de-tai/[id]`): chỉ xem, dùng chung kho demo với màn danh sách; tab giữ trong `?tab=` (tong-quan, bao-cao, diem, lich-su). Tab Điểm chỉ hiện điểm từng phiếu (CTHĐ, TKHĐ, CBHD, CBPB) và điểm tổng `(CTHĐ + TKHĐ + 2×CBHD + 2×CBPB) / 6` làm tròn hai chữ số khi đủ bốn phiếu, nếu không hiện "Chưa đủ điểm". **Cờ lệch điểm** hiện ở cả màn này (quyết định của người dùng 2026-11-02) và màn Kết quả: chỉ bốn cặp chéo CTHĐ–CBHD, CTHĐ–CBPB, TKHĐ–CBHD, TKHĐ–CBPB, lệch từ 2 điểm trở lên (PDR-007); có chip "Lệch điểm ≥ 2" ở đầu trang, ô điểm đỏ và hộp "Cờ lệch điểm hội đồng" liệt kê từng cặp ở tab Điểm (`scoreDeviations` trong `topicUtils.ts`). Cờ này hiện chỉ được tính ở frontend demo; theo PDR-007, khi có API đề tài/điểm, backend phải tính và trả về cho giao diện và các bản xuất. Điểm tổng tính bằng số nguyên theo phần trăm điểm rồi làm tròn nửa lên (7,05 / 8 / 8,5 / 8,5 → 8,18); backend nên dùng decimal với `MidpointRounding.AwayFromZero` để cùng kết quả. Lịch sử mới nhất trước; đề tài chưa phát sinh sự kiện cần truy vết có lịch sử trống.
+- Ghi chú triển khai frontend (`/giao-vu/de-tai/[id]`): chỉ xem, dùng chung kho demo với màn danh sách; tab giữ trong `?tab=` (tong-quan, bao-cao, diem, lich-su). Tab Điểm chỉ hiện điểm từng phiếu (CTHĐ, TKHĐ, CBHD, CBPB) và điểm tổng `(CTHĐ + TKHĐ + 2×CBHD + 2×CBPB) / 6` làm tròn hai chữ số khi đủ bốn phiếu, nếu không hiện "Chưa đủ điểm". **Cờ lệch điểm** hiện ở cả màn này (quyết định của người dùng 2026-11-02) và màn Kết quả: chỉ bốn cặp chéo CTHĐ–CBHD, CTHĐ–CBPB, TKHĐ–CBHD, TKHĐ–CBPB, lệch từ 2 điểm trở lên (PDR-007); có chip "Lệch điểm ≥ 2" ở đầu trang, ô điểm đỏ và hộp "Cờ lệch điểm hội đồng" liệt kê từng cặp ở tab Điểm (`scoreDeviations` trong `topicUtils.ts`). Cờ này hiện chỉ được tính ở frontend demo; theo PDR-007, khi có API đề tài/điểm, backend phải tính và trả về cho giao diện và các bản xuất. Điểm tổng tính bằng số nguyên theo phần trăm điểm rồi làm tròn nửa lên (7.05 / 8 / 8.5 / 8.5 → 8.18); backend nên dùng decimal với `MidpointRounding.AwayFromZero` để cùng kết quả. Lịch sử mới nhất trước; đề tài chưa phát sinh sự kiện cần truy vết có lịch sử trống.
 - Cập nhật giao diện theo artboard: tab đổi tên thành "Báo cáo và phiên bản", tiến độ 6 chặng, báo cáo nhóm theo Đề cương/Giữa kỳ/Cuối kỳ/Bản khóa luận. Đã bổ sung: nhóm sinh viên hiện mã · lớp; "Phân công và lịch bảo vệ" có Hướng dẫn, Phản biện, Hội đồng (đã/chưa công bố), Chủ tịch, Thư ký, Bảo vệ (thứ, ngày, giờ), Phòng và thứ tự (đề tài chưa xếp lịch hiện "Chưa phân công"/"Chưa xếp lịch"); tab Báo cáo và phiên bản có chip trạng thái từng nhóm (Đề cương "Đã duyệt dd/MM" hoặc "Chờ duyệt", Giữa kỳ/Cuối kỳ "N phiên bản", Bản khóa luận "Đã chốt Bản k" hoặc "N phiên bản · chưa chốt bản cuối"), nhãn "Lần n" (Đề cương) / "Bản n" đánh số trong từng loại, ghi chú thay đổi, tên tệp, nhãn Mới nhất / Nộp trễ. Với API thật, tệp tải qua backend theo quyền; kho demo vẫn khóa nút Tải. Chip "chốt bản cuối" hiện ở nhóm Bản khóa luận theo PDR-059; chip nhóm Giữa kỳ hiện "N phiên bản" thay cho "Đã nhận xét dd/MM" của artboard (chưa có dữ liệu nhận xét).
 
 ## Giảng viên phản biện
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** màn riêng bỏ khỏi sidebar Giáo vụ (thay quyết định 2026-11-23 giữ làm trang chỉ xem); chỉ còn trong tab Đánh giá của trang đợt.
+
 - **Vai trò:** Giáo vụ
 - **Route gợi ý:** `/giao-vu/phan-bien`
 - **Artboard:** `project/GiaoVu-PhanBien.dc.html`
@@ -684,12 +718,16 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Quy tắc nghiệp vụ**
 
 - Chỉ phân công đề tài có đề cương đã được GVHD duyệt; không chờ báo cáo giữa kỳ/cuối kỳ để giao phản biện (xem [PDR-021](../decisions/PDR-021-phan-cong-phan-bien-sau-duyet-de-cuong.md)). Đề tài chưa duyệt đề cương nằm ở khung "Chưa đủ điều kiện" với lý do. Phản biện đã được phân công chỉ được nhập điểm sau khi nhóm nộp báo cáo cuối kỳ; không chờ báo cáo giữa kỳ hoặc chốt bản cuối (xem [PDR-022](../decisions/PDR-022-dieu-kien-nhap-diem-phan-bien.md)).
+- Điều kiện đủ để phân công phản biện cố ý theo PDR-021 (chỉ cần đề cương đã duyệt), không theo chữ trên canvas Claude Design (artboard nêu "đủ 3 điều kiện"); khi hai bên lệch, giữ PDR-021.
 - GVPB không trùng GVHD. Mỗi đề tài một GVPB; đổi người gửi kèm GVPB đang thấy, lệch thì báo "Phân công vừa thay đổi, tải lại" (PDR-062). Vượt mức tối đa đề tài của đợt chỉ cảnh báo.
 - Từ phiếu phản biện đầu tiên của đề tài, ô thay Giảng viên phản biện bị khóa và backend chặn thay người; trước phiếu được đổi có lịch sử/thông báo, hiển thị lý do khóa theo [PDR-023](../decisions/PDR-023-khoa-thay-giang-vien-phan-bien-sau-phieu.md).
 
 - Ghi chú triển khai (2026-11-17; không có artboard `GiaoVu-PhanBien` trong repo nên bám đặc tả này và `DESIGN.md`; API `/api/reviewer-assignments`, [PDR-062](../decisions/PDR-062-phan-cong-phan-bien-mot-gvpb-moi-de-tai.md)): chọn đợt ở đầu trang, giữ trong `?dot=`. Thanh công cụ có "Tự gợi ý" (hộp xác nhận, chỉ điền sẵn, dòng được điền có chip "Gợi ý") và "Lưu và gửi thông báo" (hộp xác nhận, ghi cả lô; dòng lỗi báo tại chỗ `role="alert"` và giữ nháp, kết quả chung bằng toast). Bảng: Mã, Đề tài, Lĩnh vực, GVHD, Nhóm, Điều kiện (chip: Đủ điều kiện, Chưa duyệt đề cương, Đề tài không có nhóm, Đề tài đã kết thúc, Đã khóa · có phiếu phản biện), GV phản biện (ô chọn kèm "đang PB n/tối đa"; GVHD của đề tài bị khóa với nhãn "(GVHD)"; dòng khóa tắt ô chọn và nêu lý do). Chọn nhiều dòng rồi "Gán hàng loạt" cũng chỉ điền nháp. Khung "Chưa đủ điều kiện" liệt kê đề tài kèm lý do; bảng "Tải của giảng viên" ở cột phải có chữ "Vượt mức" và banner cảnh báo khi bản nháp vượt `Tối đa đề tài mỗi GV` của đợt (chỉ cảnh báo). Chưa có trạng thái "GVPB đã nhập điểm" riêng vì phiếu thuộc P07; hiện chỉ có chip khóa khi `ReviewerFirstScoredAt` đã đặt.
 
 ## Hội đồng bảo vệ
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** màn riêng bỏ khỏi sidebar Giáo vụ (thay quyết định 2026-11-23 giữ làm trang chỉ xem); chỉ còn trong tab Đánh giá của trang đợt.
+
 - **Vai trò:** Giáo vụ
 - **Route gợi ý:** `/giao-vu/hoi-dong`
 - **Artboard:** `project/GiaoVu-HoiDong.dc.html`
@@ -717,6 +755,9 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Ghi chú triển khai (2026-11-17, [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md)): theo PDR-014/015, trùng phòng và trùng giảng viên là **lỗi chặn lưu** (không phải cảnh báo như canvas); màn sửa xem trước xung đột qua `POST /api/councils/check`. Giờ lưu theo từng lượt (PDR-017); "Giờ bắt đầu + Phút mỗi đề tài" của canvas thành công cụ "Điền giờ tự động" chỉ điền sẵn. Mỗi hội đồng một ngày, một phòng. Ô ngày dùng bộ chọn ngày của trình duyệt kèm gợi ý khoảng mốc 7 thay cho lịch tháng tự dựng. Kho chỉ cho thêm đề tài đã duyệt đề cương; đề tài chưa đủ điều kiện hiện kèm lý do. Lịch đã công bố có "Hủy lịch" (lý do bắt buộc); sau khi có phiếu điểm chỉ có "Ghi đính chính". GVPB được ngồi hội đồng chấm cùng đề tài (OQ-032).
 
 ## Kết quả
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** màn riêng bỏ; xác nhận, công bố kết quả làm ở trang đợt (tab Đề tài, mở rộng dòng đề tài; tab Đánh giá).
+
 - **Vai trò:** Giáo vụ
 - **Route gợi ý:** `/giao-vu/ket-qua`
 - **Artboard:** `project/GiaoVu-KetQua.dc.html`
@@ -734,7 +775,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Quy tắc nghiệp vụ**
 
 - Điểm KLTN = (CT + TK + HD×2 + PB×2) / 6.
-- Điểm tổng làm tròn số học lên hai chữ số tại mốc giữa, ví dụ `7,125 → 7,13` (xem [PDR-008](../decisions/PDR-008-lam-tron-diem-tong.md)).
+- Điểm tổng làm tròn số học lên hai chữ số tại mốc giữa, ví dụ `7.125 → 7.13` (xem [PDR-008](../decisions/PDR-008-lam-tron-diem-tong.md)).
 - Nếu đến hạn mà nhóm chưa nộp bất kỳ bản khóa luận nào, kết quả chờ xử lý ngoại lệ và không tự động công bố hoặc đánh không đạt. Giáo vụ có thể mở hạn nộp bổ sung riêng cho nhóm, đặt hạn và ghi lý do/lịch sử theo [PDR-011](../decisions/PDR-011-tham-quyen-xu-ly-nhom-chua-nop-ban-khoa-luan.md). Nếu hết hạn bổ sung vẫn không nộp, Giáo vụ có thể kết thúc đề tài ở trạng thái riêng `Không đủ điều kiện công bố` kèm lý do; không hiển thị như điểm không đạt hoặc `Đã hoàn tất`.
 - Đề tài đã kết thúc `Không đủ điều kiện công bố` không có nút mở lại/nộp/chấm tiếp thông thường; cách xử lý sai sót đặc biệt cần quyết định riêng theo PDR-011.
 - Với nhóm có bản trong hạn bổ sung, nhóm tự chốt hoặc hệ thống chốt bản mới nhất khi hết hạn bổ sung; bản cuối đó được xét cùng các điều kiện xác nhận/công bố khác theo PDR-011.
@@ -755,8 +796,13 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 - Chọn đợt; đề tài theo trạng thái và theo 6 chặng; số đề tài từng GV so với mức tối thiểu, tối đa; phân bố điểm.
 - Ba trạng thái: có dữ liệu, đầu đợt, chưa có dữ liệu.
+- Ghi chú triển khai (2026-12-02, [PDR-078](../decisions/PDR-078-bang-diem-va-phan-bo-diem.md)): "Phân bố điểm khóa luận" đếm sinh viên của đề tài Đã xác nhận/Đã hoàn tất theo năm mức xếp loại của đợt (thanh ngang như khối trạng thái, thay cho cột của canvas), kèm dòng "Đơn vị: sinh viên. Trung bình …, cao nhất …, thấp nhất …". Chưa có đề tài được xác nhận thì hiện ghi chú `role="note"`. Hai nút "Excel bảng điểm" và "CSV bảng điểm" xuất mỗi sinh viên một dòng, 17 cột theo PDR-078; nút bị vô hiệu khi bảng điểm rỗng.
+- **Cập nhật 2026-12-06:** nút xuất bảng điểm (CSV/Excel) **bỏ** khỏi màn này; thay bằng dòng chỉ dẫn dạng liên kết "Xuất ở trang đợt › Xuất hồ sơ đợt" ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md) mục 4). Phân bố điểm giữ nguyên.
 
 ## Gửi thông báo (giáo vụ)
+
+> **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** trang riêng bỏ; Giáo vụ soạn thông báo ở tab Thông báo của trang đợt, gửi toàn đợt.
+
 - **Vai trò:** Giáo vụ
 - **Route gợi ý:** `/giao-vu/thong-bao/gui`
 - **Artboard:** `project/GiaoVu-ThongBao.dc.html`
@@ -823,11 +869,55 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 Các quyết định [PDR-065](../decisions/PDR-065-cau-hinh-diem-theo-dot.md)–[PDR-071](../decisions/PDR-071-trang-chu-giao-vu-va-giang-vien.md) chưa có canvas tương ứng; khi canvas và quyết định khác nhau, theo quyết định (CONTENT.md). Màn cần dựng hoặc sửa:
 
-- **Chi tiết đợt, tab Đánh giá** (Giáo vụ): thêm cấu hình điểm (bốn hệ số kèm công thức xem trước, ngưỡng lệch, bảng xếp loại, hỏi lưu mặc định theo chương trình, khóa khi mở đợt), phân công phản biện, lập hội đồng, nhập vai trò hàng loạt bằng `.xlsx`.
+- **Chi tiết đợt, tab Đánh giá** (Giáo vụ): thêm cấu hình điểm (bốn hệ số kèm công thức xem trước, ngưỡng lệch, cận xếp loại sửa được, hỏi lưu mặc định theo chương trình, khóa khi mở đợt), phân công phản biện, lập hội đồng, nhập vai trò hàng loạt bằng `.xlsx`.
 - **Chi tiết đợt, tab Giảng viên:** ba ô Hướng dẫn, Phản biện, Hội đồng cho từng Giảng viên.
 - **Chi tiết đợt, tab Cấu hình:** nhập ngày bắt đầu để tự điền chín mốc, cảnh báo và gợi ý ngày khi sửa mốc gây xung đột, mốc 4–9 được để trống; số Sinh viên tối đa mỗi nhóm.
 - **Phiếu chấm:** cảnh báo lệch trước khi lưu, chặn lưu khi điểm đang nhập bị lệch.
-- **Gửi đề tài của Giảng viên:** ô mã Sinh viên giữ chỗ kèm họ tên; màn xác nhận giữ chỗ của Sinh viên và email xác nhận.
-- **Menu Giảng viên phản biện, Hội đồng bảo vệ** (Giáo vụ): chuyển thành trang chỉ xem qua nhiều đợt, có nút mở tab Đánh giá của đợt.
-- **Trang chủ Giáo vụ:** khối "Cần xử lý" và thẻ đợt có trạng thái, số liệu nhanh. **Trang chủ Giảng viên:** đợt đang tham gia, việc cần làm có hạn, thay đổi mới nhất, lịch hội đồng, thông báo từ Giáo vụ.
+- **Gửi đề tài của Giảng viên:** ô mã Sinh viên giữ chỗ kèm họ tên (2026-12-06: thay bằng ô chọn Sinh viên của đợt, PDR-079); màn xác nhận giữ chỗ của Sinh viên và email xác nhận.
+- **Menu Giảng viên phản biện, Hội đồng bảo vệ** (Giáo vụ): chuyển thành trang chỉ xem qua nhiều đợt, có nút mở tab Đánh giá của đợt. *(2026-12-06: bỏ cả hai mục theo PDR-079.)*
+- **Trang chủ Giáo vụ:** khối "Cần xử lý" và thẻ đợt có trạng thái, số liệu nhanh (2026-12-06: cấu trúc mới theo PDR-079, xem mục dưới). **Trang chủ Giảng viên:** đợt đang tham gia, việc cần làm có hạn, thay đổi mới nhất, lịch hội đồng, thông báo từ Giáo vụ.
 
+## Thay đổi 2026-12-06 chưa có canvas
+
+Theo [PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md). Khi canvas và quyết định khác nhau, theo quyết định. Lưu ý canvas: ngày `dd/mm/yyyy` mọi nơi; không đóng khung lồng nhau (empty state, danh sách, khối con trong card không thêm viền riêng); combobox/select đủ `padding-right`, chevron canh giữa dọc và cách mép phải đều; danh sách gọn, chi tiết/sửa mở trong pop-up, expand card hoặc side panel; dùng chung component giữa trang lẻ và tab.
+
+### Trang chủ Giáo vụ (`/giao-vu`)
+
+- **Cần xử lý:** bất thường của mọi đợt: bảy loại của PDR-071 và ba loại mới (nộp trễ, lệch điểm, giữ chỗ sắp hết hạn). Mỗi dòng ghi đợt, số lượng. Bấm dòng mở `/giao-vu/dot/{id}` đúng tab, đã lọc sẵn. Việc chỉ một nút (Gửi nhắc Giảng viên dưới mức tối thiểu, nhắc Sinh viên chưa có nhóm) có nút làm ngay trên dòng, báo kết quả bằng toast (PDR-056).
+- **Mới cập nhật:** khoảng 10 dòng, chỉ sự kiện dẫn tới việc của Giáo vụ (Giảng viên gửi xong đề tài, nhóm hủy đăng ký, hội đồng nhập đủ điểm, đề xuất bị từ chối…); không phải dòng thời gian mọi sự kiện. Bấm dòng mở đúng chỗ trong trang đợt. Danh sách sự kiện chính xác: OQ-041.
+- **Thẻ đợt:** trạng thái đợt, mốc đang chạy, số liệu nhanh (số đề tài, Sinh viên có nhóm, đã phân công phản biện, đã có điểm, có lệch); "đã có điểm" và "có lệch" là số thật. Bấm thẻ vào `/giao-vu/dot/{id}`. Bỏ `/giao-vu?dot=`.
+- Ghi chú triển khai (2026-12-06, P3): mỗi dòng Cần xử lý có chip loại, tên đợt, câu mô tả là liên kết tới trang đợt đã lọc, nút "Xử lý"; dòng Sinh viên chưa có nhóm có "Gửi nhắc SV", dòng GV dưới tối thiểu có "Nhắc GV" (PDR-077: thành công toast số người đã nhắc, bị từ chối toast lý do, dòng giữ nguyên, nút khóa khi đang gửi). Nộp trễ mở `?tab=de-tai&loc=nop-tre`, lệch điểm mở `?tab=de-tai&loc=lech-diem`; tab Đề tài hiện chip "Bộ lọc đang áp" kèm số và nút "Bỏ lọc". "Giữ chỗ sắp hết hạn" chưa có dữ liệu (P9c).
+- Ghi chú triển khai (2026-12-06, P4): khối "Mới cập nhật" dưới Cần xử lý: tiêu đề kèm câu giải thích như canvas, mỗi dòng là liên kết (chip loại, câu sự kiện, tên đợt, ngày giờ `dd/mm/yyyy HH:mm`), hiện 5 dòng đầu và nút "Xem thêm N cập nhật"/"Thu gọn"; rỗng thì một dòng "Không có cập nhật nào trong 7 ngày qua." Loại và thời hạn theo OQ-041(a) phương án tạm.
+
+### Trang đợt của Giáo vụ (`/giao-vu/dot/{id}`): tab Thông báo và Xuất hồ sơ đợt
+
+- **Tab Thông báo:** danh sách thông báo của đợt (tiêu đề, người gửi, ngày) và ô soạn (tiêu đề, nội dung). Gửi cho toàn bộ đợt (mọi Sinh viên và Giảng viên của đợt), không chọn nhóm hay cá nhân; nói rõ phạm vi và số người nhận ngay trên ô soạn. Thiếu tiêu đề hoặc nội dung báo tại ô; gửi xong toast. "Ẩn khỏi danh sách đã gửi của bạn" theo PDR-038.
+- **Nút "Xuất hồ sơ đợt"** ở đầu trang, bấm được ở mọi trạng thái đợt. Phần điểm và báo cáo cuối kỳ chỉ xuất khi đã xác nhận hết đề tài của đợt (cập nhật 2026-12-06 14:41, thay ý "Excel ghi rõ Điểm chưa công bố"). Khi chọn tất cả (mặc định), tải về `.zip` gồm một Excel bốn sheet (Đề tài; Điểm chi tiết; Hội đồng; Giảng viên) và thư mục tệp, mỗi đề tài một thư mục con chỉ chứa bản khóa luận cuối đã chốt (PDF). Cột từng sheet theo PDR-079. Gộp và thay các tệp CSV lẻ (`topics.csv`, `registrations.csv`, `grades.csv`). Nút "Xuất danh sách" ở tab Đề tài (PDR-048) và nút xuất bảng điểm ở Thống kê (PDR-078) **bỏ** (phần gộp của OQ-041(e) đã chốt 2026-12-06). Định dạng số, ngày theo PDR-078 (dấu chấm thập phân theo quyết định 2026-12-06 15:06, `dd/MM/yyyy`; xem DESIGN 02).
+  - **Popup "Xuất hồ sơ đợt" (đề xuất tạm, chưa có trong quyết định của người dùng):** các ô tick *Sheet Đề tài*, *Sheet Điểm chi tiết*, *Sheet Hội đồng*, *Sheet Giảng viên*, *Thư mục PDF bản khóa luận cuối*; mặc định tick tất cả; phải chọn ít nhất một mục (không chọn thì nút Xuất bị khóa); chỉ chọn sheet mà không chọn PDF thì tải thẳng `ho-so-dot-{ten-dot}.xlsx`, có chọn PDF thì tải `ho-so-dot-{ten-dot}.zip`. Tên tệp hiển thị theo lựa chọn ngay trong popup. **Ô tick khóa (2026-12-06 14:41, đóng OQ-041(h)):** khi đợt còn đề tài chưa xác nhận (không tính "Không có nhóm", "Không đủ điều kiện công bố", giả định tạm OQ-042) thì ô *Sheet Điểm chi tiết* và *Thư mục PDF bản khóa luận cuối* **mờ, không tick được**, có dòng lý do "Còn N đề tài chưa xác nhận kết quả" và liên kết "Xem N đề tài chưa xác nhận" mở tab Đề tài đã lọc sẵn; ô tick của các mục này tự bỏ chọn. Các ô còn lại (Đề tài phần không điểm, Hội đồng, Giảng viên) vẫn chọn được; không chọn mục nào thì nút Xuất khóa. Khi đã xác nhận hết, popup như mô tả trên (không khóa). Backend chặn thật: API trả 409 kèm số và danh sách đề tài chưa xác nhận. Liên kết mở tab Đề tài với bộ lọc gộp **"Chưa xác nhận"** (kèm số), gồm mọi đề tài chưa Đã xác nhận/Đã hoàn tất, trừ "Không có nhóm" và "Không đủ điều kiện công bố" (giả định tạm OQ-042); số N ở popup và ở bộ lọc phải bằng nhau.
+- Bỏ các mục sidebar "Giảng viên phản biện", "Hội đồng bảo vệ", "Kết quả", "Gửi thông báo" của Giáo vụ; công việc của chúng ở tab Đánh giá và tab Đề tài.
+- Ghi chú triển khai (2026-12-06, P5): tab thứ bảy `thong-bao` sau tab Đánh giá, component `notices/components/NoticePanel.tsx` (`mode="staff"`): tiêu đề "Soạn thông báo cho đợt", chip "Gửi cho toàn bộ đợt · N giảng viên, M sinh viên", ô Tiêu đề, Nội dung, dòng giải thích "loa chung", nút Hủy và Gửi thông báo; đợt Nháp/Kết thúc khóa ô soạn và hiện lý do (`role="note"`). Danh sách bên dưới "Thông báo của đợt (N)" có bộ lọc Tất cả / Tôi đã gửi (`app-segmented`): Tất cả gọi `GET /api/notifications/posts?roundId&source=all` (Giáo vụ nhận mọi bài của đợt, kể cả bài giảng viên gửi nhóm; mỗi dòng tiêu đề, người gửi, nguồn, ngày `dd/mm/yyyy HH:mm`); Tôi đã gửi gọi `source=mine` (phạm vi, số người nhận, nút Ẩn, Tải thêm). Bấm dòng mở/thu gọn nội dung. Gửi: `POST /api/notifications/posts` với `audience: "all"`, `id` sinh một lần cho mỗi lần soạn. `/giao-vu/thong-bao/gui?dot={id}` chuyển tới `?tab=thong-bao`.
+
+### Trang đợt của Giảng viên (`/gv/dot/{id}`)
+
+Năm tab, đợt gắn sẵn cho mọi thao tác trong trang:
+
+1. **Tổng quan:** mốc và Gantt của đợt, hạn gửi đề tài, số đề tài của mình so với mức tối thiểu–tối đa, vai trò của mình (HD/PB/HĐ).
+2. **Đề tài của tôi:** đề tài mình trong đợt, nút "Gửi đề tài". Quy tắc khóa theo mốc và công bố giữ như màn "Đề tài của tôi" cũ (PDR-048/053).
+3. **Sinh viên:** danh sách Sinh viên của đợt, mỗi dòng ghi *Chưa có nhóm*, *Đã có nhóm* hoặc *Đang được giữ chỗ* (kèm đề tài giữ chỗ).
+4. **Đề xuất từ SV:** đề xuất của đợt gửi tới mình; thao tác chấp nhận/từ chối như `/gv/de-xuat`.
+5. **Thông báo:** đọc thông báo của đợt; gửi thông báo cho tất cả nhóm mình hướng dẫn trong đợt hoặc chọn một vài nhóm (máy chủ chặn nhóm không thuộc mình).
+
+**Form gửi đề tài:** ngoài Tên, Lĩnh vực, Mô tả, Yêu cầu có ô chọn Sinh viên: tìm theo mã hoặc tên, chỉ gợi ý Sinh viên của đợt, chọn nhiều đến số Sinh viên tối đa mỗi nhóm của đợt. Mỗi dòng gợi ý có chip trạng thái: *Chưa có nhóm* (chọn được); *Đang được giữ chỗ ở đề tài khác* (chọn được, cảnh báo); *Đã có nhóm* (mờ, không chọn được). Sinh viên được chọn vẫn phải xác nhận giữ chỗ (PDR-068 mục 2–5).
+
+### Đề tài đang hướng dẫn (`/gv/dang-huong-dan`)
+
+- Gom mọi đợt và chương trình Giảng viên đang tham gia; lọc theo chương trình và đợt.
+- Bảng, mỗi dòng một nhóm/đề tài: chương trình, đợt, đề tài, thành viên, bốn chặng nộp (đề cương, giữa kỳ, cuối kỳ, bản cuối) mỗi chặng một chip có chữ *Đã nộp* / *Trễ* / *Chưa nộp* (có màu) kèm ngày `dd/mm/yyyy`, điểm. Huy hiệu **Mới** (số sự kiện chưa xem: nộp bản mới, nộp lại theo yêu cầu, gửi đề xuất) và số yêu cầu chỉnh sửa đang mở ("2 yêu cầu chờ").
+- Bấm dòng mở **side panel** bên phải: tiến độ các chặng, yêu cầu chỉnh sửa đang mở, khoảng 5 sự kiện mới nhất, nút "Mở không gian đề tài" và "Gửi thông báo cho nhóm" (mở ô soạn gửi nhóm đó). Định nghĩa "chưa xem" và lúc đánh dấu đã xem còn mở ở OQ-041(b).
+- Việc thật (duyệt đề cương, đóng yêu cầu, chấm điểm) làm ở Không gian đề tài. Không có nút Sinh viên tự tick hoàn thành yêu cầu.
+- Trạng thái: đang tải, lỗi (nút Thử lại), chưa có nhóm nào (empty state không thêm khung).
+
+### Sidebar sau thay đổi
+
+- Giáo vụ: Trang chủ, Đợt khóa luận, Phiếu đánh giá, Người dùng, Đề tài, Thống kê.
+- Giảng viên: Trang chủ, Đề tài đang hướng dẫn, Đề xuất từ SV, Phản biện, Hội đồng.

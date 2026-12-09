@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
@@ -11,6 +10,7 @@ import {
   ReadOnlyChip,
   useEditMode,
 } from '@/components/ui/EditMode';
+import { StatCards } from '@/components/ui/StatCards';
 import '@/features/topics/topics.css';
 import '@/features/reviewers/reviewers.css';
 import {
@@ -27,26 +27,29 @@ import {
   reviewerService as defaultReviewerService,
   type ReviewerService,
 } from '@/features/reviewers/services/reviewerService';
-import {
-  roundService as defaultRoundService,
-  type RoundService,
-} from '@/features/rounds/services/roundService';
-import type { Round } from '@/types/round';
 import type {
   ReviewerAssignments,
   ReviewerLecturer,
   ReviewerTopicRow,
 } from '@/types/reviewer';
+import { formatDecimal } from '@/lib/number';
+import { formatVnDate } from '@/lib/date';
 
+// Nhúng trong tab Đánh giá của trang đợt (PDR-079): đợt gắn sẵn, không còn trang lẻ ?dot= (P10).
 export interface ReviewerPanelProps {
   mode?: 'edit' | 'view';
-  roundId?: string;
-  embedded?: boolean;
+  roundId: string;
   service?: ReviewerService;
-  roundService?: Pick<RoundService, 'list'>;
 }
 
 type DialogState = 'suggest' | 'save' | null;
+type RowFilter = 'todo' | 'done' | 'all';
+
+const EMPTY_FILTER_TEXT: Record<RowFilter, string> = {
+  todo: 'Không còn đề tài nào chưa phân công.',
+  done: 'Chưa có đề tài nào đã thông báo.',
+  all: 'Chưa có đề tài nào đủ điều kiện phân công.',
+};
 
 const errorText = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
@@ -55,19 +58,11 @@ const LOCKED_CHIP = 'Đã khóa · có phiếu phản biện';
 
 export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
   mode = 'edit',
-  roundId: propRoundId,
-  embedded = false,
+  roundId,
   service = defaultReviewerService,
-  roundService = defaultRoundService,
 }) => {
   const isViewOnly = mode === 'view';
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname() ?? '';
-  const urlRound = searchParams?.get('dot') ?? '';
 
-  const [rounds, setRounds] = useState<Round[] | null>(null);
-  const [roundId, setRoundId] = useState(propRoundId ?? '');
   const [data, setData] = useState<ReviewerAssignments | null>(null);
   const [draft, setDraft] = useState<ReviewerDraft>({});
   const [suggested, setSuggested] = useState<string[]>([]);
@@ -75,39 +70,13 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkLecturer, setBulkLecturer] = useState('');
+  // null: chưa chọn, tự mở phần còn phải làm.
+  const [filter, setFilter] = useState<RowFilter | null>(null);
+  const [showBlocked, setShowBlocked] = useState(true);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (propRoundId) {
-      setRoundId(propRoundId);
-    }
-  }, [propRoundId]);
-
-  useEffect(() => {
-    if (propRoundId) return;
-    let cancelled = false;
-    roundService
-      .list()
-      .then((list) => {
-        if (cancelled) return;
-        const visible = list.filter((r) => r.status !== 'Nháp');
-        setRounds(visible);
-        const preferred =
-          visible.find((r) => r.id === urlRound) ??
-          visible.find((r) => r.status === 'Đang diễn ra') ??
-          visible[0];
-        setRoundId(preferred?.id ?? '');
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(errorText(err, 'Không tải được đợt.'));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [roundService, urlRound, propRoundId]);
 
   const load = useCallback(
     async (id: string, keep: ReviewerDraft = {}) => {
@@ -130,15 +99,9 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
     setNotes({});
     setRowErrors({});
     setSelected([]);
+    setFilter(null);
     void load(roundId);
   }, [roundId, load]);
-
-  const changeRound = (id: string) => {
-    setRoundId(id);
-    if (!propRoundId) {
-      router.replace(`${pathname}?dot=${encodeURIComponent(id)}`);
-    }
-  };
 
   const current = data && data.round.id === roundId ? data : null;
   const topics = useMemo(() => current?.topics ?? [], [current]);
@@ -174,7 +137,31 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
   });
   // Trang lẻ chỉ xem (isViewOnly) khác với mục sửa được nhưng chưa bấm Chỉnh sửa.
   const locked = !isViewOnly && !edit.editing;
-  const editableIds = mainRows.filter(isEditable).map((r) => r.topicId);
+  const todoCount = mainRows.filter((r) => !r.reviewer).length;
+  const activeFilter: RowFilter =
+    filter ?? (isViewOnly || todoCount === 0 ? 'all' : 'todo');
+  // "Chưa thông báo" giữ cả dòng đang đổi hoặc lưu lỗi để không bị ẩn mất.
+  const visibleRows = mainRows.filter((r) =>
+    activeFilter === 'all'
+      ? true
+      : activeFilter === 'done'
+        ? !!r.reviewer
+        : !r.reviewer ||
+          (draft[r.topicId] ?? '') !== r.reviewer.id ||
+          !!rowErrors[r.topicId],
+  );
+  const filters: { key: RowFilter; label: string }[] = [
+    { key: 'todo', label: `Chưa thông báo (${todoCount})` },
+    { key: 'done', label: `Đã thông báo (${mainRows.length - todoCount})` },
+    { key: 'all', label: `Tất cả (${mainRows.length})` },
+  ];
+  const unassigned = mainRows.filter((r) => !draft[r.topicId]).length;
+  const average =
+    lecturers.length === 0
+      ? 0
+      : lecturers.reduce((n, l) => n + (projected[l.id] ?? 0), 0) /
+        lecturers.length;
+  const editableIds = visibleRows.filter(isEditable).map((r) => r.topicId);
   const canSuggest =
     !isViewOnly &&
     mainRows.some((r) => isEditable(r) && !r.reviewer && !draft[r.topicId]);
@@ -217,9 +204,14 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
           },
         ]),
     { key: 'topic', header: 'Đề tài · Nhóm' },
-    { key: 'supervisor', header: 'GVHD', width: '160px' },
-    { key: 'condition', header: 'Điều kiện', width: '172px' },
-    { key: 'reviewer', header: 'GV phản biện', width: '280px' },
+    { key: 'supervisor', header: 'Hướng dẫn', width: '160px' },
+    { key: 'condition', header: 'Điều kiện', width: '128px' },
+    {
+      key: 'reviewer',
+      header: 'Phản biện (số đề tài đang nhận)',
+      width: '220px',
+    },
+    { key: 'status', header: 'Trạng thái', width: '136px' },
     ...(isViewOnly
       ? [
           {
@@ -326,93 +318,10 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
       </section>
     );
 
-  if (!propRoundId && rounds === null)
-    return (
-      <p role="status" className="app-muted">
-        Đang tải phân công phản biện…
-      </p>
-    );
-
   return (
     <div ref={edit.areaRef} className="rvw-page">
-      {!embedded && (
-        <div className="app-page-heading">
-          <h1>Giảng viên phản biện</h1>
-          <p>
-            {isViewOnly
-              ? 'Xem danh sách phân công giảng viên phản biện cho từng đề tài. Để phân công hoặc sửa, mở tab Đánh giá trong chi tiết đợt.'
-              : 'Phân công giảng viên phản biện cho từng đề tài đã duyệt đề cương. “Tự gợi ý” chỉ điền sẵn, chưa lưu cho tới khi bạn bấm “Lưu và gửi thông báo”.'}
-          </p>
-        </div>
-      )}
-
-      {!propRoundId && rounds && rounds.length === 0 ? (
-        <section className="status-state app-empty">
-          <h2>Chưa có đợt</h2>
-          <p>Chưa có đợt khóa luận nào đã mở để phân công phản biện.</p>
-        </section>
-      ) : (
+      {
         <>
-          {!isViewOnly && (
-            <div className="app-edit-head">
-              <div className="app-edit-title">
-                <h2 className="rnd-eval-title">Phân công phản biện</h2>
-                {!finished && <ReadOnlyChip edit={edit} />}
-              </div>
-              {!finished && (
-                <EditActions
-                  edit={edit}
-                  label="phân công phản biện"
-                  saveLabel={
-                    dirty.length > 0
-                      ? `Lưu và gửi thông báo (${dirty.length})`
-                      : 'Lưu và gửi thông báo'
-                  }
-                  saveDisabled={dirty.length === 0}
-                  saving={busy}
-                >
-                  <button
-                    type="button"
-                    className="app-button"
-                    onClick={() => {
-                      setDialogError(null);
-                      setDialog('suggest');
-                    }}
-                    disabled={!current || !canSuggest || busy}
-                  >
-                    Tự gợi ý
-                  </button>
-                </EditActions>
-              )}
-            </div>
-          )}
-          {!isViewOnly && finished && (
-            <div role="note" className="rnd-note rnd-note-info">
-              Đợt đã kết thúc nên không đổi phân công phản biện.
-            </div>
-          )}
-          <div className="rvw-toolbar">
-            {!propRoundId && rounds && (
-              <div className="tpc-round-row">
-                <label htmlFor="pb-round">Đợt</label>
-                <select
-                  id="pb-round"
-                  className="tpc-select"
-                  value={roundId}
-                  onChange={(e) => changeRound(e.target.value)}
-                  disabled={busy}
-                >
-                  {rounds.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <span className="rvw-toolbar-spacer" />
-          </div>
-
           {!current ? (
             <p role="status" className="app-muted">
               Đang tải danh sách đề tài…
@@ -423,8 +332,134 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
               <p>Đợt này chưa có đề tài nào để phân công phản biện.</p>
             </section>
           ) : (
-            <div className="rvw-layout">
+            <>
+              <StatCards
+                items={[
+                  {
+                    label: 'Đủ điều kiện phản biện',
+                    value: `${mainRows.length}/${topics.length}`,
+                  },
+                  {
+                    label: 'Đã thông báo',
+                    value: mainRows.length - todoCount,
+                  },
+                  {
+                    label: 'Chưa phân công',
+                    value: unassigned,
+                    tone: unassigned > 0 ? 'warn' : undefined,
+                  },
+                  {
+                    label: 'Chờ lưu',
+                    value: dirty.length,
+                    tone: dirty.length > 0 ? 'info' : undefined,
+                  },
+                ]}
+              />
+
+              <section className="app-card" aria-labelledby="pb-load-title">
+                <div className="app-card-header">
+                  <h2 id="pb-load-title">
+                    Số đề tài phản biện của từng giảng viên
+                  </h2>
+                  <span className="app-muted">
+                    {`Trung bình ${formatDecimal(average, 1)} đề tài mỗi giảng viên · tính cả phân công chưa lưu`}
+                  </span>
+                </div>
+                <ul className="rvw-load-list">
+                  {[...lecturers]
+                    .sort(
+                      (a, b) => (projected[b.id] ?? 0) - (projected[a.id] ?? 0),
+                    )
+                    .map((l) => {
+                      const count = projected[l.id] ?? l.reviewCount;
+                      const over = max > 0 && count > max;
+                      return (
+                        <li key={l.id}>
+                          <div className="rvw-load-head">
+                            <span>{`${l.name} (${l.code})`}</span>
+                            {over && (
+                              <span className="app-chip app-chip-pending">
+                                Vượt mức
+                              </span>
+                            )}
+                          </div>
+                          <progress
+                            className="rvw-load-bar"
+                            data-over={over}
+                            max={max > 0 ? max : Math.max(count, 1)}
+                            value={count}
+                            aria-label={`Đề tài phản biện của ${l.name}`}
+                          />
+                          <span className="rvw-load-meta">
+                            {`${count}${max > 0 ? ` / ${max}` : ''} đề tài phản biện · ${l.superviseCount} hướng dẫn`}
+                          </span>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </section>
+
               <div className="rvw-main">
+                {!isViewOnly && (
+                  <>
+                    <div className="app-edit-head">
+                      <div className="app-edit-title">
+                        <h2 className="rnd-eval-title">Phân công phản biện</h2>
+                        <ReadOnlyChip edit={edit} />
+                      </div>
+                      <EditActions
+                        edit={edit}
+                        label="phân công phản biện"
+                        saveLabel={
+                          dirty.length > 0
+                            ? `Lưu và gửi thông báo (${dirty.length})`
+                            : 'Lưu và gửi thông báo'
+                        }
+                        saveDisabled={dirty.length === 0}
+                        saving={busy}
+                        lockedReasonId={finished ? 'pb-lock' : undefined}
+                      >
+                        <button
+                          type="button"
+                          className="app-button"
+                          onClick={() => {
+                            setDialogError(null);
+                            setDialog('suggest');
+                          }}
+                          disabled={!canSuggest || busy}
+                        >
+                          Tự gợi ý
+                        </button>
+                      </EditActions>
+                    </div>
+                    {finished && (
+                      <p id="pb-lock" className="app-lock-note">
+                        Đợt đã kết thúc nên không đổi phân công phản biện.
+                      </p>
+                    )}
+                  </>
+                )}
+
+                <div
+                  className="app-segmented"
+                  role="group"
+                  aria-label="Lọc đề tài"
+                >
+                  {filters.map((f) => (
+                    <button
+                      key={f.key}
+                      type="button"
+                      aria-pressed={activeFilter === f.key}
+                      onClick={() => {
+                        setFilter(f.key);
+                        setSelected([]);
+                      }}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
                 {overLoaded.length > 0 && !isViewOnly && !locked && (
                   <div role="note" className="rvw-note">
                     Vượt mức tối đa {max} đề tài phản biện của đợt:{' '}
@@ -476,16 +511,22 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
                   </div>
                 )}
 
-                {mainRows.length === 0 ? (
+                {visibleRows.length === 0 ? (
                   <p className="app-muted">
-                    Chưa có đề tài nào đủ điều kiện phân công.
+                    {
+                      EMPTY_FILTER_TEXT[
+                        mainRows.length === 0 ? 'all' : activeFilter
+                      ]
+                    }
                   </p>
                 ) : (
                   <DataTable
                     aria-label="Đề tài cần phân công phản biện"
                     columns={reviewerColumns}
+                    // Giữ cột đề tài tối thiểu khoảng 200px.
+                    minWidth={isViewOnly ? 996 : 892}
                   >
-                    {mainRows.map((row) => (
+                    {visibleRows.map((row) => (
                       <ReviewerRow
                         key={row.topicId}
                         row={row}
@@ -512,59 +553,46 @@ export const ReviewerPanel: React.FC<ReviewerPanelProps> = ({
                     className="rvw-block"
                     aria-labelledby="pb-blocked-title"
                   >
-                    <h2 id="pb-blocked-title">
-                      {`Chưa đủ điều kiện (${blockedRows.length})`}
-                    </h2>
-                    <ul className="rvw-block-list">
-                      {blockedRows.map((row) => (
-                        <li key={row.topicId} className="rvw-block-item">
-                          <span className="rvw-nowrap">{row.code}</span>
-                          <span>{row.title}</span>
-                          <span className="app-chip app-chip-pending">
-                            {row.blockedReason}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="app-card-header">
+                      <h2 id="pb-blocked-title">
+                        {`Chưa đủ điều kiện phân công (${blockedRows.length})`}
+                      </h2>
+                      <button
+                        type="button"
+                        className="app-button app-button-small"
+                        aria-expanded={showBlocked}
+                        onClick={() => setShowBlocked((v) => !v)}
+                      >
+                        {showBlocked ? 'Ẩn' : 'Xem'}
+                      </button>
+                    </div>
+                    <p className="app-muted">
+                      Phân công được khi đề cương đã được duyệt. Đủ điều kiện
+                      thì đề tài tự chuyển lên bảng trên.
+                    </p>
+                    {showBlocked && (
+                      <ul className="rvw-block-list">
+                        {blockedRows.map((row) => (
+                          <li key={row.topicId} className="rvw-block-item">
+                            <span className="rvw-nowrap">{row.code}</span>
+                            <span>{row.title}</span>
+                            <span className="app-muted">
+                              HD {row.supervisor.name}
+                            </span>
+                            <span className="app-chip app-chip-pending">
+                              {row.blockedReason}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </section>
                 )}
               </div>
-
-              <aside className="rvw-load" aria-labelledby="pb-load-title">
-                <h2 id="pb-load-title">Tải của giảng viên</h2>
-                <ul className="rvw-load-list">
-                  {lecturers.map((l) => {
-                    const count = projected[l.id] ?? l.reviewCount;
-                    const over = max > 0 && count > max;
-                    return (
-                      <li key={l.id}>
-                        <div className="rvw-load-head">
-                          <span>{`${l.name} (${l.code})`}</span>
-                          {over && (
-                            <span className="app-chip app-chip-pending">
-                              Vượt mức
-                            </span>
-                          )}
-                        </div>
-                        <progress
-                          className="rvw-load-bar"
-                          data-over={over}
-                          max={max > 0 ? max : Math.max(count, 1)}
-                          value={count}
-                          aria-label={`Đề tài phản biện của ${l.name}`}
-                        />
-                        <span className="rvw-load-meta">
-                          {`${count}${max > 0 ? ` / ${max}` : ''} đề tài phản biện · ${l.superviseCount} hướng dẫn`}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </aside>
-            </div>
+            </>
           )}
         </>
-      )}
+      }
 
       {edit.confirm}
 
@@ -689,10 +717,6 @@ const ReviewerRow: React.FC<RowProps> = ({
               {row.blockedReason}
             </span>
           )}
-          {suggested && <span className="app-chip app-chip-info">Gợi ý</span>}
-          {changed && !suggested && (
-            <span className="app-chip app-chip-info">Chưa lưu</span>
-          )}
         </span>
       </td>
       <td>
@@ -754,6 +778,24 @@ const ReviewerRow: React.FC<RowProps> = ({
             )}
           </>
         )}
+      </td>
+      <td>
+        <span className="rvw-chips">
+          {row.locked ? (
+            <span className="app-chip app-chip-doing">Đã nhập điểm</span>
+          ) : changed ? (
+            <span className="app-chip app-chip-info">Chờ lưu</span>
+          ) : row.reviewer ? (
+            <span className="app-chip app-chip-active">
+              {row.assignedAt
+                ? `Đã thông báo ${formatVnDate(row.assignedAt)}`
+                : 'Đã thông báo'}
+            </span>
+          ) : (
+            <span className="app-chip app-chip-pending">Chưa phân công</span>
+          )}
+          {suggested && <span className="app-chip app-chip-info">Gợi ý</span>}
+        </span>
       </td>
       {isViewOnly && (
         <td>

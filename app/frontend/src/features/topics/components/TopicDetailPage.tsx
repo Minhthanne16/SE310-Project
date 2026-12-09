@@ -265,6 +265,10 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
     return { score: s, items, roles: new Set(items.map((d) => d.role)) };
   });
   const hasDeviation = deviations.some((d) => d.items.length > 0);
+  // Máy chủ trả một dòng cho mỗi sinh viên kể cả khi chưa có phiếu nào.
+  const hasScore = topic.scores.some((s) =>
+    Object.values(s.scores).some((value) => value !== null),
+  );
   const steps = progressSteps(topic);
   const docGroups = DOC_GROUPS.map((g) => ({
     ...g,
@@ -303,8 +307,11 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
               Mở không gian đề tài
             </Link>
           )}
-          <Link className="tpc-btn" href="/giao-vu/ket-qua">
-            Xem ở trang Kết quả
+          <Link
+            className="tpc-btn"
+            href={`/giao-vu/dot/${encodeURIComponent(topic.roundId)}?tab=de-tai`}
+          >
+            Xem ở tab Đề tài của đợt
           </Link>
         </div>
       </div>
@@ -513,7 +520,7 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
 
         {tab === 'diem' && (
           <>
-            {topic.scores.length === 0 ? (
+            {!hasScore ? (
               <p className="app-muted">Chưa có phiếu điểm nào.</p>
             ) : (
               <>

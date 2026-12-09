@@ -3,6 +3,7 @@ import type {
   TemplateInput,
   TemplateStatus,
 } from '@/types/evaluation';
+import { formatDecimal, normalizeDecimalInput } from '@/lib/number';
 
 // Bản nháp trong trình sửa: điểm giữ dạng chuỗi như người dùng gõ ("1,5" hoặc "1.5").
 // key chỉ dùng cho React và để gắn lỗi theo dòng, không gửi lên backend.
@@ -78,7 +79,8 @@ export function uniqueName(base: string, names: string[]): string {
   }
 }
 
-const formatInput = (value: number) => String(value).replace('.', ',');
+// Ô điểm tối đa hiện dấu chấm thập phân (DESIGN/02); ô nhập vẫn nhận dấu phẩy.
+const formatInput = (value: number) => formatDecimal(value);
 
 export const draftFromTemplate = (t: EvaluationTemplate): TemplateDraft => ({
   name: t.name,
@@ -112,14 +114,14 @@ export const sameDraft = (a: TemplateDraft, b: TemplateDraft) => {
 // Điểm quy về phần trăm điểm (số nguyên) để cộng không sai số; null nếu không
 // phải số không âm có tối đa hai chữ số thập phân.
 export function toHundredths(value: string): number | null {
-  const text = value.trim().replace(',', '.');
+  const text = normalizeDecimalInput(value);
   if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
   const [whole, fraction = ''] = text.split('.');
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
 }
 
 export const formatScore = (hundredths: number) =>
-  (hundredths / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+  formatDecimal(hundredths / 100);
 
 const sumOf = (values: string[]) =>
   values.reduce((total, v) => total + (toHundredths(v) ?? 0), 0);

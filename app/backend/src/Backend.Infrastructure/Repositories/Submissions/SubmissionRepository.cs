@@ -21,6 +21,11 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
             .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Thesis)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<TopicSubmission>> ListForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
+        topicIds.Count == 0 ? [] : await context.TopicSubmissions.AsNoTracking()
+            .Where(s => topicIds.Contains(s.TopicId))
+            .ToListAsync(cancellationToken);
+
     public Task<TopicSubmission?> GetReportAsync(Guid id, CancellationToken cancellationToken = default) =>
         context.TopicSubmissions.AsNoTracking().FirstOrDefaultAsync(
             s => s.Id == id && (s.Kind == SubmissionKind.Midterm || s.Kind == SubmissionKind.Final || s.Kind == SubmissionKind.Thesis), cancellationToken);

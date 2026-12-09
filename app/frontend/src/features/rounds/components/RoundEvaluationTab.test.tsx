@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import { resetNavigation } from '@/test/navigationMock';
 import { createRoundService } from '@/features/rounds/services/roundDemoService';
 import { RoundEvaluationTab } from './RoundEvaluationTab';
+import { classifyScore } from '@/types/round';
 import type { EvaluationService } from '@/features/evaluations/services/evaluationService';
 
 vi.mock('next/navigation', async () => {
@@ -77,7 +78,7 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
       'true',
     );
     expect(
-      screen.getByRole('heading', { name: 'Hệ số tính điểm khóa luận' }),
+      screen.getByRole('heading', { name: 'Hệ số điểm' }),
     ).toBeInTheDocument();
 
     // Switch to Mẫu phiếu
@@ -86,7 +87,9 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
       'aria-selected',
       'true',
     );
-    expect(await screen.findByText('Vai trò')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /GIẢNG VIÊN HƯỚNG DẪN/ }),
+    ).toBeInTheDocument();
 
     // Switch to Phản biện
     fireEvent.click(screen.getByRole('tab', { name: 'Phản biện' }));
@@ -149,7 +152,9 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
     );
 
     // Initial grading example
-    expect(screen.getByText('Ví dụ tính điểm')).toBeInTheDocument();
+    expect(
+      screen.getByText('Ví dụ với hệ số và ngưỡng đang chọn'),
+    ).toBeInTheDocument();
 
     expect(screen.getByLabelText('Chủ tịch hội đồng')).toBeDisabled();
     fireEvent.click(
@@ -173,7 +178,81 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
     });
   });
 
-  it('disables editing in running round with banner note', async () => {
+  it('edits grade bounds, classifies the example with them and sends them on save', async () => {
+    const service = createRoundService();
+    const rounds = await service.list();
+    const draftRound = rounds.find((r) => r.status === 'Nháp')!;
+    const saveGrading = vi.spyOn(service, 'saveGrading');
+
+    render(
+      <RoundEvaluationTab
+        round={draftRound}
+        roundService={service}
+        evaluationService={fakeEvaluation()}
+      />,
+    );
+
+    const excellent = screen.getByLabelText('Cận dưới Xuất sắc');
+    const good = screen.getByLabelText('Cận dưới Giỏi');
+    const fair = screen.getByLabelText('Cận dưới Khá');
+    const average = screen.getByLabelText('Cận dưới Trung bình');
+    expect(excellent).toHaveValue(9);
+    expect(good).toHaveValue(8);
+    expect(fair).toHaveValue(7);
+    expect(average).toHaveValue(5);
+    expect(good).toBeDisabled();
+    // Điểm ví dụ 7.50 là Khá với cận mặc định.
+    expect(screen.getByTestId('example-grade')).toHaveTextContent('Khá');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Chỉnh sửa cấu hình điểm' }),
+    );
+    const saveBtn = () =>
+      screen.getByRole('button', { name: 'Lưu cấu hình điểm' });
+
+    fireEvent.change(good, { target: { value: '7' } });
+    expect(good).toHaveAttribute('aria-invalid', 'true');
+    expect(good).toHaveAccessibleDescription('Phải lớn hơn cận Khá.');
+    expect(saveBtn()).toBeDisabled();
+
+    fireEvent.change(good, { target: { value: '7.455' } });
+    expect(good).toHaveAccessibleDescription(
+      'Nhập từ 0 đến 10, tối đa 2 chữ số thập phân.',
+    );
+
+    fireEvent.change(good, { target: { value: '7.5' } });
+    expect(good).not.toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByTestId('example-grade')).toHaveTextContent('Giỏi');
+
+    fireEvent.click(saveBtn());
+    await waitFor(() =>
+      expect(saveGrading).toHaveBeenCalledWith(
+        draftRound.id,
+        expect.objectContaining({
+          excellentMin: 9,
+          goodMin: 7.5,
+          fairMin: 7,
+          averageMin: 5,
+        }),
+      ),
+    );
+    await waitFor(() => expect(good).toBeDisabled());
+    expect(good).toHaveValue(7.5);
+  });
+
+  it('classifies against the given bounds', () => {
+    const bounds = {
+      excellentMin: 9.5,
+      goodMin: 8.25,
+      fairMin: 6.5,
+      averageMin: 4,
+    };
+    expect(
+      [9.5, 9.49, 8.24, 6.49, 3.99].map((s) => classifyScore(s, bounds)),
+    ).toEqual(['Xuất sắc', 'Giỏi', 'Khá', 'Trung bình', 'Không đạt']);
+  });
+
+  it('locks editing in a running round and says why under the title', async () => {
     const service = createRoundService();
     const rounds = await service.list();
     const runningRound = rounds.find((r) => r.status === 'Đang diễn ra')!;
@@ -187,9 +266,14 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
       />,
     );
 
-    expect(
-      screen.getByText(/Đợt đã mở, không sửa cấu hình điểm/),
-    ).toBeInTheDocument();
+    const button = screen.getByRole('button', {
+      name: 'Chỉnh sửa cấu hình điểm',
+    });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(
+      /Đợt đã mở nên cấu hình điểm đã khóa/,
+    );
+    expect(screen.getByText('Chỉ xem')).toBeInTheDocument();
     expect(screen.getByLabelText('Chủ tịch hội đồng')).toBeDisabled();
     expect(
       screen.queryByRole('button', { name: 'Lưu cấu hình điểm' }),

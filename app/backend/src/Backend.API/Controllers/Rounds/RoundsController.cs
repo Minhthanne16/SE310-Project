@@ -45,7 +45,7 @@ public sealed class RoundsController(ISender sender) : ControllerBase
     [HttpPut("{id:guid}")]
     [Authorize(Roles = AppRoles.AcademicAffairs)]
     public async Task<ActionResult<ApiResponse<RoundDto>>> Update(Guid id, RoundInfoDto dto, CancellationToken cancellationToken) =>
-        ToAction(await sender.Send(new UpdateRoundCommand(id, dto), cancellationToken));
+        ToAction(await sender.Send(new UpdateRoundCommand(id, dto, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
 
     [HttpGet("defaults/{program}")]
     [Authorize(Roles = AppRoles.AcademicAffairs)]
@@ -72,11 +72,58 @@ public sealed class RoundsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<RoundDto>>> Finish(Guid id, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new FinishRoundCommand(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
 
+    // Tab Sinh viên ở trang đợt của Giảng viên (PDR-079, P7): chỉ Giảng viên hướng dẫn của đợt (G2: tạm).
+    [HttpGet("{id:guid}/students/status")]
+    [Authorize(Roles = AppRoles.Lecturer)]
+    public async Task<IActionResult> StudentStatus(Guid id, [FromQuery] string? search, [FromQuery] int? limit,
+        [FromQuery] int? offset, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(new GetRoundStudentBoardQuery(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value),
+            search, limit, offset), cancellationToken);
+        return result.Status switch
+        {
+            Backend.Application.Topics.TopicResultStatus.Ok => Ok(result.Response),
+            Backend.Application.Topics.TopicResultStatus.Forbidden => StatusCode(StatusCodes.Status403Forbidden, result.Response),
+            _ => NotFound(result.Response)
+        };
+    }
+
+    // Xuất hồ sơ đợt (PDR-079): sections = topics,scores,councils,lecturers,files. Không có files → .xlsx,
+    // có files → .zip. 409 kèm danh sách đề tài chưa xác nhận khi đòi điểm/PDF mà đợt chưa xác nhận hết.
+    [HttpGet("{id:guid}/export")]
+    [Authorize(Roles = AppRoles.AcademicAffairs)]
+    public async Task<IActionResult> Export(Guid id, [FromQuery] string? sections, CancellationToken cancellationToken)
+    {
+        var parsed = ExportRules.ParseSections(sections);
+        if (parsed is null)
+            return BadRequest(ApiResponse<object>.Fail(
+                "Chọn ít nhất một mục xuất: topics, scores, councils, lecturers, files (không trùng)."));
+        var result = await sender.Send(new ExportRoundQuery(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value), parsed), cancellationToken);
+        return result.Status switch
+        {
+            RoundExportStatus.Ok => File(result.Content!, result.ContentType, result.FileName),
+            RoundExportStatus.NotFound => NotFound(ApiResponse<object>.Fail(result.Message)),
+            RoundExportStatus.Blocked => Conflict(ApiResponse<ExportBlockedDto>.FailWithData(result.Message, result.Blocked!)),
+            _ => BadRequest(ApiResponse<object>.Fail(result.Message))
+        };
+    }
+
     // Công bố danh sách đề tài cho sinh viên (không hoàn tác); điều kiện xem PublishRoundTopicsHandler.
     [HttpPost("{id:guid}/topics/publish")]
     [Authorize(Roles = AppRoles.AcademicAffairs)]
     public async Task<ActionResult<ApiResponse<RoundDto>>> PublishTopics(Guid id, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new PublishRoundTopicsCommand(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
+
+    // Nhắc thủ công (PDR-077): máy chủ tự tính người nhận; mỗi người tối đa một lần mỗi ngày.
+    [HttpPost("{id:guid}/reminders/unassigned-students")]
+    [Authorize(Roles = AppRoles.AcademicAffairs)]
+    public async Task<ActionResult<ApiResponse<ReminderResultDto>>> RemindUnassignedStudents(Guid id, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new RemindUnassignedStudentsCommand(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
+
+    [HttpPost("{id:guid}/reminders/lecturers-below-min")]
+    [Authorize(Roles = AppRoles.AcademicAffairs)]
+    public async Task<ActionResult<ApiResponse<ReminderResultDto>>> RemindLecturersBelowMin(Guid id, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new RemindLecturersBelowMinCommand(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
 
     // Trả 200 kèm ApiResponse<bool> (không phải 204) vì frontend luôn đọc thân JSON.
     [HttpDelete("{id:guid}")]

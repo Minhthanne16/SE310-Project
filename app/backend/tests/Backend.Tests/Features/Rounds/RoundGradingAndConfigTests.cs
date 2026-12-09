@@ -79,7 +79,7 @@ public sealed class RoundGradingAndConfigTests : IDisposable
     [InlineData(0.00, ThesisGrade.Failed)]
     public void ThesisGrade_ClassifiesCorrectlyAtBoundaries(decimal score, string expectedGrade)
     {
-        Assert.Equal(expectedGrade, ThesisGrade.Classify(score));
+        Assert.Equal(expectedGrade, ThesisGrade.Classify(score, new RoundGradingConfig()));
     }
 
     [Fact]
@@ -189,5 +189,102 @@ public sealed class RoundGradingAndConfigTests : IDisposable
         Assert.Equal(2.5m, defaults.Data.WeightSupervisor);
         Assert.Equal(2.5m, defaults.Data.WeightReviewer);
         Assert.Equal(1.8m, defaults.Data.DeviationThreshold);
+    }
+
+    [Theory]
+    [InlineData(9.50, ThesisGrade.Excellent)]
+    [InlineData(9.49, ThesisGrade.Good)]
+    [InlineData(8.25, ThesisGrade.Good)]
+    [InlineData(8.24, ThesisGrade.Fair)]
+    [InlineData(6.50, ThesisGrade.Fair)]
+    [InlineData(6.49, ThesisGrade.Average)]
+    [InlineData(4.00, ThesisGrade.Average)]
+    [InlineData(3.99, ThesisGrade.Failed)]
+    public void ThesisGrade_UsesBoundsOfTheRound(decimal score, string expectedGrade)
+    {
+        var cfg = new RoundGradingConfig { ExcellentMin = 9.5m, GoodMin = 8.25m, FairMin = 6.5m, AverageMin = 4m };
+        Assert.Equal(expectedGrade, ThesisGrade.Classify(score, cfg));
+    }
+
+    private async Task<Guid> CreateDraft(string name, string program = "Văn bằng 1", string? copyFromId = null)
+    {
+        var created = await Send(new CreateRoundCommand(new RoundInputDto
+        {
+            Name = name,
+            Program = program,
+            PeriodLabel = "K2026",
+            CopyFromId = copyFromId
+        }));
+        return created.Response.Data!.Id;
+    }
+
+    private static UpdateRoundGradingDto Bounds(decimal? excellent, decimal? good, decimal? fair, decimal? average, bool asDefault = false) => new()
+    {
+        ExcellentMin = excellent,
+        GoodMin = good,
+        FairMin = fair,
+        AverageMin = average,
+        SaveAsProgramDefault = asDefault
+    };
+
+    private static void AssertBounds(RoundGradingDto grading, decimal excellent, decimal good, decimal fair, decimal average) =>
+        Assert.Equal((excellent, good, fair, average), (grading.ExcellentMin, grading.GoodMin, grading.FairMin, grading.AverageMin));
+
+    [Fact]
+    public async Task GradeBounds_DefaultSaveAndKeptWhenOmitted()
+    {
+        var id = await CreateDraft("Đợt cận mặc định");
+        AssertBounds((await Send(new GetRoundQuery(id))).Response.Data!.Grading, 9m, 8m, 7m, 5m);
+
+        var saved = await Send(new UpdateRoundGradingCommand(id, Bounds(9.5m, 8.25m, 6.5m, 4m)));
+        Assert.Equal(RoundResultStatus.Ok, saved.Status);
+
+        // Caller cũ không gửi cận thì giữ giá trị đang có.
+        await Send(new UpdateRoundGradingCommand(id, new UpdateRoundGradingDto { DeviationThreshold = 1.5m }));
+        AssertBounds((await Send(new GetRoundQuery(id))).Response.Data!.Grading, 9.5m, 8.25m, 6.5m, 4m);
+    }
+
+    [Fact]
+    public async Task GradeBounds_ProgramDefaultAndCopyApplyToNewRounds()
+    {
+        var id = await CreateDraft("Đợt nguồn", "Văn bằng 2");
+        // Cận 0 là hợp lệ và không bị giá trị mặc định của cột ghi đè khi thêm mới.
+        await Send(new UpdateRoundGradingCommand(id, Bounds(9.25m, 7.75m, 6m, 0m, asDefault: true)));
+
+        var defaults = (await Send(new GetProgramDefaultsQuery("Văn bằng 2"))).Data!;
+        Assert.Equal((9.25m, 7.75m, 6m, 0m), (defaults.ExcellentMin, defaults.GoodMin, defaults.FairMin, defaults.AverageMin));
+
+        var fromDefault = await CreateDraft("Đợt từ mặc định", "Văn bằng 2");
+        AssertBounds((await Send(new GetRoundQuery(fromDefault))).Response.Data!.Grading, 9.25m, 7.75m, 6m, 0m);
+
+        var copy = await CreateDraft("Đợt sao chép", "Văn bằng 1", id.ToString());
+        AssertBounds((await Send(new GetRoundQuery(copy))).Response.Data!.Grading, 9.25m, 7.75m, 6m, 0m);
+    }
+
+    [Theory]
+    [InlineData(8.0, 8.0, 7.0, 5.0)]
+    [InlineData(9.0, 8.0, 5.0, 5.0)]
+    [InlineData(9.0, 6.0, 7.0, 5.0)]
+    // Chỉ gửi một cận nhưng vi phạm thứ tự so với cận đang lưu.
+    [InlineData(null, 9.0, null, null)]
+    public async Task GradeBounds_NotStrictlyDecreasingIsRejected(double? excellent, double? good, double? fair, double? average)
+    {
+        var id = await CreateDraft("Đợt sai thứ tự");
+        var result = await Send(new UpdateRoundGradingCommand(id,
+            Bounds((decimal?)excellent, (decimal?)good, (decimal?)fair, (decimal?)average)));
+
+        Assert.Equal(RoundResultStatus.Invalid, result.Status);
+        AssertBounds((await Send(new GetRoundQuery(id))).Response.Data!.Grading, 9m, 8m, 7m, 5m);
+    }
+
+    [Theory]
+    [InlineData(10.01)]
+    [InlineData(-0.01)]
+    [InlineData(4.555)]
+    public async Task GradeBounds_OutOfRangeOrTooManyDecimalsIsRejected(double value)
+    {
+        var id = await CreateDraft("Đợt sai giá trị");
+        await Assert.ThrowsAsync<FluentValidation.ValidationException>(() =>
+            Send(new UpdateRoundGradingCommand(id, Bounds(null, null, null, (decimal)value))));
     }
 }

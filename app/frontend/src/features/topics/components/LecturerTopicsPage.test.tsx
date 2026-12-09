@@ -119,6 +119,8 @@ it('lists my topics with the submission phase and adds a topic after checking re
     field: 'Khoa học dữ liệu',
     description: 'Phân tích log hệ thống',
     requirements: '',
+    // P9d: trong mốc gửi đề tài form có ô chọn Sinh viên giữ chỗ (để trống).
+    reservedStudentIds: [],
   });
   expect(service.listMine).toHaveBeenCalledTimes(2);
 });

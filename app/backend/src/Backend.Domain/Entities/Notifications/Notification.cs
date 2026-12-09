@@ -56,4 +56,6 @@ public static class NotificationKinds
     public const string Result = "result";
     public const string Inbox = "inbox";
     public const string Post = "post";
+    // Lời mời giữ chỗ và kết quả xác nhận/từ chối/hết hạn (PDR-068).
+    public const string Reservation = "reservation";
 }

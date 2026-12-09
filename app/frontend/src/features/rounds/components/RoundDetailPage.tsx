@@ -4,12 +4,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { ChevronLeft, Lock } from 'lucide-react';
+import { ChevronLeft, Download, Lock } from 'lucide-react';
 import '@/features/rounds/rounds.css';
 import { StatusState } from '@/components/ui/StatusState';
 import { RoundStatusPill } from '@/features/rounds/components/RoundChips';
 import { RoundConfigTab } from '@/features/rounds/components/RoundConfigTab';
 import { RoundEvaluationTab } from '@/features/rounds/components/RoundEvaluationTab';
+import { ExportDossierDialog } from '@/features/rounds/components/ExportDossierDialog';
 import { RoundGantt } from '@/features/rounds/components/RoundGantt';
 import {
   RoundLifecycleDialog,
@@ -17,6 +18,8 @@ import {
 } from '@/features/rounds/components/RoundLifecycleDialog';
 import { RoundParticipantsTab } from '@/features/rounds/components/RoundParticipantsTab';
 import { RoundTopicsTab } from '@/features/rounds/components/RoundTopicsTab';
+import { NoticePanel } from '@/features/notices/components/NoticePanel';
+import type { NoticeService } from '@/features/notices/services/noticeService';
 import {
   deriveTasks,
   formatDate,
@@ -43,6 +46,7 @@ interface RoundDetailPageProps {
   evaluationService?: EvaluationService;
   reviewerService?: ReviewerService;
   councilService?: CouncilService;
+  noticeService?: NoticeService;
 }
 
 const TAB_IDS: RoundTab[] = [
@@ -52,6 +56,7 @@ const TAB_IDS: RoundTab[] = [
   'sinh-vien',
   'de-tai',
   'danh-gia',
+  'thong-bao',
 ];
 
 const isTab = (value: string | null): value is RoundTab =>
@@ -60,13 +65,13 @@ const isTab = (value: string | null): value is RoundTab =>
 const BACK_HREF = '/giao-vu/dot';
 
 const GANTT_FOOTER =
-  'Mốc lấy từ cấu hình đợt. Hệ thống tự gửi thông báo cho đúng đối tượng khi một mục mở, trước hạn và khi hết hạn. Sửa mốc trong tab Cấu hình; thay đổi được thông báo cho giảng viên và sinh viên của đợt.';
+  'Mốc lấy từ cấu hình đợt. Khi đợt đang diễn ra, hệ thống gửi thông báo nhắc trước hạn cho đúng đối tượng theo số ngày đặt ở từng mục. Sửa mốc trong tab Cấu hình.';
 const GANTT_FOOTER_DONE =
   'Đợt đã kết thúc nên chỉ xem: không còn nút thao tác, không sửa mốc. Giảng viên và sinh viên vẫn xem được đợt.';
 
 // Màn Chi tiết đợt khóa luận của Giáo vụ (docs/DESIGN/03; artboard
-// GiaoVu-DotKhoaLuan): sáu tab Tiến độ, Cấu hình, Giảng viên, Sinh viên, Đề tài,
-// Đánh giá và các thao tác Mở / Kết thúc / Xóa đợt.
+// GiaoVu-DotKhoaLuan): bảy tab Tiến độ, Cấu hình, Giảng viên, Sinh viên, Đề tài,
+// Đánh giá, Thông báo (PDR-079) và các thao tác Mở / Kết thúc / Xóa đợt.
 export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
   roundId,
   roundService = defaultRoundService,
@@ -74,9 +79,13 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
   evaluationService,
   reviewerService,
   councilService,
+  noticeService,
 }) => {
   const router = useRouter();
   const [tabParam, setTabParam] = useUrlParam('tab');
+  // ?xuat=1 (liên kết từ Thống kê) mở sẵn popup Xuất hồ sơ đợt.
+  const [exportParam, setExportParam] = useUrlParam('xuat');
+  const exporting = exportParam === '1';
   const tab: RoundTab = isTab(tabParam) ? tabParam : 'tien-do';
 
   const [round, setRound] = useState<Round | null>(null);
@@ -144,7 +153,11 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
       <section className="status-state" role="alert">
         <h2>Không tải được đợt</h2>
         <p>{loadError ?? 'Thử lại sau.'}</p>
-        <button type="button" className="rnd-btn" onClick={() => void load()}>
+        <button
+          type="button"
+          className="app-button"
+          onClick={() => void load()}
+        >
           Thử lại
         </button>
       </section>
@@ -176,6 +189,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
     },
     { id: 'de-tai', label: `Đề tài (${topicSummary.total})` },
     { id: 'danh-gia', label: 'Đánh giá' },
+    { id: 'thong-bao', label: 'Thông báo' },
   ];
 
   const onTabKey = (e: React.KeyboardEvent, index: number) => {
@@ -228,7 +242,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             <h1>{round.name}</h1>
             <RoundStatusPill status={round.status} />
             {stage && (
-              <span className="rnd-pill rnd-pill-sm rnd-pill-info rnd-stage-chip">
+              <span className="app-chip app-chip-info rnd-stage-chip">
                 Giai đoạn: {stage}
               </span>
             )}
@@ -240,11 +254,22 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           </span>
         </div>
         <div className="rnd-actions">
+          {/* PDR-079: hiện ở mọi trạng thái đợt; điểm/PDF tự khóa trong popup. */}
+          <button
+            type="button"
+            className="app-button"
+            aria-haspopup="dialog"
+            data-leaves-edit
+            onClick={() => setExportParam('1', 'replace')}
+          >
+            <Download size={16} aria-hidden="true" />
+            Xuất hồ sơ đợt
+          </button>
           {round.status === 'Nháp' && (
             <>
               <button
                 type="button"
-                className="rnd-btn rnd-btn-danger-outline"
+                className="app-button app-button-danger"
                 aria-expanded={confirmingDelete}
                 onClick={() => {
                   setDeleteError(null);
@@ -255,7 +280,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
               </button>
               <button
                 type="button"
-                className="rnd-btn rnd-btn-primary"
+                className="app-button app-button-primary"
                 aria-haspopup="dialog"
                 data-leaves-edit
                 onClick={() => setDialog('open')}
@@ -267,7 +292,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           {round.status === 'Đang diễn ra' && (
             <button
               type="button"
-              className="rnd-btn rnd-btn-primary"
+              className="app-button app-button-primary"
               aria-haspopup="dialog"
               data-leaves-edit
               onClick={() => setDialog('finish')}
@@ -311,7 +336,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             <button
               ref={deleteCancelRef}
               type="button"
-              className="rnd-btn"
+              className="app-button"
               disabled={deleting}
               onClick={() => setConfirmingDelete(false)}
             >
@@ -319,7 +344,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             </button>
             <button
               type="button"
-              className="rnd-btn rnd-btn-danger"
+              className="app-button app-button-danger"
               disabled={deleting}
               aria-busy={deleting}
               onClick={() => void confirmDelete()}
@@ -368,7 +393,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
                 </p>
                 <button
                   type="button"
-                  className="rnd-btn rnd-btn-primary"
+                  className="app-button app-button-primary"
                   onClick={() => selectTab('de-tai')}
                 >
                   Xem và công bố
@@ -397,10 +422,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
                   {TOPIC_STATUSES.filter(
                     (s) => topicSummary.byStatus[s] > 0,
                   ).map((s) => (
-                    <li
-                      key={s}
-                      className="rnd-pill rnd-pill-sm rnd-pill-neutral"
-                    >
+                    <li key={s} className="app-chip app-chip-disabled">
                       {s}: {topicSummary.byStatus[s]}
                     </li>
                   ))}
@@ -425,6 +447,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             kind="lecturer"
             round={round}
             roundService={roundService}
+            topicService={topicService}
             onChanged={setRound}
           />
         )}
@@ -434,6 +457,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             kind="student"
             round={round}
             roundService={roundService}
+            topicService={topicService}
             onChanged={setRound}
           />
         )}
@@ -459,7 +483,18 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
             onChanged={setRound}
           />
         )}
+
+        {tab === 'thong-bao' && (
+          <NoticePanel mode="staff" round={round} service={noticeService} />
+        )}
       </div>
+
+      {exporting && (
+        <ExportDossierDialog
+          round={round}
+          onClose={() => setExportParam(null, 'replace')}
+        />
+      )}
 
       {dialog && (
         <RoundLifecycleDialog
@@ -470,6 +505,10 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
           onGoToConfig={() => {
             setDialog(null);
             selectTab('cau-hinh');
+          }}
+          onGoToTopics={() => {
+            setDialog(null);
+            selectTab('de-tai');
           }}
           onDone={(kind, updated) => {
             setDialog(null);

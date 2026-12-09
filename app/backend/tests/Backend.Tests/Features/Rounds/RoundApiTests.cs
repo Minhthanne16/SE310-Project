@@ -315,6 +315,24 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         Assert.Equal(expected, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData(UserRole.Student, HttpStatusCode.Forbidden)]
+    [InlineData(UserRole.Lecturer, HttpStatusCode.Forbidden)]
+    [InlineData(UserRole.AcademicAffairs, HttpStatusCode.NotFound)]
+    public async Task ManualRemindersAreForAcademicAffairsOnly(UserRole? role, HttpStatusCode expected)
+    {
+        var cookie = role is { } r ? await LoginAs(r) : null;
+
+        foreach (var kind in new[] { "unassigned-students", "lecturers-below-min" })
+        {
+            var response = await Send(HttpMethod.Post, $"/api/rounds/{Guid.NewGuid()}/reminders/{kind}", cookie);
+
+            Assert.Equal(expected, response.StatusCode);
+            Assert.False((await ReadJson(response)).GetProperty("success").GetBoolean());
+        }
+    }
+
     // Chín mốc nối tiếp, mỗi mốc 5 ngày, cách nhau 7 ngày từ 2026-09-01.
     private static List<MilestoneBody> Milestones(Action<List<MilestoneBody>>? tweak = null)
     {
@@ -407,6 +425,7 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(TestConfiguration.Values));
             builder.ConfigureServices(services =>
             {
+                services.RemoveBackgroundJobs();
                 services.RemoveAll<IUserRepository>();
                 services.AddSingleton<IUserRepository>(Users.Repository);
                 services.RemoveAll<IRoundRepository>();

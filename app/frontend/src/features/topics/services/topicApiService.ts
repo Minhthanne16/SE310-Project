@@ -81,14 +81,20 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
     supervisor: dto.supervisor,
     source: dto.source,
     status: dto.status,
+    createdAt: dto.createdAt,
     group: (dto.group ?? []).map((m) => ({ ...m })),
     reviewer: dto.reviewer ?? null,
-    council: 'defense' in dto ? (dto.defense?.council ?? null) : null,
+    // Chi tiết đề tài có lịch bảo vệ; danh sách của đợt chỉ có tên hội đồng.
+    council:
+      ('defense' in dto ? dto.defense?.council : undefined) ??
+      dto.council ??
+      null,
     defense: 'defense' in dto ? (dto.defense ?? null) : null,
     outlineApprovedAt: dto.outlineApprovedAt ?? null,
     finalLockedVersionNo: dto.finalLockedVersionNo ?? null,
     thesisVersionCount: dto.thesisVersionCount,
     thesisWaitingException: dto.thesisWaitingException,
+    lateUnreviewed: dto.lateUnreviewed ?? false,
     submissions:
       'submissions' in dto
         ? dto.submissions.map((s) => ({
@@ -230,6 +236,9 @@ const topicBody = (input: TopicInput) => ({
   field: input.field,
   description: input.description,
   requirements: input.requirements.trim() || null,
+  ...(input.reservedStudentIds
+    ? { reservedStudentIds: input.reservedStudentIds }
+    : {}),
 });
 
 export function createLecturerTopicService(): LecturerTopicService {

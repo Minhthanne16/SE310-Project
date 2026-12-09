@@ -217,7 +217,7 @@ export function createTopicService(
       });
     },
 
-    // Đề xuất: POST /api/topics/{id}/deviation-reminders { message }.
+    // API thật: POST /api/topics/results/remind { topicIds, message }.
     remindDeviations(ids, message) {
       return eachTopic(ids, (t) => {
         const why = remindDeviationBlocker(t);
@@ -229,7 +229,11 @@ export function createTopicService(
           'Gửi nhắc lệch điểm',
           `Gửi tới ${names.join(', ')}.${message?.trim() ? ` Nội dung: ${message.trim()}` : ''}`,
         );
-        return outcome(t, true, `Đã gửi nhắc cho ${names.join(', ')}.`);
+        return outcome(
+          t,
+          true,
+          `Đã gửi nhắc cho ${names.length} giảng viên có điểm lệch.`,
+        );
       });
     },
   };

@@ -18,6 +18,7 @@ import { createRoundService } from '@/features/rounds/services/roundDemoService'
 import { seedRounds } from '@/features/rounds/services/roundSeed';
 import type { EvaluationService } from '@/features/evaluations/services/evaluationService';
 import { createTopicService } from '@/features/topics/services/topicDemoService';
+import type { NoticeService } from '@/features/notices/services/noticeService';
 import { RoundDetailPage } from './RoundDetailPage';
 
 vi.mock('next/navigation', async () => {
@@ -116,6 +117,77 @@ it('switches between the four tabs and honours ?tab=', async () => {
   tabSelected('Cấu hình');
 });
 
+// PDR-079 (P5): Giáo vụ soạn thông báo toàn đợt ngay trong trang đợt.
+it('opens the notice tab from ?tab=thong-bao and sends to the whole round', async () => {
+  setUrl('/giao-vu/dot/x?tab=thong-bao');
+  const noticeService: NoticeService = {
+    list: vi.fn(async () => ({ items: [], total: 0 })),
+    send: vi.fn(async (input: { id: string; title: string }) => ({
+      id: input.id,
+      roundId: 'x',
+      title: input.title,
+      body: '',
+      sender: 'Giáo vụ',
+      source: 'Từ giáo vụ' as const,
+      mine: true,
+      createdAt: '2026-12-06T03:00:00Z',
+      audience: 'Tất cả người dùng của đợt',
+      recipientCount: 5,
+    })),
+    hide: vi.fn(),
+    forTopic: vi.fn(async () => []),
+  };
+  render(
+    <RoundDetailPage
+      roundId="r-vb1-hk1"
+      roundService={createRoundService()}
+      noticeService={noticeService}
+    />,
+  );
+  await screen.findByRole('heading', { level: 1 });
+  tabSelected('Thông báo');
+  expect(
+    screen.getByRole('heading', { name: 'Soạn thông báo cho đợt' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/^Gửi cho toàn bộ đợt · /)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Tiêu đề'), {
+    target: { value: 'Lịch nộp đề cương' },
+  });
+  fireEvent.change(screen.getByLabelText('Nội dung'), {
+    target: { value: 'Hạn 18/10/2026.' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi thông báo' }));
+  await waitFor(() => expect(noticeService.send).toHaveBeenCalled());
+  expect(vi.mocked(noticeService.send).mock.calls[0][0]).toMatchObject({
+    audience: 'all',
+    title: 'Lịch nộp đề cương',
+  });
+});
+
+// PDR-079 (P6b): nút Xuất hồ sơ đợt ở mọi trạng thái; ?xuat=1 mở sẵn popup.
+it('shows the dossier export button for draft, running and finished rounds', async () => {
+  for (const id of ['r-vb2-hk2-nhap', 'r-vb1-hk1', 'r-vb1-hk2-2025']) {
+    cleanup();
+    resetNavigation('/giao-vu/dot/x');
+    await renderDetail(id);
+    fireEvent.click(screen.getByRole('button', { name: 'Xuất hồ sơ đợt' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName(/^Xuất hồ sơ đợt /);
+    expect(currentUrl()).toBe('/giao-vu/dot/x?xuat=1');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(currentUrl()).toBe('/giao-vu/dot/x');
+  }
+});
+
+it('opens the dossier export popup from ?xuat=1', async () => {
+  setUrl('/giao-vu/dot/x?xuat=1');
+  await renderDetail();
+  expect(await screen.findByRole('dialog')).toHaveAccessibleName(
+    /^Xuất hồ sơ đợt /,
+  );
+});
+
 it('starts on the tab named in the URL', async () => {
   setUrl('/giao-vu/dot/x?tab=sinh-vien');
   await renderDetail();
@@ -128,7 +200,7 @@ it('validates milestone order live and saves a valid configuration', async () =>
   expect(screen.getByLabelText('Bắt đầu Báo cáo giữa kỳ')).toBeDisabled();
   edit('mốc thời gian');
   let save = screen.getByRole('button', {
-    name: 'Lưu và thông báo thay đổi',
+    name: 'Lưu cấu hình mốc',
   });
   expect(save).toBeDisabled();
 
@@ -156,7 +228,7 @@ it('validates milestone order live and saves a valid configuration', async () =>
     '19/10/2026',
   );
   edit('mốc thời gian');
-  save = screen.getByRole('button', { name: 'Lưu và thông báo thay đổi' });
+  save = screen.getByRole('button', { name: 'Lưu cấu hình mốc' });
 
   fireEvent.change(screen.getByLabelText('Kết thúc Báo cáo giữa kỳ'), {
     target: { value: '2026-11-02' },
@@ -215,9 +287,7 @@ it('configures a separate thesis late deadline', async () => {
     screen.getByLabelText('Hạn nộp trễ Chốt bản cuối · công bố'),
     { target: { value: '2027-01-18' } },
   );
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Lưu và thông báo thay đổi' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu cấu hình mốc' }));
   await waitFor(async () => {
     const saved = await service.get('r-vb1-hk1');
     expect(saved.milestones.find((m) => m.key === 'finalize')).toMatchObject({
@@ -472,12 +542,11 @@ it('blocks finishing while topics still wait for results and explains where to p
   });
   expect(dialog).toHaveTextContent('Còn 5 đề tài chưa công bố kết quả.');
   expect(dialog).toHaveTextContent(
-    'rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính.',
+    'Xác nhận và công bố hết ở tab Đề tài rồi mới kết thúc được đợt.',
   );
-  expect(within(dialog).getByRole('link', { name: 'Kết quả' })).toHaveAttribute(
-    'href',
-    '/giao-vu/ket-qua',
-  );
+  expect(
+    within(dialog).getByRole('button', { name: 'tab Đề tài' }),
+  ).toBeInTheDocument();
   const confirm = within(dialog).getByRole('button', { name: 'Kết thúc đợt' });
   expect(confirm).toBeDisabled();
   fireEvent.click(confirm);
@@ -585,7 +654,7 @@ it('makes a finished round read-only', async () => {
   expect(screen.getByText(/nên chỉ xem/)).toBeInTheDocument();
   expect(screen.getByLabelText('Bắt đầu Đề cương')).toBeDisabled();
   expect(
-    screen.queryByRole('button', { name: 'Lưu và thông báo thay đổi' }),
+    screen.queryByRole('button', { name: 'Lưu cấu hình mốc' }),
   ).not.toBeInTheDocument();
   tab('Sinh viên');
   expect(
@@ -676,7 +745,7 @@ const renderWithServices = async (
   await screen.findByRole('heading', { level: 1 });
 };
 
-it('lists six tabs with the topic count and shows the finish button as primary', async () => {
+it('lists seven tabs with the topic count and shows the finish button as primary', async () => {
   await renderDetail();
   const names = screen.getAllByRole('tab').map((t) => t.textContent);
   expect(names).toEqual([
@@ -686,9 +755,10 @@ it('lists six tabs with the topic count and shows the finish button as primary',
     expect.stringMatching(/^Sinh viên \(\d+\)$/),
     expect.stringMatching(/^Đề tài \(\d+\)$/),
     'Đánh giá',
+    'Thông báo',
   ]);
   expect(screen.getByRole('button', { name: 'Kết thúc đợt' })).toHaveClass(
-    'rnd-btn-primary',
+    'app-button-primary',
   );
 });
 
@@ -727,13 +797,14 @@ it('summarises forms, reviewers and councils in the evaluation tab', async () =>
 
   // Mặc định là Cấu hình điểm
   expect(
-    screen.getByRole('heading', { name: 'Hệ số tính điểm khóa luận' }),
+    screen.getByRole('heading', { name: 'Hệ số điểm' }),
   ).toBeInTheDocument();
 
   // Chuyển sang Mẫu phiếu
   fireEvent.click(screen.getByRole('tab', { name: 'Mẫu phiếu' }));
-  expect(await screen.findByText('Vai trò')).toBeInTheDocument();
-  expect(screen.getByText('Giảng viên hướng dẫn')).toBeInTheDocument();
+  expect(
+    await screen.findByRole('button', { name: /GIẢNG VIÊN HƯỚNG DẪN/ }),
+  ).toBeInTheDocument();
 
   // Chuyển sang Phản biện
   fireEvent.click(screen.getByRole('tab', { name: 'Phản biện' }));
@@ -761,9 +832,16 @@ it('locks the round info and lecturer topic limits once the round is open', asyn
       name: 'Số đề tài mỗi giảng viên nhận hướng dẫn',
     }),
   ).toBeInTheDocument();
-  expect(
-    screen.getAllByText(/Đợt đã mở nên không chỉnh sửa mục này nữa/),
-  ).toHaveLength(2);
+  // Một khối, một lý do khóa; nút Chỉnh sửa vẫn hiện nhưng tắt.
+  const button = screen.getByRole('button', {
+    name: 'Chỉnh sửa thông tin đợt',
+  });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAccessibleDescription(
+    /Đợt đã mở nên không chỉnh sửa mục này nữa/,
+  );
+  expect(screen.getByRole('spinbutton', { name: 'Tối đa' })).toBeDisabled();
+  expect(screen.getByLabelText('Tối đa sinh viên mỗi nhóm')).toBeDisabled();
 });
 
 it('edits the program and name of a draft round and saves them', async () => {
@@ -844,14 +922,15 @@ it('blocks opening from the detail page and jumps to the config tab', async () =
   await waitFor(() => tabSelected('Cấu hình'));
 });
 
-it('edits the lecturer topic limits of a draft round and saves them', async () => {
+it('saves the round info, topic limits and group size with one save', async () => {
   const service = await renderDetail('r-vb2-hk2-nhap');
+  const update = vi.spyOn(service, 'update');
   tab('Cấu hình');
-  edit('số đề tài mỗi giảng viên');
-  const save = screen.getByRole('button', { name: 'Lưu số đề tài' });
+  edit('thông tin đợt');
+  const save = screen.getByRole('button', { name: 'Lưu thông tin đợt' });
   expect(save).toBeDisabled();
   const min = screen.getByLabelText('Tối thiểu');
-  const max = screen.getByLabelText('Tối đa');
+  const max = screen.getByRole('spinbutton', { name: 'Tối đa' });
   fireEvent.change(min, { target: { value: '6' } });
   fireEvent.change(max, { target: { value: '5' } });
   expect(
@@ -859,12 +938,33 @@ it('edits the lecturer topic limits of a draft round and saves them', async () =
   ).toBeInTheDocument();
   expect(save).toBeDisabled();
   fireEvent.change(min, { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Tối đa sinh viên mỗi nhóm'), {
+    target: { value: '3' },
+  });
   expect(save).toBeEnabled();
   fireEvent.click(save);
-  await waitFor(() => expect(save).toBeDisabled());
+  await waitFor(() => expect(save).not.toBeInTheDocument());
+  expect(update).toHaveBeenCalledTimes(1);
   const saved = await service.get('r-vb2-hk2-nhap');
   expect(saved.lecturerLoadMin).toBe(2);
   expect(saved.lecturerLoadMax).toBe(5);
+  expect(saved.maxGroupSize).toBe(3);
+});
+
+it('keeps the whole block in edit mode when the single save fails', async () => {
+  const service = await renderDetail('r-vb2-hk2-nhap');
+  vi.spyOn(service, 'update').mockRejectedValue(new Error('Máy chủ bận.'));
+  tab('Cấu hình');
+  edit('thông tin đợt');
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Tối đa' }), {
+    target: { value: '7' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin đợt' }));
+  expect(await screen.findByText('Máy chủ bận.')).toBeInTheDocument();
+  expect(screen.getByRole('spinbutton', { name: 'Tối đa' })).toHaveValue(7);
+  expect(
+    screen.getByRole('button', { name: 'Lưu thông tin đợt' }),
+  ).toBeEnabled();
 });
 
 it('saves every edited section before leaving, without overwriting one another', async () => {
@@ -874,9 +974,12 @@ it('saves every edited section before leaving, without overwriting one another',
   fireEvent.change(screen.getByLabelText('Tên đợt'), {
     target: { value: 'HK3 2026–2027' },
   });
-  edit('số đề tài mỗi giảng viên');
-  fireEvent.change(screen.getByLabelText('Tối đa'), {
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Tối đa' }), {
     target: { value: '7' },
+  });
+  edit('mốc thời gian');
+  fireEvent.change(screen.getByLabelText('Thông báo cho Đề cương'), {
+    target: { value: 'Sinh viên' },
   });
   tab('Tiến độ');
   fireEvent.click(
@@ -888,6 +991,9 @@ it('saves every edited section before leaving, without overwriting one another',
   const saved = await service.get('r-vb2-hk2-nhap');
   expect(saved.periodLabel).toBe('HK3 2026–2027');
   expect(saved.lecturerLoadMax).toBe(7);
+  expect(
+    saved.milestones.find((m) => m.key === 'outline')?.notifyAudience,
+  ).toBe('Sinh viên');
 });
 
 it('asks before the arrow keys leave a section with changes', async () => {
@@ -904,25 +1010,4 @@ it('asks before the arrow keys leave a section with changes', async () => {
     screen.getByRole('alertdialog', { name: 'Lưu thay đổi?' }),
   ).toBeInTheDocument();
   tabSelected('Cấu hình');
-});
-
-it('keeps the new name when two sections are saved back to back', async () => {
-  const service = await renderDetail('r-vb2-hk2-nhap');
-  tab('Cấu hình');
-  edit('thông tin đợt');
-  fireEvent.change(screen.getByLabelText('Tên đợt'), {
-    target: { value: 'HK3 2026–2027' },
-  });
-  edit('số đề tài mỗi giảng viên');
-  fireEvent.change(screen.getByLabelText('Tối đa'), {
-    target: { value: '7' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Lưu thông tin đợt' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Lưu số đề tài' }));
-  await waitFor(async () =>
-    expect((await service.get('r-vb2-hk2-nhap')).lecturerLoadMax).toBe(7),
-  );
-  expect((await service.get('r-vb2-hk2-nhap')).periodLabel).toBe(
-    'HK3 2026–2027',
-  );
 });

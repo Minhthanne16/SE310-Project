@@ -4,6 +4,8 @@
 
 Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-11-23. Bổ sung [PDR-062](PDR-062-phan-cong-phan-bien-mot-gvpb-moi-de-tai.md), [PDR-063](PDR-063-hoi-dong-va-lich-bao-ve.md) (nguồn chọn thành viên) và [PDR-030](PDR-030-khoa-go-nguoi-tham-gia-da-co-du-lieu.md).
 
+> **Cập nhật 2026-12-06 ([PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** thay một phần mục 6. Hai mục sidebar Giáo vụ "Giảng viên phản biện" và "Hội đồng bảo vệ" không còn làm trang chỉ xem; bỏ khỏi sidebar, phân công phản biện và lập hội đồng chỉ làm trong tab Đánh giá của trang đợt. Các mục 1–5 giữ nguyên.
+
 ## Bối cảnh
 
 Danh sách giảng viên của đợt đang dùng chung cho hướng dẫn, phản biện và hội đồng, nên không xác định được ai là GVHD để đếm số đề tài tối thiểu/tối đa. Thực tế GVHD có thể đi phản biện và ngồi hội đồng, còn GVPB hoặc GV hội đồng có thể không hướng dẫn đề tài nào trong đợt.

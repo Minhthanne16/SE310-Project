@@ -8,11 +8,10 @@ import {
 } from '@testing-library/react';
 import React, { useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { resetNavigation } from '@/test/navigationMock';
+import { currentUrl, resetNavigation, setUrl } from '@/test/navigationMock';
 import { createRoundService } from '@/features/rounds/services/roundDemoService';
 import { createTopicService } from '@/features/topics/services/topicDemoService';
 import { seedTopics } from '@/features/topics/services/topicSeed';
-import type { XlsxTable } from '@/lib/xlsx';
 import type { Round } from '@/types/round';
 import { RoundTopicsTab } from './RoundTopicsTab';
 
@@ -40,9 +39,11 @@ const setup = async (
   id: string,
   today = '2026-10-26',
   limits?: { min: number; max: number },
+  tweak?: (topics: ReturnType<typeof seedTopics>) => void,
 ) => {
   const roundService = createRoundService({ today });
   const topics = seedTopics();
+  tweak?.(topics);
   // Chỉ fixture của màn công bố: có bản Thesis riêng đã chốt, độc lập báo cáo cuối kỳ.
   const publishable = topics.find((topic) => topic.code === 'VB1-16')!;
   const thesisVersion = publishable.submissions.length + 1;
@@ -62,18 +63,15 @@ const setup = async (
     loadLimits: limits,
     topics,
   });
-  const downloadFile =
-    vi.fn<(name: string, table: XlsxTable) => Promise<void>>();
-  downloadFile.mockResolvedValue(undefined);
   const onGoToConfig = vi.fn();
   render(
     <Harness
       initial={await roundService.get(id)}
-      props={{ roundService, topicService, downloadFile, onGoToConfig }}
+      props={{ roundService, topicService, onGoToConfig }}
     />,
   );
-  await screen.findByRole('table');
-  return { roundService, downloadFile, onGoToConfig };
+  await screen.findByRole('table', { name: 'Danh sách đề tài' });
+  return { roundService, onGoToConfig };
 };
 
 const publishButton = () =>
@@ -183,17 +181,18 @@ it('shows the published strip with the auto-closed registration and the new stat
   expect(screen.getAllByRole('row')).toHaveLength(6);
 });
 
-it('hides publishing for draft and finished rounds but keeps export', async () => {
+// PDR-079 (P6b): xuất danh sách chuyển sang "Xuất hồ sơ đợt" ở đầu trang đợt.
+it('hides publishing for draft and finished rounds and has no old export button', async () => {
   await setup('r-vb1-hk2-2025');
   expect(publishButton()).not.toBeInTheDocument();
   expect(
     screen.queryByRole('note', { name: 'Tình trạng công bố danh sách' }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Xuất danh sách' })).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Xuất danh sách' })).toBeNull();
   expect(screen.getByText('Không đủ điều kiện công bố')).toBeInTheDocument();
 });
 
-it('disables export when the round has no topics', async () => {
+it('shows the empty state without publishing when the round has no topics', async () => {
   const roundService = createRoundService();
   render(
     <RoundTopicsTab
@@ -203,7 +202,6 @@ it('disables export when the round has no topics', async () => {
     />,
   );
   await screen.findByText('Chưa có đề tài nào trong đợt');
-  expect(screen.getByRole('button', { name: 'Xuất danh sách' })).toBeDisabled();
   expect(publishButton()).not.toBeInTheDocument();
 });
 
@@ -220,87 +218,6 @@ it('shows the service error inside the publish dialog', async () => {
   );
   expect(await screen.findAllByRole('alert')).not.toHaveLength(0);
   expect(screen.getByRole('dialog')).toHaveTextContent('Máy chủ từ chối.');
-});
-
-it('exports the topic list for the current filters as an .xlsx table', async () => {
-  const { downloadFile } = await setup(VB1);
-  fireEvent.change(
-    screen.getByRole('combobox', { name: 'Lọc theo trạng thái' }),
-    {
-      target: { value: 'Đang thực hiện' },
-    },
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Xuất danh sách' }));
-  const dialog = await screen.findByRole('dialog');
-  expect(dialog).toHaveAccessibleName('Xuất danh sách ra Excel');
-  expect(dialog).toHaveTextContent('theo bộ lọc đang chọn ở bảng (6 đề tài)');
-  expect(
-    within(dialog).getByRole('radio', { name: /Danh sách đề tài/ }),
-  ).toBeChecked();
-  fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Tải tệp .xlsx' }),
-  );
-
-  await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
-  const [name, table] = downloadFile.mock.calls[0];
-  expect(name).toBe('danh-sach-de-tai-van-bang-1-hk1-2026-2027.xlsx');
-  expect(table.header).toContain('Trạng thái');
-  expect(table.rows).toHaveLength(6);
-  expect(table.rows.every((r) => r[6] === 'Đang thực hiện')).toBe(true);
-  expect(
-    await screen.findByText(
-      /Đã tải tệp Excel danh sách đề tài \(6 đề tài theo bộ lọc hiện tại/,
-    ),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-});
-
-it('exports one row per student of the round in the registration list', async () => {
-  const { downloadFile } = await setup(VB1);
-  fireEvent.click(screen.getByRole('button', { name: 'Xuất danh sách' }));
-  const dialog = await screen.findByRole('dialog');
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: /Danh sách đăng ký/ }),
-  );
-  fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Tải tệp .xlsx' }),
-  );
-  await waitFor(() => expect(downloadFile).toHaveBeenCalledTimes(1));
-  const [name, table] = downloadFile.mock.calls[0];
-  expect(name).toBe('danh-sach-dang-ky-van-bang-1-hk1-2026-2027.xlsx');
-  expect(table.header[table.header.length - 1]).toBe('Trạng thái đăng ký');
-  expect(table.rows).toHaveLength(22);
-  expect(table.rows.map((r) => r[6])).toContain('Chưa có đề tài');
-  expect(
-    await screen.findByText(
-      /Đã tải tệp Excel danh sách đăng ký của đợt \(22 sinh viên/,
-    ),
-  ).toBeInTheDocument();
-});
-
-it('refuses to export an empty filtered list and reports download failures', async () => {
-  const { downloadFile } = await setup(VB1);
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm đề tài' }), {
-    target: { value: 'không khớp gì cả' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Xuất danh sách' }));
-  const dialog = await screen.findByRole('dialog');
-  expect(dialog).toHaveTextContent('Danh sách đang trống theo bộ lọc hiện tại');
-  expect(
-    within(dialog).getByRole('button', { name: 'Tải tệp .xlsx' }),
-  ).toBeDisabled();
-  // Danh sách đăng ký không phụ thuộc bộ lọc nên vẫn xuất được.
-  downloadFile.mockRejectedValueOnce(new Error('Trình duyệt chặn tải tệp.'));
-  fireEvent.click(
-    within(dialog).getByRole('radio', { name: /Danh sách đăng ký/ }),
-  );
-  fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Tải tệp .xlsx' }),
-  );
-  expect(
-    await within(dialog).findByText('Trình duyệt chặn tải tệp.'),
-  ).toBeInTheDocument();
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
 });
 
 // Dòng của bảng chứa mã đề tài.
@@ -360,7 +277,12 @@ it('still shows rejected proposals before the registration deadline', async () =
 
 it('has no selection or action columns when no topic has results', async () => {
   await setup(THS, '2026-08-10');
-  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  // Ô lọc của khối "Theo giảng viên" không phải cột chọn của bảng đề tài.
+  expect(
+    within(screen.getByRole('table', { name: 'Danh sách đề tài' })).queryByRole(
+      'checkbox',
+    ),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByRole('columnheader', { name: 'Thao tác' }),
   ).not.toBeInTheDocument();
@@ -377,16 +299,18 @@ it('selects rows, counts eligible topics per bulk action and reports mixed outco
   const bar = screen.getByRole('toolbar', { name: 'Thao tác theo lô' });
   expect(bar).toHaveTextContent('Đã chọn 17 đề tài');
   expect(
-    within(bar).getByRole('button', { name: 'Xác nhận (1)' }),
+    within(bar).getByRole('button', { name: 'Xác nhận kết quả (1)' }),
   ).toBeEnabled();
   expect(
-    within(bar).getByRole('button', { name: 'Công bố (1)' }),
+    within(bar).getByRole('button', { name: 'Công bố kết quả (1)' }),
   ).toBeEnabled();
   expect(
-    within(bar).getByRole('button', { name: 'Gửi nhắc lệch điểm (1)' }),
+    within(bar).getByRole('button', { name: 'Nhắc lệch điểm (1)' }),
   ).toBeEnabled();
 
-  fireEvent.click(within(bar).getByRole('button', { name: 'Xác nhận (1)' }));
+  fireEvent.click(
+    within(bar).getByRole('button', { name: 'Xác nhận kết quả (1)' }),
+  );
   const report = await screen.findByRole('region', {
     name: 'Báo cáo thao tác theo lô',
   });
@@ -413,11 +337,13 @@ it('never reports full success when a publish batch skips a topic', async () => 
       }),
     );
   const bar = screen.getByRole('toolbar', { name: 'Thao tác theo lô' });
-  fireEvent.click(within(bar).getByRole('button', { name: 'Công bố (1)' }));
-  const ask = within(bar).getByRole('group', {
-    name: 'Xác nhận công bố theo lô',
+  fireEvent.click(
+    within(bar).getByRole('button', { name: 'Công bố kết quả (1)' }),
+  );
+  const ask = screen.getByRole('alertdialog', {
+    name: 'Công bố kết quả cho 1 đề tài?',
   });
-  expect(ask).toHaveTextContent('1 đề tài không hợp lệ sẽ bị bỏ qua');
+  expect(ask).toHaveTextContent('1 đề tài chưa đủ điều kiện sẽ bị bỏ qua');
   fireEvent.click(within(ask).getByRole('button', { name: 'Công bố' }));
   const report = await screen.findByRole('region', {
     name: 'Báo cáo thao tác theo lô',
@@ -445,14 +371,14 @@ it('expands a deviating topic inline with red cells, blocked confirm and a compo
     expect(
       within(grid).getByRole('columnheader', { name: h }),
     ).toBeInTheDocument();
-  // PDR-066: Điểm KL 7,33, chỉ CTHĐ 5 lệch 2,33; ô lệch có lớp đỏ.
+  // PDR-066: Điểm KL 7,33, chỉ CTHĐ 5 lệch 2.33; ô lệch có lớp đỏ.
   expect(grid.querySelectorAll('.rnd-score-dev')).toHaveLength(1);
   expect(
     within(panel).getByText(
       'Cờ lệch điểm (so với điểm khóa luận, theo ngưỡng của đợt)',
     ),
   ).toBeVisible();
-  expect(panel).toHaveTextContent('CTHĐ 5,0 lệch 2,33 so với điểm khóa luận');
+  expect(panel).toHaveTextContent('CTHĐ 5.0 lệch 2.33 so với điểm khóa luận');
   expect(panel).toHaveTextContent('CBHD');
   expect(panel).toHaveTextContent('Khóa luận:');
 
@@ -567,4 +493,58 @@ it('keeps the finished round read-only without selection', async () => {
   expect(
     within(panel).queryByRole('button', { name: 'Xác nhận kết quả' }),
   ).not.toBeInTheDocument();
+});
+
+// PDR-079 (P3): Trang chủ Giáo vụ mở tab Đề tài đã lọc sẵn bằng ?loc= và ?topic=.
+const bodyRows = () =>
+  within(screen.getByRole('table', { name: 'Danh sách đề tài' }))
+    .getAllByRole('row')
+    .slice(1);
+
+it('opens with the deviation preset from ?loc=lech-diem and clears it', async () => {
+  setUrl('/giao-vu/dot/x?tab=de-tai&loc=lech-diem');
+  await setup(VB1);
+  const chip = screen.getByRole('status', { name: 'Bộ lọc đang áp' });
+  expect(chip).toHaveTextContent(/^Có lệch điểm \(\d+\)/);
+  const rows = bodyRows().filter((r) => r.querySelector('td'));
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows.filter((r) => !r.querySelector('[colspan]')))
+    expect(row).toHaveTextContent('Có lệch điểm');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+  expect(currentUrl()).toBe('/giao-vu/dot/x?tab=de-tai');
+});
+
+it('filters late unreviewed topics with ?loc=nop-tre and opens ?topic=', async () => {
+  let lateId = '';
+  setUrl('/giao-vu/dot/x?tab=de-tai&loc=nop-tre');
+  await setup(VB1, '2026-10-26', undefined, (topics) => {
+    const late = topics.find((t) => t.roundId === VB1)!;
+    late.lateUnreviewed = true;
+    lateId = late.id;
+  });
+  expect(screen.getByText('Nộp trễ chưa nhận xét (1)')).toBeInTheDocument();
+  const rows = bodyRows().filter((r) => !r.querySelector('[colspan]'));
+  expect(rows).toHaveLength(1);
+  expect(lateId).not.toBe('');
+});
+
+it('opens the result row named by ?topic=', async () => {
+  let code = '';
+  await setup(VB1, '2026-10-26', undefined, (topics) => {
+    const target = topics.find(
+      (t) => t.roundId === VB1 && t.status === 'Có lệch điểm',
+    )!;
+    code = target.code;
+    setUrl(`/giao-vu/dot/x?tab=de-tai&topic=${target.id}`);
+  });
+  expect(
+    await screen.findByRole('button', { name: `Thu gọn ${code}` }),
+  ).toHaveAttribute('aria-expanded', 'true');
+});
+
+it('ignores an unknown ?loc= value', async () => {
+  setUrl('/giao-vu/dot/x?tab=de-tai&loc=khong-co');
+  await setup(VB1);
+  expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).toBeNull();
 });

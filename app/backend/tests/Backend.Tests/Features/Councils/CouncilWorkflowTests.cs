@@ -699,6 +699,24 @@ public sealed class CouncilWorkflowTests : IDisposable
     // ---------- PDR-019: hủy lịch đã công bố ----------
 
     [Fact]
+    public async Task RoundTopicListCarriesTheCouncilNameOfTheActiveSlot()
+    {
+        var w = await NewWorld();
+        async Task<string?> CouncilOf(Guid topicId) => (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!
+            .Items.Single(t => t.Id == topicId).Council;
+
+        Assert.Null(await CouncilOf(w.T[0]));
+        var draft = await Created(w, Input(w, "Hội đồng 1", w.B, w.C, "B4.12", (w.T[0], "07:30", "08:15")));
+        // Giáo vụ thấy cả hội đồng còn Nháp; đề tài chưa xếp vẫn để trống.
+        Assert.Equal("Hội đồng 1", await CouncilOf(w.T[0]));
+        Assert.Null(await CouncilOf(w.T[1]));
+
+        await Publish(w, draft.Id);
+        await Send(new CancelCouncilCommand(w.Staff.Id, draft.Id, new CouncilReasonInputDto { Reason = "Đổi kế hoạch" }));
+        Assert.Null(await CouncilOf(w.T[0]));
+    }
+
+    [Fact]
     public async Task CancellingBeforeScoresKeepsTheScheduleInHistoryAndFreesTheTopic()
     {
         var w = await NewWorld();

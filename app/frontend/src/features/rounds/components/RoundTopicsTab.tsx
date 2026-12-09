@@ -1,11 +1,13 @@
 'use client';
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InfoTip } from '@/components/ui/InfoTip';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import toast from 'react-hot-toast';
-import { Download, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import '@/features/rounds/rounds.css';
+import { LecturerSubmissionsBlock } from '@/features/rounds/components/LecturerSubmissionsBlock';
+import { heldTopic } from '@/features/rounds/peopleTopics';
 import {
   finalLockClosed,
   formatDate,
@@ -19,7 +21,6 @@ import {
   roundService as defaultRoundService,
   type RoundService,
 } from '@/features/rounds/services/roundService';
-import { ExportTopicsDialog } from '@/features/topics/components/ExportTopicsDialog';
 import { PublishTopicsDialog } from '@/features/topics/components/PublishTopicsDialog';
 import { TopicStatusChip } from '@/features/topics/components/TopicChips';
 import {
@@ -27,12 +28,6 @@ import {
   type ResultOutcome,
   type TopicService,
 } from '@/features/topics/services/topicService';
-import {
-  buildRegistrationTable,
-  buildTopicListTable,
-  exportFileName,
-  type TopicExportKind,
-} from '@/features/topics/topicExport';
 import {
   confirmResultBlocker,
   displayStatus,
@@ -43,7 +38,8 @@ import {
   thesisCell,
 } from '@/features/topics/topicUtils';
 import { TopicResultPanel } from '@/features/rounds/components/TopicResultPanel';
-import { downloadXlsx } from '@/lib/xlsx';
+import { useUrlParam } from '@/lib/useUrlParam';
+import { UNCONFIRMED_STATUSES } from '@/features/rounds/dossierExport';
 import {
   TOPIC_STATUSES,
   type Participant,
@@ -60,8 +56,6 @@ interface RoundTopicsTabProps {
   onRoundChange?: (round: Round) => void;
   // Chuyển sang tab Cấu hình (lùi mốc đăng ký khi không công bố được).
   onGoToConfig?: () => void;
-  // Tải tệp .xlsx về máy; tiêm được để kiểm thử.
-  downloadFile?: typeof downloadXlsx;
 }
 
 // Trạng thái chấm điểm và kết quả: khi đợt có đề tài ở các trạng thái này, bảng
@@ -88,6 +82,28 @@ type BulkAction = keyof typeof BULK_LABEL;
 
 const normalize = (value: string) => value.trim().toLowerCase();
 
+// Bộ lọc gộp mở từ Trang chủ Giáo vụ và popup Xuất hồ sơ đợt (PDR-079, DESIGN/03).
+const PRESET_FILTERS = {
+  'nop-tre': {
+    label: 'Nộp trễ chưa nhận xét',
+    match: (t: Topic) => t.lateUnreviewed === true,
+  },
+  'lech-diem': {
+    label: 'Có lệch điểm',
+    match: (t: Topic) => t.status === 'Có lệch điểm',
+  },
+  // Cùng luật với ExportRules ở backend nên số ở popup Xuất hồ sơ đợt khớp số dòng.
+  'chua-xac-nhan': {
+    label: 'Chưa xác nhận',
+    match: (t: Topic) => UNCONFIRMED_STATUSES.includes(t.status),
+  },
+} as const;
+
+type PresetFilter = keyof typeof PRESET_FILTERS;
+
+const isPresetFilter = (value: string | null): value is PresetFilter =>
+  value !== null && value in PRESET_FILTERS;
+
 const errorMessage = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
@@ -100,7 +116,6 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
   topicService = defaultTopicService,
   onRoundChange,
   onGoToConfig,
-  downloadFile = downloadXlsx,
 }) => {
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [loads, setLoads] = useState<Record<string, LecturerLoad>>({});
@@ -111,12 +126,14 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [justPublished, setJustPublished] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [exportBusy, setExportBusy] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
   const [unassigned, setUnassigned] = useState<Participant[] | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [expanded, setExpanded] = useState<string[]>([]);
+  // Lọc sẵn từ Trang chủ Giáo vụ (PDR-079): ?loc=nop-tre|lech-diem|chua-xac-nhan;
+  // ?topic={id} mở sẵn dòng đề tài. Giá trị lạ thì bỏ qua.
+  const [locParam, setLocParam] = useUrlParam('loc');
+  const [topicParam] = useUrlParam('topic');
+  const loc = isPresetFilter(locParam) ? locParam : null;
   const [report, setReport] = useState<BulkReport | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmingPublish, setConfirmingPublish] = useState(false);
@@ -189,14 +206,13 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
       return;
     }
     let cancelled = false;
-    const grouped = new Set(topics.flatMap((t) => t.group.map((m) => m.id)));
     roundService
       .listParticipants('student')
       .then((people) => {
         if (cancelled) return;
         setUnassigned(
           people.filter(
-            (p) => round.studentIds.includes(p.id) && !grouped.has(p.id),
+            (p) => round.studentIds.includes(p.id) && !heldTopic(topics, p.id),
           ),
         );
       })
@@ -209,9 +225,13 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
   }, [listUnassigned, topics, roundService, round.studentIds]);
   const query = normalize(search);
 
+  const presetRows = useMemo(
+    () => (loc ? all.filter(PRESET_FILTERS[loc].match) : all),
+    [all, loc],
+  );
   const rows = useMemo(
     () =>
-      all.filter(
+      presetRows.filter(
         (t) =>
           (status === 'Tất cả' || t.status === status) &&
           (!query ||
@@ -219,8 +239,17 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
               [t.code, t.title, groupLabel(t), t.supervisor.name].join(' '),
             ).includes(query)),
       ),
-    [all, status, query],
+    [presetRows, status, query],
   );
+
+  // Mở sẵn dòng đề tài được chỉ tới (?topic=) một lần khi danh sách có dữ liệu.
+  useEffect(() => {
+    if (!topicParam || topics === null) return;
+    if (topics.some((t) => t.id === topicParam))
+      setExpanded((cur) =>
+        cur.includes(topicParam) ? cur : [...cur, topicParam],
+      );
+  }, [topicParam, topics]);
 
   // Chỉ liệt kê trạng thái đang có đề tài, kèm số đề tài.
   const filters = useMemo(
@@ -274,12 +303,19 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
     setConfirmingPublish(false);
     try {
       const ids = selectedTopics.map((t) => t.id);
-      const outcomes =
+      const received =
         action === 'confirm'
           ? await topicService.confirmResults(ids)
           : action === 'publish'
             ? await topicService.publishResults(ids)
             : await topicService.remindDeviations(ids);
+      // Đề tài bị từ chối ở thao tác đơn không kèm mã: lấy từ dòng đã chọn.
+      const outcomes = received.map((o) => {
+        const topic = selectedTopics.find((t) => t.id === o.topicId);
+        return o.code || !topic
+          ? o
+          : { ...o, code: topic.code, title: topic.title };
+      });
       const ok = outcomes.filter((o) => o.ok).length;
       setReport({
         title: `${BULK_LABEL[action]}: ${ok} thành công, ${outcomes.length - ok} bị bỏ qua`,
@@ -326,32 +362,6 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
     }
   };
 
-  const exportList = async (kind: TopicExportKind) => {
-    if (exportBusy) return;
-    setExportBusy(true);
-    setExportError(null);
-    try {
-      let table;
-      let text: string;
-      if (kind === 'topics') {
-        table = buildTopicListTable(rows);
-        text = `Đã tải tệp Excel danh sách đề tài (${rows.length} đề tài theo bộ lọc hiện tại, kèm trạng thái).`;
-      } else {
-        const people = await roundService.listParticipants('student');
-        const students = people.filter((p) => round.studentIds.includes(p.id));
-        table = buildRegistrationTable(students, everyTopic);
-        text = `Đã tải tệp Excel danh sách đăng ký của đợt (${students.length} sinh viên, kèm trạng thái đăng ký).`;
-      }
-      await downloadFile(exportFileName(kind, round.name), table);
-      setExporting(false);
-      toast.success(text);
-    } catch (err: unknown) {
-      setExportError(errorMessage(err, 'Không xuất được tệp Excel.'));
-    } finally {
-      setExportBusy(false);
-    }
-  };
-
   if (loadError)
     return (
       <section className="status-state" role="alert">
@@ -369,7 +379,8 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
 
   const columnCount =
     6 + (hasResults ? 1 : 0) + (hasResults && !finishedRound ? 1 : 0);
-  const clearable = all.length > 0 && (status !== 'Tất cả' || query !== '');
+  const clearable =
+    all.length > 0 && (status !== 'Tất cả' || query !== '' || loc !== null);
   const empty = rows.length === 0;
   const live = round.status === 'Đang diễn ra';
   const published = round.topicsPublishedAt !== null;
@@ -467,31 +478,35 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
             </option>
           ))}
         </select>
+        {loc && (
+          <span
+            className="rnd-preset"
+            role="status"
+            aria-label="Bộ lọc đang áp"
+          >
+            <span className="app-chip app-chip-pending">
+              {PRESET_FILTERS[loc].label} ({presetRows.length})
+            </span>
+            <button
+              type="button"
+              className="app-button app-button-small"
+              onClick={() => setLocParam(null, 'replace')}
+            >
+              Bỏ lọc
+            </button>
+          </span>
+        )}
         <Link
-          className="rnd-btn rnd-btn-lg"
+          className="app-button"
           href={`/giao-vu/de-tai?dot=${encodeURIComponent(round.id)}`}
         >
           Mở trang Đề tài
         </Link>
         <div className="rnd-topics-actions">
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-lg"
-            aria-haspopup="dialog"
-            disabled={noTopics}
-            title={noTopics ? 'Đợt chưa có đề tài để xuất.' : undefined}
-            onClick={() => {
-              setExportError(null);
-              setExporting(true);
-            }}
-          >
-            <Download size={16} aria-hidden="true" />
-            Xuất danh sách
-          </button>
           {live && (
             <button
               type="button"
-              className="rnd-btn rnd-btn-lg rnd-btn-primary"
+              className="app-button app-button-primary"
               aria-haspopup="dialog"
               disabled={publishDisabled}
               title={
@@ -522,11 +537,19 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
             <b>{strip.head}</b> {strip.text}
           </p>
           {strip.config && onGoToConfig && (
-            <button type="button" className="rnd-btn" onClick={onGoToConfig}>
+            <button type="button" className="app-button" onClick={onGoToConfig}>
               Mở tab Cấu hình
             </button>
           )}
         </div>
+      )}
+
+      {round.status !== 'Nháp' && topics !== null && (
+        <LecturerSubmissionsBlock
+          round={round}
+          topics={topics}
+          roundService={roundService}
+        />
       )}
 
       {unassigned !== null && unassigned.length > 0 && (
@@ -557,87 +580,13 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
         {rows.length} / {all.length} đề tài
       </span>
 
-      {hasResults && !finishedRound && selectedTopics.length > 0 && (
-        <div
-          className="rnd-bulk-bar"
-          role="toolbar"
-          aria-label="Thao tác theo lô"
-        >
-          <b>Đã chọn {selectedTopics.length} đề tài</b>
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-sm rnd-btn-primary"
-            disabled={bulkBusy}
-            onClick={() => void runBulk('confirm')}
-          >
-            Xác nhận ({eligible('confirm').length})
-          </button>
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-sm rnd-btn-primary"
-            disabled={bulkBusy || eligible('publish').length === 0}
-            onClick={() => setConfirmingPublish(true)}
-          >
-            Công bố ({eligible('publish').length})
-          </button>
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-sm"
-            disabled={bulkBusy}
-            onClick={() => void runBulk('remind')}
-          >
-            Gửi nhắc lệch điểm ({eligible('remind').length})
-          </button>
-          <button
-            type="button"
-            className="rnd-btn rnd-btn-sm"
-            onClick={() => {
-              setSelected([]);
-              setConfirmingPublish(false);
-            }}
-          >
-            Bỏ chọn
-          </button>
-          {confirmingPublish && (
-            <div
-              className="rnd-inline-confirm"
-              role="group"
-              aria-label="Xác nhận công bố theo lô"
-            >
-              <p>
-                Công bố kết quả cho {eligible('publish').length} đề tài hợp lệ
-                {selectedTopics.length > eligible('publish').length
-                  ? `; ${selectedTopics.length - eligible('publish').length} đề tài không hợp lệ sẽ bị bỏ qua và báo lý do`
-                  : ''}
-                ? Công bố xong không mở lại được.
-              </p>
-              <button
-                type="button"
-                className="rnd-btn rnd-btn-sm rnd-btn-primary"
-                disabled={bulkBusy}
-                onClick={() => void runBulk('publish')}
-              >
-                Công bố
-              </button>
-              <button
-                type="button"
-                className="rnd-btn rnd-btn-sm"
-                onClick={() => setConfirmingPublish(false)}
-              >
-                Để sau
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
       {report && (
         <section className="rnd-report" aria-label="Báo cáo thao tác theo lô">
           <header>
             <b>{report.title}</b>
             <button
               type="button"
-              className="rnd-btn rnd-btn-sm"
+              className="app-button app-button-small"
               onClick={() => setReport(null)}
             >
               Đóng báo cáo
@@ -664,8 +613,78 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
         </section>
       )}
 
+      {hasResults && !finishedRound && selectedTopics.length > 0 && (
+        <>
+          <div
+            className="rnd-bulk-bar"
+            role="toolbar"
+            aria-label="Thao tác theo lô"
+          >
+            <b>Đã chọn {selectedTopics.length} đề tài</b>
+            <button
+              type="button"
+              className="app-button app-button-small app-button-primary"
+              disabled={bulkBusy}
+              onClick={() => void runBulk('confirm')}
+            >
+              Xác nhận kết quả ({eligible('confirm').length})
+            </button>
+            <button
+              type="button"
+              className="app-button app-button-small app-button-primary"
+              aria-haspopup="dialog"
+              disabled={bulkBusy || eligible('publish').length === 0}
+              onClick={() => setConfirmingPublish(true)}
+            >
+              Công bố kết quả ({eligible('publish').length})
+            </button>
+            <button
+              type="button"
+              className="app-button app-button-small"
+              disabled={bulkBusy}
+              onClick={() => void runBulk('remind')}
+            >
+              Nhắc lệch điểm ({eligible('remind').length})
+            </button>
+            <button
+              type="button"
+              className="app-button app-button-small"
+              onClick={() => {
+                setSelected([]);
+                setConfirmingPublish(false);
+              }}
+            >
+              Bỏ chọn
+            </button>
+          </div>
+          <span className="rnd-hint">
+            Số trong ngoặc là số đề tài làm được. Đề tài không đủ điều kiện sẽ
+            bị bỏ qua và có lý do trong báo cáo.
+          </span>
+        </>
+      )}
+
+      {confirmingPublish && (
+        <ConfirmDialog
+          title={`Công bố kết quả cho ${eligible('publish').length} đề tài?`}
+          description={`Sinh viên của các nhóm này sẽ nhận thông báo và thấy điểm. Công bố xong không mở lại được.${
+            selectedTopics.length > eligible('publish').length
+              ? ` ${selectedTopics.length - eligible('publish').length} đề tài chưa đủ điều kiện sẽ bị bỏ qua; lý do hiện trong báo cáo sau khi công bố.`
+              : ''
+          }`}
+          cancelLabel="Để sau"
+          confirmLabel="Công bố"
+          busy={bulkBusy}
+          onCancel={() => setConfirmingPublish(false)}
+          onConfirm={() => void runBulk('publish')}
+        />
+      )}
+
       <div className="rnd-people-box">
-        <table className="rnd-table rnd-table-topics">
+        <table
+          className="rnd-table rnd-table-topics"
+          aria-label="Danh sách đề tài"
+        >
           <thead>
             <tr>
               {hasResults && !finishedRound && (
@@ -740,7 +759,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
                       <td>
                         <button
                           type="button"
-                          className="rnd-btn rnd-btn-sm"
+                          className="app-button app-button-small"
                           aria-expanded={open}
                           aria-controls={`result-${t.id}`}
                           aria-label={`${open ? 'Thu gọn' : 'Chi tiết'} ${t.code}`}
@@ -786,10 +805,11 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
                   {clearable && (
                     <button
                       type="button"
-                      className="rnd-btn rnd-btn-sm"
+                      className="app-button app-button-small"
                       onClick={() => {
                         setSearch('');
                         setStatus('Tất cả');
+                        if (loc) setLocParam(null, 'replace');
                       }}
                     >
                       Xóa bộ lọc
@@ -815,17 +835,6 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
             closePublish();
             onGoToConfig?.();
           }}
-        />
-      )}
-
-      {exporting && (
-        <ExportTopicsDialog
-          roundName={round.name}
-          filteredCount={rows.length}
-          busy={exportBusy}
-          error={exportError}
-          onCancel={() => setExporting(false)}
-          onConfirm={(kind) => void exportList(kind)}
         />
       )}
     </div>

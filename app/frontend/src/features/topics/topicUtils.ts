@@ -202,10 +202,8 @@ export function gradingStatus(topic: Topic): TopicStatus {
   return hasScoreDeviation(topic) ? 'Có lệch điểm' : 'Đã cho điểm';
 }
 
-// Dấu phẩy thập phân theo tiếng Việt.
-export function formatScore(value: number | null): string {
-  return value === null ? '—' : value.toFixed(2).replace('.', ',');
-}
+// Điểm tổng luôn hai chữ số, dấu chấm thập phân (DESIGN/02): dùng hàm chung.
+export { formatScore } from '@/lib/number';
 
 export function latestSubmission(topic: Topic) {
   return topic.submissions.length > 0
@@ -231,12 +229,12 @@ export function thesisProgress(topic: Topic): string {
   }
 }
 
-// Số hiển thị điểm thành phần: một chữ số thập phân (8,5), hai chữ số khi điểm
-// có phần trăm (7,05) để không làm mất dữ liệu.
+// Số hiển thị điểm thành phần: một chữ số thập phân (8.5), hai chữ số khi điểm
+// có phần trăm (7.05) để không làm mất dữ liệu.
 export function formatComponentScore(value: number | null): string {
   if (value === null) return '—';
   const digits = Math.round(value * 100) % 10 === 0 ? 1 : 2;
-  return value.toFixed(digits).replace('.', ',');
+  return value.toFixed(digits);
 }
 
 export type ThesisTone = 'none' | 'submitted' | 'final';

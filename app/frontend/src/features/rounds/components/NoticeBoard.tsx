@@ -28,7 +28,7 @@ const PAGE = 5;
 export const NoticeBoard: React.FC<NoticeBoardProps> = ({
   roundId,
   roundService,
-  composeHref = '/giao-vu/thong-bao/gui',
+  composeHref = null,
 }) => {
   const [filter, setFilter] = useState<NoticeFilter>('all');
   const [search, setSearch] = useState('');

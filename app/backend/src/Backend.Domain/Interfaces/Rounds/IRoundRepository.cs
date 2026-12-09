@@ -27,6 +27,8 @@ public interface IRoundRepository
     // Thêm thông báo để ghi cùng lần SaveAsync kế tiếp.
     void AddNotifications(IEnumerable<Notification> notifications);
     void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details);
+    // Ghi và lưu ngay một dòng "Xuất hồ sơ đợt" (PDR-079): người xuất và các mục, không ghi nội dung.
+    Task AuditExportAsync(Guid roundId, Guid actorId, DateTime now, string sections, CancellationToken cancellationToken = default);
     Task<OpenRoundOutcome> OpenAsync(ThesisRound round, DateTime now, Guid? actorId,
         Func<IReadOnlyList<RoundParticipant>, IReadOnlyList<Notification>> notifications,
         CancellationToken cancellationToken = default);
@@ -49,6 +51,9 @@ public interface IRoundRepository
 
     // PDR-065, PDR-069, OQ-033(e): Mặc định cấu hình theo chương trình.
     Task<ProgramRoundDefaults?> GetProgramDefaultsAsync(string program, CancellationToken cancellationToken = default);
+    // Chỉ đánh dấu thay đổi (lưu cùng SaveAsync): số sinh viên tối đa mặc định, giữ nguyên cấu hình điểm.
+    Task StageProgramGroupSizeAsync(string program, int maxGroupSize, Guid? actorId, DateTime now, CancellationToken cancellationToken = default);
+    // Lưu mặc định cấu hình điểm; không đổi số sinh viên tối đa mặc định đang có.
     Task SaveProgramDefaultsAsync(ProgramRoundDefaults defaults, CancellationToken cancellationToken = default);
 
     // PDR-070: Vai trò của Giảng viên trong đợt.

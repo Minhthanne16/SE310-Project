@@ -139,8 +139,8 @@ public sealed class OverviewStatisticsTests : IDisposable
 
         var r1Overview = data.Rounds.Single(r => r.RoundId == round1Id);
         Assert.Equal("Nháp", r1Overview.Status);
-        Assert.Null(r1Overview.TopicsScored);
-        Assert.Null(r1Overview.TopicsWithDeviation);
+        Assert.Equal(0, r1Overview.TopicsScored); // PDR-079 P3: số thật, không còn null
+        Assert.Equal(0, r1Overview.TopicsWithDeviation);
 
         var r2Overview = data.Rounds.Single(r => r.RoundId == round2Id);
         Assert.Equal("Đang diễn ra", r2Overview.Status);

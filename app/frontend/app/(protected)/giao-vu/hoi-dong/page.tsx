@@ -1,16 +1,12 @@
-import { Suspense } from 'react';
-import type { Metadata } from 'next';
-import { CouncilBoardPage } from '@/features/councils/components/CouncilBoardPage';
+import { redirect } from 'next/navigation';
+import { legacyGiaoVuTarget } from '@/features/navigation/legacyRedirects';
 
-export const metadata: Metadata = {
-  title: 'Hội đồng bảo vệ · QLKLTN',
-};
-
-// Dùng useSearchParams (?dot=) nên bọc trong Suspense.
-export default function Page() {
-  return (
-    <Suspense fallback={null}>
-      <CouncilBoardPage mode="view" />
-    </Suspense>
-  );
+// Route đã bỏ (PDR-079): chuyển sang tab Đánh giá của trang đợt.
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ dot?: string | string[] }>;
+}) {
+  const { dot } = await searchParams;
+  redirect(legacyGiaoVuTarget('/giao-vu/hoi-dong', dot) ?? '/giao-vu');
 }

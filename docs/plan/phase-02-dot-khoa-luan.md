@@ -17,9 +17,9 @@ Giáo vụ vận hành một đợt có mốc và người tham gia; SV/GV chỉ
 - [ ] Nháp chỉ Giáo vụ thấy; mở đợt chuyển khả năng nhìn thấy theo quyền; xóa chỉ áp dụng với Nháp đủ điều kiện.
 - [ ] Sau tải lại trang, dữ liệu đợt vẫn còn và trạng thái đồng nhất ở ba vai trò.
 - [x] Đợt có đề tài chưa ở một trong ba trạng thái cuối `Đã hoàn tất`, `Không đủ điều kiện công bố`, `Không có nhóm` không kết thúc được và nêu đề tài còn dở; các trạng thái cuối hợp lệ không bị chặn (PDR-031/048; RoundWorkflowTests và TopicWorkflowTests).
-- [ ] Không mở đợt thiếu một trong ba mốc đầu, mốc thiếu đầu/cuối hoặc sai thứ tự; lỗi chỉ rõ mốc để sửa. Mốc 4–9 được để trống khi mở (PDR-067).
-- [ ] Đợt đủ mốc nhưng thiếu SV, GV hoặc cả hai vẫn mở được sau cảnh báo rõ vai trò thiếu; không tự tạo người, thao tác sau mở vẫn kiểm tra người tham gia.
-- [ ] Đợt sao chép ở trạng thái Nháp, không có ngày/giờ/hạn trễ, người, mẫu phiếu, đề tài, điểm hoặc lịch sử từ nguồn; lưu được tham chiếu đợt nguồn và không mở được trước khi nhập đủ mốc/hạn trễ hợp lệ.
+- [x] Không mở đợt thiếu một trong ba mốc đầu, mốc thiếu đầu/cuối hoặc sai thứ tự; lỗi chỉ rõ mốc để sửa. Mốc 4–9 được để trống khi mở (PDR-067). *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `RoundMilestoneRuleTests.OpenRound_SucceedsWithOnlyFirstThreeMilestones`, `OpenRound_FailsWhenMissingThirdMilestone`, `RoundWorkflowTests.OpenIsBlockedByMissingMilestoneDates`, `MilestoneValidationReportsPerMilestoneErrors`; `RoundDetailPage.test.tsx`/`RoundListPage.test.tsx` liệt kê mốc lỗi.)*
+- [x] Đợt đủ mốc nhưng thiếu SV, GV hoặc cả hai vẫn mở được sau cảnh báo rõ vai trò thiếu; không tự tạo người, thao tác sau mở vẫn kiểm tra người tham gia. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `RoundWorkflowTests.OpenWorksWithoutParticipants`; `setupWarnings` nêu từng vai trò thiếu; `RoundListPage.test.tsx` "opens a draft after a confirmation that warns about missing people".)*
+- [x] Đợt sao chép ở trạng thái Nháp, không có ngày/giờ/hạn trễ, người, mẫu phiếu, đề tài, điểm hoặc lịch sử từ nguồn; lưu được tham chiếu đợt nguồn và không mở được trước khi nhập đủ mốc/hạn trễ hợp lệ. *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `RoundWorkflowTests.CopyKeepsAudienceAndLateTogglesButNoDatesOrPeople` (Nháp, không ngày/người, có `CopiedFromId`), `OpenIsBlockedByMissingMilestoneDates`; `RoundMapping.NewRound` không tạo hạn trễ, gán mẫu, đề tài, điểm hay lịch sử nguồn. Việc sao chép cả cấu hình điểm/số SV mỗi nhóm (R43) là câu hỏi riêng, chưa xử lý.)*
 
 **Verification:** Test sao chép từ đợt có ngày/người/điểm, mở khi thiếu SV/GV, kết thúc khi đề tài còn dở/đã kết thúc, 401/403, thao tác lặp, danh sách theo vai trò và luồng UI→API.
 
@@ -43,6 +43,8 @@ Giáo vụ vận hành một đợt có mốc và người tham gia; SV/GV chỉ
 
 **Dependencies:** `P02-S01`; PDR-041 đã chốt chính sách hạn trễ.
 
+**Ghi nhận triển khai 2026-12-01 — [PDR-077](../decisions/PDR-077-nhac-han-va-nhac-thu-cong-trong-dot.md) (chưa tick mục nào):** tab Cấu hình lưu số ngày nhắc trước hạn theo mốc và mặc định số sinh viên mỗi nhóm theo chương trình; tab Giảng viên, Sinh viên, Đề tài có cột và khối số liệu. Bằng chứng: `ReminderWorkflowTests` (SQLite), `RoundReminders.test.tsx`. Còn thiếu cho các mục của step này: migration `AddMilestoneReminders` chưa áp, chưa chạy trên PostgreSQL và trình duyệt; thông báo đổi mốc (R48/R49) chưa có.
+
 ## Step P02-S03 — Danh sách người tham gia
 
 **Tham chiếu:** [DESIGN — Chi tiết đợt](../DESIGN/03-dac-ta-man-hinh.md), [BUSINESS_RULES](../requirements/BUSINESS_RULES.md), [PDR-029](../decisions/PDR-029-mot-sinh-vien-mot-dot-dang-dien-ra.md), [PDR-030](../decisions/PDR-030-khoa-go-nguoi-tham-gia-da-co-du-lieu.md), R07.
@@ -61,6 +63,8 @@ Giáo vụ vận hành một đợt có mốc và người tham gia; SV/GV chỉ
 **Verification:** Test quyền xuyên đợt, trùng người khi thêm/mở đợt, hai thao tác đồng thời, chuyển trạng thái có người tham gia; kiểm chứng trang chủ ba vai trò.
 
 **Dependencies:** `P02-S01`; PDR-029/030.
+
+**Đối chiếu lại 01/12/2026:** còn mở, xác nhận trong mã: xóa đợt Nháp không đóng gán mẫu phiếu (R30); công bố đề tài sớm được (R03); nút "Dùng ngày gợi ý" chỉ dời ngày bắt đầu (R19); hệ số điểm vẫn bắt buộc > 0 và cho số lẻ, trái PDR-065 (R41). R42 đã hết: `ReminderWorkflowTests.GroupSizeDefaultIsSavedOnlyWhenAskedAndGradingDefaultKeepsIt`. Migration `AddRoundGradeBounds`, `AddMilestoneReminders` chưa áp database nào; chưa kiểm trên trình duyệt.
 
 ## Checkpoint CP02 — Một đợt vận hành được
 

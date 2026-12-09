@@ -9,7 +9,7 @@
 
 .auth-back {
   align-self: flex-start;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--link);
   text-decoration: none;
@@ -26,12 +26,12 @@
 }
 
 .auth-building h2 {
-  font-size: 28px;
+  font-size: var(--font-size-page);
   font-weight: 700;
 }
 
 .auth-building p {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   line-height: 1.6;
   color: var(--ink-2);
 }
@@ -44,7 +44,7 @@
   border-radius: 8px;
   background: var(--ink);
   color: var(--surface);
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   text-decoration: none;
 }
@@ -63,7 +63,7 @@
   padding: 16px 16px;
   border-radius: 8px;
   background: var(--canvas);
-  font-size: 16px;
+  font-size: var(--font-size-body);
   line-height: 1.55;
   color: var(--ink-2);
 }

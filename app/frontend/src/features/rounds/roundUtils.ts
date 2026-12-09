@@ -308,7 +308,7 @@ export function roundStage(round: Round, today: string): RoundStage | null {
 export function finishBlockedMessage(round: Round): string | null {
   const n = round.topicSummary.pendingResultCount;
   return n > 0
-    ? `Còn ${n} đề tài chưa công bố kết quả. Công bố hết ở trang Kết quả (/giao-vu/ket-qua) rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính.`
+    ? `Còn ${n} đề tài chưa công bố kết quả. Công bố hết ở tab Đề tài của đợt rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính.`
     : null;
 }
 

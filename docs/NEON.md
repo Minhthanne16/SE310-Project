@@ -74,10 +74,10 @@ Kiểm tra trong Neon **SQL Editor** (đúng branch/database):
 
 ```sql
 SELECT * FROM "__EFMigrationsHistory";
-SELECT COUNT(*) FROM "Products";
+SELECT COUNT(*) FROM "Users";
 ```
 
-Nếu muốn có 3 sản phẩm mẫu, đặt `SeedSampleProducts=true` **chỉ khi chạy API trên database mới dành cho phát triển**. `SeedSampleProducts` mặc định `false` và chỉ thêm dữ liệu khi bảng `Products` đang trống. Không bật seed cho dữ liệu thật.
+Migration `RemoveProducts` (2026-12-07, [PDR-080](decisions/PDR-080-go-bo-ma-mau-products.md)) xóa bảng mẫu `Products`; kiểm tra bảng không chứa dữ liệu cần giữ trước khi cập nhật.
 
 ## 5. Chạy backend và frontend với Neon
 
@@ -86,7 +86,6 @@ Nếu muốn có 3 sản phẩm mẫu, đặt `SeedSampleProducts=true` **chỉ 
 ```powershell
 $env:ConnectionStrings__DefaultConnection = 'Host=ep-example-pooler.region.aws.neon.tech;Port=5432;Database=neondb;Username=neondb_owner;Password=<MAT_KHAU>;SSL Mode=VerifyFull'
 $env:InitializeDatabase = 'false'
-$env:SeedSampleProducts = 'false'
 dotnet run --project src/Backend.API --launch-profile http
 ```
 
@@ -98,11 +97,7 @@ npm ci
 npm run dev
 ```
 
-Mở `http://localhost:3000`. `app/frontend/next.config.ts` chuyển `/api/*` sang `http://localhost:5290/api/*` khi chạy local; kiểm tra API qua `http://localhost:5290/health` và `http://localhost:5290/api/products`. CRUD từ giao diện sẽ ghi vào Neon. Có thể kiểm tra lại bằng SQL Editor:
-
-```sql
-SELECT "Id", "Name", "Price", "Stock" FROM "Products" ORDER BY "CreatedAt" DESC LIMIT 10;
-```
+Mở `http://localhost:3000`. `app/frontend/next.config.ts` chuyển `/api/*` sang `http://localhost:5290/api/*` khi chạy local; kiểm tra API qua `http://localhost:5290/health` và `http://localhost:5290/scalar`. Thao tác từ giao diện sẽ ghi vào Neon.
 
 Để chạy bằng Docker, runtime workspace có file `app/compose.neon.yaml`. Nó dùng secret trong `app/backend/.env` và chỉ khởi động backend/frontend, không khởi động PostgreSQL local. File `.env` được gitignore và cần một dòng theo cú pháp Npgsql:
 
@@ -117,7 +112,7 @@ cd app
 docker compose --env-file backend/.env -f compose.neon.yaml up --build
 ```
 
-Kiểm tra `http://localhost:5290/api/products` và `http://localhost:3000`. `app/compose.yaml` vẫn dành cho PostgreSQL local; khi dùng nó, chạy `docker compose --env-file backend/.env up` thay vì lệnh mặc định. Frontend Docker proxy tới service API, không kết nối Neon trực tiếp. Không đưa chuỗi Neon vào `build.args` vì build args có thể lưu trong metadata/image.
+Kiểm tra `http://localhost:5290/health` và `http://localhost:3000`. `app/compose.yaml` vẫn dành cho PostgreSQL local; khi dùng nó, chạy `docker compose --env-file backend/.env up` thay vì lệnh mặc định. Frontend Docker proxy tới service API, không kết nối Neon trực tiếp. Không đưa chuỗi Neon vào `build.args` vì build args có thể lưu trong metadata/image.
 
 ## 6. Có dữ liệu local: chuyển sang Neon
 
@@ -150,7 +145,7 @@ Quy trình này sao chép **schema và dữ liệu**, kể cả `__EFMigrationsH
 4. Trong SQL Editor Neon, kiểm tra số dòng và lịch sử migration:
 
    ```sql
-   SELECT COUNT(*) FROM "Products";
+   SELECT COUNT(*) FROM "Users";
    SELECT * FROM "__EFMigrationsHistory";
    ```
 
@@ -164,8 +159,8 @@ Tham khảo [Neon: Migrate data from Postgres with pg_dump and pg_restore](https
 - **Backend báo thiếu `ConnectionStrings:DefaultConnection`:** đặt đúng tên biến `ConnectionStrings__DefaultConnection` trong môi trường **của API**, không phải chỉ trong terminal frontend hoặc `NEXT_PUBLIC_*`.
 - **`password authentication failed`:** đối chiếu role, password, branch/database; dùng thông tin Connect mới từ Neon. Không in chuỗi kết nối thật để debug.
 - **Timeout/DNS:** kiểm tra host, cổng 5432 và kết nối mạng nơi backend chạy. Host Neon không phải `localhost` hoặc `db`.
-- **`relation "Products" does not exist`:** chưa chạy migration lên database mới, hoặc đang kết nối sai branch/database. Kiểm tra `__EFMigrationsHistory` trước khi chạy lại.
-- **Frontend không thấy dữ liệu:** kiểm tra `GET /api/products` của backend trước, rồi kiểm tra rewrite Next.js và `API_INTERNAL_URL`. `GET /health` chỉ xác nhận API đang chạy, không kiểm tra DB.
-- **Ứng dụng chạy ở cloud:** thêm `ConnectionStrings__DefaultConnection` vào secret/environment của **dịch vụ backend** với chuỗi pooled; dùng direct secret trong job migration riêng. Đặt `InitializeDatabase=false` và `SeedSampleProducts=false` sau khi chuẩn bị schema. Không đưa secret vào build args, image, client bundle hoặc Git.
+- **`relation "Users" does not exist`:** chưa chạy migration lên database mới, hoặc đang kết nối sai branch/database. Kiểm tra `__EFMigrationsHistory` trước khi chạy lại.
+- **Frontend không thấy dữ liệu:** kiểm tra endpoint backend tương ứng (ví dụ `GET /api/auth/me`) trước, rồi kiểm tra rewrite Next.js và `API_INTERNAL_URL`. `GET /health` chỉ xác nhận API đang chạy, không kiểm tra DB.
+- **Ứng dụng chạy ở cloud:** thêm `ConnectionStrings__DefaultConnection` vào secret/environment của **dịch vụ backend** với chuỗi pooled; dùng direct secret trong job migration riêng. Đặt `InitializeDatabase=false` sau khi chuẩn bị schema. Không đưa secret vào build args, image, client bundle hoặc Git.
 
 Database Neon chỉ thay PostgreSQL. Redis, MinIO và SMTP là các dịch vụ khác, không tự chuyển lên Neon.

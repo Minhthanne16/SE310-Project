@@ -102,3 +102,13 @@ public static class TopicHistoryCategories
     // Nhập/sửa phiếu, xác nhận, hủy xác nhận, công bố kết quả, nhắc lệch điểm (P07).
     public const string Score = "Điểm";
 }
+
+// Tên hành động trong lịch sử đề tài mà nơi khác truy vấn theo (khối "Mới cập nhật", PDR-079).
+// Giá trị giữ nguyên chuỗi đã lưu nên không cần sửa dữ liệu cũ.
+public static class TopicHistoryActions
+{
+    public const string LecturerSubmitted = "Gửi đề tài";
+    public const string RegistrationCancelled = "Hủy ghi danh";
+    public const string ProposalRejected = "Từ chối đề xuất";
+    public const string ProposalSubmitted = "Gửi đề xuất";
+}

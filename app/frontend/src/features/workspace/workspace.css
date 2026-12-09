@@ -15,7 +15,7 @@
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-body);
   text-decoration: none;
   min-height: 40px;
   transition: color 0.15s ease;
@@ -39,7 +39,7 @@
 }
 
 .wsp-title {
-  font-size: 24px;
+  font-size: var(--font-size-page);
   font-weight: 700;
   color: var(--ink);
   line-height: 1.3;
@@ -57,7 +57,7 @@
 
 .wsp-code-chip {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--ink-2);
   background-color: var(--surface-2);
@@ -67,7 +67,7 @@
 }
 
 .wsp-round-chip {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
   background-color: var(--surface-2);
   padding: 4px 12px;
@@ -83,7 +83,7 @@
 }
 
 .wsp-header-note {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
   max-width: 280px;
   text-align: right;
@@ -104,7 +104,7 @@
 }
 
 .wsp-progress-title {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -117,7 +117,7 @@
   border: 1px solid var(--line-input);
   border-radius: var(--radius-control-sm);
   padding: 8px 12px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--ink-2);
   cursor: pointer;
   min-height: 40px;
@@ -147,7 +147,7 @@
 
 .wsp-progress-row-label {
   width: 92px;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -170,7 +170,7 @@
 }
 
 .wsp-step-note {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
   margin-left: 4px;
 }
@@ -182,7 +182,7 @@
   gap: 8px;
   padding: 4px 12px;
   border-radius: var(--radius-pill);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 500;
   min-height: 32px;
   line-height: 1.2;
@@ -236,7 +236,7 @@
   background-color: var(--surface-2);
   border-radius: var(--radius-control);
   color: var(--ink-2);
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 
 /* Tabs */
@@ -253,7 +253,7 @@
   align-items: center;
   gap: 8px;
   padding: 12px 16px;
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   font-weight: 500;
   color: var(--muted);
   background: none;
@@ -278,7 +278,7 @@
 .wsp-tab-badge {
   background-color: var(--accent);
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
@@ -316,7 +316,7 @@
 }
 
 .wsp-aside-heading {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -338,7 +338,7 @@
   background-color: var(--surface-2);
   color: var(--ink);
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -352,21 +352,21 @@
 }
 
 .wsp-person-name {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--ink);
   word-break: break-word;
 }
 
 .wsp-person-meta {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
   margin-top: 2px;
 }
 
 .wsp-person-email {
   display: inline-block;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--link);
   margin-top: 4px;
   word-break: break-all;
@@ -385,7 +385,7 @@
 }
 
 .wsp-aside-note {
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--muted);
   line-height: 1.4;
   margin-top: 4px;
@@ -393,7 +393,7 @@
 }
 
 .wsp-aside-empty-label {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -413,7 +413,7 @@
 }
 
 .wsp-overview-cell-label {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -422,7 +422,7 @@
 }
 
 .wsp-overview-cell-value {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--ink);
 }
@@ -432,7 +432,7 @@
 }
 
 .wsp-overview-section-title {
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   font-weight: 600;
   color: var(--ink);
   margin-top: 0;
@@ -440,7 +440,7 @@
 }
 
 .wsp-overview-text {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--ink-2);
   line-height: 1.6;
   white-space: pre-line;
@@ -453,7 +453,7 @@
   flex-direction: column;
   gap: 8px;
   color: var(--ink-2);
-  font-size: 16px;
+  font-size: var(--font-size-body);
 }
 
 /* Tab: Hoạt động (Accordions) */
@@ -500,7 +500,7 @@
 }
 
 .wsp-accordion-title {
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   font-weight: 600;
   color: var(--ink);
   margin: 0;
@@ -513,14 +513,14 @@
 
 .wsp-locked-message {
   padding: 16px 0;
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--muted);
   line-height: 1.5;
 }
 
 /* Tab: Thông báo */
 .wsp-notice-lead {
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--muted);
   margin-top: 0;
   margin-bottom: 16px;
@@ -545,7 +545,7 @@
   background-color: var(--surface-2);
   color: var(--ink);
   font-weight: 700;
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -564,19 +564,19 @@
 }
 
 .wsp-notice-sender-name {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--ink);
 }
 
 .wsp-notice-meta {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
   margin-top: 2px;
 }
 
 .wsp-notice-card-title {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--ink);
   margin-top: 0;
@@ -584,7 +584,7 @@
 }
 
 .wsp-notice-content {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   color: var(--ink-2);
   line-height: 1.5;
   white-space: pre-line;
@@ -605,12 +605,12 @@
 }
 
 .wsp-role-banner-text {
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--ink-2);
 }
 
 .wsp-role-banner-badge {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -638,14 +638,14 @@
 }
 
 .wsp-score-card-title {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 600;
   color: var(--ink);
   margin: 0;
 }
 
 .wsp-score-card-content {
-  font-size: 12px;
+  font-size: var(--font-size-body);
   color: var(--muted);
 }
 
@@ -667,12 +667,12 @@
 }
 
 .wsp-member-score-name {
-  font-size: 16px;
+  font-size: var(--font-size-body);
   font-weight: 500;
   color: var(--ink);
 }
 
 .wsp-member-score-status {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }

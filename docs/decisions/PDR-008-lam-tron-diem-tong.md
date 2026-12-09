@@ -17,3 +17,5 @@
 
 - Test công thức với giá trị dưới mốc, đúng mốc và trên mốc; tránh khác biệt do kiểu số dấu phẩy động.
 - Quy tắc cảnh báo lệch điểm dùng bốn điểm thành phần gốc theo PDR-007, không dùng điểm tổng đã làm tròn.
+
+> Ghi chú 2026-12-06: các ví dụ viết dấu phẩy ở trên chỉ là cách viết trong tài liệu này; khi hiển thị trên giao diện và file xuất dùng dấu chấm (`7.13`), xem [DESIGN 02](../DESIGN/02-thiet-ke-dung-chung.md).

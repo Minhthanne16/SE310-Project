@@ -31,6 +31,9 @@ public sealed class ScoreWorkflowTests : IDisposable
     private readonly ServiceProvider _provider;
     private readonly ManualTimeProvider _clock = new(Now);
 
+    // Đề tài mà kho giả lập ném lỗi ngoài dự kiến khi xử lý kết quả.
+    private Guid _broken;
+
     public ScoreWorkflowTests()
     {
         _connection.Open();
@@ -47,7 +50,9 @@ public sealed class ScoreWorkflowTests : IDisposable
         services.AddScoped<IReviewerRepository, ReviewerRepository>();
         services.AddScoped<ICouncilRepository, CouncilRepository>();
         services.AddScoped<IEvaluationTemplateRepository, EvaluationTemplateRepository>();
-        services.AddScoped<IScoreRepository, ScoreRepository>();
+        services.AddScoped<IScoreRepository>(sp =>
+            new FaultyScores(new ScoreRepository(sp.GetRequiredService<ApplicationDbContext>()), () => _broken));
+        services.AddScoped<IReminderRepository, Backend.Infrastructure.Repositories.Notifications.ReminderRepository>();
         services.AddScoped<IScoreSheetRepository, ScoreSheetRepository>();
         services.AddSingleton<IDocumentStorage>(new InMemoryAvatarStorage());
         _provider = services.BuildServiceProvider();
@@ -419,6 +424,65 @@ public sealed class ScoreWorkflowTests : IDisposable
     }
 
     [Fact]
+    public async Task DeviationReminderReachesEachGraderOncePerTopicPerVietnamDay()
+    {
+        var w = await NewWorld();
+        var t = await NewTopic(w, 1);
+        await Ok(w, w.D, t, 0, "CTHĐ", 5);
+        await Ok(w, w.D, t, 0, "TKHĐ", 7);
+        await Ok(w, w.B, t, 0, "CBPB", 8);
+        await Ok(w, w.A, t, 0, "CBHD", 8);
+        Task<int> Notices() => Read(db => db.Notifications.CountAsync(n => n.Text.StartsWith("Giáo vụ nhắc")));
+        Task<ResultOutcomeDto> Remind() => Send(new RemindDeviationsCommand(w.Staff, [t.Id], null)).ContinueWith(r => r.Result.Response.Data!.Single());
+
+        Assert.True((await Remind()).Ok);
+        Assert.Equal(2, await Notices());
+        var again = await Remind();
+        Assert.False(again.Ok);
+        Assert.StartsWith("Đã nhắc hôm nay", again.Message);
+        Assert.Equal(2, await Notices());
+        Assert.Equal(1, (await History(t.Id)).Count(h => h.Action == "Nhắc lệch điểm"));
+
+        // Sang ngày Việt Nam kế tiếp thì nhắc lại được.
+        _clock.Set(new DateTimeOffset(2026, 12, 2, 3, 0, 0, TimeSpan.Zero));
+        Assert.True((await Remind()).Ok);
+        Assert.Equal(4, await Notices());
+    }
+
+    [Fact]
+    public async Task UnexpectedErrorOnOneTopicIsReportedWithoutFailingTheBatch()
+    {
+        var w = await NewWorld();
+        var broken = await NewTopic(w, 1);
+        var fine = await NewTopic(w, 1);
+        await GradeAll(w, broken);
+        await GradeAll(w, fine);
+        _broken = broken.Id;
+
+        var outcomes = await Confirm(w, broken.Id, fine.Id);
+
+        Assert.Equal(new[] { false, true }, outcomes.Select(o => o.Ok));
+        Assert.Contains("lỗi ngoài dự kiến", outcomes[0].Message);
+        Assert.Equal(TopicStatus.Graded, (await Topic(broken.Id)).Status);
+        Assert.Equal(TopicStatus.Confirmed, (await Topic(fine.Id)).Status);
+    }
+
+    // Giả lập lỗi hạ tầng ở một đề tài; các thao tác khác chạy như thật.
+    private sealed class FaultyScores(IScoreRepository inner, Func<Guid> broken) : IScoreRepository
+    {
+        public Task<IReadOnlyList<ScoreSheet>> ListByTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
+            inner.ListByTopicsAsync(topicIds, cancellationToken);
+        public Task<T> WithTopicLockAsync<T>(Guid topicId, Func<Task<T>> action, CancellationToken cancellationToken = default) =>
+            inner.WithTopicLockAsync(topicId, () => topicId == broken() ? throw new InvalidOperationException("Lỗi giả lập.") : action(), cancellationToken);
+        public Task<bool> TransitionAsync(Guid topicId, TopicStatus from, TopicStatus to, Guid actorId, DateTime now,
+            TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default) =>
+            inner.TransitionAsync(topicId, from, to, actorId, now, history, notifications, cancellationToken);
+        public Task AddNoticesAsync(TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications,
+            IReadOnlyCollection<ReminderDispatch>? dispatches = null, CancellationToken cancellationToken = default) =>
+            inner.AddNoticesAsync(history, notifications, dispatches, cancellationToken);
+    }
+
+    [Fact]
     public async Task UnconfirmBeforePublishNeedsReasonKeepsTraceAndPublishNeedsThesis()
     {
         var w = await NewWorld();
@@ -437,7 +501,7 @@ public sealed class ScoreWorkflowTests : IDisposable
         var history = await History(t.Id);
         Assert.Equal(2, history.Count(h => h.Action == "Xác nhận kết quả"));
         Assert.Contains(history, h => h.Action == "Hủy xác nhận kết quả" && h.Detail!.Contains("Thư ký nhập nhầm"));
-        Assert.Contains(history, h => h.Action == "Sửa điểm TKHĐ" && h.Detail!.Contains("8 → 7,5"));
+        Assert.Contains(history, h => h.Action == "Sửa điểm TKHĐ" && h.Detail!.Contains("8 → 7.5"));
         Assert.Equal(8, await Read(db => db.ScoreSheets.CountAsync(s => s.TopicId == t.Id)));
 
         // Chưa có bản khóa luận: không công bố (PDR-011); có bản nhưng chưa chốt và chưa hết hạn chốt: không công bố.
@@ -510,6 +574,57 @@ public sealed class ScoreWorkflowTests : IDisposable
     }
 
     [Fact]
+    public async Task StudentsNeverSeeScoreHistoryOfTheirOwnProposal()
+    {
+        var w = await NewWorld();
+        var t = await NewTopic(w, 1);
+        await GradeAll(w, t);
+        await Db(async db =>
+        {
+            (await db.ThesisTopics.SingleAsync()).Source = TopicSource.StudentProposal;
+            db.Add(new RoundParticipant { RoundId = w.RoundId, UserId = t.Students[0], Kind = ParticipantKind.Student });
+            await db.SaveChangesAsync();
+        });
+        Assert.True((await Confirm(w, t.Id)).Single().Ok);
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new UnconfirmResultCommand(w.Staff, t.Id, "CBPB nhập 8 chưa đúng"))).Status);
+        Assert.True((await Confirm(w, t.Id)).Single().Ok);
+
+        var asStudent = await Send(new GetTopicQuery(t.Id, t.Students[0], ViewerRole.Student));
+        Assert.True(asStudent.Status == TopicResultStatus.Ok, asStudent.Response.Message);
+        var mine = await Send(new ListMyProposalsQuery(t.Students[0], w.RoundId));
+        Assert.True(mine.Status == TopicResultStatus.Ok, mine.Response.Message);
+        // Mục loại Điểm mang điểm số, lý do hủy xác nhận, cờ lệch: sinh viên không thấy ở bất kỳ nơi nào.
+        foreach (var history in new[] { asStudent.Response.Data!.History, Assert.Single(mine.Response.Data!.Items).History })
+            Assert.DoesNotContain(history, h => h.Category == TopicHistoryCategories.Score
+                || (h.Detail ?? "").Contains("CBPB") || h.Action.Contains("ác nhận"));
+
+        var staff = (await Send(new GetTopicQuery(t.Id, w.Staff, ViewerRole.AcademicAffairs))).Response.Data!;
+        Assert.Contains(staff.History, h => h.Action == "Xác nhận kết quả");
+    }
+
+    [Fact]
+    public async Task ResultGradeFollowsTheGradeBoundsOfTheRound()
+    {
+        var w = await NewWorld();
+        var t = await NewTopic(w, 1);
+        await GradeAll(w, t);
+        Assert.Equal("Giỏi", (await Result(t.Id, w.Staff)).Students.Single().Grade);
+
+        await Db(async db =>
+        {
+            var round = await db.ThesisRounds.SingleAsync();
+            round.GradingConfig.ExcellentMin = 9.5m;
+            round.GradingConfig.GoodMin = 8.5m;
+            await db.SaveChangesAsync();
+        });
+
+        var view = await Result(t.Id, w.Staff);
+        Assert.Equal(8m, view.Students.Single().Total);
+        Assert.Equal("Khá", view.Students.Single().Grade);
+        Assert.Equal("Khá", (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!.Items.Single().Scores!.Single().Grade);
+    }
+
+    [Fact]
     public async Task IneligibleTopicIsNeitherGradedConfirmedNorPublished()
     {
         var w = await NewWorld();
@@ -547,6 +662,90 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Equal(8m, item.Scores[0].Scores["CBHD"]);
         Assert.Null(item.Scores[0].Scores["CTHĐ"]);
         Assert.Null(item.Scores[0].Total);
+    }
+
+    // P08-S02 / PDR-078: bảng điểm và phân bố chỉ lấy đề tài Đã xác nhận/Đã hoàn tất, mỗi SV một dòng, khớp điểm kết quả.
+    [Fact]
+    public async Task GradebookAndDistributionCoverOnlyConfirmedOrPublishedTopics()
+    {
+        var w = await NewWorld();
+        var pair = await NewTopic(w, 2);
+        var published = await NewTopic(w, 1);
+        var gradedOnly = await NewTopic(w, 1);
+        var empty = await NewTopic(w, 1);
+        foreach (var role in new[] { "CBHD", "CBPB", "CTHĐ", "TKHĐ" })
+        {
+            var actor = role switch { "CBHD" => w.A, "CBPB" => w.B, _ => w.D };
+            await Ok(w, actor, pair, 0, role, 9);
+            await Ok(w, actor, pair, 1, role, 6);
+        }
+        await GradeAll(w, published, 8);
+        await GradeAll(w, gradedOnly, 7);
+        Assert.True((await Confirm(w, pair.Id, published.Id)).All(o => o.Ok));
+        await Db(async db =>
+        {
+            var thesis = await AddSubmission(db, published.Id, SubmissionKind.Thesis, published.Students[0]);
+            var row = await db.ThesisTopics.SingleAsync(x => x.Id == published.Id);
+            row.FinalThesisSubmissionId = thesis;
+            row.Title = "=HYPERLINK(\"http://x\")";
+            await db.SaveChangesAsync();
+        });
+        Assert.True((await Publish(w, published.Id)).Single().Ok);
+
+        var stats = (await Send(new Backend.Application.Statistics.GetRoundStatisticsQuery(w.RoundId))).Response.Data!;
+        var grades = stats.Grades;
+
+        Assert.Equal(3, grades.Count);
+        Assert.DoesNotContain(grades, g => g.TopicId == gradedOnly.Id || g.TopicId == empty.Id);
+        var pairRows = grades.Where(g => g.TopicId == pair.Id).ToList();
+        Assert.Equal([9m, 6m], pairRows.Select(g => g.Total!.Value).ToArray());
+        Assert.All(pairRows, g => Assert.Equal("Đã xác nhận", g.Status));
+        Assert.All(pairRows, g => Assert.NotNull(g.ConfirmedAt));
+        Assert.All(pairRows, g => Assert.Null(g.PublishedAt));
+        var publishedRow = Assert.Single(grades, g => g.TopicId == published.Id);
+        Assert.Equal("Đã hoàn tất", publishedRow.Status);
+        Assert.NotNull(publishedRow.PublishedAt);
+        Assert.Equal(8m, publishedRow.Chair);
+        Assert.Equal(8m, publishedRow.ReviewerScore);
+        Assert.Equal("GV Phản biện", publishedRow.Reviewer);
+
+        // Cùng điểm với màn kết quả của từng đề tài.
+        foreach (var topic in new[] { pair, published })
+        {
+            var result = await Result(topic.Id, w.Staff);
+            foreach (var student in result.Students)
+            {
+                var row = Assert.Single(grades, g => g.StudentId == student.StudentId);
+                Assert.Equal(student.Total, row.Total);
+                Assert.Equal(student.Grade, row.Grade);
+            }
+        }
+
+        var cfg = new RoundGradingConfig();
+        var distribution = stats.GradeDistribution;
+        Assert.Equal(2, distribution.Topics);
+        Assert.Equal(3, distribution.Students);
+        Assert.Equal(distribution.Students, distribution.Buckets.Sum(b => b.Count));
+        Assert.Equal(7.67m, distribution.Average);
+        Assert.Equal(9m, distribution.Highest);
+        Assert.Equal(6m, distribution.Lowest);
+        foreach (var total in new[] { 9m, 6m, 8m })
+            Assert.True(distribution.Buckets.Single(b => b.Grade == ThesisGrade.Classify(total, cfg)).Count > 0);
+
+        // Ô công thức được chặn khi xuất (Xuất hồ sơ đợt, ExcelCell.Safe; RoundExportTests).
+        Assert.Equal("'=HYPERLINK(\"http://x\")", Backend.Application.Common.Export.ExcelCell.Safe("=HYPERLINK(\"http://x\")"));
+    }
+
+    [Fact]
+    public async Task EmptyRoundHasNoGradesAndZeroDistribution()
+    {
+        var w = await NewWorld();
+        var stats = (await Send(new Backend.Application.Statistics.GetRoundStatisticsQuery(w.RoundId))).Response.Data!;
+        Assert.Empty(stats.Grades);
+        Assert.Equal(0, stats.GradeDistribution.Students);
+        Assert.Null(stats.GradeDistribution.Average);
+        Assert.Equal(5, stats.GradeDistribution.Buckets.Count);
+        Assert.All(stats.GradeDistribution.Buckets, b => Assert.Equal(0, b.Count));
     }
 
     [Theory]

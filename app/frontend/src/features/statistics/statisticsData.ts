@@ -1,12 +1,6 @@
 import type { Participant } from '@/types/round';
 import type { LecturerLoadDto, TopicDto } from '@/types/topic';
-import {
-  REGISTRATION_HEADER,
-  TOPIC_LIST_HEADER,
-  buildRegistrationTable,
-} from '@/features/topics/topicExport';
-import { toTopic } from '@/features/topics/services/topicApiService';
-import type { XlsxTable } from '@/lib/xlsx';
+import { formatDecimal } from '@/lib/number';
 
 export const STAGES = [
   'Đăng ký',
@@ -36,7 +30,60 @@ export interface RoundStatistics {
   items: TopicStatisticsRow[];
   loads: StatisticsLoad[];
   students: Participant[];
-  gradesAvailable: boolean;
+  // Bảng điểm PDR-078: mỗi SV của đề tài Đã xác nhận/Đã hoàn tất một dòng.
+  grades: GradeRow[];
+  gradeDistribution: GradeDistribution;
+}
+
+export interface GradeRow {
+  studentId: string;
+  studentCode: string;
+  studentName: string;
+  className: string;
+  topicId: string;
+  topicCode: string;
+  topicTitle: string;
+  supervisor: string;
+  reviewer: string;
+  council: string;
+  chair: number | null;
+  secretary: number | null;
+  supervisorScore: number | null;
+  reviewerScore: number | null;
+  total: number | null;
+  grade: string;
+  status: string;
+  confirmedAt: string | null;
+  publishedAt: string | null;
+}
+
+// Một mức xếp loại của đợt: from ≤ điểm < to.
+export interface GradeBucket {
+  grade: string;
+  from: number | null;
+  to: number | null;
+  count: number;
+}
+
+export interface GradeDistribution {
+  topics: number;
+  students: number;
+  average: number | null;
+  highest: number | null;
+  lowest: number | null;
+  buckets: GradeBucket[];
+}
+
+// 8.5 → "8.5"; tối đa hai chữ số thập phân, bỏ số 0 thừa (như ResultRules.Format).
+export function formatScore(value: number | null | undefined): string {
+  return formatDecimal(value, 2, '');
+}
+
+// "≥ 9", "8 – < 9", "< 5" theo cận xếp loại của đợt.
+export function bucketRange(bucket: GradeBucket): string {
+  if (bucket.from === null) return `< ${formatScore(bucket.to)}`;
+  if (bucket.to === null) return `≥ ${formatScore(bucket.from)}`;
+  return `${formatScore(bucket.from)} – < ${formatScore(bucket.to)}`;
 }
 
 export interface StatisticsFilters {
@@ -66,32 +113,4 @@ export function filterStatistics(
           ].some((value) => value.toLocaleLowerCase('vi').includes(search))),
     )
     .sort((a, b) => a.topic.code.localeCompare(b.topic.code));
-}
-
-export function topicStatisticsTable(rows: TopicStatisticsRow[]): XlsxTable {
-  return {
-    sheetName: 'Đề tài',
-    header: TOPIC_LIST_HEADER,
-    rows: rows.map(({ topic, progress }) => [
-      topic.code,
-      topic.title,
-      topic.field,
-      topic.supervisor.name,
-      topic.group.map((member) => `${member.code} ${member.name}`).join('; '),
-      topic.source,
-      topic.status,
-      progress,
-    ]),
-  };
-}
-
-export function registrationStatisticsTable(data: RoundStatistics): XlsxTable {
-  const topics = [...data.items].sort((a, b) =>
-    a.topic.code.localeCompare(b.topic.code),
-  );
-  const table = buildRegistrationTable(
-    data.students,
-    topics.map((item) => toTopic(item.topic)),
-  );
-  return { ...table, header: REGISTRATION_HEADER };
 }

@@ -129,7 +129,8 @@ public static class TopicRules
         SubmissionEnd = RoundRules.FormatDate(MilestoneEnd(round, MilestoneKey.TopicSubmission)),
         RegistrationEnd = RoundRules.FormatDate(MilestoneEnd(round, MilestoneKey.TopicRegistration)),
         CanSubmit = forLecturer && SubmitBlocker(round, today) is null,
-        SubmitBlockedReason = forLecturer ? SubmitBlocker(round, today) : null
+        SubmitBlockedReason = forLecturer ? SubmitBlocker(round, today) : null,
+        MaxGroupSize = round.MaxGroupSize
     };
 
     public static string Clean(string? value) => (value ?? string.Empty).Trim();

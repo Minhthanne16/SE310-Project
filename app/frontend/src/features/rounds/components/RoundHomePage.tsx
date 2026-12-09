@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { StatusState } from '@/components/ui/StatusState';
 import { useSession } from '@/features/auth/session/SessionProvider';
 import { TopbarContent } from '@/features/navigation/components/TopbarSlot';
@@ -24,12 +25,15 @@ import {
   type RoundService,
 } from '@/features/rounds/services/roundService';
 import { useUrlParam } from '@/lib/useUrlParam';
+import { formatVnDateTime } from '@/lib/date';
 import type {
   MilestoneKey,
   Round,
   RoundStatus,
-  RoundTaskTab,
   AttentionAlert,
+  AttentionAlertAction,
+  OverviewFeedItem,
+  OverviewFeedKind,
   AttentionAlertKind,
   OverviewStatistics,
   RoundOverview,
@@ -88,22 +92,6 @@ const STATUS_CLASS: Record<RoundStatus, string> = {
   'Đã kết thúc': 'is-ended',
 };
 
-const TASK_KIND: Record<RoundTaskTab, string> = {
-  'cau-hinh': 'CẤU HÌNH',
-  'giang-vien': 'GIẢNG VIÊN',
-  'sinh-vien': 'SINH VIÊN',
-  'tien-do': 'TIẾN ĐỘ',
-  'de-tai': 'ĐỀ TÀI',
-};
-
-const TASK_HINT: Record<RoundTaskTab, string> = {
-  'cau-hinh': 'Mở cấu hình đợt để xử lý.',
-  'giang-vien': 'Mở danh sách giảng viên của đợt để xử lý.',
-  'sinh-vien': 'Mở danh sách sinh viên của đợt để xử lý.',
-  'tien-do': 'Mở tiến độ đợt để xử lý.',
-  'de-tai': 'Mở danh sách đề tài của đợt để xử lý.',
-};
-
 const PARTICIPANT_ACTIONS: Record<
   'Student' | 'Lecturer',
   Partial<Record<MilestoneKey, string>>
@@ -115,10 +103,10 @@ const PARTICIPANT_ACTIONS: Record<
     final: '/sv/de-tai',
   },
   Lecturer: {
-    topicSubmission: '/gv/de-tai',
-    outline: '/gv/huong-dan',
-    midterm: '/gv/huong-dan',
-    final: '/gv/huong-dan',
+    topicSubmission: '/gv/dang-huong-dan',
+    outline: '/gv/dang-huong-dan',
+    midterm: '/gv/dang-huong-dan',
+    final: '/gv/dang-huong-dan',
   },
 };
 
@@ -146,13 +134,56 @@ const KIND_LABELS: Record<AttentionAlertKind, string> = {
   CouncilConflicts: 'XUNG ĐỘT HỘI ĐỒNG',
   MilestoneMissing: 'CHƯA ĐẶT NGÀY',
   LateSubmissions: 'NỘP TRỄ',
+  ScoreDeviation: 'LỆCH ĐIỂM',
+  ReservationExpiring: 'GIỮ CHỖ SẮP HẾT HẠN',
+};
+
+const ACTION_LABELS: Record<AttentionAlertAction, string> = {
+  RemindStudents: 'Gửi nhắc SV',
+  RemindLecturers: 'Nhắc GV',
 };
 
 interface AttentionListProps {
   alerts: AttentionAlert[];
+  roundService?: RoundService;
 }
 
-export const AttentionList: React.FC<AttentionListProps> = ({ alerts }) => {
+// Khối Cần xử lý của Trang chủ Giáo vụ (PDR-071, PDR-079): bấm dòng mở trang đợt
+// ở đúng tab đã lọc sẵn; dòng có thao tác một nút thì nhắc ngay tại đây (PDR-077).
+export const AttentionList: React.FC<AttentionListProps> = ({
+  alerts,
+  roundService = defaultRoundService,
+}) => {
+  const [sending, setSending] = useState<string | null>(null);
+
+  const remind = async (alert: AttentionAlert, key: string) => {
+    if (!alert.action || sending) return;
+    setSending(key);
+    try {
+      const result =
+        alert.action === 'RemindStudents'
+          ? await roundService.remindUnassignedStudents(alert.roundId)
+          : await roundService.remindLecturersBelowMin(alert.roundId);
+      const who =
+        alert.action === 'RemindStudents' ? 'sinh viên' : 'giảng viên';
+      toast.success(
+        `Đã nhắc ${result.sent} ${who} ở đợt ${alert.roundName}.` +
+          (result.alreadyRemindedToday > 0
+            ? ` ${result.alreadyRemindedToday} người đã được nhắc hôm nay nên không gửi lại.`
+            : ''),
+      );
+    } catch (err: unknown) {
+      // 409: ngoài hạn nhắc, đã nhắc hôm nay, không còn ai để nhắc; dòng giữ nguyên.
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không gửi được nhắc. Thử lại sau.',
+      );
+    } finally {
+      setSending(null);
+    }
+  };
+
   return (
     <section
       className="app-card home-attention"
@@ -170,28 +201,115 @@ export const AttentionList: React.FC<AttentionListProps> = ({ alerts }) => {
           className="home-attention-list"
           aria-label="Danh sách việc cần xử lý"
         >
-          {alerts.map((alert, idx) => (
-            <li
-              key={`${alert.roundId}-${alert.kind}-${idx}`}
-              className="home-attention-item"
-            >
-              <div className="home-attention-main">
-                <span className="app-chip app-chip-pending home-attention-chip">
-                  {KIND_LABELS[alert.kind] ?? alert.kind}
-                </span>
-                <span className="home-attention-round">{alert.roundName}</span>
-                <span className="home-attention-msg">{alert.message}</span>
-              </div>
-              <Link
-                href={alert.target}
-                className="app-button app-button-small"
-                aria-label={`Xử lý ${alert.message} ở đợt ${alert.roundName}`}
-              >
-                Xử lý
-              </Link>
-            </li>
-          ))}
+          {alerts.map((alert, idx) => {
+            const key = `${alert.roundId}-${alert.kind}-${idx}`;
+            return (
+              <li key={key} className="home-attention-item">
+                <div className="home-attention-main">
+                  <span className="app-chip app-chip-pending home-attention-chip">
+                    {KIND_LABELS[alert.kind] ?? alert.kind}
+                  </span>
+                  <span className="home-attention-round">
+                    {alert.roundName}
+                  </span>
+                  <Link href={alert.target} className="home-attention-msg">
+                    {alert.message}
+                  </Link>
+                </div>
+                <div className="home-attention-actions">
+                  {alert.action && (
+                    <button
+                      type="button"
+                      className="app-button app-button-small"
+                      disabled={sending !== null}
+                      aria-busy={sending === key}
+                      aria-label={`${ACTION_LABELS[alert.action]} ở đợt ${alert.roundName}`}
+                      onClick={() => void remind(alert, key)}
+                    >
+                      {sending === key
+                        ? 'Đang gửi…'
+                        : ACTION_LABELS[alert.action]}
+                    </button>
+                  )}
+                  <Link
+                    href={alert.target}
+                    className="app-button app-button-small"
+                    aria-label={`Xử lý ${alert.message} ở đợt ${alert.roundName}`}
+                  >
+                    Xử lý
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
         </ul>
+      )}
+    </section>
+  );
+};
+
+const FEED_LABELS: Record<OverviewFeedKind, string> = {
+  LecturerSubmitted: 'GỬI ĐỀ TÀI',
+  RegistrationCancelled: 'HỦY GHI DANH',
+  ScoresComplete: 'ĐỦ ĐIỂM',
+  ProposalRejected: 'TỪ CHỐI ĐỀ XUẤT',
+};
+
+const FEED_PREVIEW = 5;
+
+// Khối "Mới cập nhật" của Trang chủ Giáo vụ (PDR-079, artboard TrangChu): chỉ
+// sự kiện có thể dẫn tới việc của Giáo vụ; bấm dòng mở đúng chỗ trong trang đợt.
+export const RecentUpdates: React.FC<{ feed: OverviewFeedItem[] }> = ({
+  feed,
+}) => {
+  const [all, setAll] = useState(false);
+  const shown = all ? feed : feed.slice(0, FEED_PREVIEW);
+  return (
+    <section className="app-card home-feed" aria-labelledby="home-feed-title">
+      <div className="app-card-header">
+        <h2 id="home-feed-title">Mới cập nhật</h2>
+        <span className="app-muted">
+          Chỉ những sự kiện có thể dẫn tới việc của giáo vụ. Bấm một dòng để mở
+          đúng chỗ trong trang đợt.
+        </span>
+      </div>
+      {feed.length === 0 ? (
+        <p className="app-muted home-attention-empty">
+          Không có cập nhật nào trong 7 ngày qua.
+        </p>
+      ) : (
+        <>
+          <ul className="home-feed-list" aria-label="Danh sách cập nhật mới">
+            {shown.map((item, idx) => (
+              <li key={`${item.kind}-${item.roundId}-${item.at}-${idx}`}>
+                <Link href={item.target} className="home-feed-row">
+                  <span className="app-chip home-attention-chip">
+                    {FEED_LABELS[item.kind] ?? item.kind}
+                  </span>
+                  <span className="home-feed-main">
+                    <span className="home-feed-text">{item.text}</span>
+                    <span className="app-muted">{item.roundName}</span>
+                  </span>
+                  <time className="home-feed-time" dateTime={item.at}>
+                    {formatVnDateTime(item.at)}
+                  </time>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {feed.length > FEED_PREVIEW && (
+            <button
+              type="button"
+              className="app-button app-button-small home-feed-more"
+              aria-expanded={all}
+              onClick={() => setAll((v) => !v)}
+            >
+              {all
+                ? 'Thu gọn'
+                : `Xem thêm ${feed.length - FEED_PREVIEW} cập nhật`}
+            </button>
+          )}
+        </>
       )}
     </section>
   );
@@ -202,7 +320,9 @@ interface RoundCardProps {
   overview?: RoundOverview;
   today: string;
   role: UserRole;
-  onOpen: () => void;
+  // Giáo vụ: thẻ là liên kết tới trang đợt; vai trò khác mở chi tiết ngay tại Trang chủ.
+  href?: string;
+  onOpen?: () => void;
 }
 
 const RoundCard: React.FC<RoundCardProps> = ({
@@ -210,6 +330,7 @@ const RoundCard: React.FC<RoundCardProps> = ({
   overview,
   today,
   role,
+  href,
   onOpen,
 }) => {
   const milestone = currentMilestone(round, today);
@@ -221,13 +342,10 @@ const RoundCard: React.FC<RoundCardProps> = ({
   const draft = round.status === 'Nháp';
   const needs = !draft && tasks > 0;
   const people = `${round.lecturerIds.length} giảng viên · ${round.studentIds.length} sinh viên`;
-  return (
-    <button
-      type="button"
-      className={`round-card${needs ? ' needs-action' : ''}`}
-      aria-label={`Mở đợt ${round.program} ${shortName(round)}`}
-      onClick={onOpen}
-    >
+  const cardClass = `round-card${needs ? ' needs-action' : ''}`;
+  const cardLabel = `Mở đợt ${round.program} ${shortName(round)}`;
+  const body = (
+    <>
       <span className="round-card-top">
         <span className="round-card-program">{round.program}</span>
         <span className={`round-card-status ${STATUS_CLASS[round.status]}`}>
@@ -290,6 +408,20 @@ const RoundCard: React.FC<RoundCardProps> = ({
         Xem đợt
         <ArrowRight size={16} strokeWidth={1.8} aria-hidden="true" />
       </span>
+    </>
+  );
+  return href ? (
+    <Link className={cardClass} href={href} aria-label={cardLabel}>
+      {body}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      className={cardClass}
+      aria-label={cardLabel}
+      onClick={onOpen}
+    >
+      {body}
     </button>
   );
 };
@@ -301,7 +433,8 @@ const BackButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   </button>
 );
 
-// Trang chủ ba vai trò (docs/DESIGN/03); đợt đang xem giữ trong URL (?dot=id).
+// Trang chủ ba vai trò (docs/DESIGN/03). Giáo vụ: thẻ đợt đi thẳng
+// /giao-vu/dot/{id} (PDR-079); GV/SV vẫn xem đợt ngay tại đây qua ?dot=id.
 export const RoundHomePage: React.FC<RoundHomePageProps> = ({
   roundService = defaultRoundService,
 }) => {
@@ -372,9 +505,8 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
           ? r.studentIds.includes(user!.id)
           : role === 'Lecturer' && r.lecturerIds.includes(user!.id))),
   );
-  const selected = dotId
-    ? visibleRounds.find((r) => r.id === dotId)
-    : undefined;
+  const selected =
+    dotId && !staff ? visibleRounds.find((r) => r.id === dotId) : undefined;
   const name = session.status === 'authenticated' ? session.user.fullName : '';
 
   if (loading)
@@ -399,7 +531,7 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
       </section>
     );
 
-  if (dotId && !selected)
+  if (dotId && !staff && !selected)
     return (
       <>
         <StatusState
@@ -414,8 +546,7 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
     );
 
   if (selected) {
-    const tasks = staff ? deriveTasks(selected, today) : [];
-    const reminders = staff ? [] : participantReminders(selected, today);
+    const reminders = participantReminders(selected, today);
     const actionHrefs =
       role === 'Student' || role === 'Lecturer'
         ? PARTICIPANT_ACTIONS[role]
@@ -437,45 +568,12 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
             <h1 ref={headingRef} tabIndex={-1}>
               Chào {name}
             </h1>
-            {staff && (
-              <Link
-                className="app-button"
-                href={manageHref(selected.id)}
-                aria-label={`Quản lý đợt ${selected.name}`}
-              >
-                Quản lý đợt
-              </Link>
-            )}
           </div>
           <p>{weekLine(selected, today)}</p>
         </div>
 
         <section aria-label="Việc sắp đến hạn">
-          {staff ? (
-            tasks.length === 0 ? (
-              <p className="app-muted">Không có việc nào cần xử lý.</p>
-            ) : (
-              <ul className="todo-grid">
-                {tasks.map((t, index) => (
-                  <li key={t.id}>
-                    <Link
-                      className={`todo-card${index === 0 ? ' is-first' : ''}`}
-                      href={manageHref(selected.id, t.tab)}
-                    >
-                      <span className="todo-card-top">
-                        <span className="todo-card-kind">
-                          {TASK_KIND[t.tab]}
-                        </span>
-                        <span className="todo-card-when">Cần xử lý</span>
-                      </span>
-                      <span className="todo-card-title">{t.text}</span>
-                      <span className="todo-card-sub">{TASK_HINT[t.tab]}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )
-          ) : reminders.length === 0 ? (
+          {reminders.length === 0 ? (
             <p className="app-muted">
               Không có mốc nào sắp đến hạn trong 7 ngày tới.
             </p>
@@ -526,13 +624,7 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
         <NoticeBoard
           roundId={selected.id}
           roundService={roundService}
-          composeHref={
-            staff
-              ? '/giao-vu/thong-bao/gui'
-              : role === 'Lecturer'
-                ? '/gv/thong-bao/gui'
-                : null
-          }
+          composeHref={null}
         />
 
         <section className="app-card" aria-labelledby="round-gantt-title">
@@ -542,19 +634,15 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
           <RoundGantt
             round={selected}
             today={today}
-            actionHref={
-              staff
-                ? () => manageHref(selected.id, 'cau-hinh')
-                : (key) =>
-                    selected.milestones.some(
-                      (m) =>
-                        m.key === key &&
-                        milestoneStatus(m, today) === 'Đang diễn ra',
-                    )
-                      ? actionHrefs?.[key as MilestoneKey]
-                      : undefined
+            actionHref={(key) =>
+              selected.milestones.some(
+                (m) =>
+                  m.key === key && milestoneStatus(m, today) === 'Đang diễn ra',
+              )
+                ? actionHrefs?.[key as MilestoneKey]
+                : undefined
             }
-            actionLabel={staff ? 'Cấu hình' : 'Thao tác'}
+            actionLabel="Thao tác"
           />
         </section>
       </>
@@ -582,11 +670,19 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
           {staff
             ? `Bạn quản lý ${visibleRounds.length}`
             : `Bạn tham gia ${visibleRounds.length}`}{' '}
-          đợt khóa luận ({counts}). Chọn một đợt để xem việc sắp đến hạn, bảng
-          thông báo và tiến độ của đợt đó.
+          đợt khóa luận ({counts}).{' '}
+          {staff
+            ? 'Chọn một đợt để mở trang quản lý của đợt đó.'
+            : 'Chọn một đợt để xem việc sắp đến hạn, bảng thông báo và tiến độ của đợt đó.'}
         </p>
       </div>
-      {staff && <AttentionList alerts={overview?.alerts ?? []} />}
+      {staff && (
+        <AttentionList
+          alerts={overview?.alerts ?? []}
+          roundService={roundService}
+        />
+      )}
+      {staff && <RecentUpdates feed={overview?.feed ?? []} />}
       {visibleRounds.length === 0 ? (
         <section className="status-state app-empty">
           <h2>Chưa có đợt nào</h2>
@@ -610,7 +706,16 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
               overview={overview?.rounds.find((o) => o.roundId === r.id)}
               today={today}
               role={role ?? 'AcademicAffairs'}
-              onOpen={() => setDotId(r.id)}
+              href={
+                staff
+                  ? manageHref(r.id)
+                  : role === 'Lecturer'
+                    ? `/gv/dot/${encodeURIComponent(r.id)}`
+                    : undefined
+              }
+              onOpen={
+                staff || role === 'Lecturer' ? undefined : () => setDotId(r.id)
+              }
             />
           ))}
         </section>

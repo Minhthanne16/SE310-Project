@@ -1,5 +1,7 @@
-/* Gửi thông báo (P08-S01, DESIGN/03 · Gửi thông báo) */
-.ntc-page {
+/* Gửi thông báo (P08-S01, DESIGN/03 · Gửi thông báo); NoticePanel là tab
+   Thông báo của trang đợt (PDR-079, artboard GiaoVu-DotKhoaLuan). */
+.ntc-page,
+.ntc-panel {
   display: grid;
   gap: 20px;
   max-width: var(--page-max);
@@ -55,7 +57,7 @@
 .ntc-check {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 44px;
 }
 
@@ -65,9 +67,63 @@
   gap: 12px;
 }
 
+.ntc-head,
+.ntc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ntc-head h2 {
+  margin: 0;
+  font-size: var(--font-size-emphasis);
+}
+
+.ntc-foot p {
+  max-width: 40rem;
+  margin: 0;
+}
+
+.ntc-round {
+  max-width: 24rem;
+}
+
+.ntc-sent-main {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 8px;
+}
+
+.ntc-sent-toggle {
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ntc-sent-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ntc-sent-body {
+  margin: 0;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
 .ntc-sent h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
 }
 
 .ntc-sent ul {
@@ -78,13 +134,9 @@
 
 .ntc-sent-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   padding: 12px 0;
   border-top: 1px solid var(--line-soft);
-}
-
-.ntc-sent-row p {
-  margin: 4px 0 0;
 }

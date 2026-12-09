@@ -62,6 +62,6 @@ it('limits avatar type and size', () => {
     /không đúng định dạng/,
   );
   expect(validateAvatarFile(f('image/png', 5.4 * 1024 * 1024))).toBe(
-    'Ảnh "a.png" nặng 5,4 MB, vượt quá 2 MB. Chọn ảnh nhỏ hơn hoặc giảm kích thước ảnh rồi thử lại.',
+    'Ảnh "a.png" nặng 5.4 MB, vượt quá 2 MB. Chọn ảnh nhỏ hơn hoặc giảm kích thước ảnh rồi thử lại.',
   );
 });
