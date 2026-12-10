@@ -40,6 +40,20 @@ jobs:
     defaults:
       run:
         working-directory: app/backend
+    # PostgreSQL riêng của job cho các test đồng thời; bị hủy cùng job, không dùng database chung.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      QLKLTN_TEST_POSTGRES: Host=localhost;Port=5432;Username=postgres;Password=ci-only;Database=postgres
+      # Thiếu database test thì test cổng phải đỏ, không để các ca PostgreSQL bị bỏ qua âm thầm.
+      QLKLTN_REQUIRE_POSTGRES: 'true'
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v4
@@ -49,7 +63,13 @@ jobs:
           cache-dependency-path: app/backend/**/packages.lock.json
       - run: dotnet restore Backend.sln --locked-mode
       - run: dotnet build Backend.sln --no-restore --configuration Release
-      - run: dotnet test Backend.sln --no-build --configuration Release
+      - run: dotnet --info
+      - run: dotnet test Backend.sln --no-build --configuration Release --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: backend-test-results
+          path: app/backend/TestResults
 
   secrets:
     name: Secret scan

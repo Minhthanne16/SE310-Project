@@ -269,3 +269,61 @@ describe('RoundParticipantsTab - tải danh sách', () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('RoundParticipantsTab - lọc sẵn từ cảnh báo (QA-03)', () => {
+  const renderStudents = async (loc: string | null) => {
+    const service = createRoundService();
+    const round = (await service.list()).find((r) => r.id === 'r-vb1-hk1')!;
+    const [first, second] = round.studentIds;
+    const topicService = createTopicService();
+    topicService.list = vi.fn().mockResolvedValue({
+      items: [
+        {
+          id: 't1',
+          code: 'DT-001',
+          status: 'Đã đăng ký',
+          group: [{ id: first }],
+          reservations: [{ studentId: second, status: 'Pending' }],
+        },
+      ],
+      loads: {},
+    });
+    const onClearLoc = vi.fn();
+    render(
+      <RoundParticipantsTab
+        kind="student"
+        round={round}
+        roundService={service}
+        topicService={topicService}
+        onChanged={vi.fn()}
+        loc={loc}
+        onClearLoc={onClearLoc}
+      />,
+    );
+    await screen.findByRole('table');
+    return { total: round.studentIds.length, onClearLoc };
+  };
+  // Trừ dòng tiêu đề.
+  const rows = () => screen.getAllByRole('row').length - 1;
+
+  it('loc=giu-cho chỉ còn sinh viên có lời mời đang chờ và gỡ lọc được', async () => {
+    const { onClearLoc } = await renderStudents('giu-cho');
+    expect(rows()).toBe(1);
+    expect(
+      screen.getByText('Đang lọc: Giữ chỗ chưa xác nhận'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
+    expect(onClearLoc).toHaveBeenCalled();
+  });
+
+  it('loc=chua-co-de-tai bỏ sinh viên đang giữ đề tài', async () => {
+    const { total } = await renderStudents('chua-co-de-tai');
+    expect(rows()).toBe(total - 1);
+  });
+
+  it('giá trị loc lạ thì không lọc', async () => {
+    const { total } = await renderStudents('bay-ba');
+    expect(rows()).toBe(total);
+    expect(screen.queryByText(/Đang lọc/)).not.toBeInTheDocument();
+  });
+});

@@ -132,7 +132,8 @@ public sealed class GetOverviewStatisticsHandler(
                 ? roundTopicsResult.Response.Data.Loads
                 : [];
 
-            var studentsWithGroup = topics.SelectMany(t => t.Group).Select(g => g.Id).Where(id => studentIds.Contains(id)).Distinct().Count();
+            // "Đang giữ đề tài" như ReminderRules và bộ lọc loc=chua-co-de-tai ở tab Sinh viên (QA-03).
+            var studentsWithGroup = topics.Where(t => t.Status != "Bị từ chối" && t.Status != "Đã hủy").SelectMany(t => t.Group).Select(g => g.Id).Where(id => studentIds.Contains(id)).Distinct().Count();
             var topicsWithReviewer = topics.Count(t => t.Reviewer != null);
 
             var statusName = round.Status switch
@@ -208,7 +209,7 @@ public sealed class GetOverviewStatisticsHandler(
                             RoundId = round.Id,
                             RoundName = round.Name,
                             Count = withoutGroup,
-                            Target = $"/giao-vu/dot/{round.Id}?tab=sinh-vien",
+                            Target = $"/giao-vu/dot/{round.Id}?tab=sinh-vien&loc=chua-co-de-tai",
                             Message = $"{withoutGroup} sinh viên chưa có nhóm",
                             Action = AttentionAlertActions.RemindStudents
                         });
@@ -318,7 +319,7 @@ public sealed class GetOverviewStatisticsHandler(
                             RoundId = round.Id,
                             RoundName = round.Name,
                             Count = waiting,
-                            Target = $"/giao-vu/dot/{round.Id}?tab=sinh-vien",
+                            Target = $"/giao-vu/dot/{round.Id}?tab=sinh-vien&loc=giu-cho",
                             Message = $"{waiting} sinh viên giữ chỗ chưa xác nhận, hạn {RoundRules.FormatDate(regEnd)}"
                         });
                 }

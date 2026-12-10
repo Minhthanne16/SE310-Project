@@ -25,7 +25,13 @@ afterEach(cleanup);
 const renderRaw = (id: string) => {
   const roundService = createRoundService({ today: TODAY });
   const topicService = createTopicService({ today: TODAY, roundService });
-  render(<TopicDetailPage topicId={id} topicService={topicService} />);
+  render(
+    <TopicDetailPage
+      topicId={id}
+      topicService={topicService}
+      liveSubmissions={false}
+    />,
+  );
 };
 
 const renderDetail = async (id: string) => {
@@ -338,7 +344,13 @@ it('shows "Chờ duyệt" for an unapproved outline and an unpublished council',
     roundService,
     topics: [topic],
   });
-  render(<TopicDetailPage topicId={topic.id} topicService={topicService} />);
+  render(
+    <TopicDetailPage
+      topicId={topic.id}
+      topicService={topicService}
+      liveSubmissions={false}
+    />,
+  );
   await screen.findByRole('heading', { level: 1 });
   expect(screen.getByText('Hội đồng 1 · chưa công bố')).toBeInTheDocument();
   tab('Báo cáo và phiên bản');

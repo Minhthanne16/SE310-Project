@@ -219,6 +219,7 @@ public sealed class TopicReservationTests : IDisposable
         var alert = Assert.Single(overview.Alerts, a => a.RoundId == w.RoundId
             && a.Kind == Backend.Application.Statistics.AttentionAlertKinds.ReservationExpiring);
         Assert.Equal(1, alert.Count);
+        Assert.Equal($"/giao-vu/dot/{w.RoundId}?tab=sinh-vien&loc=giu-cho", alert.Target);
 
         // Ngày 16/09 vẫn xác nhận được (đến 23:59); 17/09 thì hết hạn: xác nhận 409, job ghi Expired một lần.
         Today(9, 17);

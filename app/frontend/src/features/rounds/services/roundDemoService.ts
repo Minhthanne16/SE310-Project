@@ -684,7 +684,7 @@ export function createRoundService(
               roundId: r.id,
               roundName: r.name,
               count: missingReg,
-              target: `/giao-vu/dot/${r.id}?tab=sinh-vien`,
+              target: `/giao-vu/dot/${r.id}?tab=sinh-vien&loc=chua-co-de-tai`,
               message: `${missingReg} sinh viên chưa có nhóm`,
             });
           }

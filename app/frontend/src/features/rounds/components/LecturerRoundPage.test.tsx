@@ -1,9 +1,11 @@
 import React from 'react';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -211,4 +213,67 @@ it('explains why a lecturer without the supervisor role cannot see students', as
 it('shows not found for a round the lecturer does not join', async () => {
   await renderPage('khong-co');
   expect(await screen.findByText('Không tìm thấy đợt')).toBeInTheDocument();
+});
+
+it('keeps the newest search when an older response arrives late (QA-06)', async () => {
+  setUrl('/gv/dot/r-vb1-hk1?tab=sinh-vien');
+  const { students } = await renderPage();
+  await screen.findByRole('table', { name: 'Sinh viên của đợt' });
+
+  const pending = new Map<string, (name: string) => void>();
+  vi.mocked(students.list).mockImplementation(
+    (_roundId, query) =>
+      new Promise((resolve) => {
+        pending.set(query?.search ?? '', (name) =>
+          resolve({
+            maxGroupSize: 2,
+            total: 1,
+            items: [
+              {
+                id: name,
+                code: name,
+                name,
+                unit: 'K',
+                state: 'NoGroup',
+                topicCode: null,
+              },
+            ],
+          }),
+        );
+      }),
+  );
+  const box = screen.getByRole('searchbox', { name: 'Tìm sinh viên' });
+  fireEvent.change(box, { target: { value: 'a' } });
+  await waitFor(() => expect(pending.has('a')).toBe(true));
+  fireEvent.change(box, { target: { value: 'ab' } });
+  await waitFor(() => expect(pending.has('ab')).toBe(true));
+
+  await act(async () => pending.get('ab')!('Kết quả B'));
+  await act(async () => pending.get('a')!('Kết quả A'));
+
+  expect(screen.getByText('Kết quả B')).toBeInTheDocument();
+  expect(screen.queryByText('Kết quả A')).not.toBeInTheDocument();
+});
+
+it('drops old results when a search fails and retries it (QA-06)', async () => {
+  setUrl('/gv/dot/r-vb1-hk1?tab=sinh-vien');
+  const { students } = await renderPage();
+  await screen.findByRole('table', { name: 'Sinh viên của đợt' });
+
+  vi.mocked(students.list).mockRejectedValueOnce(new Error('Mất kết nối'));
+  const box = screen.getByRole('searchbox', { name: 'Tìm sinh viên' });
+  fireEvent.change(box, { target: { value: 'zz' } });
+  const retry = await screen.findByRole('button', { name: 'Thử lại' });
+  expect(
+    screen.queryByRole('table', { name: 'Sinh viên của đợt' }),
+  ).not.toBeInTheDocument();
+
+  const calls = vi.mocked(students.list).mock.calls.length;
+  fireEvent.click(retry);
+  await waitFor(() =>
+    expect(vi.mocked(students.list).mock.calls.length).toBe(calls + 1),
+  );
+  expect(vi.mocked(students.list).mock.lastCall?.[1]).toMatchObject({
+    search: 'zz',
+  });
 });

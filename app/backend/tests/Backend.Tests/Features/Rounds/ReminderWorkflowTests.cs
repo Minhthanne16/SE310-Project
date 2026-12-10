@@ -199,6 +199,33 @@ public sealed class ReminderWorkflowTests : IDisposable
         Assert.Empty(db.ChangeTracker.Entries());
     }
 
+    // QA-16: người khác vừa gửi cho một phần lô thì phần còn lại vẫn phải nhận, không ai nhận hai lần.
+    [Fact]
+    public async Task OverlappingBatchStillSendsToTheRecipientsNotYetReminded()
+    {
+        ReminderDispatch Dispatch(User u) => new()
+        {
+            RoundId = _roundId, Key = "x", DueDate = new DateOnly(2026, 10, 1), RecipientUserId = u.Id
+        };
+        Notification Notice(User u) => new()
+        {
+            RecipientUserId = u.Id, Kind = NotificationKinds.Deadline, Text = "x", Href = "/", CreatedAt = DateTime.UtcNow
+        };
+        async Task<IReadOnlyList<Guid>> TrySend(params User[] users)
+        {
+            using var scope = _provider.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<IReminderRepository>()
+                .TrySendAsync(users.Select(Dispatch).ToList(), users.Select(Notice).ToList());
+        }
+
+        AssertSame([_none], await TrySend(_none));
+        AssertSame([_pending], await TrySend(_none, _pending));
+        Assert.Empty(await TrySend(_none, _pending));
+
+        AssertSame([_none, _pending], await Recipients());
+        Assert.Equal(2, await Db(db => db.ReminderDispatches.CountAsync()));
+    }
+
     // Hai yêu cầu cùng lưu mặc định lần đầu cho một chương trình: yêu cầu sau cập nhật dòng đã có, không lỗi 500.
     [Fact]
     public async Task FirstSaveRaceOnProgramDefaultsUpdatesTheExistingRow()
@@ -270,6 +297,27 @@ public sealed class ReminderWorkflowTests : IDisposable
         Assert.Equal(0, await RunJob());
         _clock.Set(new DateTimeOffset(2026, 10, 9, 3, 0, 0, TimeSpan.Zero));
         Assert.Equal(1, await RunJob());
+        Assert.Equal(0, await RunJob());
+    }
+
+    [Fact]
+    public async Task DisabledAccountsAreNotReminded()
+    {
+        await SetMilestone(MilestoneKey.Outline, null, "2026-10-02", 1, NotifyAudience.Students);
+        await Db(db => db.Users.Where(u => u.Id == _none.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsActive, false)));
+
+        Assert.Equal(3, await RunJob());
+        AssertSame([_withTopic, _rejected, _pending], await Recipients());
+    }
+
+    [Fact]
+    public async Task ChangingTheReminderDaysDoesNotResendForTheSameDeadline()
+    {
+        await SetMilestone(MilestoneKey.Outline, null, "2026-10-02", 1, NotifyAudience.Students);
+        Assert.Equal(4, await RunJob());
+
+        await SetMilestone(MilestoneKey.Outline, null, "2026-10-02", 5, NotifyAudience.Students);
         Assert.Equal(0, await RunJob());
     }
 

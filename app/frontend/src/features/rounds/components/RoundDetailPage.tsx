@@ -83,6 +83,7 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
 }) => {
   const router = useRouter();
   const [tabParam, setTabParam] = useUrlParam('tab');
+  const [locParam, setLocParam] = useUrlParam('loc');
   // ?xuat=1 (liên kết từ Thống kê) mở sẵn popup Xuất hồ sơ đợt.
   const [exportParam, setExportParam] = useUrlParam('xuat');
   const exporting = exportParam === '1';
@@ -455,6 +456,8 @@ export const RoundDetailPage: React.FC<RoundDetailPageProps> = ({
         {tab === 'sinh-vien' && (
           <RoundParticipantsTab
             kind="student"
+            loc={locParam}
+            onClearLoc={() => setLocParam(null, 'replace')}
             round={round}
             roundService={roundService}
             topicService={topicService}
