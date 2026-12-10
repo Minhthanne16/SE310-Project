@@ -136,11 +136,11 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 
 **Acceptance criteria:**
 
-- [ ] Job concurrency chủ đích chạy đủ 41 ca PostgreSQL đã có trong QA và các ca mới; báo tổng pass/fail/skip, không chỉ exit 0\. Thiếu DB test phải làm gate này thất bại rõ, không âm thầm pass với skip.  
-- [ ] Backend restore locked \+ Release build/test, frontend `npm ci` \+ typecheck/lint/test/format/build chạy từ checkout sạch; không tái dùng `node_modules` như lần QA. Lưu log/runtime/version và kết quả để tái chạy.  
-- [ ] CI không dùng credential DB chung, dọn service test và không publish/deploy chỉ vì chạy kiểm tra; trigger publish hiện có được xác minh trên HEAD, không coi kết luận audit cũ là hiện trạng.
+- [x] Job concurrency chủ đích chạy đủ 41 ca PostgreSQL đã có trong QA và các ca mới; báo tổng pass/fail/skip, không chỉ exit 0\. Thiếu DB test phải làm gate này thất bại rõ, không âm thầm pass với skip.  
+- [x] Backend restore locked \+ Release build/test, frontend `npm ci` \+ typecheck/lint/test/format/build chạy từ checkout sạch; không tái dùng `node_modules` như lần QA. Lưu log/runtime/version và kết quả để tái chạy.  
+- [x] CI không dùng credential DB chung, dọn service test và không publish/deploy chỉ vì chạy kiểm tra; trigger publish hiện có được xác minh trên HEAD, không coi kết luận audit cũ là hiện trạng.
 
-*(10/12/2026, nhánh `feat/phan-4-hoan-thien`, chưa commit) `ci.yml` có service PostgreSQL 17, `QLKLTN_REQUIRE_POSTGRES` và lưu file trx; `PostgresGateTests` fail khi thiếu DB. Chưa push nên pipeline chưa chạy lần nào.*
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`, chưa commit) `ci.yml` có service PostgreSQL 17, `QLKLTN_REQUIRE_POSTGRES` và lưu file trx; `PostgresGateTests` fail khi thiếu DB. [CI run 48497846973](https://github.com/Minhthanne16/SE310-Project/actions/runs/48497846973) tại `d0c98a4` đạt: backend 667/667, 0 skip (.NET 10, Release, trx lưu ở artifact `backend-test-results`); frontend `npm ci`, format, 711/711 test, audit mức high đạt. Ca thiếu DB test đã kiểm ở máy cục bộ (`PostgresGateTests` fail). `publish.yml` chỉ chạy trên `main` hoặc chạy tay.*
 
 **Kiểm chứng:** một pipeline sạch và ca cố ý không có DB test chứng minh gate không bỏ qua; không sửa/xóa test để giảm số lượng. **Phạm vi:** `.github/workflows/ci.yml`, test environment/fixture/runner config, lockfiles chỉ khi thực sự thay dependency.
 
@@ -204,7 +204,7 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 - [ ] Không còn P1 chưa xử lý trong phạm vi nhận nghiệm thu; P2/P3 được sửa hoặc có quyết định chấp nhận rõ phạm vi/ảnh hưởng, không tự coi là được hoãn. Các quyết định OQ ảnh hưởng hành vi giao phải có văn bản/test hoặc phần đó vẫn chưa nghiệm thu; CP còn phê duyệt thì giữ mở.  
 - [ ] Báo cáo cuối có HEAD/diff, số tick/tổng/mở từng phase và G0–G8 theo phương pháp thống nhất, thay đổi tick kèm evidence, test pass/fail/skip, bug/OQ và phần chưa kiểm. PO/tech/QA xác nhận các checkpoint đúng thẩm quyền; không gọi sẵn sàng production chỉ vì hoàn tất lập plan hoặc suite xanh.
 
-*(10/12/2026, nhánh `feat/phan-4-hoan-thien`, chưa commit) Backend 660 pass / 7 fail trên 667 ca (PostgreSQL bật); 7 ca fail cũng fail trên `origin/phuc` ở máy này (chỉ có .NET 11 runtime, chạy roll-forward). Frontend sau `npm ci`: typecheck, lint, format, build, audit đạt; 711/711 test đạt. Còn mở: các mục chưa tick ở trên.*
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`, chưa commit) Backend 660 pass / 7 fail trên 667 ca (PostgreSQL bật); 7 ca fail cũng fail trên `origin/phuc` ở máy này (chỉ có .NET 11 runtime) và đều đạt trên CI với .NET 10. Frontend sau `npm ci`: typecheck, lint, format, build, audit đạt; 711/711 test đạt. Còn mở: các mục chưa tick ở trên.*
 
 **Kiểm chứng:** review hồ sơ bằng chứng và diff tài liệu; kiểm liên kết nội bộ/mã truy vết, re-count checklist. Các cổng phê duyệt trong MVP được xét riêng, không tính như chức năng đã làm.
 
