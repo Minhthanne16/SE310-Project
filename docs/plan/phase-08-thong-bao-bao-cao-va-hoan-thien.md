@@ -87,7 +87,11 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 
 ## Checkpoint CP08 — Hoàn thiện sản phẩm mục tiêu
 
+**Trang công khai PDR-081 (xác nhận 09/12 sau merge):** `/` là trang giới thiệu UIT và tra cứu đề tài hoàn tất; API ẩn danh chỉ trả bốn trường cơ bản. Products và endpoint mẫu đã gỡ theo PDR-080/OQ-026. Chưa tick P08-S03/CP08 vì chưa nghiệm thu luồng E2E ba vai trò và dữ liệu thật trên môi trường cô lập.
+
 **Kiểm tra CI 10/12/2026 tại HEAD `96d8259` và thay đổi local:** GitHub Actions run `48448666787` chỉ lỗi ở `Frontend CI` bước `npm audit --omit=dev --audit-level=high` do `exceljs@4.4.0` kéo `unzipper@0.10.14` (GHSA-2756-j7rr-9464). Ghim `unzipper@0.12.5` bằng npm override; các import ExcelJS ở frontend dùng browser bundle để build không kéo module S3 tùy chọn. `npm ci`, audit production (0 High, 6 Moderate), 706/706 test frontend, typecheck, lint và format đạt trên máy local. Build local chưa chạy hết vì mạng không tải được hai Google Fonts; build trên run CI cũ đã đạt. Chưa có run CI cho thay đổi chưa commit; P08-S03/CP08 giữ mở do các cổng nghiệm thu khác chưa đạt.
+
+**Đối chiếu 02/12/2026, HEAD `9476c1c`:** 6/20 ô đã tick, đều thuộc P08-S01; không tick thêm. P08-S02 (0/5), P08-S03 (0/6) và CP08 (0/3) còn mở do `grades.csv` trả 409, thiếu phân bố điểm/E2E ba vai trò, build mới lỗi EPERM với `.next`, backend test mới bị cache `obj` chặn. PR #58 đang conflict và chưa nằm trong HEAD; nhắc hạn của PR không được tính là đã hoàn thành trên `main`. Xem [audit 02/12](AUDIT-2026-12-02.md).
 
 - [ ] Ba vai trò thực hiện được phần việc của mình trong một đợt trọn vẹn.
 - [ ] Không còn màn nghiệp vụ nghiệm thu chỉ dùng dữ liệu giả, stub hoặc trạng thái “Đang xây dựng”.

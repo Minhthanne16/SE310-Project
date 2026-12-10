@@ -4,7 +4,7 @@ Canvas: artboard "Sitemap phân tầng" (`project/Main.dc.html`). Route là gợ
 
 ```text
 Tầng 0  QLKLTN
-  └─ Đăng nhập (/login) ──► Điều hướng theo vai trò
+  └─ Trang chủ công khai (/) ──► Đăng nhập (/login) ──► Điều hướng theo vai trò
 Tầng 1  Chung · Sinh viên · Giảng viên · Giáo vụ
 Tầng 2  Màn chính (mục trong sidebar)
 Tầng 3  Màn con, tab, popup, trạng thái
@@ -17,6 +17,7 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
 - Mọi trang sau đăng nhập có sidebar cố định theo vai trò (rộng 256px, thu gọn được ở một số màn), thẻ tài khoản ở đáy mở menu **Xem hồ sơ / Đăng xuất**, thanh trên có **chuông thông báo** và avatar. Chi tiết ở file 02.
 - Trang chủ, Hồ sơ cá nhân, Chuông thông báo, Không gian đề tài dùng chung giữa các vai trò, chỉ khác dữ liệu và quyền.
 - Đăng nhập, Quên mật khẩu không có sidebar.
+- Trang `/` công khai tra cứu đề tài đã hoàn tất theo [PDR-081](../decisions/PDR-081-trang-chu-cong-khai-uit-dkkltn.md); đây là điểm vào trước đăng nhập, không thuộc sidebar theo vai trò.
 - **Đã dựng trong repo (frontend):** khung sidebar theo vai trò cho `/sv`, `/gv`, `/giao-vu` và `/ho-so` (`app/frontend/src/features/navigation/`). Mục menu chưa có trang thật hiển thị biến thể "Đang xây dựng" của Trang404 qua route `app/frontend/app/(protected)/<vai-trò>/[...slug]`; trang thật đặt tại `app/frontend/app/(protected)/<vai-trò>/<mục>/page.tsx` được ưu tiên. `/quen-mat-khau` (`ForgotPasswordPage`) và chuông thông báo trên thanh trên (`NotificationBell` trong `AppShell`) đã dựng. `/giao-vu/hoi-dong` và `/gv/hoi-dong` đã dựng trên API thật (P06, [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md)); `/giao-vu/hoi-dong` sẽ bỏ theo [PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md).
 
 ## Tầng 1 · Chung
@@ -141,7 +142,7 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
 - Artboard: `GV-HoiDong`
   - Thông tin hội đồng, lịch, phòng _(tab / khối)_
   - Không gian đề tài (GV): chấm hội đồng _(trang riêng)_
-  - Thư ký nhập điểm; chủ tịch chỉ xem _(tab / khối)_
+  - Thư ký nhập điểm; Chủ tịch có quyền sửa phiếu hội đồng theo PDR-066 (phạm vi khi không lệch còn OQ-034(a)) _(tab / khối)_
 
 ## Tầng 1 · Giáo vụ
 
@@ -182,7 +183,7 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
 - Route gợi ý: `/giao-vu/nguoi-dung`
 - Artboard: `GiaoVu-NguoiDung`
   - Thêm / sửa theo vai trò _(popup / trạng thái)_
-  - Nhập CSV (kiểm tra, bỏ dòng lỗi) _(popup / trạng thái)_
+  - Nhập Excel/CSV (kiểm tra, bỏ dòng lỗi theo PDR-055) _(popup / trạng thái)_
   - Đặt lại mật khẩu _(popup / trạng thái)_
   - Xóa · vô hiệu hóa _(popup / trạng thái)_
 

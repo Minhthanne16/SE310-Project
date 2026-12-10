@@ -4,6 +4,7 @@ namespace Backend.Domain.Interfaces;
 
 public interface ITopicRepository
 {
+    Task<IReadOnlyList<PublicTopicSummary>> SearchCompletedAsync(string search, CancellationToken cancellationToken = default);
     // Đề tài của đợt kèm GVHD, không theo dõi thay đổi. supervisorId lọc theo GVHD.
     Task<IReadOnlyList<ThesisTopic>> ListByRoundAsync(Guid roundId, Guid? supervisorId = null, CancellationToken cancellationToken = default);
     // Đề xuất của cùng một nhóm, gồm bản ghi đã hủy để tra cứu lịch sử PDR-012.
@@ -49,3 +50,5 @@ public interface ITopicRepository
     // Đính chính của hội đồng (PDR-018), cũ trước.
     Task<IReadOnlyList<DefenseCouncilLog>> ListDefenseCorrectionsAsync(Guid councilId, CancellationToken cancellationToken = default);
 }
+
+public record PublicTopicSummary(Guid Id, string Title, string Field, string Period);

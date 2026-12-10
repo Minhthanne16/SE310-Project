@@ -245,11 +245,12 @@ Hộp thoại cho xác nhận hoặc nhập ngắn; ngăn kéo cho form dài. Ti
 ## Điều chưa dựng
 
 - Chỉnh bố cục các màn ngoài chi tiết đợt (và hai mục Phản biện, Hội đồng) theo canvas.
-- Sidebar thu gọn chỉ còn biểu tượng và chip đếm "Đề xuất từ SV" (đã ghi ở `DESIGN/03`).
+- Trang `/` công khai UIT-ĐKKLTN (PDR-081) dùng bố cục cuộn riêng trong `features/public-home/`, nhưng giữ token và thành phần `app-*` hiện có. Dấu chữ UIT trên trang là tạm; chưa có tệp logo chính thức.
+- Sidebar thu gọn chỉ còn biểu tượng và chip đếm "Đề xuất từ SV" chưa dựng (đã ghi ở `DESIGN/03`).
 
 ## Phần cũ không dùng làm mẫu
 
-Mã mẫu Products (route `(legacy-products)`, `features/products/`, class `btn-*`, `container`, `product-grid`, `search-box`, `error-banner`, token `--legacy-*` và các bí danh `--primary`, `--bg-main`, `--text-*`, `--border`, `--radius-sm/md/lg`) đã gỡ ngày 2026-12-07 ([PDR-080](decisions/PDR-080-go-bo-ma-mau-products.md)); `/` chuyển thẳng sang `/login`.
+Mã mẫu Products (route `(legacy-products)`, `features/products/`, class `btn-*`, `container`, `product-grid`, `search-box`, `error-banner`, token `--legacy-*` và các bí danh `--primary`, `--bg-main`, `--text-*`, `--border`, `--radius-sm/md/lg`) đã gỡ ngày 2026-12-07 ([PDR-080](decisions/PDR-080-go-bo-ma-mau-products.md)); `/` là trang chủ công khai theo [PDR-081](decisions/PDR-081-trang-chu-cong-khai-uit-dkkltn.md).
 
 ## Khi cần thêm hoặc đổi giá trị thiết kế
 
