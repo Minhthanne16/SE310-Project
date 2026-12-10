@@ -62,6 +62,26 @@ public sealed class TopicWorkflowTests : IDisposable
         return await scope.ServiceProvider.GetRequiredService<ISender>().Send(request);
     }
 
+    [Fact]
+    public async Task PublicArchiveReturnsOnlyCompletedTopicsWithBasicFields()
+    {
+        var world = await OpenRound();
+        var completed = await Submit(world, title: "Khóa luận công khai");
+        await Submit(world, title: "Khóa luận đang thực hiện");
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            (await db.ThesisTopics.SingleAsync(topic => topic.Id == completed.Id)).Status = TopicStatus.Completed;
+            await db.SaveChangesAsync();
+        }
+
+        var items = await Send(new SearchCompletedTopicsQuery("CÔNG KHAI"));
+        Assert.Single(items);
+        Assert.Equal(completed.Id, items[0].Id);
+        Assert.Equal("Khóa luận công khai", items[0].Title);
+        Assert.DoesNotContain(items, topic => topic.Title == "Khóa luận đang thực hiện");
+    }
+
     private async Task<Guid> Seed(UserRole role, string code)
     {
         using var scope = _provider.CreateScope();

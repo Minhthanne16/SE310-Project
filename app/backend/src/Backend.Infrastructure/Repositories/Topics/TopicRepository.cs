@@ -9,6 +9,22 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
 {
     private const int MaxNumberAttempts = 3;
 
+    public async Task<IReadOnlyList<PublicTopicSummary>> SearchCompletedAsync(string search, CancellationToken cancellationToken = default)
+    {
+        var query = from topic in context.ThesisTopics.AsNoTracking()
+                    join round in context.ThesisRounds.AsNoTracking() on topic.RoundId equals round.Id
+                    where topic.Status == TopicStatus.Completed
+                    select new { topic.Id, topic.Title, topic.Field, round.PeriodLabel };
+        if (search.Length > 0)
+        {
+            var term = search.ToLowerInvariant();
+            query = query.Where(item => item.Title.ToLower().Contains(term) || item.Field.ToLower().Contains(term));
+        }
+        return await query.OrderByDescending(item => item.PeriodLabel).ThenBy(item => item.Title)
+            .Select(item => new PublicTopicSummary(item.Id, item.Title, item.Field, item.PeriodLabel))
+            .Take(100).ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<ThesisTopic>> ListByRoundAsync(Guid roundId, Guid? supervisorId = null, CancellationToken cancellationToken = default)
     {
         var query = context.ThesisTopics.AsNoTracking().Include(t => t.Supervisor).Include(t => t.Reviewer).Where(t => t.RoundId == roundId);

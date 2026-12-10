@@ -14,6 +14,17 @@ namespace Backend.API.Controllers.Topics;
 [Authorize]
 public sealed class TopicsController(ISender sender) : ControllerBase
 {
+    [HttpGet("archive")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<Backend.Domain.Interfaces.PublicTopicSummary>>>> Archive(
+        [FromQuery] string? search, CancellationToken cancellationToken)
+    {
+        var term = search?.Trim() ?? string.Empty;
+        if (term.Length > 100) return BadRequest(ApiResponse<IReadOnlyList<Backend.Domain.Interfaces.PublicTopicSummary>>.Fail("Từ khóa tối đa 100 ký tự."));
+        return Ok(ApiResponse<IReadOnlyList<Backend.Domain.Interfaces.PublicTopicSummary>>.Ok(
+            await sender.Send(new SearchCompletedTopicsQuery(term), cancellationToken)));
+    }
+
     [HttpGet]
     [Authorize(Roles = AppRoles.AcademicAffairs)]
     public async Task<ActionResult<ApiResponse<RoundTopicsDto>>> ListRound([FromQuery] Guid roundId, CancellationToken cancellationToken) =>
