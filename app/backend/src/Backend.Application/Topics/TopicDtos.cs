@@ -53,7 +53,7 @@ public class TopicDto
     // PDR-068 mục 5: số chỗ đang giữ chờ xác nhận và số chỗ còn trống.
     public int ReservedCount { get; set; }
     public int OpenSeats { get; set; }
-    // Chỉ GVHD: sinh viên được mời giữ chỗ (chờ/đã xác nhận).
+    // GVHD và danh sách đề tài của đợt (Giáo vụ): sinh viên được mời giữ chỗ (chờ/đã xác nhận).
     public List<TopicReservationDto>? Reservations { get; set; }
     // Cảnh báo không chặn khi lưu (ví dụ sinh viên đang được giữ chỗ ở đề tài khác).
     public List<string>? Warnings { get; set; }

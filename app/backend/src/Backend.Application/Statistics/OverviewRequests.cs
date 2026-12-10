@@ -311,7 +311,9 @@ public sealed class GetOverviewStatisticsHandler(
                     && regEnd >= today && regEnd.DayNumber - today.DayNumber <= ReservationExpiringDays
                     && round.TopicsPublishedAt is not null)
                 {
-                    var waiting = (await topicRepository.ListPendingReservationsAsync([round.Id], cancellationToken)).Count;
+                    // Đếm sinh viên như bộ lọc loc=giu-cho: một sinh viên có thể giữ chỗ ở nhiều đề tài.
+                var waiting = (await topicRepository.ListPendingReservationsAsync([round.Id], cancellationToken))
+                    .Select(r => r.StudentId).Where(studentIds.Contains).Distinct().Count();
                     if (waiting > 0)
                         alerts.Add(new AttentionAlertDto
                         {

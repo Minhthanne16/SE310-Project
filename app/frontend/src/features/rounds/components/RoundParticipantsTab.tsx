@@ -67,7 +67,7 @@ interface RoundParticipantsTabProps {
 // Lọc sẵn từ khối Cần xử lý (QA-03): cùng điều kiện với số đếm ở máy chủ.
 const STUDENT_PRESETS = {
   'chua-co-de-tai': {
-    label: 'Chưa có đề tài',
+    label: 'Chưa có nhóm',
     match: (topics: Topic[], id: string) => !heldTopic(topics, id),
   },
   'giu-cho': {
@@ -401,7 +401,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
           />
         )}
         <InfoTip label="Giải thích danh sách ghi danh">{NOTES[kind]}</InfoTip>
-        {preset && (
+        {preset && !topicsFailed && (
           <span className="rnd-actions">
             <span className="app-chip app-chip-info">
               Đang lọc: {preset.label}

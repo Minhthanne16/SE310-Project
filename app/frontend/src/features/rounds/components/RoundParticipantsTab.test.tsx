@@ -321,6 +321,26 @@ describe('RoundParticipantsTab - lọc sẵn từ cảnh báo (QA-03)', () => {
     expect(rows()).toBe(total - 1);
   });
 
+  it('không báo đang lọc khi tải đề tài lỗi', async () => {
+    const service = createRoundService();
+    const round = (await service.list()).find((r) => r.id === 'r-vb1-hk1')!;
+    const topicService = createTopicService();
+    topicService.list = vi.fn().mockRejectedValue(new Error('Mất kết nối.'));
+    render(
+      <RoundParticipantsTab
+        kind="student"
+        round={round}
+        roundService={service}
+        topicService={topicService}
+        onChanged={vi.fn()}
+        loc="giu-cho"
+      />,
+    );
+    await screen.findByRole('button', { name: 'Tải lại đề tài' });
+    await screen.findByRole('table');
+    expect(screen.queryByText(/Đang lọc/)).not.toBeInTheDocument();
+  });
+
   it('giá trị loc lạ thì không lọc', async () => {
     const { total } = await renderStudents('bay-ba');
     expect(rows()).toBe(total);

@@ -197,6 +197,29 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[3], topic.Id, null))).Status);
     }
 
+    // Bộ lọc loc=giu-cho của Giáo vụ đọc reservations từ danh sách đề tài của đợt; cảnh báo đếm sinh viên, không đếm lời mời.
+    [Fact]
+    public async Task StaffTopicListCarriesReservationsAndTheAlertCountsStudents()
+    {
+        var (w, s) = await Setup();
+        var first = (await Create(w, w.A, s[0])).Response.Data!;
+        var second = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 15);
+
+        var items = (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!.Items;
+        foreach (var id in new[] { first.Id, second.Id })
+        {
+            var reservation = Assert.Single(items.Single(i => i.Id == id).Reservations!);
+            Assert.Equal((s[0], "Pending"), (reservation.StudentId, reservation.Status));
+        }
+
+        var overview = (await Send(new Backend.Application.Statistics.GetOverviewStatisticsQuery())).Response.Data!;
+        var alert = Assert.Single(overview.Alerts, a => a.RoundId == w.RoundId
+            && a.Kind == Backend.Application.Statistics.AttentionAlertKinds.ReservationExpiring);
+        Assert.Equal(1, alert.Count);
+    }
+
     [Fact]
     public async Task ReservedSeatsBlockOtherGroupsUntilTheyExpire()
     {

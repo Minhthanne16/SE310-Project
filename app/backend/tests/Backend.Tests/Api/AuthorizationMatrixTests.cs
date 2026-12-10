@@ -21,6 +21,7 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
 
     private static readonly string[] Anonymous =
     [
+        "GET api/topics/archive", // PDR-081: trang chủ công khai
         "POST api/Auth/forgot-password", "POST api/Auth/login", "POST api/Auth/logout",
         "POST api/Auth/reset-password", "POST api/Auth/reset-password/check"
     ];
