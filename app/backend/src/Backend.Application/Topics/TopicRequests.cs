@@ -144,6 +144,13 @@ internal static class TopicMapping
     public static bool IsLecturerOf(ThesisRound round, Guid userId) =>
         round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Lecturer && p.IsSupervisor);
 
+    // PDR-070 mục 3: phân công phản biện và lập hội đồng xét đúng cờ vai trò; không dùng IsLecturerOf (cờ Hướng dẫn).
+    public static bool IsReviewerOf(ThesisRound round, Guid userId) =>
+        round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Lecturer && p.IsReviewer);
+
+    public static bool IsCommitteeOf(ThesisRound round, Guid userId) =>
+        round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Lecturer && p.IsCommittee);
+
     public static bool IsStudentOf(ThesisRound round, Guid userId) =>
         round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Student);
 }

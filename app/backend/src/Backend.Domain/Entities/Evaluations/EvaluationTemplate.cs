@@ -73,3 +73,13 @@ public class EvaluationTemplateAssignmentHistory : BaseEntity
     public string RoundId { get; set; } = string.Empty;
     public GradingRole Role { get; set; }
 }
+
+// PDR-028: lịch sử đổi trạng thái mẫu (đóng, mở lại) với người và thời điểm.
+public class EvaluationTemplateStatusChange : BaseEntity
+{
+    public Guid TemplateId { get; set; }
+    public EvaluationTemplateStatus FromStatus { get; set; }
+    public EvaluationTemplateStatus ToStatus { get; set; }
+    public Guid? ActorUserId { get; set; }
+    public User? Actor { get; set; }
+}

@@ -45,6 +45,7 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
     public async Task CrudAndAssignmentFollowTheContract()
     {
         var cookie = await LoginAs(UserRole.AcademicAffairs);
+        await _factory.SeedRounds();
         var name = $"Phiếu {Guid.NewGuid():N}";
 
         var created = await Send(HttpMethod.Post, "/api/evaluation-templates", cookie,
@@ -68,15 +69,15 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
         Assert.Contains((await ReadJson(badRequest)).GetProperty("errors").EnumerateArray(),
             e => e.GetString()!.StartsWith("Tổng điểm tiêu chí chung"));
 
-        var assign = await Send(HttpMethod.Put, "/api/evaluation-templates/assignments/r-vb1-hk1/Reviewer", cookie, new { templateId = id });
+        var assign = await Send(HttpMethod.Put, $"/api/evaluation-templates/assignments/{EvaluationTemplateWorkflowTests.Vb1}/Reviewer", cookie, new { templateId = id });
         Assert.Equal(HttpStatusCode.OK, assign.StatusCode);
         Assert.Equal("Reviewer", (await ReadJson(assign)).GetProperty("data").GetProperty("role").GetString());
 
-        var list = await Send(HttpMethod.Get, "/api/evaluation-templates/assignments?roundId=r-vb1-hk1", cookie);
+        var list = await Send(HttpMethod.Get, $"/api/evaluation-templates/assignments?roundId={EvaluationTemplateWorkflowTests.Vb1}", cookie);
         Assert.Contains((await ReadJson(list)).GetProperty("data").EnumerateArray(), a => a.GetProperty("templateId").GetString() == id);
 
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Delete, $"/api/evaluation-templates/{id}", cookie)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, "/api/evaluation-templates/assignments/r-vb1-hk1/Reviewer", cookie)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"/api/evaluation-templates/assignments/{EvaluationTemplateWorkflowTests.Vb1}/Reviewer", cookie)).StatusCode);
 
         var history = (await ReadJson(await Send(HttpMethod.Get, $"/api/evaluation-templates/{id}", cookie))).GetProperty("data");
         Assert.Empty(history.GetProperty("assignments").EnumerateArray());
@@ -87,7 +88,7 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
 
         var assigned = (await ReadJson(await Send(HttpMethod.Post, "/api/evaluation-templates", cookie,
             EvaluationTemplateWorkflowTests.CommitteeTemplate($"{name} gán")))).GetProperty("data").GetProperty("id").GetString();
-        await Send(HttpMethod.Put, "/api/evaluation-templates/assignments/r-vb2-hk1/Committee", cookie, new { templateId = assigned });
+        await Send(HttpMethod.Put, $"/api/evaluation-templates/assignments/{EvaluationTemplateWorkflowTests.Vb2}/Committee", cookie, new { templateId = assigned });
         Assert.Equal(HttpStatusCode.Conflict,
             (await Send(HttpMethod.Delete, $"/api/evaluation-templates/{assigned}?removeAssignments=true", cookie)).StatusCode);
 
@@ -96,7 +97,14 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Delete, $"/api/evaluation-templates/{id}", cookie)).StatusCode);
         var preserved = await Send(HttpMethod.Get, $"/api/evaluation-templates/{id}", cookie);
         Assert.Equal(HttpStatusCode.OK, preserved.StatusCode);
-        Assert.True((await ReadJson(preserved)).GetProperty("data").GetProperty("isVersionLocked").GetBoolean());
+        var kept = (await ReadJson(preserved)).GetProperty("data");
+        Assert.True(kept.GetProperty("isVersionLocked").GetBoolean());
+        var change = Assert.Single(kept.GetProperty("statusHistory").EnumerateArray());
+        Assert.Equal("Closed", change.GetProperty("to").GetString());
+        Assert.NotEqual(JsonValueKind.Null, change.GetProperty("actorUserId").ValueKind);
+
+        var unknownRound = await Send(HttpMethod.Put, $"/api/evaluation-templates/assignments/{Guid.NewGuid()}/Reviewer", cookie, new { templateId = assigned });
+        Assert.Equal(HttpStatusCode.NotFound, unknownRound.StatusCode);
     }
 
     private async Task<string> LoginAs(UserRole role)
@@ -105,6 +113,8 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
         var response = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = "matkhau123" });
         response.EnsureSuccessStatusCode();
         var header = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith($"{CookieName}="));
+        // Lịch sử trạng thái mẫu tham chiếu người dùng trong database.
+        await _factory.CopyUser(_factory.Users.Find(email));
         return header[(CookieName.Length + 1)..header.IndexOf(';')];
     }
 
@@ -150,6 +160,22 @@ public sealed class EvaluationTemplateApiTests : IClassFixture<EvaluationTemplat
                 services.RemoveAll<IScoreRepository>();
                 services.AddScoped<IScoreRepository>(_ => new ScoreRepository(new ApplicationDbContext(_options)));
             });
+        }
+
+        public async Task SeedRounds()
+        {
+            using var db = new ApplicationDbContext(_options);
+            await EvaluationTemplateWorkflowTests.SeedRounds(db);
+        }
+
+        public async Task CopyUser(User user)
+        {
+            using var db = new ApplicationDbContext(_options);
+            db.Users.Add(new User
+            {
+                Id = user.Id, UserCode = user.UserCode, FullName = user.FullName, Email = user.Email, PasswordHash = "x", Role = user.Role
+            });
+            await db.SaveChangesAsync();
         }
 
         protected override void Dispose(bool disposing)

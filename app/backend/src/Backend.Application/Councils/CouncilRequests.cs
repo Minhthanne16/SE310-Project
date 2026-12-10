@@ -400,6 +400,11 @@ public sealed class PublishCouncilsHandler(IRoundRepository rounds, ITopicReposi
                 if (council.Status == CouncilStatus.Cancelled) return (false, Item(councilId, council.Name, false, CouncilRules.CancelledMessage));
                 var slots = CouncilWorkspace.ShownSlots(council).ToList();
                 if (slots.Count == 0) return (false, Item(councilId, council.Name, false, CouncilRules.NoSlotsMessage));
+                // PDR-067 mục 4: soạn Nháp được, nhưng công bố cần mốc bảo vệ. Đọc mốc mới nhất trong transaction.
+                var current = await rounds.GetByIdAsync(round.Id, ct);
+                if (current is null || TopicRules.MilestoneStart(current, MilestoneKey.DefenseSchedule) is null
+                    || TopicRules.MilestoneEnd(current, MilestoneKey.DefenseSchedule) is null)
+                    return (false, Item(councilId, council.Name, false, CouncilRules.NoDefenseScheduleMessage));
                 // PDR-014/015/016/017: kiểm tra lại toàn bộ trên dữ liệu có hiệu lực lúc công bố.
                 var problems = workspace.Conflicts(council);
                 if (problems.Count > 0) return (false, Item(councilId, council.Name, false, string.Join(" ", problems)));

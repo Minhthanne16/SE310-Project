@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { RoundStatusChip } from '@/features/rounds/components/RoundChips';
+import { TEMPLATE_SCALE } from '@/features/evaluations/templateValidation';
 import type { EvaluationService } from '@/features/evaluations/services/evaluationService';
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import {
@@ -173,7 +174,9 @@ const AssignmentDrawer: React.FC<AssignmentDrawerProps> = ({
   const busyRef = useRef<GradingRole | null>(null);
   busyRef.current = busyRole;
   // Chỉ mẫu đủ điều kiện (không phải Nháp) gán được.
-  const eligible = templates.filter((t) => t.status === 'Active');
+  const eligible = templates.filter(
+    (t) => t.status === 'Active' && t.maxScore === TEMPLATE_SCALE,
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -250,7 +253,7 @@ const AssignmentDrawer: React.FC<AssignmentDrawerProps> = ({
               (t) => t.id === current?.templateId,
             );
             const options =
-              currentTemplate && currentTemplate.status !== 'Active'
+              currentTemplate && !eligible.includes(currentTemplate)
                 ? [currentTemplate, ...eligible]
                 : eligible;
             const id = `gan-${role}`;
@@ -273,7 +276,7 @@ const AssignmentDrawer: React.FC<AssignmentDrawerProps> = ({
                     <option
                       key={t.id}
                       value={t.id}
-                      disabled={t.status !== 'Active'}
+                      disabled={!eligible.includes(t)}
                     >
                       {t.name}
                     </option>

@@ -268,14 +268,16 @@ public sealed class ExportRoundHandler(
     {
         var rows = new List<IReadOnlyList<string>>
         {
-            new[] { "Tên hội đồng", "Chủ tịch", "Thư ký", "Ngày", "Giờ", "Phòng", "Số đề tài", "Mã đề tài" }
+            new[] { "Tên hội đồng", "Chủ tịch", "Thư ký", "Ngày", "Giờ", "Phòng", "Số đề tài", "Mã đề tài", "Đính chính" }
         };
         foreach (var c in councils)
         {
             var slots = c.Slots.OrderBy(s => s.Order).ToList();
             var time = slots.Count == 0 ? string.Empty : $"{slots[0].Start}–{slots[^1].End}";
             rows.Add([c.Name, c.Chair.Name, c.Secretary.Name, Day(c.Date), time, c.Room, slots.Count.ToString(),
-                string.Join(", ", slots.Select(s => s.Code))]);
+                string.Join(", ", slots.Select(s => s.Code)),
+                // PDR-018: lịch gốc giữ nguyên, đính chính đi kèm.
+                string.Join("; ", c.Corrections.Select(x => $"{x.Content} (Lý do: {x.Reason})"))]);
         }
         return new XlsxSheet("Hội đồng", rows);
     }

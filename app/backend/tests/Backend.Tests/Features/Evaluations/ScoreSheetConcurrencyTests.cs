@@ -1,3 +1,6 @@
+using Backend.Infrastructure.Repositories.Rounds;
+using Backend.Infrastructure.Repositories.Councils;
+using Backend.Application.Councils;
 using Backend.Application;
 using Backend.Application.Evaluations;
 using Backend.Application.Topics;
@@ -108,6 +111,53 @@ public sealed class ScoreSheetConcurrencyTests : IAsyncLifetime
                 Assert.Equal(ReviewerAssignOutcome.Done, changed);
                 Assert.Equal(w.E, topic.ReviewerId);
                 Assert.Null(topic.ReviewerFirstScoredAt);
+                Assert.Equal(0, sheets);
+            }
+        }
+    }
+
+    // Phiếu hội đồng đầu tiên chạy đua với hủy lịch và thay Thư ký: không bao giờ cả hai cùng thắng.
+    [PostgresFact]
+    public async Task FirstCouncilSheetNeverCoexistsWithCancellingOrReplacingTheSecretary()
+    {
+        for (var i = 0; i < Rounds * 2; i++)
+        {
+            var cancels = i % 2 == 0;
+            var w = await Seed();
+            var gate = new TaskCompletionSource();
+            var save = Task.Run(async () => { await gate.Task; return await Save(w, w.D, w.S1, ScoreRole.Chair, 7m); });
+            var change = Task.Run(async () =>
+            {
+                await gate.Task;
+                return await Query(db =>
+                {
+                    var councils = new CouncilRepository(db);
+                    var now = DateTime.UtcNow;
+                    var log = new DefenseCouncilLog { CouncilId = w.CouncilId, ActorUserId = w.Staff, Action = "Đổi", CreatedAt = now };
+                    return councils.RunExclusiveAsync(async ct =>
+                    {
+                        var outcome = cancels
+                            ? await councils.CancelAsync(w.CouncilId, w.Staff, now, "Hủy", log, [], [], ct)
+                            : await councils.UpdateAsync(new CouncilChange(w.CouncilId, 1, "HĐ đổi", w.C, w.E, new DateOnly(2026, 12, 20), "B1",
+                                [new CouncilSlotPlan(w.TopicId, 1, new TimeOnly(8, 0), new TimeOnly(8, 45))], now, log, [], []), true, ct);
+                        return (outcome == CouncilWriteOutcome.Done, outcome);
+                    });
+                });
+            });
+            gate.SetResult();
+            var (saved, changed) = (await save, await change);
+
+            var council = await Query(db => db.DefenseCouncils.AsNoTracking().SingleAsync(c => c.Id == w.CouncilId));
+            var sheets = await Query(db => db.ScoreSheets.CountAsync(s => s.TopicId == w.TopicId));
+            if (saved.Status == TopicResultStatus.Ok)
+            {
+                Assert.Equal(CouncilWriteOutcome.Scored, changed);
+                Assert.Equal((CouncilStatus.Published, w.D, 1), (council.Status, council.SecretaryId, sheets));
+            }
+            else
+            {
+                Assert.Equal(CouncilWriteOutcome.Done, changed);
+                Assert.Null(council.FirstScoredAt);
                 Assert.Equal(0, sheets);
             }
         }

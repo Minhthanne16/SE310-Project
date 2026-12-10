@@ -15,6 +15,7 @@ import {
 import { TemplateDrawer } from '@/features/evaluations/components/TemplateDrawer';
 import type { EvaluationService } from '@/features/evaluations/services/evaluationService';
 import {
+  TEMPLATE_SCALE,
   formatScore,
   newDraft,
   toHundredths,
@@ -137,7 +138,12 @@ export const TemplateAssignmentSection: React.FC<
           role={selectedRole}
           round={round}
           canAssign={canAssign}
-          templates={templates.filter((t) => t.status === 'Active')}
+          templates={templates.filter(
+            (t) =>
+              t.status === 'Active' &&
+              (t.maxScore === TEMPLATE_SCALE ||
+                t.id === getAssignment(selectedRole)?.templateId),
+          )}
           allTemplates={templates}
           onTemplateCreated={(t) => setTemplates((prev) => [...prev, t])}
           currentAssignment={getAssignment(selectedRole)}

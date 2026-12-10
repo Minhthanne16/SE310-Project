@@ -5,6 +5,9 @@ using Backend.Application;
 using Backend.Application.Common.Export;
 using Backend.Application.Common.Storage;
 using Backend.Application.Rounds;
+using Backend.Application.Scores;
+using Backend.Application.Statistics;
+using Backend.Application.Topics;
 using Backend.Domain.Entities;
 using Backend.Domain.Interfaces;
 using Backend.Infrastructure.Data;
@@ -48,6 +51,7 @@ public sealed class RoundExportTests : IDisposable
         services.AddScoped<IEvaluationTemplateRepository, EvaluationTemplateRepository>();
         services.AddScoped<IScoreRepository, ScoreRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IReminderRepository, ReminderRepository>();
         services.AddSingleton<IDocumentStorage>(_storage);
         _provider = services.BuildServiceProvider();
         using var scope = _provider.CreateScope();
@@ -154,6 +158,12 @@ public sealed class RoundExportTests : IDisposable
         {
             var topic = await db.ThesisTopics.SingleAsync(t => t.Id == noGroup.Id);
             topic.Title = "=HYPERLINK(\"http://x\")";
+            // Đính chính lịch sau phiếu (PDR-018) đi cùng lịch gốc trong hồ sơ đợt.
+            db.DefenseCouncilLogs.Add(new DefenseCouncilLog
+            {
+                CouncilId = (await db.DefenseCouncils.SingleAsync(c => c.RoundId == w.RoundId)).Id,
+                Action = DefenseCouncilActions.Correction, Detail = "Bảo vệ ở phòng B9", Reason = "Mất điện", CreatedAt = DateTime.UtcNow
+            });
             return await db.SaveChangesAsync();
         });
 
@@ -195,6 +205,7 @@ public sealed class RoundExportTests : IDisposable
         Assert.Equal(["HĐ 1", "GV Chủ tịch", "GV Thư ký", "25/11/2026"], councils[1].Take(4));
         Assert.Equal("3", Column(councils, "Số đề tài")[0]);
         Assert.Equal("DT-001, DT-002, DT-003", Column(councils, "Mã đề tài")[0]);
+        Assert.Equal("Bảo vệ ở phòng B9 (Lý do: Mất điện)", Column(councils, "Đính chính")[0]);
 
         var lecturers = sheets["Giảng viên"];
         var supervisor = lecturers.Single(r => r[1] == "GV Hướng dẫn");
@@ -258,6 +269,92 @@ public sealed class RoundExportTests : IDisposable
         Assert.Equal([ExportRoundHandler.UnreadableList], zip.Entries.Select(e => e.FullName));
         using var reader = new StreamReader(zip.Entries[0].Open());
         Assert.Contains("DT-001\tmat.pdf", await reader.ReadToEndAsync());
+    }
+
+    // C10: cùng SV có cùng bốn điểm, Điểm KL và xếp loại theo cận của đợt ở kết quả, thống kê và Excel; nhóm 1/2/3 người.
+    [Fact]
+    public async Task ResultsStatisticsAndExcelAgreeRowByRow()
+    {
+        var w = await Read(ScoreWorkflowTests.SeedWorld);
+        await Read(async db =>
+        {
+            var config = (await db.ThesisRounds.SingleAsync(r => r.Id == w.RoundId)).GradingConfig;
+            (config.ExcellentMin, config.GoodMin, config.FairMin, config.AverageMin) = (9.5m, 8.5m, 7.5m, 6m);
+            return await db.SaveChangesAsync();
+        });
+        var solo = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 1, finalReport: false));
+        var pair = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 2, finalReport: false));
+        var trio = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 3, finalReport: false));
+        await Grade(w, solo, 0, 9, 9, 9, 9);          // 9.00: Giỏi theo cận đợt, Xuất sắc theo cận mặc định
+        await Grade(w, pair, 0, 7, 7, 7, 7);          // 7.00: Trung bình
+        await Grade(w, pair, 1, 9.5m, 9.5m, 9.5m, 9.5m);
+        await Grade(w, trio, 0, 5.99m, 5.99m, 5.99m, 5.99m);
+        await Grade(w, trio, 1, 6, 6, 6, 6);
+        await Grade(w, trio, 2, 7.5m, 7.5m, 7.5m, 7.5m);
+        await SetStatus(solo.Id, TopicStatus.Confirmed);
+        await SetStatus(pair.Id, TopicStatus.Completed);
+        await SetStatus(trio.Id, TopicStatus.Graded);
+
+        // Thống kê chỉ lấy đề tài đã xác nhận; xuất điểm thì chờ xác nhận hết (PDR-079).
+        var partial = await Statistics(w);
+        Assert.Equal(3, partial.Grades.Count);
+        Assert.Equal(3, partial.GradeDistribution.Buckets.Sum(b => b.Count));
+        Assert.Equal(RoundExportStatus.Blocked, (await Export(w, ExportSections.Scores)).Status);
+
+        await SetStatus(trio.Id, TopicStatus.Confirmed);
+        var stats = await Statistics(w);
+        var result = await Export(w, ExportSections.Topics, ExportSections.Scores);
+        await using var content = result.Content!;
+        var sheets = Sheets(content);
+
+        Assert.Equal(6, stats.Grades.Count);
+        // Thứ tự thành viên trong nhóm theo mã SV sinh ngẫu nhiên, nên đối chiếu theo từng sinh viên.
+        Assert.Equal(["Giỏi", "Trung bình", "Xuất sắc", "Không đạt", "Trung bình", "Khá"],
+            solo.Students.Concat(pair.Students).Concat(trio.Students).Select(id => stats.Grades.Single(g => g.StudentId == id).Grade));
+        Assert.Equal(6, stats.GradeDistribution.Buckets.Sum(b => b.Count));
+        Assert.Equal((5.99m, 9.5m, 7.50m), (stats.GradeDistribution.Lowest!.Value, stats.GradeDistribution.Highest!.Value,
+            stats.GradeDistribution.Average!.Value));
+
+        var scores = sheets["Điểm chi tiết"];
+        Assert.Equal(stats.Grades.Count, scores.Count - 1);
+        foreach (var topic in new[] { solo, pair, trio })
+        {
+            using var scope = _provider.CreateScope();
+            var shown = (await scope.ServiceProvider.GetRequiredService<ISender>()
+                .Send(new GetTopicResultQuery(topic.Id, w.Staff, ViewerRole.AcademicAffairs))).Response.Data!;
+            foreach (var student in shown.Students)
+            {
+                var statRow = stats.Grades.Single(g => g.StudentId == student.StudentId);
+                var excelRow = scores.Skip(1).Single(r => r[scores[0].IndexOf("MSSV")] == statRow.StudentCode);
+                Assert.Equal((student.Total, student.Grade), (statRow.Total, statRow.Grade));
+                Assert.Equal(ResultRules.FormatTotal(student.Total!.Value), excelRow[scores[0].IndexOf("Điểm KL")]);
+                Assert.Equal(student.Grade, excelRow[scores[0].IndexOf("Xếp loại")]);
+                Assert.Equal(
+                    [ResultRules.Format(statRow.SupervisorScore!.Value), ResultRules.Format(statRow.ReviewerScore!.Value),
+                        ResultRules.Format(statRow.Chair!.Value), ResultRules.Format(statRow.Secretary!.Value)],
+                    new[] { "CBHD", "CBPB", "CTHĐ", "TKHĐ" }.Select(h => excelRow[scores[0].IndexOf(h)]));
+            }
+        }
+        var topics = sheets["Đề tài"];
+        Assert.Contains("Xếp loại SV3", topics[0]);
+        // Mỗi dòng đề tài ghi đúng Điểm KL của từng thành viên, ở đúng cột mang mã của người đó.
+        foreach (var row in topics.Skip(1))
+            foreach (var grade in stats.Grades.Where(g => g.TopicCode == row[0]))
+            {
+                var at = row.IndexOf(grade.StudentCode);
+                Assert.Equal(ResultRules.FormatTotal(grade.Total!.Value), row[at + 2]);
+                Assert.Equal(grade.Grade, row[at + 3]);
+            }
+
+        // Hủy xác nhận (về Đã cho điểm) thì đề tài rời thống kê tới khi xác nhận lại.
+        await SetStatus(trio.Id, TopicStatus.Graded);
+        Assert.Equal(3, (await Statistics(w)).Grades.Count);
+    }
+
+    private async Task<RoundStatisticsDto> Statistics(ScoreWorkflowTests.World w)
+    {
+        using var scope = _provider.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<ISender>().Send(new GetRoundStatisticsQuery(w.RoundId))).Response.Data!;
     }
 
     [Theory]

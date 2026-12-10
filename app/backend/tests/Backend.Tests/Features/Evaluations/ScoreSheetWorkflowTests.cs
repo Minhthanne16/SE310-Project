@@ -1,3 +1,6 @@
+using Backend.Infrastructure.Repositories.Rounds;
+using Backend.Infrastructure.Repositories.Councils;
+using Backend.Application.Councils;
 using Backend.Application;
 using Backend.Application.Evaluations;
 using Backend.Application.Reviewers;
@@ -34,6 +37,10 @@ public sealed class ScoreSheetWorkflowTests : IDisposable
         services.AddScoped<IScoreSheetRepository, ScoreSheetRepository>();
         services.AddScoped<IEvaluationTemplateRepository, EvaluationTemplateRepository>();
         services.AddScoped<IReviewerRepository, ReviewerRepository>();
+        services.AddScoped<IRoundRepository, RoundRepository>();
+        services.AddScoped<ITopicRepository, TopicRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
+        services.AddScoped<ICouncilRepository, CouncilRepository>();
         _provider = services.BuildServiceProvider();
         using var scope = _provider.CreateScope();
         scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();
@@ -110,6 +117,36 @@ public sealed class ScoreSheetWorkflowTests : IDisposable
         // PDR-049: phiếu đầu tiên chuyển đề tài sang `Đang cho điểm` và ghi lịch sử.
         Assert.Equal("Đang cho điểm", board.TopicStatus);
         Assert.Equal(1, await Read(db => db.TopicHistoryEntries.CountAsync(h => h.TopicId == w.TopicId && h.Action == "Bắt đầu cho điểm")));
+    }
+
+    // PDR-072: mỗi SV có đủ HD/PB/CT/TK riêng, với nhóm 1, 2 hoặc 3 người; SV ngoài nhóm bị chặn.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task EveryMemberGetsFourSheetsOfTheirOwn(int size)
+    {
+        ScoreWorld w = null!;
+        await Db(async db => w = await ScoreSeed.SeedAsync(db, students: size));
+
+        foreach (var (student, i) in w.Students.Select((s, i) => (s, i)))
+        {
+            Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.A, student, ScoreRole.Supervisor, 8m)).Status);
+            Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.B, student, ScoreRole.Reviewer, 8m)).Status);
+            Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.D, student, ScoreRole.Chair, 7m + i * 0.5m)).Status);
+            Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.D, student, ScoreRole.Secretary, 8.5m)).Status);
+        }
+        var outsider = await Save(w, w.A, w.E, ScoreRole.Supervisor, 8m);
+
+        Assert.NotEqual(TopicResultStatus.Ok, outsider.Status);
+        var board = await Board(w, w.Staff, UserRole.AcademicAffairs);
+        foreach (var (student, i) in w.Students.Select((s, i) => (s, i)))
+        {
+            Assert.Equal(7m + i * 0.5m, Entry(board, student, ScoreRole.Chair).Sheet!.Score);
+            Assert.Equal(8.5m, Entry(board, student, ScoreRole.Secretary).Sheet!.Score);
+        }
+        Assert.Equal(size * 4, await Read(db => db.ScoreSheets.CountAsync()));
+        Assert.Equal("Đã cho điểm", board.TopicStatus);
     }
 
     [Fact]
@@ -204,6 +241,35 @@ public sealed class ScoreSheetWorkflowTests : IDisposable
         Assert.Equal(w.D, ct.EnteredBy.Id);
         // Dấu khóa PDR-018/020 của hội đồng.
         Assert.NotNull(await Read(db => db.DefenseCouncils.Select(c => c.FirstScoredAt).SingleAsync()));
+    }
+
+    // PDR-018/019/020: một phiếu hội đồng thật (một SV) khóa thay người, sửa giờ/phòng và hủy; chỉ còn đính chính.
+    [Fact]
+    public async Task ARealCouncilSheetLocksTheScheduleAndLeavesOnlyCorrections()
+    {
+        var w = await NewWorld();
+        Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.D, w.S1, ScoreRole.Chair, 6m)).Status);
+
+        var update = await Send(new UpdateCouncilCommand(w.Staff, w.CouncilId, new CouncilInputDto
+        {
+            RoundId = w.RoundId, Name = "HĐ đổi", ChairId = w.E, SecretaryId = w.D, Date = "2026-12-21", Room = "B9",
+            Reason = "Đổi phòng", ExpectedVersion = 1,
+            Slots = [new CouncilSlotInputDto { TopicId = w.TopicId, Start = "09:00", End = "09:45" }]
+        }));
+        var cancel = await Send(new CancelCouncilCommand(w.Staff, w.CouncilId, new CouncilReasonInputDto { Reason = "Hủy" }));
+        var correction = await Send(new AddCouncilCorrectionCommand(w.Staff, w.CouncilId,
+            new CouncilCorrectionInputDto { Content = "Bảo vệ thực tế ở phòng B9", Reason = "Đổi phòng đột xuất" }));
+
+        Assert.Equal(TopicResultStatus.Conflict, update.Status);
+        Assert.Equal(CouncilRules.ScoredMessage, update.Response.Message);
+        Assert.Equal(TopicResultStatus.Conflict, cancel.Status);
+        Assert.Equal(CouncilRules.ScoredMessage, cancel.Response.Message);
+        Assert.Contains(correction.Status, new[] { TopicResultStatus.Ok, TopicResultStatus.Created });
+        var stored = await Read(db => db.DefenseCouncils.AsNoTracking().SingleAsync(c => c.Id == w.CouncilId));
+        Assert.Equal((w.C, w.D, new DateOnly(2026, 12, 20), CouncilStatus.Published),
+            (stored.ChairId, stored.SecretaryId, stored.DefenseDate, stored.Status));
+        var sheet = await Read(db => db.ScoreSheets.AsNoTracking().SingleAsync());
+        Assert.Equal(w.C, sheet.GraderId);
     }
 
     [Fact]
@@ -338,6 +404,50 @@ public sealed class ScoreSheetWorkflowTests : IDisposable
         Assert.Equal(swap.Response.Message, unassign.Response.Message);
         Assert.Equal(current, await Read(db => db.EvaluationTemplateAssignments
             .Where(a => a.Role == GradingRole.Reviewer).Select(a => a.TemplateId).SingleAsync()));
+    }
+
+    // PDR-028: đóng mẫu chỉ chặn gán mới; đợt đã gán vẫn chấm bằng đúng phiên bản đó.
+    [Fact]
+    public async Task ClosedTemplateStillScoresTheRoundThatAlreadyUsesIt()
+    {
+        var w = await NewWorld();
+        var template = w.Templates[GradingRole.Supervisor];
+        await Save(w, w.A, w.S1, ScoreRole.Supervisor, 8m);
+        var closed = await Send(new ChangeEvaluationTemplateStatusCommand(template.Id, "Closed"));
+
+        var second = await Save(w, w.A, w.S2, ScoreRole.Supervisor, 7m);
+
+        Assert.Equal(EvaluationResultStatus.Ok, closed.Status);
+        Assert.Equal(TopicResultStatus.Ok, second.Status);
+        Assert.Equal(template.Id, Entry(second.Response.Data!, w.S2, ScoreRole.Supervisor).Sheet!.TemplateId);
+        Assert.Equal(8m, Entry(second.Response.Data!, w.S1, ScoreRole.Supervisor).Sheet!.Score);
+    }
+
+    // PDR-035: đợt đã gán mẫu thang 100 từ trước vẫn chấm; phiếu giữ điểm gốc và quy về thang 10 như cũ.
+    [Fact]
+    public async Task LegacyHundredPointTemplateAlreadyAssignedStillScoresOnTheTenScale()
+    {
+        var w = await NewWorld();
+        var template = w.Templates[GradingRole.Supervisor];
+        await Db(async db =>
+        {
+            var stored = await db.EvaluationTemplates.Include(t => t.Criteria).ThenInclude(c => c.SubCriteria)
+                .SingleAsync(t => t.Id == template.Id);
+            stored.MaxScore *= 10;
+            foreach (var criterion in stored.Criteria)
+            {
+                criterion.MaxScore *= 10;
+                foreach (var item in criterion.SubCriteria) item.MaxScore *= 10;
+            }
+            await db.SaveChangesAsync();
+        });
+
+        var saved = await Send(new SaveScoreSheetCommand(w.A, w.TopicId, w.S1, "Supervisor",
+            new ScoreSheetInputDto { Items = Items(template, 15m, 20m, 50m) }));
+
+        Assert.Equal(TopicResultStatus.Ok, saved.Status);
+        var sheet = await Read(db => db.ScoreSheets.AsNoTracking().SingleAsync());
+        Assert.Equal((85m, 100m, 8.5m, w.A), (sheet.Total, sheet.MaxScore, sheet.Score, sheet.GraderId));
     }
 
     [Fact]
