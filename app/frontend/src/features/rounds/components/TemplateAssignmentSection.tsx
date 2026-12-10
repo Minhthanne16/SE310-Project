@@ -16,6 +16,7 @@ import { TemplateDrawer } from '@/features/evaluations/components/TemplateDrawer
 import type { EvaluationService } from '@/features/evaluations/services/evaluationService';
 import {
   TEMPLATE_SCALE,
+  templateOptionLabel,
   formatScore,
   newDraft,
   toHundredths,
@@ -138,12 +139,7 @@ export const TemplateAssignmentSection: React.FC<
           role={selectedRole}
           round={round}
           canAssign={canAssign}
-          templates={templates.filter(
-            (t) =>
-              t.status === 'Active' &&
-              (t.maxScore === TEMPLATE_SCALE ||
-                t.id === getAssignment(selectedRole)?.templateId),
-          )}
+          templates={templates.filter((t) => t.status === 'Active')}
           allTemplates={templates}
           onTemplateCreated={(t) => setTemplates((prev) => [...prev, t])}
           currentAssignment={getAssignment(selectedRole)}
@@ -345,11 +341,19 @@ const RoleAssignmentDrawer: React.FC<RoleAssignmentDrawerProps> = ({
                   onChange={(e) => setSelectedId(e.target.value)}
                 >
                   <option value="">— Chưa gán mẫu —</option>
-                  {templates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
+                  {templates.map((t) => {
+                    // Mẫu tổng khác 10 không gán mới được; vẫn liệt kê để thấy lý do.
+                    const current = t.id === currentAssignment?.templateId;
+                    return (
+                      <option
+                        key={t.id}
+                        value={t.id}
+                        disabled={!current && t.maxScore !== TEMPLATE_SCALE}
+                      >
+                        {current ? t.name : templateOptionLabel(t)}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 

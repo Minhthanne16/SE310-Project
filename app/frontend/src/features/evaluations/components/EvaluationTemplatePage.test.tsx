@@ -467,6 +467,27 @@ it('prevents deleting assigned or active templates and allows closing instead', 
   expect(row(roundTable(), ROUND_NAME)).toHaveTextContent('Phiếu hướng dẫn');
 });
 
+it('lists a template whose total is not 10 as disabled with the reason', async () => {
+  await renderPage(
+    fakeService([
+      ...seed(),
+      { ...template('m', 'Mẫu thang 100', 'Active'), maxScore: 100 },
+    ]),
+  );
+  fireEvent.click(
+    within(roundTable()).getByRole('button', { name: `Gán mẫu ${ROUND_NAME}` }),
+  );
+  const reviewer = within(dialog()).getByLabelText('Giảng viên phản biện');
+  expect(
+    within(reviewer).getByRole('option', {
+      name: 'Mẫu thang 100 (tổng 100, không gán được)',
+    }),
+  ).toBeDisabled();
+  expect(
+    within(reviewer).getByRole('option', { name: 'Phiếu phản biện' }),
+  ).toBeEnabled();
+});
+
 it('assigns and unassigns templates for a round in the side panel', async () => {
   const service = await renderPage();
   fireEvent.click(
