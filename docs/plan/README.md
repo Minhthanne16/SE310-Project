@@ -4,11 +4,15 @@ Kế hoạch triển khai tổng hợp có thứ tự phụ thuộc, baseline hi
 
 Plan code Trang đợt là trung tâm, luồng Giảng viên và Giáo vụ (06/12, PDR-079, OQ-041/042): [dot-gv-giao-vu-06-12.md](dot-gv-giao-vu-06-12.md).
 
-**Trạng thái audit hiện hành (29/11/2026):** [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) ghi tiến độ có bằng chứng, phát hiện, câu hỏi mở và điều kiện production. Các số liệu lịch sử ở plan không thay thế kết quả audit hiện hành.
+**Audit 02/12/2026:** [AUDIT-2026-12-02.md](AUDIT-2026-12-02.md) đối chiếu checklist Phase 00–08, MVP và PR #58. [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) và [AUDIT-REVIEW-2026-11-29.md](AUDIT-REVIEW-2026-11-29.md) giữ bằng chứng lịch sử.
 
-**Đồng bộ tiến độ mới nhất (02/12/2026, sau merge `main`):** xem mục "Đồng bộ tiến độ sau merge" trong [MVP-COMPLETION-PLAN.md](MVP-COMPLETION-PLAN.md); audit 29/11 giữ làm số liệu lịch sử.
+**Đối chiếu sau merge 09/12/2026 (`96d8259`, `origin/main` `da441f6`):** Phase 00–08 có **121/222** checkbox đã tick, còn 101; lần lượt 15/24, 15/42, 9/25, 12/22, 14/23, 10/20, 14/21, 21/25, 11/20. Backlog MVP G0–G8 **46/81**, còn 35; bốn ô phê duyệt mục 9 vẫn mở. Không tick thêm chỉ do merge. Trang `/` công khai theo PDR-081 và phần gỡ Products của PDR-080; P08-S03/CP08 vẫn mở vì chưa nghiệm thu E2E ba vai trò. Chi tiết phát hiện cần xác minh nằm trong [QA 09/12](QA-2026-12-09.md).
 
 ## Cách dùng
+
+**Đồng bộ Git 10/12/2026:** nhánh `fix/audit-2026-11-29` fast-forward từ `5acbda7` lên `origin/main` `a214d64`. `git diff 5acbda7 a214d64` rỗng: không có thay đổi code, API, migration hoặc test từ lần đồng bộ trước; `git ls-files -u` rỗng. Giữ nguyên các thay đổi local chưa commit. Đếm lại checklist Phase 00–08 vẫn là **121/222**, còn 101 (15/24, 15/42, 9/25, 12/22, 14/23, 10/20, 14/21, 21/25, 11/20); không tick/bỏ tick bước, checkpoint hoặc backlog nào. Đây là kiểm tra phạm vi merge, không phải nghiệm thu lại chức năng hoặc xác minh các thay đổi local; không chạy lại test vì hai commit có cùng cây nội dung.
+
+**Tiến độ sau lượt review Phase 00–01 ngày 02/12 (HEAD `9476c1c`):** Phase 00 **15/24**, còn 9 (CP00 1/3); Phase 01 **15/42**, còn 27 (CP01 0/3). Tổng hai phase **30/66**, còn 36. Tổng checklist Phase 00–08 **109/222**, còn 113. Backlog MVP G0–G8 **23/64**, còn 41; tính cả phê duyệt **23/68**, còn 45. Các ô mới gồm đặc tả bổ sung và test độc lập đã có bằng chứng, không phải 13 chức năng mới triển khai. Số liệu audit trước lượt review giữ nguyên trong báo cáo lịch sử.
 
 Đây là lộ trình **đề xuất**, không phải quyết định thay thế yêu cầu. Mỗi phase có bước, công việc, tiêu chí nghiệm thu, cách kiểm chứng và phụ thuộc theo cấu trúc tham khảo. `REVIEW.md` ghi các điểm cần thảo luận; kết luận trong đó chưa tự trở thành quy tắc nghiệp vụ. Trước khi làm một bước, đọc lại `docs/CONTENT.md`, `docs/OPEN_QUESTIONS.md` và nguồn được dẫn ở bước đó. Câu hỏi mở liên quan phải được chốt, cập nhật tài liệu yêu cầu/quyết định, rồi mới code hành vi phụ thuộc.
 

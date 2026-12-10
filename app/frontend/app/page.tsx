@@ -1,7 +1,8 @@
-import { redirect } from 'next/navigation';
+import type { Metadata } from 'next';
+import { PublicHome } from '@/features/public-home/PublicHome';
 
-// "/" không có nội dung riêng: chuyển sang trang đăng nhập. Trang đăng nhập tự
-// chuyển người đã có phiên về trang chủ theo vai trò (ROLE_HOME).
-export default function RootPage() {
-  redirect('/login');
+export const metadata: Metadata = { title: 'UIT-ĐKKLTN | Khám phá khóa luận' };
+
+export default function Home() {
+  return <PublicHome />;
 }

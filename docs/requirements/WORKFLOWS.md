@@ -37,8 +37,8 @@ Các luồng này diễn đạt bằng chữ để làm nguồn cho đặc tả 
 ## 4. Chấm, xác nhận và công bố kết quả
 
 1. Giảng viên hướng dẫn, phản biện, chủ tịch và thư ký có các phiếu điểm riêng cho từng Sinh viên.
-   Thư ký nhập điểm cho cả Chủ tịch và Thư ký; không có bước Chủ tịch xác nhận hay trả lại (PDR-050).
-2. Nhóm nộp báo cáo cuối kỳ không làm đề tài rời `Đang thực hiện`; khi giảng viên nhập điểm đầu tiên thì đề tài chuyển `Đang cho điểm`. Khi mọi Sinh viên đủ bốn điểm, hệ thống tính điểm tổng kết và chuyển đề tài `Đã cho điểm`, hoặc `Có lệch điểm` nếu có điểm lệch so với điểm khóa luận có hệ số (PDR-066); đề tài còn lệch không xác nhận được, Giáo vụ gửi thông báo nhắc các Giảng viên trong cặp lệch (PDR-049, OQ-025(a)).
+   Thư ký nhập điểm cho cả Chủ tịch và Thư ký; Chủ tịch được sửa phiếu hội đồng theo PDR-066, phạm vi sửa khi không lệch còn OQ-034(a). Không có bước Chủ tịch xác nhận hay trả lại (PDR-050).
+2. Nhóm nộp báo cáo cuối kỳ không làm đề tài rời `Đang thực hiện`; khi giảng viên nhập điểm đầu tiên thì đề tài chuyển `Đang cho điểm`. Khi mọi Sinh viên đủ bốn điểm, hệ thống tính điểm tổng kết và chuyển đề tài `Đã cho điểm`, hoặc `Có lệch điểm` nếu có điểm lệch so với điểm khóa luận có hệ số chưa làm tròn (PDR-066). Chặn lưu khi phiếu đang nhập bị lệch; nếu phiếu đang nhập không lệch nhưng phát hiện phiếu khác lệch thì lưu, gắn cờ và tự thông báo người có điểm lệch (cả Chủ tịch và Thư ký nếu lệch điểm hội đồng). Giáo vụ có thể nhắc thủ công đúng những người này; không gửi Sinh viên. Đề tài còn lệch không xác nhận được (PDR-049/066).
 3. Giáo vụ kiểm tra điểm từng Sinh viên rồi xác nhận kết quả **theo cả nhóm đề tài** (từng đề tài hoặc theo lô); đề tài `Đã xác nhận` khóa điểm, chỉ hủy xác nhận được trước công bố, có lý do (PDR-005, PDR-049).
 4. Giáo vụ công bố kết quả đề tài `Đã xác nhận` khi nhóm đã chốt bản khóa luận cuối hoặc đã hết hạn chốt **và có bản khóa luận**; không công bố trường hợp chưa có bản đang chờ ngoại lệ hoặc `Không đủ điều kiện công bố` (PDR-011/059). Công bố xong đề tài `Đã hoàn tất`. Sinh viên xem điểm của mình sau công bố.
 
