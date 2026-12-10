@@ -62,7 +62,7 @@ export const LecturerRoleImportDialog: React.FC<
     setLoading(true);
 
     try {
-      const ExcelJS = (await import('exceljs')).default;
+      const ExcelJS = (await import('exceljs/dist/exceljs.min.js')).default;
       const workbook = new ExcelJS.Workbook();
       const buffer = await selected.arrayBuffer();
       await workbook.xlsx.load(buffer);

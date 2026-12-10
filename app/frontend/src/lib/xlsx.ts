@@ -34,7 +34,7 @@ export const safeCell = neutralizeFormula;
 
 // exceljs chỉ tải khi cần (import động) để không nằm trong gói chính.
 export async function buildXlsxBuffer(table: XlsxTable): Promise<ArrayBuffer> {
-  const ExcelJS = (await import('exceljs')).default;
+  const ExcelJS = (await import('exceljs/dist/exceljs.min.js')).default;
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(safeSheetName(table.sheetName));
   const header = sheet.addRow(table.header.map(safeCell));
@@ -142,7 +142,7 @@ export async function readCodesFromFile(file: File): Promise<string[]> {
   if (name.endsWith('.csv'))
     return codesFromColumn(parseCsvFirstColumn(await readText(file)));
   if (!name.endsWith('.xlsx')) throw new Error('Chỉ nhận tệp .xlsx hoặc .csv.');
-  const ExcelJS = (await import('exceljs')).default;
+  const ExcelJS = (await import('exceljs/dist/exceljs.min.js')).default;
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(await readBuffer(file));
   const sheet = workbook.worksheets[0];
@@ -194,7 +194,7 @@ export function rowsToCsv(rows: string[][]): string {
 // Đọc trang tính đầu tiên của tệp .xlsx thành CSV UTF-8 (cùng số dòng, dòng trống giữ
 // chỗ) để dùng chung API nhập CSV và số dòng báo lỗi khớp số dòng trong Excel.
 export async function xlsxToCsvFile(file: File): Promise<File> {
-  const ExcelJS = (await import('exceljs')).default;
+  const ExcelJS = (await import('exceljs/dist/exceljs.min.js')).default;
   const workbook = new ExcelJS.Workbook();
   try {
     await workbook.xlsx.load(await readBuffer(file));

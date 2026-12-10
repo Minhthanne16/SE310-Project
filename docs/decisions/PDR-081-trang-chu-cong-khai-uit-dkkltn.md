@@ -1,0 +1,11 @@
+# PDR-081 — Trang chủ công khai UIT-ĐKKLTN
+
+**Chốt theo trao đổi với người phụ trách sản phẩm ngày 2026-12-02; xác nhận lại ngày 2026-12-09 sau khi nhập `main`.** Trang `/` công khai thay cho chuyển hướng đăng nhập của PDR-080; việc gỡ mã mẫu Products trong PDR-080 vẫn giữ nguyên.
+
+Trang `/` là trang công khai để xem giới thiệu ngắn về Trường Đại học Công nghệ Thông tin (UIT), liên kết liên hệ chính thức, và tra cứu đề tài khóa luận các đợt trước. Các luồng QLKLTN theo vai trò không đổi. Giao diện tham khảo nhận diện UIT, dùng token và thành phần chung hiện có.
+
+Kho tham khảo chỉ đọc đề tài có trạng thái lưu `Đã hoàn tất` (`TopicStatus.Completed`). API ẩn danh riêng `GET /api/topics/archive?search=` chỉ trả `id`, `title`, `field`, `period` và không trả tên sinh viên, giảng viên, điểm, nhóm, tệp, mô tả đầy đủ hay dữ liệu chỉnh sửa. Từ khóa tối đa 100 ký tự, tìm trong tên và lĩnh vực. Lĩnh vực lấy từ `Field` hiện có. Trang có trạng thái trống và lỗi rõ ràng; không dùng đề tài giả.
+
+Phạm vi thông tin trường hiện là đoạn giới thiệu ngắn và liên kết tới `uit.edu.vn`, `daa.uit.edu.vn`; nội dung và logo chính thức sẽ được người dùng cung cấp/chốt sau. Chữ UIT hiện là dấu hiệu kiểu chữ của bản thử nghiệm, chưa dùng tệp logo chính thức.
+
+Giới hạn bản đầu: API trả tối đa 100 kết quả cho mỗi từ khóa; chưa phân trang hay chuẩn hóa từ điển `Field`. Khi dữ liệu đủ lớn để vượt giới hạn thường xuyên, bổ sung phân trang. Products cũ và các endpoint ẩn danh đã được gỡ theo PDR-080; OQ-026 đã đóng.

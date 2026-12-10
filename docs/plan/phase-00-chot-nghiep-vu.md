@@ -2,6 +2,8 @@
 
 ## Mục tiêu
 
+**Tiến độ rà soát 02/12/2026:** 15/24 checkbox (9 mở), CP00 1/3. Các tick mới thuộc đặc tả và truy vết nghiệp vụ; nghiệm thu vẫn mở.
+
 Biến câu hỏi mở và các điểm bất nhất trong [REVIEW.md](REVIEW.md) thành quyết định có thể kiểm thử. Phase này không tự chọn kết quả thay người có thẩm quyền nghiệp vụ.
 
 **Bằng chứng rà soát 2026-11-17:** [Ma trận quy tắc, quyền, trạng thái và ca giấy T01–T40](PHASE-00-RULE-MATRIX.md). Dấu `[x]` ở công việc thể hiện đã **đối chiếu và lập đặc tả**, chưa xác nhận hành vi chạy thật. Những mục nghiệm thu hoặc checkpoint chưa được đánh dấu còn phụ thuộc quyết định chủ nghiệp vụ, kiểm chứng tích hợp hoặc phê duyệt.
@@ -43,19 +45,37 @@ Biến câu hỏi mở và các điểm bất nhất trong [REVIEW.md](REVIEW.md
 **Tham chiếu:** PDR-005–010/024–028/035–038/044/045/049/050; R02–R05, R08–R10, R14; [ROLES](../product/ROLES.md).
 
 **Công việc:**
-- [x] Giữ PDR-007–008 về bốn cặp cảnh báo và làm tròn (PDR-007 đã sửa một phần theo PDR-049, rồi thay bởi PDR-066 ngày 2026-11-23; công thức cố định thay bởi PDR-065); điểm CTHĐ theo PDR-050, thay PDR-006; đối chiếu cấu trúc mẫu phiếu đã chốt.
+- [x] Giữ làm tròn theo PDR-008; áp dụng công thức có hệ số theo PDR-065 và xét từng điểm thành phần so với trung bình chưa làm tròn theo PDR-066 (thay PDR-007). Điểm hội đồng theo PDR-050/066; phạm vi quyền Chủ tịch còn OQ-034(a).
 - [x] Giữ PDR-024–028/035: Chủ tịch/Thư ký chung mẫu hội đồng nhưng phiếu riêng; mẫu đã gán đổi tiêu chí bằng phiên bản mới, khóa bản đang dùng từ phiếu đầu tiên, chỉ xóa Nháp chưa từng gán, Đóng chỉ ngăn gán mới; điểm phiếu cộng các tiêu chí cấp cuối có tổng tối đa 10.
 - [x] Giữ PDR-005 về mở lại trước công bố; áp dụng PDR-049 **thay PDR-009/010**: mỗi SV có bốn điểm riêng, nhưng chỉ xác nhận/công bố **cả đề tài** khi tất cả SV đủ điều kiện; xử lý lô và báo lý do theo **từng đề tài**.
 - [x] Đối chiếu quyền sửa họ tên theo PDR-036, phản hồi khôi phục mật khẩu theo PDR-037, thao tác ẩn thông báo theo PDR-038, giới hạn yêu cầu khôi phục theo PDR-044 và điều kiện tài khoản nhận thư theo PDR-045.
 - [ ] Cập nhật `OPEN_QUESTIONS.md`, `requirements/`, `decisions/` và `DESIGN/` ở các chỗ thay đổi. *(Audit 29/11: còn sai lệch PDR-065–071 trong ma trận, DESIGN và WORKFLOWS; xem báo cáo audit.)* *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): còn lệch: WORKFLOWS (nhắc "cặp lệch"), `product/SCOPE.md` (nhóm 1–2 SV, trái PDR-069), DESIGN/03 (Chủ tịch chỉ xem, trái PDR-066), ca giấy T26/T27.)*
 
 **Acceptance criteria:**
-- [ ] Các tình huống một SV thiếu điểm, điểm lệch đúng 2, điểm tổng ở giá trị làm tròn giữa, hủy xác nhận và nhóm không có bản cuối đều có kết quả xác định.
+- [ ] Các tình huống một SV thiếu điểm, điểm thành phần lệch đúng ngưỡng của đợt, điểm tổng ở giá trị làm tròn giữa, hủy xác nhận và nhóm không có bản cuối đều có kết quả xác định và được kiểm chứng.
 - [x] Mọi OQ còn mở liên quan đến phase được đóng hoặc gắn rõ vào bước phụ thuộc; không ghi “đã chốt” cho nhận định chưa được xác nhận.
 
 **Verification:** Đã review chéo tài liệu và lập ca giấy T24–T34/T39/T40. Tập trạng thái nguồn và kết quả kỳ vọng của nhóm không có Thesis đã chốt theo OQ-031/PDR-011. **Acceptance criteria còn mở** đến khi kiểm chứng thực tế và có xác nhận của người phụ trách sản phẩm/kỹ thuật.
 
 **Dependencies:** `P00-S01`, `P00-S02`.
+
+## Step P00-S04 — Bổ sung truy vết các quyết định mới và xử lý sai lệch
+
+**Tham chiếu:** PDR-055, 065–075; OQ-020/025/033/034; audit 29/11 và 02/12.
+
+**Công việc:**
+- [x] Sửa ca giấy T24–T28 và ma trận quyền/xác nhận theo PDR-035/065/066/072; ghi riêng OQ-034(a/c) chưa được chốt. Bằng chứng 02/12: [PHASE-00-RULE-MATRIX.md](PHASE-00-RULE-MATRIX.md), ca biên lệch đúng ngưỡng và ngay dưới ngưỡng.
+- [x] Bổ sung ca giấy cho cấu hình hệ số, cận xếp loại, mặc định theo chương trình, ba mốc bắt buộc, giữ chỗ, số SV tối đa, vai trò GV và Trang chủ theo PDR-065–071; gắn ca với G2/G3/G5/G6/G7/G8 và ghi ngoại lệ chưa chốt. *(02/12: ma trận T41–T47.)*
+- [x] Truy vết OQ-033(a–f), OQ-034(a–c), OQ-035, trạng thái OQ-025(b/k), quyết định PDR-051/052/055/056/073–075; sửa tác nhân GVHD ở T38. *(02/12: ma trận T38/T48–T49 và bảng OQ/R; đây là lập đặc tả.)*
+- [ ] Chủ nghiệp vụ xác nhận phạm vi sửa phiếu CT, quyền xem nhận xét và thang mẫu legacy theo OQ-034; xử lý các xung đột mốc 8, giới hạn nhóm 10 và mặc định khi sao chép đợt. Gắn quyết định và test cho G2/G3/G5/G7.
+- [ ] Đồng bộ DESIGN/WORKFLOWS/REPORT_SPEC theo các PDR đã có hiệu lực; lập danh sách khác biệt cần chủ nghiệp vụ xác nhận đối với OQ-020/025/033/034. Theo audit 29/11, R02/R07/R41/R50 được truy vết ở ma trận; cần test hồi quy tại phase thực thi.
+
+**Acceptance criteria:**
+- [ ] Ma trận, yêu cầu và checklist dẫn đúng quyết định hiện hành; mọi xung đột chưa được giải quyết có mã OQ, tác động và bước phụ thuộc. Có phê duyệt của chủ nghiệp vụ đối với nội dung cần quyết định.
+
+**Verification:** Review chéo tài liệu, kiểm tra ca giấy và gắn kết quả kiểm chứng API/DB khi các phase thực thi hoàn thành.
+
+**Dependencies:** P00-S01–S03, G0.1; OQ-020/025/033/034.
 
 ## Checkpoint CP00 — Cho phép triển khai nghiệp vụ phụ thuộc
 
@@ -63,4 +83,6 @@ Biến câu hỏi mở và các điểm bất nhất trong [REVIEW.md](REVIEW.md
 - [x] Danh sách OQ/R ảnh hưởng từng phase đã được cập nhật.
 - [ ] Không còn mâu thuẫn chưa giải quyết trong luồng chuẩn và các ngoại lệ chặn nghiệm thu.
 
-**Kết luận checkpoint cập nhật 2026-11-18:** Đã hoàn tất **11/11 công việc lập đặc tả** của S01–S03 và **1/4 acceptance criteria** (S03, mục truy vết OQ), cùng **1/3** mục CP00. OQ-028/029/030 đã chốt ở PDR-064; OQ-031 đã chốt ở PDR-011. Còn OQ-020/025, phê duyệt owner và kiểm chứng API/DB tác vụ đóng hạn cùng ca T40 trước khi có thể đánh dấu CP00 hoàn thành. Xem [ma trận Phase 00](PHASE-00-RULE-MATRIX.md) để tiếp tục từ các ca T01–T40. Audit 29/11 mở lại một công việc đồng bộ tài liệu; số checkbox hiện hành 12/18, CP00 vẫn chưa đạt.
+**Kết luận checkpoint:** Rà soát 02/12 tại HEAD `9476c1c` bổ sung P00-S04, ca giấy T41–T49, sửa T24–T28/T38 và truy vết OQ. CP00 vẫn 1/3; OQ-020/025/033/034/035, phê duyệt owner và kiểm chứng API/DB các ca phụ thuộc còn mở. OQ-028/029/030 đã chốt tại PDR-064; OQ-031 đã chốt tại PDR-011. Xem [ma trận Phase 00](PHASE-00-RULE-MATRIX.md).
+
+**Mốc lịch sử:** Audit 18/11 ghi nhận 11/11 công việc lập đặc tả; audit 29/11 mở lại công việc đồng bộ tài liệu, còn 12/18 checkbox. Các số liệu này giữ theo thời điểm audit.

@@ -70,15 +70,17 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G0.1 — Lập ma trận quy tắc, trạng thái và quyền
 
-- [ ] Hoàn thiện ma trận entity–trạng thái–chuyển trạng thái–vai trò theo các PDR hiện hành đến PDR-071. *(Đã có T01–T40; cần bổ sung PDR-065–071, quyền Chủ tịch và ca biên mốc trống/cạnh tranh cấu hình.)*
-- [ ] Rà các chỗ DESIGN mâu thuẫn PDR và ghi rõ PDR là nguồn thực thi; không biến ghi chú giao diện thành quy tắc mới. *(Audit 29/11: còn bất nhất tại DESIGN/01 và DESIGN/03.)*
-- [ ] Gắn mỗi quy tắc hiện hành với test biên và lỗi dự kiến. *(Đã có T01–T40, còn PDR mới và R48–R50.)*
+- [x] Hoàn thiện ma trận entity–trạng thái–chuyển trạng thái–vai trò theo các PDR hiện hành đến PDR-071. *(Review 02/12: T41–T47 bổ sung PDR-065–071, T24–T28/T38 đã sửa, ghi rõ ngoại lệ OQ-033/034; chỉ xác nhận hoàn thành đặc tả giấy.)*
+- [ ] Rà các chỗ DESIGN mâu thuẫn PDR và ghi rõ PDR là nguồn thực thi; không biến ghi chú giao diện thành quy tắc mới. *(Review 02/12: sửa DESIGN/01, DESIGN/03 và WORKFLOWS về PDR-055/066; còn các OQ, REPORT_SPEC và đối chiếu canvas.)*
+- [ ] Gắn mỗi quy tắc hiện hành với test biên và lỗi dự kiến. *(Đã có T01–T49; còn kiểm tra đầy đủ lỗi hợp đồng và test thực thi R48–R50.)*
 
 **Bằng chứng hoàn thành đầu việc G0.1 (2026-11-17):** [Ma trận Phase 00 và ca giấy T01–T40](PHASE-00-RULE-MATRIX.md), [kết quả Phase 00](phase-00-chot-nghiep-vu.md), [OPEN_QUESTIONS](../OPEN_QUESTIONS.md) và [REVIEW](REVIEW.md). Đây là kết quả rà soát tài liệu, chưa phải bằng chứng test API/DB.
 
 **Nghiệm thu:** Không còn quy tắc chưa xác định trong luồng đợt → công bố; OQ-007 được ghi rõ là ngoài cổng MVP.  
 **Kiểm chứng:** Review chéo ma trận với `OPEN_QUESTIONS.md`, `REVIEW.md` và PDR liên quan.
 **Tình trạng nghiệm thu G0.1 (cập nhật 2026-11-18):** OQ-028/029/030 đã chốt theo PDR-064; OQ-031 đã chốt theo PDR-011, ca T40 có kết quả kỳ vọng. Cần bổ sung triển khai/test đóng đăng ký, chuyển trạng thái ngoại lệ và audit trong G2/G3/G4/G7. Chưa đạt do OQ-020/025 còn mở và checkpoint CP00 chưa được phê duyệt.
+
+**Review 2026-12-02:** cập nhật ma trận T01–T49, tick tiêu chí hoàn thiện đặc tả giấy của G0.1; còn đối chiếu đầy đủ DESIGN/REPORT_SPEC, test thực thi và quyết định nghiệp vụ đang mở. CP00 vẫn chưa đạt.
 
 #### G0.2 — Chuẩn hóa quy trình kỹ thuật và môi trường test
 
@@ -106,7 +108,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 - [ ] Hoàn chỉnh API/UI danh sách, tạo, sửa, vô hiệu hóa/kích hoạt, xóa khi không có tham chiếu và reset bởi Giáo vụ.
 - [ ] Thực hiện quên mật khẩu trung tính, token một lần 30 phút, rate-limit PDR-044 và điều kiện nhận thư PDR-045. *(Audit 29/11: R28 và T01. Kiểm chứng 30/11: R28 đã sửa; T01 có hai test PostgreSQL, 10 yêu cầu đồng thời chỉ một yêu cầu vượt qua ngưỡng 5/giờ/email hoặc 20/giờ/nguồn; toàn bộ 495 test backend đạt. Nghiệm thu UI/API thật và email delivery vẫn mở.)*
-- [ ] Audit các thao tác quản trị; token/mật khẩu không được xuất hiện trong log, response hay file xuất. *(Audit 29/11: R38/R40; thiếu kiểm chứng redaction và audit trước/sau.)*
+- [ ] Audit các thao tác quản trị; token/mật khẩu không được xuất hiện trong log, response hay file xuất. *(Audit 29/11: R40; thiếu kiểm chứng redaction và audit trước/sau của tài khoản. R38 thuộc audit vai trò giảng viên theo đợt ở G2.)*
 
 **Nghiệm thu:** Tài khoản có tham chiếu không bị xóa vật lý; phiên cũ bị thu hồi sau reset/đổi mật khẩu; giới hạn 60 giây, 5/giờ/email và 20/giờ/nguồn có test biên. *(2026-11-07: hợp đồng PDR-004/PDR-052.)*
 
@@ -120,6 +122,8 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 **Nghiệm thu:** Dữ liệu tồn tại sau refresh; user thường không thể xem/sửa hồ sơ người khác qua API; ảnh giả ảnh/quá 2 MB không thay ảnh cũ; đổi mật khẩu thu hồi phiên cũ.
 
 **Checkpoint G1:** Chạy test backend/frontend liên quan trên DB test; luồng login → hồ sơ → logout thực tế thành công cho ba role.
+
+**Review 02/12 (HEAD `9476c1c`):** G1 giữ 3/9 vì các mục tổng hợp chưa đáp ứng toàn bộ. Phase 01 có 15/42 checklist sau khi tách các test độc lập và bổ sung R11/R21/R32/R37/R40, tranh chấp import PostgreSQL, HTTP rate-limit, email/storage thật và OQ-025(j). R28/T01 ở repository đã kiểm chứng ngày 30/11; CP01 0/3.
 
 ### G2 — Đợt khóa luận, chín mốc và người tham gia
 
@@ -340,11 +344,15 @@ Các checkbox dưới đây thêm sau lượt đếm 64 checkbox ở mục rà s
 
 ### Rà soát codebase ngày 2026-11-29 — tiến độ và điều kiện nghiệm thu
 
-Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **23/64 = 35,9%** (cập nhật 2026-12-02 sau khi merge `main` vào `phuc`; 22/64 theo P07 và P08-S01 của `main` ngày 2026-12-01; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **23/68 = 33,8%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
+**Đối chiếu 09/12/2026 sau merge `origin/main` `da441f6` vào `fix/audit-2026-11-29` (`96d8259`):** G0–G8 hiện có **46/81** ô đã tick, còn 35 (lần lượt G0 2/6, G1 3/9, G2 4/10, G3 5/10, G4 2/6, G5 1/4, G6 1/4, G7 6/6, G8 22/26); bốn ô phê duyệt mục 9 vẫn mở, tổng 46/85. Phase 00–08 là 121/222, còn 101. Đây là số checkbox hiện hành, chưa phải nghiệm thu; các mục đang mở giữ nguyên do thiếu E2E, kiểm chứng PostgreSQL độc lập hoặc quyết định nghiệp vụ. Trang `/` công khai PDR-081 sau khi PDR-080 gỡ Products; không tick G8.3 vì luồng này chưa được nghiệm thu E2E.
+
+**Đồng bộ hiện hành 02/12/2026:** sau fast-forward lên `main` `9476c1c` và review Phase 00/01, G0–G8 có **23/64 (35,9%)** ô triển khai đã tick (41 mở); gồm bốn ô phê duyệt mục 9 là **23/68 (33,8%)** (45 mở). G0–G8 lần lượt 2/6, 3/9, 4/10, 3/10, 2/6, 0/4, 1/4, 6/6, 2/9. G7 đã tick cả sáu lát cắt nhưng checkpoint G7 và G8 vẫn chưa đạt; Phase 07 là 21/25, Phase 08 là 6/20. Xem [audit 02/12](AUDIT-2026-12-02.md) để biết bằng chứng và giới hạn trước lượt review Phase 00/01. Phần dưới giữ các mốc lịch sử theo ngày ghi cạnh số liệu.
+
+Đếm **64 checkbox triển khai** ở G0–G8 (không tính bốn checkbox phê duyệt ở mục 9): **22/64 = 34,4%** (cập nhật 2026-12-01 sau P07 và P08-S01; trước đó 14/64 theo audit 29/11). Tính cả phê duyệt: **22/68 = 32,4%**. Tỷ lệ chỉ phản ánh checkbox có bằng chứng hiện hành; các tiêu chí bị mâu thuẫn PDR hoặc còn thiếu tích hợp được mở lại. Checkpoint E2E và release chưa đạt. Xem [báo cáo audit](AUDIT-2026-11-29.md).
 
 | Nhóm | Đã đánh dấu / tổng | Phần có thể chứng minh | Phần chưa đủ để nghiệm thu |
 | --- | ---: | --- | --- |
-| G0 | 1/6 | Quy trình test DB cô lập | Ma trận PDR hiện hành, DESIGN, câu hỏi mở, hợp đồng API và migration SQL |
+| G0 | 2/6 (review 02/12) | Quy trình test DB cô lập; ma trận PDR và ca giấy T01–T49 | DESIGN/REPORT_SPEC, câu hỏi mở, hợp đồng API và migration SQL |
 | G1 | 3/9 | Profile, nền avatar; audit tài khoản có code; R28 và T01 đã có test PostgreSQL | Race dọn avatar, quản trị, OTP/CSV/E2E, email delivery |
 | G2 | 4/10 | Mốc và người tham gia có API/test | PDR-065/067/069/070: cấu hình điểm, mốc, nhóm, vai trò; xóa đợt để lại gán mẫu |
 | G3 | 3/10 | Luồng chính đề tài, nhóm, hủy và đề xuất lại có code | Deadline/công bố, lifecycle lưu DB, reservation, test đồng thời và UI nhóm động |
