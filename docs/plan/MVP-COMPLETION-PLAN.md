@@ -153,7 +153,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 - [ ] Tự điền chín mốc từ ngày bắt đầu theo độ dài mặc định (tạm, OQ-033), cảnh báo và gợi ý ngày khi sửa mốc gây xung đột; mốc sau giữ thứ tự, riêng mốc 8 song song mốc 6–7 theo PDR-067; mở đợt với ba mốc đầu, mốc 4–9 cấu hình sau; chức năng phụ thuộc mốc trống bị chặn, thay đổi mốc có thông báo. *(Audit R08/R19/R49/R50; mâu thuẫn mục 1–2 PDR-067 cần diễn đạt rõ.)*
 - [ ] Cấu hình điểm theo đợt: bốn hệ số, ngưỡng lệch, bảng xếp loại; khóa khi mở đợt; hỏi lưu mặc định theo chương trình (PDR-065; backend xong 2026-11-23). *(Audit R18/R41/R42/R48: bảng xếp loại cố định, hệ số sai miền giá trị, lưu mặc định chưa độc lập và race với mở đợt. 2026-12-01: phần bảng xếp loại cố định đã xử lý, cận cấu hình được (migration `AddRoundGradeBounds` chưa áp database); các điểm còn lại chưa kiểm lại.)*
 - [ ] Số Sinh viên tối đa mỗi nhóm theo đợt (mặc định 2, tối thiểu 1), áp cho ghi danh, đề xuất và phiếu chấm (PDR-069; backend xong 2026-11-23). *(Audit R16/R42/R44/R48: UI và phiếu chấm chưa theo nhóm động, mặc định chưa độc lập, giới hạn 10 cần xác nhận và race với mở đợt.)*
-- [ ] Ba vai trò Hướng dẫn/Phản biện/Hội đồng cho từng Giảng viên trong đợt, chọn phản biện/hội đồng theo vai trò, nhập vai trò hàng loạt bằng `.xlsx` có bước xem trước, và khóa GVHD khỏi phản biện/hội đồng của đề tài mình (PDR-070).
+- [x] Ba vai trò Hướng dẫn/Phản biện/Hội đồng cho từng Giảng viên trong đợt, chọn phản biện/hội đồng theo vai trò, nhập vai trò hàng loạt bằng `.xlsx` có bước xem trước, và khóa GVHD khỏi phản biện/hội đồng của đề tài mình (PDR-070). *(10/12/2026, nhánh `phuc`: bằng chứng ở [kế hoạch phần 3](phan-3-mau-phieu-phan-bien-hoi-dong-ket-qua.md).)*
 
 **Nghiệm thu:** Sửa cấu hình điểm/số Sinh viên tối đa sau khi mở đợt bị từ chối; mở đợt chỉ có ba mốc đầu được; nhập xlsx có dòng lỗi chỉ bỏ dòng lỗi và không tạo tài khoản.
 
@@ -233,14 +233,14 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G5.1 — Mẫu điểm có phiên bản
 
-- [ ] Hoàn chỉnh mẫu HD, PB và mẫu hội đồng dùng chung; tiêu chí lá tổng tối đa 10 theo PDR-035.
-- [ ] Thực thi draft/version/lock/close/delete theo PDR-024–028; snapshot mẫu cho phiếu sau này.
+- [x] Hoàn chỉnh mẫu HD, PB và mẫu hội đồng dùng chung; tiêu chí lá tổng tối đa 10 theo PDR-035. *(10/12/2026, nhánh `phuc`: [kế hoạch phần 3](phan-3-mau-phieu-phan-bien-hoi-dong-ket-qua.md), C03.)*
+- [x] Thực thi draft/version/lock/close/delete theo PDR-024–028; snapshot mẫu cho phiếu sau này. *(10/12/2026, nhánh `phuc`: bằng chứng ở [kế hoạch phần 3](phan-3-mau-phieu-phan-bien-hoi-dong-ket-qua.md).)*
 
 **Nghiệm thu:** Mẫu từng gán không bị xóa; thay đổi không làm đổi phiếu cũ; mẫu hội đồng dùng chung version nhưng hai phiếu độc lập.
 
 #### G5.2 — Phân công phản biện
 
-- [ ] Phân công sau duyệt đề cương; chặn GVHD tự phản biện; triển khai batch có báo cáo từng dòng (P05-S02, PDR-062; test workflow, API và PostgreSQL). *(Audit 29/11: ReviewerRules dùng IsSupervisor thay cho IsReviewer theo PDR-070. )*
+- [x] Phân công sau duyệt đề cương; chặn GVHD tự phản biện; triển khai batch có báo cáo từng dòng (P05-S02, PDR-062; test workflow, API và PostgreSQL). *(Audit 29/11: ReviewerRules dùng IsSupervisor thay cho IsReviewer theo PDR-070. )* *(10/12/2026, nhánh `phuc`: bằng chứng ở [kế hoạch phần 3](phan-3-mau-phieu-phan-bien-hoi-dong-ket-qua.md).)*
 - [x] Cho đổi trước phiếu với history, khóa đổi sau phiếu đầu tiên; chỉ mở nhập điểm PB sau báo cáo cuối kỳ. *(Đổi trước phiếu có history/thông báo và khóa theo `ReviewerFirstScoredAt` đã có test; P07-S01 (2026-12-01, PDR-072) đặt dấu khóa bằng UPDATE có điều kiện `ReviewerId = @me` cùng transaction với phiếu đầu tiên và chặn lưu phiếu khi chưa có báo cáo cuối kỳ; có test đồng thời PostgreSQL.)* *(Đồng bộ 01/12 (working tree trên `ea20b0f`, chưa commit): `ScoreSheetWorkflowTests.FirstReviewerSheetLocksChangingTheReviewer`, `ReviewerWaitsForTheFinalReportButNotForMidtermOrFinalisedThesis`, `ReviewerAssignmentWorkflowTests.ChangeBeforeFirstScoreWritesHistoryAndNotifiesOldAndNewReviewerOnly`.)*
 
 **Checkpoint G5:** Danh sách phản biện cho GV lấy từ API thật, permissions và điều kiện PDR-021–023 có test.
@@ -253,12 +253,12 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G6.1 — Hội đồng và bất biến thành viên
 
 - [ ] Quản lý Chủ tịch/Thư ký, thành viên, đề tài và lịch sử; ngăn trùng vai trò, GVHD chấm đề tài mình và hơn một lượt có hiệu lực. *(Audit 29/11: CouncilRules dùng IsSupervisor thay cho IsCommittee theo PDR-070. )*
-- [ ] Khóa thay Chủ tịch/Thư ký từ phiếu đầu tiên theo PDR-020. *(Khóa dựa trên `DefenseCouncils.FirstScoredAt`; P07-S01 (PDR-072) đặt dấu này cùng transaction với phiếu hội đồng đầu tiên.)*
+- [x] Khóa thay Chủ tịch/Thư ký từ phiếu đầu tiên theo PDR-020. *(Khóa dựa trên `DefenseCouncils.FirstScoredAt`; P07-S01 (PDR-072) đặt dấu này cùng transaction với phiếu hội đồng đầu tiên.)* *(10/12/2026, nhánh `phuc`: bằng chứng ở [kế hoạch phần 3](phan-3-mau-phieu-phan-bien-hoi-dong-ket-qua.md).)*
 
 #### G6.2 — Lập lịch, công bố, sửa/hủy/đính chính
 
 - [x] Nhập start/end/room, chặn trùng phòng và trùng lịch Giảng viên bằng transaction/ràng buộc thích hợp. *(Khóa advisory + kiểm tra lại, chỉ mục lượt có hiệu lực, `expectedVersion`; `CouncilConcurrencyTests` đạt trên PostgreSQL 17 thật qua `app/scripts/test-ghi-danh.ps1` ngày 2026-11-17.)*
-- [ ] Thực hiện công bố idempotent; sửa/hủy trước điểm có lý do/history/notification; sau điểm chỉ đính chính theo PDR-018/019. *(Audit 29/11: còn kiểm chứng thao tác sau phiếu thật P07.)*
+- [x] Thực hiện công bố idempotent; sửa/hủy trước điểm có lý do/history/notification; sau điểm chỉ đính chính theo PDR-018/019. *(Audit 29/11: còn kiểm chứng thao tác sau phiếu thật P07.)* *(10/12/2026, nhánh `phuc`: bằng chứng ở [kế hoạch phần 3](phan-3-mau-phieu-phan-bien-hoi-dong-ket-qua.md).)*
 
 *(2026-11-17: [PDR-063](../decisions/PDR-063-hoi-dong-va-lich-bao-ve.md); `CouncilsController`, `Backend.Application/Councils`, `CouncilRepository`, migration `AddDefenseCouncils`; màn `/giao-vu/hoi-dong`, `/gv/hoi-dong`, aside Không gian đề tài; `CouncilWorkflowTests`, `CouncilRulesTests`, `CouncilApiTests` và test frontend. Migration `AddDefenseCouncils` đã áp lên PostgreSQL tạm của test đồng thời; toàn bộ 413 test backend đạt với `QLKLTN_TEST_POSTGRES` (không bỏ qua test nào). Chưa chạy E2E qua giao diện.)*
 

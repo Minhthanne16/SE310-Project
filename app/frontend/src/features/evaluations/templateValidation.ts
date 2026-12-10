@@ -29,6 +29,16 @@ export interface TemplateDraft {
 
 // Thang điểm phiếu cố định 10 theo design; không cần cấu hình.
 export const TEMPLATE_SCALE = 10;
+
+// Nhãn trong ô chọn mẫu: mẫu tổng khác 10 ghi rõ vì sao không gán được (PDR-035).
+export function templateOptionLabel(t: {
+  name: string;
+  maxScore: number;
+}): string {
+  return t.maxScore === TEMPLATE_SCALE
+    ? t.name
+    : `${t.name} (tổng ${formatDecimal(t.maxScore)}, không gán được)`;
+}
 export const MAX_NAME_LENGTH = 200;
 export const MAX_DESCRIPTION_LENGTH = 500;
 

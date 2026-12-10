@@ -1,3 +1,4 @@
+using System.Reflection;
 using Backend.Application;
 using Backend.Application.Common.Storage;
 using Backend.Application.Councils;
@@ -49,7 +50,8 @@ public sealed class CouncilWorkflowTests : IDisposable
         services.AddScoped<IOutlineRepository, OutlineRepository>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<IReviewerRepository, ReviewerRepository>();
-        services.AddScoped<ICouncilRepository, CouncilRepository>();
+        services.AddScoped<CouncilRepository>();
+        services.AddScoped<ICouncilRepository>(p => HookedCouncilRepository.Wrap(p.GetRequiredService<CouncilRepository>(), () => _beforeExclusive));
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddSingleton<IDocumentStorage>(new InMemoryAvatarStorage());
         _provider = services.BuildServiceProvider();
@@ -62,6 +64,8 @@ public sealed class CouncilWorkflowTests : IDisposable
         _provider.Dispose();
         _connection.Dispose();
     }
+
+    private Func<Task>? _beforeExclusive;
 
     private async Task<T> Send<T>(IRequest<T> request)
     {
@@ -263,12 +267,47 @@ public sealed class CouncilWorkflowTests : IDisposable
         Assert.Contains(CouncilRules.SameMemberMessage, same.Response.Errors!);
 
         var outside = await Create(w, Input(w, "Hội đồng 1", w.Outside, w.C, "B4.12"));
-        Assert.Contains("Chủ tịch không thuộc danh sách giảng viên của đợt.", outside.Response.Errors!);
+        Assert.Contains("Chủ tịch không có vai trò Hội đồng trong đợt.", outside.Response.Errors!);
 
         await Db(async db => { (await db.Users.SingleAsync(u => u.Id == w.C.Id)).IsActive = false; await db.SaveChangesAsync(); });
         var inactive = await Create(w, Input(w, "Hội đồng 1", w.B, w.C, "B4.12"));
         Assert.Contains(inactive.Response.Errors!, e => e.StartsWith("Tài khoản thư ký", StringComparison.Ordinal));
         Assert.Equal(0, await Read(db => db.DefenseCouncils.CountAsync()));
+    }
+
+    // PDR-070 mục 3: cờ Hội đồng quyết định, không phải cờ Hướng dẫn.
+    private Task Roles(World w, Person lecturer, bool supervisor, bool reviewer, bool committee) => Db(async db =>
+    {
+        var p = await db.RoundParticipants.SingleAsync(x => x.RoundId == w.RoundId && x.UserId == lecturer.Id);
+        (p.IsSupervisor, p.IsReviewer, p.IsCommittee) = (supervisor, reviewer, committee);
+        await db.SaveChangesAsync();
+    });
+
+    [Fact]
+    public async Task OnlyTheCommitteeRoleAllowsChairAndSecretary()
+    {
+        var w = await NewWorld();
+        await Roles(w, w.D, false, false, true);   // chỉ Hội đồng
+        await Roles(w, w.E, false, false, true);
+        await Roles(w, w.B, true, false, false);   // chỉ Hướng dẫn
+        await Roles(w, w.C, false, true, false);   // chỉ Phản biện
+
+        var supervisorOnly = await Create(w, Input(w, "Hội đồng 1", w.B, w.D, "B4.12"));
+        var reviewerOnly = await Create(w, Input(w, "Hội đồng 1", w.D, w.C, "B4.12"));
+        var council = await Created(w, Input(w, "Hội đồng 1", w.D, w.E, "B4.12", (w.T[0], "07:30", "08:15")));
+        var swapped = await Send(new UpdateCouncilCommand(w.Staff.Id, council.Id, Edit(council, i => i.ChairId = w.B.Id)));
+
+        Assert.Contains("Chủ tịch không có vai trò Hội đồng trong đợt.", supervisorOnly.Response.Errors!);
+        Assert.Contains("Thư ký không có vai trò Hội đồng trong đợt.", reviewerOnly.Response.Errors!);
+        Assert.Equal(TopicResultStatus.Conflict, swapped.Status);
+        Assert.Equal(new[] { w.A.Id, w.D.Id, w.E.Id }, (await Board(w)).Lecturers.Select(l => l.Id));
+
+        // Cờ bị mất sau khi lưu Nháp (ghi thẳng DB): công bố kiểm lại và chặn.
+        await Roles(w, w.E, true, false, false);
+        var published = await Publish(w, council.Id);
+        Assert.Equal(0, await Notices(w.D.Id));
+        Assert.Equal(CouncilStatus.Draft, await Read(db => db.DefenseCouncils.Where(c => c.Id == council.Id).Select(c => c.Status).SingleAsync()));
+        Assert.Contains("Thư ký không có vai trò Hội đồng trong đợt.", published.Results.Single().Message);
     }
 
     [Fact]
@@ -507,6 +546,67 @@ public sealed class CouncilWorkflowTests : IDisposable
         Assert.Equal(1, await Notices(w.B.Id));
         Assert.Equal(CouncilRules.NoDraftsMessage, (await Send(new PublishCouncilsCommand(w.Staff.Id, new CouncilPublishInputDto { RoundId = w.RoundId }))).Response.Message);
         Assert.Equal("Đã công bố", (await Board(w)).Councils.Single().Status);
+    }
+
+    // PDR-067 mục 4: soạn Nháp được khi mốc bảo vệ còn trống, công bố thì chưa.
+    [Fact]
+    public async Task PublishingNeedsTheDefenseScheduleMilestone()
+    {
+        var w = await NewWorld();
+        var council = await Created(w, Input(w, "Hội đồng 1", w.D, w.E, "B4.12", (w.T[0], "07:30", "08:15")));
+        await Db(async db =>
+        {
+            var round = await db.ThesisRounds.Include(r => r.Milestones).SingleAsync(r => r.Id == w.RoundId);
+            round.Milestones.Single(m => m.Key == MilestoneKey.DefenseSchedule).EndDate = null;
+            await db.SaveChangesAsync();
+        });
+
+        var result = await Publish(w, council.Id);
+
+        Assert.Equal((0, 1), (result.Published, result.Skipped));
+        Assert.Equal(CouncilRules.NoDefenseScheduleMessage, result.Results.Single().Message);
+        Assert.Equal(0, await Notices(w.D.Id));
+        Assert.Equal(CouncilStatus.Draft, await Read(db => db.DefenseCouncils.Select(c => c.Status).SingleAsync()));
+    }
+
+    // Mốc bị xóa sau khi handler đã nạp đợt: công bố phải đọc lại giá trị trong database.
+    [Fact]
+    public async Task PublishingReadsTheLatestDefenseMilestoneNotTheLoadedRound()
+    {
+        var w = await NewWorld();
+        var council = await Created(w, Input(w, "Hội đồng 1", w.D, w.E, "B4.12", (w.T[0], "07:30", "08:15")));
+        _beforeExclusive = () => Db(async db =>
+        {
+            var milestone = await db.Set<RoundMilestone>().SingleAsync(m => m.RoundId == w.RoundId && m.Key == MilestoneKey.DefenseSchedule);
+            milestone.StartDate = null;
+            await db.SaveChangesAsync();
+        });
+
+        var result = await Publish(w, council.Id);
+
+        Assert.Equal(CouncilRules.NoDefenseScheduleMessage, result.Results.Single().Message);
+        Assert.Equal(CouncilStatus.Draft, await Read(db => db.DefenseCouncils.Select(c => c.Status).SingleAsync()));
+    }
+
+    // Chạy hook ngay trước khi vào transaction riêng của hội đồng; mọi lời gọi khác chuyển thẳng cho repository thật.
+    public class HookedCouncilRepository : DispatchProxy
+    {
+        private ICouncilRepository _target = null!;
+        private Func<Func<Task>?> _hook = null!;
+
+        public static ICouncilRepository Wrap(ICouncilRepository target, Func<Func<Task>?> hook)
+        {
+            var proxy = Create<ICouncilRepository, HookedCouncilRepository>();
+            var self = (HookedCouncilRepository)(object)proxy;
+            (self._target, self._hook) = (target, hook);
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            if (method!.Name == nameof(ICouncilRepository.RunExclusiveAsync)) _hook()?.Invoke().GetAwaiter().GetResult();
+            return method.Invoke(_target, args);
+        }
     }
 
     [Fact]

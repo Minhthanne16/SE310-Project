@@ -1,4 +1,5 @@
 using Backend.Application.Evaluations;
+using Backend.Application.Scores;
 using Backend.Domain.Entities;
 using Xunit;
 
@@ -124,6 +125,29 @@ public sealed class ScoreRulesTests
     public void NoDeviationIsCheckedUntilAllFourScoresExist()
     {
         Assert.Empty(ScoreRules.Deviations(new ScoreSet(0m, 10m, 10m, null), new RoundGradingConfig()));
+    }
+
+    // PDR-065/008: hệ số 0 vẫn phải đủ bốn điểm; làm tròn nửa lên; lệch xét trên trung bình chưa làm tròn.
+    [Fact]
+    public void ZeroWeightStillNeedsAllFourScoresAndRoundingDoesNotAffectDeviation()
+    {
+        var noChair = new RoundGradingConfig { WeightChair = 0 };
+        var three = new Dictionary<ScoreRole, decimal>
+        {
+            [ScoreRole.Secretary] = 7m, [ScoreRole.Supervisor] = 7m, [ScoreRole.Reviewer] = 7m
+        };
+        Assert.Null(ResultRules.Final(three, noChair));
+        Assert.Empty(ResultRules.Deviations(three, noChair));
+
+        // 1 : 1 : 1 : 1 → (7 + 7 + 7 + 7.5) / 4 = 7.125 → 7.13.
+        var equal = new RoundGradingConfig { WeightSupervisor = 1, WeightReviewer = 1 };
+        var four = new Dictionary<ScoreRole, decimal>(three) { [ScoreRole.Chair] = 7.5m };
+        Assert.Equal(7.125m, ResultRules.Raw(four, equal));
+        Assert.Equal(7.13m, ResultRules.Final(four, equal));
+
+        // Ngưỡng 0,374: 7.5 cách trung bình chưa làm tròn 0,375 (lệch), cách số đã làm tròn chỉ 0,37.
+        equal.DeviationThreshold = 0.374m;
+        Assert.Contains(ResultRules.Deviations(four, equal), d => d.Role == ScoreRole.Chair);
     }
 
     [Theory]

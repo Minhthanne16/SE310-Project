@@ -11,8 +11,9 @@ public static class ReviewerRules
     public const string NoGroupMessage = "Đề tài không có nhóm";
     public const string EndedMessage = "Đề tài đã kết thúc";
     public const string OutlineNotApprovedMessage = "Chưa duyệt đề cương";
+    public const string NoReviewScheduleMessage = "Chưa cấu hình mốc Lịch phản biện";
     public const string SupervisorMessage = "GVHD không phản biện đề tài mình hướng dẫn";
-    public const string NotRoundLecturerMessage = "Giảng viên không thuộc danh sách giảng viên của đợt";
+    public const string NotRoundLecturerMessage = "Giảng viên không có vai trò Phản biện trong đợt";
     public const string InactiveLecturerMessage = "Tài khoản giảng viên đang bị vô hiệu hóa";
     public const string ChangedMessage = "Phân công vừa thay đổi, tải lại";
     public const string LockedMessage = "GVPB đã nhập phiếu điểm; không đổi được (PDR-023)";
@@ -34,6 +35,9 @@ public static class ReviewerRules
         if (topic.GroupId is null || status is TopicStatus.NotRegistered or TopicStatus.NoGroup or TopicStatus.PendingApproval
             or TopicStatus.Rejected or TopicStatus.Cancelled) return NoGroupMessage;
         if (topic.OutlineApprovedAt is null) return OutlineNotApprovedMessage;
+        // PDR-067 mục 4: chức năng phụ thuộc mốc trống chưa mở.
+        if (TopicRules.MilestoneStart(round, MilestoneKey.ReviewSchedule) is null
+            || TopicRules.MilestoneEnd(round, MilestoneKey.ReviewSchedule) is null) return NoReviewScheduleMessage;
         return null;
     }
 
@@ -43,7 +47,7 @@ public static class ReviewerRules
     // Lý do một giảng viên không được chọn làm GVPB của đề tài; null = hợp lệ.
     public static string? CandidateBlocker(ThesisTopic topic, ThesisRound round, User? lecturer)
     {
-        if (lecturer is null || lecturer.Role != UserRole.Lecturer || !TopicMapping.IsLecturerOf(round, lecturer.Id))
+        if (lecturer is null || lecturer.Role != UserRole.Lecturer || !TopicMapping.IsReviewerOf(round, lecturer.Id))
             return NotRoundLecturerMessage;
         if (!lecturer.IsActive) return InactiveLecturerMessage;
         if (lecturer.Id == topic.SupervisorId) return SupervisorMessage;

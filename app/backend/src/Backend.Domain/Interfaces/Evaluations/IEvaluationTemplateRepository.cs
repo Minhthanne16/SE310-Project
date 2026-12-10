@@ -10,6 +10,10 @@ public interface IEvaluationTemplateRepository
     Task<T> WithTemplateLockAsync<T>(Guid templateId, Func<Task<T>> action, CancellationToken cancellationToken = default);
     Task<T> WithAssignmentLockAsync<T>(string roundId, GradingRole role, Guid? targetTemplateId, Func<Task<T>> action, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<EvaluationTemplateAssignmentHistory>> GetAssignmentHistoryAsync(Guid? templateId, CancellationToken cancellationToken = default);
+    Task<bool> RoundExistsAsync(string roundId, CancellationToken cancellationToken = default);
+    // Chỉ đưa vào ngữ cảnh; lưu cùng lần UpdateAsync kế tiếp.
+    void AddStatusChange(EvaluationTemplateStatusChange change);
+    Task<IReadOnlyList<EvaluationTemplateStatusChange>> GetStatusHistoryAsync(Guid templateId, CancellationToken cancellationToken = default);
     Task<bool> NameExistsAsync(string normalizedName, Guid? exceptId, CancellationToken cancellationToken = default);
     // Ném DuplicateEvaluationTemplateNameException khi vi phạm tên mẫu duy nhất.
     Task AddAsync(EvaluationTemplate template, CancellationToken cancellationToken = default);

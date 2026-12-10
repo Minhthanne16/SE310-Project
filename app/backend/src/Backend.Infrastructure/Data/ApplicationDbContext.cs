@@ -16,6 +16,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<EvaluationSubCriterion> EvaluationSubCriteria => Set<EvaluationSubCriterion>();
     public DbSet<EvaluationTemplateAssignment> EvaluationTemplateAssignments => Set<EvaluationTemplateAssignment>();
     public DbSet<EvaluationTemplateAssignmentHistory> EvaluationTemplateAssignmentHistory => Set<EvaluationTemplateAssignmentHistory>();
+    public DbSet<EvaluationTemplateStatusChange> EvaluationTemplateStatusChanges => Set<EvaluationTemplateStatusChange>();
     public DbSet<ThesisRound> ThesisRounds => Set<ThesisRound>();
     public DbSet<RoundMilestone> RoundMilestones => Set<RoundMilestone>();
     public DbSet<RoundParticipant> RoundParticipants => Set<RoundParticipant>();
@@ -105,6 +106,16 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.MaxScore).HasPrecision(5, 2);
             entity.HasIndex(e => new { e.CriterionId, e.SortOrder });
+        });
+
+        modelBuilder.Entity<EvaluationTemplateStatusChange>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.HasIndex(e => e.TemplateId);
+            // Mẫu Nháp chưa từng gán vẫn xóa được (PDR-027), lịch sử trạng thái đi theo mẫu.
+            entity.HasOne<EvaluationTemplate>().WithMany().HasForeignKey(e => e.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Actor).WithMany().HasForeignKey(e => e.ActorUserId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<EvaluationTemplateAssignment>(entity =>
