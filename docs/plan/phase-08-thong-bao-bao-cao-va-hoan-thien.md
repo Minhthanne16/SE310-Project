@@ -87,6 +87,8 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 
 ## Checkpoint CP08 — Hoàn thiện sản phẩm mục tiêu
 
+**Kiểm tra CI 10/12/2026 tại HEAD `96d8259` và thay đổi local:** GitHub Actions run `48448666787` chỉ lỗi ở `Frontend CI` bước `npm audit --omit=dev --audit-level=high` do `exceljs@4.4.0` kéo `unzipper@0.10.14` (GHSA-2756-j7rr-9464). Ghim `unzipper@0.12.5` bằng npm override; các import ExcelJS ở frontend dùng browser bundle để build không kéo module S3 tùy chọn. `npm ci`, audit production (0 High, 6 Moderate), 706/706 test frontend, typecheck, lint và format đạt trên máy local. Build local chưa chạy hết vì mạng không tải được hai Google Fonts; build trên run CI cũ đã đạt. Chưa có run CI cho thay đổi chưa commit; P08-S03/CP08 giữ mở do các cổng nghiệm thu khác chưa đạt.
+
 - [ ] Ba vai trò thực hiện được phần việc của mình trong một đợt trọn vẹn.
 - [ ] Không còn màn nghiệp vụ nghiệm thu chỉ dùng dữ liệu giả, stub hoặc trạng thái “Đang xây dựng”.
 - [ ] Các câu hỏi mở ảnh hưởng sản phẩm đã có quyết định và test; giới hạn còn lại được ghi rõ, không trình bày như đã hoàn thành.

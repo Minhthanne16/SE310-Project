@@ -23,6 +23,9 @@
     "react-dom": "19.3.0",
     "react-hot-toast": "^2.6.0"
   },
+  "overrides": {
+    "unzipper": "0.12.5"
+  },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.3",
     "@testing-library/jest-dom": "^6.6.3",
