@@ -23,6 +23,10 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
     public Task<ThesisRound?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         WithChildren().FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
+    public Task<RoundMilestone?> GetMilestoneAsync(Guid roundId, MilestoneKey key, CancellationToken cancellationToken = default) =>
+        context.Set<RoundMilestone>().AsNoTracking()
+            .FirstOrDefaultAsync(m => m.RoundId == roundId && m.Key == key, cancellationToken);
+
     public Task<bool> NameExistsAsync(string normalizedName, Guid? exceptId, CancellationToken cancellationToken = default)
     {
         var query = context.ThesisRounds.Where(r => r.NormalizedName == normalizedName);

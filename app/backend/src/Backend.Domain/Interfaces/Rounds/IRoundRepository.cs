@@ -19,6 +19,8 @@ public interface IRoundRepository
     Task<IReadOnlyList<ThesisRound>> ListAsync(RoundStatus? status, string? program, string? normalizedSearch, CancellationToken cancellationToken = default);
     // Đợt kèm mốc và người tham gia, có theo dõi thay đổi để sửa rồi gọi SaveAsync.
     Task<ThesisRound?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    // Đọc lại một mốc từ database. GetByIdAsync lần hai trong cùng request trả entity đã nạp, không thấy giá trị mới.
+    Task<RoundMilestone?> GetMilestoneAsync(Guid roundId, MilestoneKey key, CancellationToken cancellationToken = default);
     Task<bool> NameExistsAsync(string normalizedName, Guid? exceptId, CancellationToken cancellationToken = default);
     // Ném DuplicateRoundNameException khi vi phạm tên đợt duy nhất.
     Task AddAsync(ThesisRound round, CancellationToken cancellationToken = default);

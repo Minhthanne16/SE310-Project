@@ -3,7 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { RoundStatusChip } from '@/features/rounds/components/RoundChips';
-import { TEMPLATE_SCALE } from '@/features/evaluations/templateValidation';
+import {
+  TEMPLATE_SCALE,
+  templateOptionLabel,
+} from '@/features/evaluations/templateValidation';
 import type { EvaluationService } from '@/features/evaluations/services/evaluationService';
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import {
@@ -252,10 +255,12 @@ const AssignmentDrawer: React.FC<AssignmentDrawerProps> = ({
             const currentTemplate = templates.find(
               (t) => t.id === current?.templateId,
             );
+            // Mẫu đang dùng nhưng tổng khác 10 vẫn liệt kê (bị khóa) để thấy lý do.
+            const active = templates.filter((t) => t.status === 'Active');
             const options =
-              currentTemplate && !eligible.includes(currentTemplate)
-                ? [currentTemplate, ...eligible]
-                : eligible;
+              currentTemplate && currentTemplate.status !== 'Active'
+                ? [currentTemplate, ...active]
+                : active;
             const id = `gan-${role}`;
             return (
               <div key={role} className="eval-assign-card">
@@ -278,7 +283,9 @@ const AssignmentDrawer: React.FC<AssignmentDrawerProps> = ({
                       value={t.id}
                       disabled={!eligible.includes(t)}
                     >
-                      {t.name}
+                      {t.id === current?.templateId
+                        ? t.name
+                        : templateOptionLabel(t)}
                     </option>
                   ))}
                 </select>

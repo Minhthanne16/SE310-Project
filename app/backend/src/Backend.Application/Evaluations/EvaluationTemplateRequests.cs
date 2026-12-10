@@ -42,6 +42,9 @@ public static partial class EvaluationTemplateRules
     public const decimal UsableScore = ThesisScore.Scale;
     public const string UsableScoreMessage = "Tổng điểm của mẫu phải đúng 10 mới đưa vào dùng hoặc gán được.";
 
+    // Lưu mã đợt ở dạng chuẩn (chữ thường, có gạch nối) như ThesisRound.Id.ToString(); chuỗi không phải GUID giữ nguyên.
+    public static string NormalizeRoundId(string roundId) => Guid.TryParse(roundId, out var id) ? id.ToString() : roundId;
+
     [GeneratedRegex("^[A-Za-z0-9_-]{1,64}$")]
     public static partial Regex RoundIdPattern();
 
@@ -529,7 +532,8 @@ public sealed class GetEvaluationAssignmentsHandler(IEvaluationTemplateRepositor
 {
     public async Task<ApiResponse<IReadOnlyList<EvaluationAssignmentDto>>> Handle(GetEvaluationAssignmentsQuery request, CancellationToken cancellationToken)
     {
-        var assignments = await repository.GetAssignmentsAsync(request.RoundId, cancellationToken);
+        var roundId = request.RoundId is null ? null : EvaluationTemplateRules.NormalizeRoundId(request.RoundId);
+        var assignments = await repository.GetAssignmentsAsync(roundId, cancellationToken);
         return ApiResponse<IReadOnlyList<EvaluationAssignmentDto>>.Ok(assignments
             .OrderBy(a => a.RoundId, StringComparer.Ordinal).ThenBy(a => a.Role)
             .Select(a => EvaluationMapping.ToDto(a, a.Template?.Name ?? string.Empty)).ToList());
@@ -542,6 +546,7 @@ public sealed class AssignEvaluationTemplateHandler(IEvaluationTemplateRepositor
     public Task<EvaluationResult<EvaluationAssignmentDto>> Handle(AssignEvaluationTemplateCommand request, CancellationToken cancellationToken)
     {
         EvaluationTemplateRules.TryParseRole(request.Role, out var role);
+        request = request with { RoundId = EvaluationTemplateRules.NormalizeRoundId(request.RoundId) };
         return repository.WithAssignmentLockAsync(request.RoundId, role, request.TemplateId, async () =>
         {
             if (!await repository.RoundExistsAsync(request.RoundId, cancellationToken))
@@ -584,6 +589,7 @@ public sealed class UnassignEvaluationTemplateHandler(IEvaluationTemplateReposit
     public Task<EvaluationResult<bool>> Handle(UnassignEvaluationTemplateCommand request, CancellationToken cancellationToken)
     {
         EvaluationTemplateRules.TryParseRole(request.Role, out var role);
+        request = request with { RoundId = EvaluationTemplateRules.NormalizeRoundId(request.RoundId) };
         return repository.WithAssignmentLockAsync(request.RoundId, role, null, async () =>
         {
             if (await repository.IsRoundFinishedAsync(request.RoundId, cancellationToken))

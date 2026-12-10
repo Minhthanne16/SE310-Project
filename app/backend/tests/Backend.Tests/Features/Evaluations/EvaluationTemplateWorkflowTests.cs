@@ -310,6 +310,26 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
         Assert.Single(active.Assignments);
     }
 
+    // Mã đợt viết hoa hoặc không gạch nối vẫn lưu và tìm theo dạng chuẩn.
+    [Fact]
+    public async Task AssignmentStoresTheCanonicalRoundId()
+    {
+        var template = await Create(CommitteeTemplate());
+        var id = Guid.NewGuid();
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.ThesisRounds.Add(new ThesisRound { Id = id, Name = "Đợt chuẩn hóa", NormalizedName = "đợt chuẩn hóa", Program = "Văn bằng 1", PeriodLabel = "K1" });
+            await db.SaveChangesAsync();
+        }
+
+        var assigned = await Send(new AssignEvaluationTemplateCommand(id.ToString("N").ToUpperInvariant(), "Committee", template.Id));
+
+        Assert.Equal(id.ToString(), assigned.Response.Data!.RoundId);
+        Assert.Single((await Send(new GetEvaluationAssignmentsQuery(id.ToString().ToUpperInvariant()))).Data!);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new UnassignEvaluationTemplateCommand(id.ToString("N"), "Committee"))).Status);
+    }
+
     [Fact]
     public async Task UnknownRoundIsRejected()
     {

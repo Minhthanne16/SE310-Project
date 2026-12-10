@@ -1,3 +1,4 @@
+using System.Reflection;
 using Backend.Application;
 using Backend.Application.Common.Storage;
 using Backend.Application.Councils;
@@ -49,7 +50,8 @@ public sealed class CouncilWorkflowTests : IDisposable
         services.AddScoped<IOutlineRepository, OutlineRepository>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<IReviewerRepository, ReviewerRepository>();
-        services.AddScoped<ICouncilRepository, CouncilRepository>();
+        services.AddScoped<CouncilRepository>();
+        services.AddScoped<ICouncilRepository>(p => HookedCouncilRepository.Wrap(p.GetRequiredService<CouncilRepository>(), () => _beforeExclusive));
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddSingleton<IDocumentStorage>(new InMemoryAvatarStorage());
         _provider = services.BuildServiceProvider();
@@ -62,6 +64,8 @@ public sealed class CouncilWorkflowTests : IDisposable
         _provider.Dispose();
         _connection.Dispose();
     }
+
+    private Func<Task>? _beforeExclusive;
 
     private async Task<T> Send<T>(IRequest<T> request)
     {
@@ -563,6 +567,46 @@ public sealed class CouncilWorkflowTests : IDisposable
         Assert.Equal(CouncilRules.NoDefenseScheduleMessage, result.Results.Single().Message);
         Assert.Equal(0, await Notices(w.D.Id));
         Assert.Equal(CouncilStatus.Draft, await Read(db => db.DefenseCouncils.Select(c => c.Status).SingleAsync()));
+    }
+
+    // Mốc bị xóa sau khi handler đã nạp đợt: công bố phải đọc lại giá trị trong database.
+    [Fact]
+    public async Task PublishingReadsTheLatestDefenseMilestoneNotTheLoadedRound()
+    {
+        var w = await NewWorld();
+        var council = await Created(w, Input(w, "Hội đồng 1", w.D, w.E, "B4.12", (w.T[0], "07:30", "08:15")));
+        _beforeExclusive = () => Db(async db =>
+        {
+            var milestone = await db.Set<RoundMilestone>().SingleAsync(m => m.RoundId == w.RoundId && m.Key == MilestoneKey.DefenseSchedule);
+            milestone.StartDate = null;
+            await db.SaveChangesAsync();
+        });
+
+        var result = await Publish(w, council.Id);
+
+        Assert.Equal(CouncilRules.NoDefenseScheduleMessage, result.Results.Single().Message);
+        Assert.Equal(CouncilStatus.Draft, await Read(db => db.DefenseCouncils.Select(c => c.Status).SingleAsync()));
+    }
+
+    // Chạy hook ngay trước khi vào transaction riêng của hội đồng; mọi lời gọi khác chuyển thẳng cho repository thật.
+    public class HookedCouncilRepository : DispatchProxy
+    {
+        private ICouncilRepository _target = null!;
+        private Func<Func<Task>?> _hook = null!;
+
+        public static ICouncilRepository Wrap(ICouncilRepository target, Func<Func<Task>?> hook)
+        {
+            var proxy = Create<ICouncilRepository, HookedCouncilRepository>();
+            var self = (HookedCouncilRepository)(object)proxy;
+            (self._target, self._hook) = (target, hook);
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            if (method!.Name == nameof(ICouncilRepository.RunExclusiveAsync)) _hook()?.Invoke().GetAwaiter().GetResult();
+            return method.Invoke(_target, args);
+        }
     }
 
     [Fact]
