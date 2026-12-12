@@ -415,9 +415,12 @@ public sealed class InMemoryAvatarStorage : IAvatarStorage, IDocumentStorage
 
     // Khóa đọc lỗi (storage ném thay vì trả null).
     public HashSet<string> BrokenKeys { get; } = [];
+    // Chạy trước mỗi lần đọc, ví dụ để hủy yêu cầu giữa lúc đóng gói.
+    public Action? BeforeRead { get; set; }
 
     public Task<byte[]?> ReadAsync(string objectKey, CancellationToken cancellationToken = default)
     {
+        BeforeRead?.Invoke();
         cancellationToken.ThrowIfCancellationRequested();
         if (BrokenKeys.Contains(objectKey)) throw new StorageUnavailableException("Read failed.");
         return Task.FromResult(_objects.GetValueOrDefault(objectKey));

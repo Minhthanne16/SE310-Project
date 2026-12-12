@@ -28,6 +28,7 @@ import {
 import type {
   LecturerRolePreviewError,
   LecturerRolePreviewItem,
+  LecturerHome,
   OverviewStatistics,
   AttentionAlert,
   ParticipantCheck,
@@ -641,6 +642,11 @@ export function createRoundService(
           .map((n) => ({ ...n })),
         total: items.length,
       };
+    },
+
+    // Kho trong bộ nhớ chỉ phục vụ test: không có việc, thay đổi hay lịch hội đồng.
+    async getLecturerHome(): Promise<LecturerHome> {
+      return { rounds: [], tasks: [], changes: [], councils: [] };
     },
 
     async getOverview(): Promise<OverviewStatistics> {

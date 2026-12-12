@@ -343,6 +343,48 @@ public sealed class RoundExportTests : IDisposable
         foreach (var key in keys.Skip(readableFirst)) _storage.BrokenKeys.Add(key);
 
         await Assert.ThrowsAsync<StorageUnavailableException>(() => Export(w, ExportSections.Files));
+        Assert.Equal(0, await Read(db => db.RoundAuditEntries.CountAsync(a => a.Action == "DossierExported")));
+    }
+
+    // QA-15: yêu cầu bị hủy giữa chừng không được trả gói thiếu như thể đã xong, và không ghi nhật ký đã xuất.
+    [Fact]
+    public async Task CancellingDuringPackagingIsNotReportedAsSuccess()
+    {
+        var (w, _) = await CompletedWithFinals(2);
+        using var cancel = new CancellationTokenSource();
+        var reads = 0;
+        _storage.BeforeRead = () => { if (++reads == 2) cancel.Cancel(); };
+        using var scope = _provider.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => sender.Send(new ExportRoundQuery(w.RoundId, w.Staff, [ExportSections.Files]), cancel.Token));
+
+        Assert.Equal(0, await Read(db => db.RoundAuditEntries.CountAsync(a => a.Action == "DossierExported")));
+    }
+
+    // Tên tệp do người dùng đặt không được thoát khỏi thư mục của đề tài trong ZIP; nội dung giữ nguyên byte.
+    [Theory]
+    [InlineData("../../../evil.pdf")]
+    [InlineData("..\\..\\evil.pdf")]
+    [InlineData("/etc/evil.pdf")]
+    [InlineData("C:\\Windows\\evil.pdf")]
+    public async Task FileNamesCannotEscapeTheTopicFolder(string fileName)
+    {
+        var w = await Read(ScoreWorkflowTests.SeedWorld);
+        var t = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 1, finalReport: false));
+        await SetStatus(t.Id, TopicStatus.Completed);
+        await FinalThesis(t, fileName);
+
+        var result = await Export(w, ExportSections.Files);
+
+        await using var content = result.Content!;
+        using var zip = new ZipArchive(content, ZipArchiveMode.Read);
+        var entry = Assert.Single(zip.Entries);
+        Assert.Equal("tep/DT-001/evil.pdf", entry.FullName);
+        using var bytes = new MemoryStream();
+        await using (var stream = entry.Open()) await stream.CopyToAsync(bytes);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes($"%PDF {fileName}"), bytes.ToArray());
     }
 
     // C10: cùng SV có cùng bốn điểm, Điểm KL và xếp loại theo cận của đợt ở kết quả, thống kê và Excel; nhóm 1/2/3 người.

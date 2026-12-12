@@ -322,7 +322,7 @@ public sealed class GetOverviewStatisticsHandler(
                             RoundName = round.Name,
                             Count = waiting,
                             Target = $"/giao-vu/dot/{round.Id}?tab=sinh-vien&loc=giu-cho",
-                            Message = $"{waiting} sinh viên giữ chỗ chưa xác nhận, hạn {RoundRules.FormatDate(regEnd)}"
+                            Message = $"{waiting} sinh viên giữ chỗ chưa xác nhận, hạn {CouncilRules.FormatDay(regEnd)}"
                         });
                 }
 
