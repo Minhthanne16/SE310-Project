@@ -253,51 +253,6 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
         }
     }
 
-    public async Task<JoinGroupOutcome> JoinTopicGroupAsync(Guid topicId, Guid groupId, Guid roundId, IReadOnlyCollection<Guid> studentIds,
-        int maxGroupSize, DateTime now, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications,
-        CancellationToken cancellationToken = default)
-    {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        try
-        {
-            await LockTopicAsync(topicId, cancellationToken);
-            var current = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == topicId).Select(t => t.GroupId).SingleAsync(cancellationToken);
-            if (current != groupId)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return JoinGroupOutcome.TopicChanged;
-            }
-            var members = await context.GroupMembers.CountAsync(m => m.GroupId == groupId, cancellationToken);
-            // Lời mời của chính những người đang vào nhóm không còn là chỗ giữ (họ sắp chiếm chỗ đó).
-            var pending = await context.TopicReservations.CountAsync(
-                r => r.TopicId == topicId && r.Status == ReservationStatus.Pending && !studentIds.Contains(r.StudentId), cancellationToken);
-            if (members + pending + studentIds.Count > maxGroupSize)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return JoinGroupOutcome.NoSeat;
-            }
-            context.GroupMembers.AddRange(studentIds.Select(id => new GroupMember { GroupId = groupId, RoundId = roundId, StudentId = id, CreatedAt = now }));
-            context.TopicHistoryEntries.Add(history);
-            context.Notifications.AddRange(notifications);
-            await context.SaveChangesAsync(cancellationToken);
-            await CloseJoinedStudentsReservationsAsync(roundId, studentIds, topicId, now, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return JoinGroupOutcome.Joined;
-        }
-        catch (DbUpdateException ex) when (UniqueViolation(ex, "IX_GroupMembers_RoundId_StudentId"))
-        {
-            await transaction.RollbackAsync(CancellationToken.None);
-            Reset();
-            return JoinGroupOutcome.MemberTaken;
-        }
-        catch (Exception ex) when (Deadlock(ex))
-        {
-            await transaction.RollbackAsync(CancellationToken.None);
-            Reset();
-            return JoinGroupOutcome.MemberTaken;
-        }
-    }
-
     public async Task<bool> CancelAsync(Guid topicId, Guid groupId, Guid actorId, DateTime now, TopicHistoryEntry history,
         CancellationToken cancellationToken = default)
     {

@@ -8,6 +8,8 @@
 
 > **Đã triển khai 2026-12-07 (PDR-079 P9, nhánh `phuc`):** bảng `TopicReservations` (migration `AddTopicReservations`, chỉ tạo), lời mời khi GV gửi/sửa đề tài, xác nhận/từ chối trong ứng dụng, hết hạn cuối ngày kết thúc mốc đăng ký (tính lười + tác vụ nền), số chỗ đã giữ/còn trống ở danh sách công bố. Mô hình nhóm theo phương án mặc định G1 của plan: Sinh viên xác nhận đầu tiên tạo nhóm và làm đại diện, người xác nhận sau vào nhóm đó, chỗ còn trống mở cho Sinh viên chưa có nhóm vào chính nhóm này. Chưa làm: email xác nhận (OQ-033(c)).
 
+> **Cập nhật 2026-12-12:** bỏ G1 "chỗ còn trống mở cho sinh viên chưa có nhóm vào nhóm đó". Đề tài đã có nhóm (kể cả đề tài giữ chỗ) thì không ai ghi danh vào thêm; nhóm nhiều người khai đủ thành viên lúc ghi danh, ghi danh một mình thì đề tài thuộc nhóm đó, còn người được giảng viên mời vào đề tài dùng xác nhận lời mời. Sinh viên tìm đồng đội ngoài hệ thống. Hủy ghi danh chỉ đại diện (PDR-047 sửa 2026-12-12) và đóng lời mời của thành viên nhóm. Việc thành viên nhóm mời thêm sinh viên vào nhóm là tính năng chưa làm.
+
 ## Bối cảnh
 
 Sinh viên thường liên hệ Giảng viên trước để nhận đề tài. Hiện đề tài GV gửi chỉ được ghi danh sau khi công bố, nên Sinh viên đã thỏa thuận vẫn phải tranh chỗ với người khác.
