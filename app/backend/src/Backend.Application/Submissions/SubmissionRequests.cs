@@ -452,7 +452,8 @@ public sealed class CreateSubmissionRevisionRequestHandler(ITopicRepository topi
         var notices = (group?.Members ?? []).Select(m => SubmissionMapping.Notify(m.StudentId, request.LecturerId, NotificationKinds.Comment,
             $"GVHD yêu cầu chỉnh sửa {label} đề tài {context.Topic.Code}: {Shorten(content)}", context.Topic.Id, batch, now)).ToList();
 
-        await Submissions.AddRequestAsync(revision, history, notices, cancellationToken);
+        if (!await Submissions.AddRequestAsync(revision, history, notices, cancellationToken))
+            return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, "Bản khóa luận cuối đã được chốt nên không tạo thêm yêu cầu chỉnh sửa cuối kỳ.");
         return await OkAsync(context, "Đã gửi yêu cầu chỉnh sửa cho nhóm", cancellationToken);
     }
 

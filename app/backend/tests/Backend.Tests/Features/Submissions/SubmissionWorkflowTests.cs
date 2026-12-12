@@ -323,8 +323,18 @@ public sealed class SubmissionWorkflowTests : IDisposable
         var w = await RunningTopic();
         _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
         var latest = Kind((await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"))).Response.Data!, "thesis").Versions[0].Id;
+        // Cần có báo cáo cuối kỳ thì GVHD mới tạo được yêu cầu; nếu không, Conflict đến từ lý do khác.
+        var finalReport = Guid.NewGuid();
+        await Db(async db =>
+        {
+            db.TopicSubmissions.Add(new TopicSubmission { Id = finalReport, TopicId = w.TopicId, Kind = SubmissionKind.Final, VersionNo = 1,
+                ObjectKey = $"k/{finalReport}", FileName = "ck.pdf", SizeBytes = 10, SubmittedById = w.Students[0].Id });
+            await db.SaveChangesAsync();
+        });
         Assert.Equal(TopicResultStatus.Ok, (await Send(new LockThesisCommand(w.Students[0].Id, w.TopicId, latest))).Status);
-        Assert.Equal(TopicResultStatus.Conflict, (await Send(new CreateSubmissionRevisionRequestCommand(w.Lecturer.Id, w.TopicId, "final", "Sửa thêm"))).Status);
+        var rejected = await Send(new CreateSubmissionRevisionRequestCommand(w.Lecturer.Id, w.TopicId, "final", "Sửa thêm"));
+        Assert.Equal(TopicResultStatus.Conflict, rejected.Status);
+        Assert.Contains("đã được chốt", rejected.Response.Message);
         await Db(async db => Assert.Empty(await db.RevisionRequests.Where(r => r.TopicId == w.TopicId && r.Kind == SubmissionKind.Final).ToListAsync()));
     }
 
