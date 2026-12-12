@@ -98,8 +98,11 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
   const [saving, setSaving] = useState(false);
 
   // Validate
-  const isValidWeight = (w: number) => !isNaN(w) && w > 0 && w <= 10;
+  const isValidWeight = (w: number) =>
+    Number.isInteger(w) && w >= 0 && w <= 999;
   const isValidThreshold = (t: number) => !isNaN(t) && t > 0 && t <= 10;
+  const weightSum =
+    weightChair + weightSecretary + weightSupervisor + weightReviewer;
   const draftBounds = parseBounds(bounds);
   const boundErrors = gradeBoundErrors(draftBounds);
   const boundsValid = Object.keys(boundErrors).length === 0;
@@ -109,10 +112,8 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
     isValidWeight(weightSecretary) &&
     isValidWeight(weightSupervisor) &&
     isValidWeight(weightReviewer) &&
+    weightSum > 0 &&
     isValidThreshold(deviationThreshold);
-
-  const weightSum =
-    weightChair + weightSecretary + weightSupervisor + weightReviewer;
 
   // Example calculation
   const sampleScores = {
@@ -269,7 +270,8 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
           <h3 id="weights-heading">Hệ số điểm</h3>
           <InfoTip label="Giải thích hệ số tính điểm">
             Điểm tổng kết khóa luận được tính bằng trung bình có trọng số của 4
-            điểm thành phần. Mỗi hệ số từ 0.1 đến 10.
+            điểm thành phần. Mỗi hệ số là số nguyên không âm, tổng bốn hệ số
+            phải lớn hơn 0.
           </InfoTip>
         </div>
 
@@ -279,9 +281,9 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
             <input
               id="w-chair"
               type="number"
-              min="0.1"
-              max="10"
-              step="0.5"
+              min="0"
+              max="999"
+              step="1"
               disabled={!edit.editing || saving}
               value={weightChair}
               onChange={(e) => setWeightChair(parseFloat(e.target.value))}
@@ -292,9 +294,9 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
             <input
               id="w-sec"
               type="number"
-              min="0.1"
-              max="10"
-              step="0.5"
+              min="0"
+              max="999"
+              step="1"
               disabled={!edit.editing || saving}
               value={weightSecretary}
               onChange={(e) => setWeightSecretary(parseFloat(e.target.value))}
@@ -305,9 +307,9 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
             <input
               id="w-sup"
               type="number"
-              min="0.1"
-              max="10"
-              step="0.5"
+              min="0"
+              max="999"
+              step="1"
               disabled={!edit.editing || saving}
               value={weightSupervisor}
               onChange={(e) => setWeightSupervisor(parseFloat(e.target.value))}
@@ -318,9 +320,9 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
             <input
               id="w-rev"
               type="number"
-              min="0.1"
-              max="10"
-              step="0.5"
+              min="0"
+              max="999"
+              step="1"
               disabled={!edit.editing || saving}
               value={weightReviewer}
               onChange={(e) => setWeightReviewer(parseFloat(e.target.value))}

@@ -122,7 +122,9 @@ public sealed class RegisterTopicHandler(
         // Giữ chỗ (PDR-068 mục 4, G1 mặc định): chỗ đang giữ cho sinh viên được mời không bị chiếm; đề tài giữ chỗ đã có
         // nhóm (do sinh viên xác nhận) thì chỗ còn trống mở cho sinh viên chưa có nhóm vào chính nhóm đó.
         var reservations = await topics.ListReservationsAsync([topic.Id], cancellationToken);
-        var pendingSeats = reservations.Count(r => ReservationRules.ActivePending(r, round, today));
+        // Lời mời của chính những người đang ghi danh không tính là chỗ giữ cho người khác (QA-10).
+        var registrants = group.Members.Select(m => m.StudentId).ToHashSet();
+        var pendingSeats = reservations.Count(r => ReservationRules.ActivePending(r, round, today) && !registrants.Contains(r.StudentId));
         if (topic.GroupId is { } existingGroup && newGroup && reservations.Count > 0
             && TopicRules.Effective(topic, round, today) == TopicStatus.Registered)
             return await JoinAsync(topic, existingGroup, round, group, me, now, today, cancellationToken);

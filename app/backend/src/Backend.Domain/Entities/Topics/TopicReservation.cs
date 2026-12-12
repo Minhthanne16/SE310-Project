@@ -11,7 +11,7 @@ public enum ReservationStatus
     Expired = 4,
     // Đề tài bị xóa hoặc Giảng viên bỏ Sinh viên khỏi danh sách.
     Cancelled = 5,
-    // Sinh viên đã xác nhận giữ chỗ ở đề tài khác.
+    // Sinh viên đã vào nhóm khác trong đợt (xác nhận giữ chỗ ở đề tài khác, ghi danh, vào nhóm hoặc đề xuất đề tài).
     Superseded = 6
 }
 

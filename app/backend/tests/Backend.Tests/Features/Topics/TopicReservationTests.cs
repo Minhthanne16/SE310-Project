@@ -263,4 +263,87 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(RoundStudentStates.Reserved, board.Items.Single(i => i.Id == s[0]).State);
         Assert.Equal(RoundStudentStates.NoGroup, board.Items.Single(i => i.Id == s[1]).State);
     }
+
+    // QA-10: sinh viên tự lập nhóm/ghi danh/đề xuất ở nơi khác thì lời mời còn chờ không được giữ chỗ nữa.
+    [Fact]
+    public async Task RegisteringElsewhereSupersedesPendingInvitationsAndFreesSeats()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        var y = (await Create(w, w.B, s[0])).Response.Data!;
+        var z = (await Create(w, w.B)).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[0], z.Id, null))).Status);
+
+        Assert.Equal(ReservationStatus.Superseded, (await Reservations(x.Id)).Single(r => r.StudentId == s[0]).Status);
+        Assert.Equal(ReservationStatus.Superseded, (await Reservations(y.Id)).Single().Status);
+        Assert.Equal(ReservationStatus.Pending, (await Reservations(x.Id)).Single(r => r.StudentId == s[1]).Status);
+        // Chỗ của s[0] ở đề tài X được trả lại: chỉ còn một chỗ giữ cho s[1].
+        var published = (await Send(new ListPublishedTopicsQuery(s[2], w.RoundId))).Response.Data!.Items.Single(i => i.Id == x.Id);
+        Assert.Equal(1, published.ReservedCount);
+        Assert.Equal(1, published.OpenSeats);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], (await Reservations(x.Id)).Single(r => r.StudentId == s[0]).Id))).Status);
+    }
+
+    [Fact]
+    public async Task InvitedStudentRegisteringTheInvitedTopicTakesTheirOwnSeat()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+
+        // Hai chỗ giữ cho s[0], s[1]: s[0] tự ghi danh không bị tính hai lần chỗ của mình.
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[0], x.Id, null))).Status);
+        var rows = await Reservations(x.Id);
+        Assert.Equal(ReservationStatus.Confirmed, rows.Single(r => r.StudentId == s[0]).Status);
+        Assert.Equal(ReservationStatus.Pending, rows.Single(r => r.StudentId == s[1]).Status);
+        // s[1] vẫn xác nhận được vào đúng nhóm đó; người khác thì hết chỗ.
+        var invite = (await Send(new ListMyReservationsQuery(s[1], w.RoundId))).Response.Data!.Single();
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new ConfirmReservationCommand(s[1], invite.Id))).Status);
+        Assert.Equal(2, await Read(db => db.GroupMembers.CountAsync(m => m.RoundId == w.RoundId)));
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[2], x.Id, null))).Status);
+    }
+
+    [Fact]
+    public async Task InvitedStudentJoiningTheExistingGroupDirectlyClosesTheirInvitation()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var invite = (await Send(new ListMyReservationsQuery(s[1], w.RoundId))).Response.Data!.Single();
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new ConfirmReservationCommand(s[1], invite.Id))).Status);
+
+        // s[0] vẫn còn lời mời Pending nhưng vào nhóm bằng ghi danh thường: không bị coi là hết chỗ vì chính lời mời của mình.
+        var joined = await Send(new RegisterTopicCommand(s[0], x.Id, null));
+
+        Assert.Equal(TopicResultStatus.Ok, joined.Status);
+        Assert.Equal(ReservationStatus.Confirmed, (await Reservations(x.Id)).Single(r => r.StudentId == s[0]).Status);
+        Assert.Equal(2, await Read(db => db.GroupMembers.CountAsync(m => m.RoundId == w.RoundId)));
+        Assert.Equal(0, await Read(db => db.TopicReservations.CountAsync(r => r.Status == ReservationStatus.Pending)));
+    }
+
+    [Fact]
+    public async Task ProposingATopicSupersedesPendingInvitationsOfTheGroupMembers()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var codes = await Read(db => db.Users.Where(u => u.Id == s[1]).Select(u => u.UserCode).ToListAsync());
+
+        var proposal = await Send(new CreateProposalCommand(s[0], new ProposalInputDto
+        {
+            RoundId = w.RoundId, Title = "Đề xuất của nhóm", Field = "CNPM", Description = "Mô tả", SupervisorId = w.B, MemberCodes = codes
+        }));
+
+        Assert.Equal(TopicResultStatus.Created, proposal.Status);
+        Assert.All(await Reservations(x.Id), r => Assert.Equal(ReservationStatus.Superseded, r.Status));
+        var published = (await Send(new ListPublishedTopicsQuery(s[2], w.RoundId))).Response.Data!.Items.Single(i => i.Id == x.Id);
+        Assert.Equal(0, published.ReservedCount);
+        Assert.Equal(2, published.OpenSeats);
+    }
 }

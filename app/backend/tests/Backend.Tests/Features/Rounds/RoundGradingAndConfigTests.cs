@@ -172,10 +172,10 @@ public sealed class RoundGradingAndConfigTests : IDisposable
 
         var updateResult = await Send(new UpdateRoundGradingCommand(roundId, new UpdateRoundGradingDto
         {
-            WeightChair = 1.5m,
-            WeightSecretary = 1.5m,
-            WeightSupervisor = 2.5m,
-            WeightReviewer = 2.5m,
+            WeightChair = 1m,
+            WeightSecretary = 1m,
+            WeightSupervisor = 3m,
+            WeightReviewer = 3m,
             DeviationThreshold = 1.8m,
             SaveAsProgramDefault = true
         }));
@@ -184,10 +184,10 @@ public sealed class RoundGradingAndConfigTests : IDisposable
         // Lấy lại defaults của Văn bằng 2
         var defaults = await Send(new GetProgramDefaultsQuery("Văn bằng 2"));
         Assert.True(defaults.Success);
-        Assert.Equal(1.5m, defaults.Data!.WeightChair);
-        Assert.Equal(1.5m, defaults.Data.WeightSecretary);
-        Assert.Equal(2.5m, defaults.Data.WeightSupervisor);
-        Assert.Equal(2.5m, defaults.Data.WeightReviewer);
+        Assert.Equal(1m, defaults.Data!.WeightChair);
+        Assert.Equal(1m, defaults.Data.WeightSecretary);
+        Assert.Equal(3m, defaults.Data.WeightSupervisor);
+        Assert.Equal(3m, defaults.Data.WeightReviewer);
         Assert.Equal(1.8m, defaults.Data.DeviationThreshold);
     }
 
@@ -286,5 +286,35 @@ public sealed class RoundGradingAndConfigTests : IDisposable
         var id = await CreateDraft("Đợt sai giá trị");
         await Assert.ThrowsAsync<FluentValidation.ValidationException>(() =>
             Send(new UpdateRoundGradingCommand(id, Bounds(null, null, null, (decimal)value))));
+    }
+
+    [Fact]
+    public async Task Weights_ZeroIsAllowedWhenSumIsPositive()
+    {
+        var id = await CreateDraft("Đợt hệ số 0");
+        var result = await Send(new UpdateRoundGradingCommand(id, new UpdateRoundGradingDto
+        {
+            WeightChair = 0m, WeightSecretary = 1m, WeightSupervisor = 2m, WeightReviewer = 2m, DeviationThreshold = 2m
+        }));
+        Assert.Equal(RoundResultStatus.Ok, result.Status);
+        var grading = (await Send(new GetRoundQuery(id))).Response.Data!.Grading!;
+        Assert.Equal((0m, 1m, 2m, 2m), (grading.WeightChair, grading.WeightSecretary, grading.WeightSupervisor, grading.WeightReviewer));
+    }
+
+    [Theory]
+    [InlineData(1.5, 1, 2, 2)]
+    [InlineData(1, 1, 2, 2.5)]
+    [InlineData(-1, 1, 2, 2)]
+    [InlineData(1, 1, 1000, 2)]
+    [InlineData(0, 0, 0, 0)]
+    public async Task Weights_NonIntegerNegativeOverStorageOrZeroSumAreRejected(double chair, double secretary, double supervisor, double reviewer)
+    {
+        var id = await CreateDraft("Đợt hệ số sai");
+        await Assert.ThrowsAsync<FluentValidation.ValidationException>(() =>
+            Send(new UpdateRoundGradingCommand(id, new UpdateRoundGradingDto
+            {
+                WeightChair = (decimal)chair, WeightSecretary = (decimal)secretary,
+                WeightSupervisor = (decimal)supervisor, WeightReviewer = (decimal)reviewer, DeviationThreshold = 2m
+            })));
     }
 }

@@ -54,6 +54,9 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                     .MaxAsync(t => (int?)t.Number, cancellationToken) ?? 0) + 1;
                 context.ThesisTopics.Add(proposal);
                 await context.SaveChangesAsync(cancellationToken);
+                if (newGroup)
+                    await CloseJoinedStudentsReservationsAsync(proposal.RoundId, group.Members.Select(m => m.StudentId).ToList(), null,
+                        proposal.CreatedAt, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return ProposalCreateOutcome.Created;
             }
@@ -118,6 +121,8 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
             await context.SaveChangesAsync(cancellationToken);
+            await CloseJoinedStudentsReservationsAsync(group.RoundId, group.Members.Select(m => m.StudentId).ToList(), topicId,
+                registration.CreatedAt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return RegisterOutcome.Registered;
         }
@@ -148,6 +153,24 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     {
         if (context.Database.IsNpgsql())
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = {topicId} FOR UPDATE", cancellationToken);
+    }
+
+    // QA-10: sinh viên vừa có tư cách thành viên nhóm thì mọi lời mời còn chờ của họ trong đợt phải đóng trong cùng giao dịch,
+    // nếu không chỗ vẫn bị trừ cho một lời mời không còn xác nhận được. Lời mời của chính đề tài vừa vào là đã được đáp ứng
+    // (Confirmed); lời mời ở đề tài khác bị thay thế (Superseded).
+    private async Task CloseJoinedStudentsReservationsAsync(Guid roundId, IReadOnlyCollection<Guid> studentIds, Guid? joinedTopicId,
+        DateTime now, CancellationToken cancellationToken)
+    {
+        if (studentIds.Count == 0) return;
+        if (joinedTopicId is { } topicId)
+            await context.TopicReservations
+                .Where(r => r.RoundId == roundId && studentIds.Contains(r.StudentId) && r.Status == ReservationStatus.Pending && r.TopicId == topicId)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Confirmed).SetProperty(r => r.RespondedAt, now),
+                    cancellationToken);
+        await context.TopicReservations
+            .Where(r => r.RoundId == roundId && studentIds.Contains(r.StudentId) && r.Status == ReservationStatus.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Superseded).SetProperty(r => r.RespondedAt, now),
+                cancellationToken);
     }
 
     public async Task<ReservationConfirmOutcome> ConfirmReservationAsync(TopicReservation reservation, int maxGroupSize, DateTime now,
@@ -245,7 +268,9 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 return JoinGroupOutcome.TopicChanged;
             }
             var members = await context.GroupMembers.CountAsync(m => m.GroupId == groupId, cancellationToken);
-            var pending = await context.TopicReservations.CountAsync(r => r.TopicId == topicId && r.Status == ReservationStatus.Pending, cancellationToken);
+            // Lời mời của chính những người đang vào nhóm không còn là chỗ giữ (họ sắp chiếm chỗ đó).
+            var pending = await context.TopicReservations.CountAsync(
+                r => r.TopicId == topicId && r.Status == ReservationStatus.Pending && !studentIds.Contains(r.StudentId), cancellationToken);
             if (members + pending + studentIds.Count > maxGroupSize)
             {
                 await transaction.RollbackAsync(cancellationToken);
@@ -255,6 +280,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
             await context.SaveChangesAsync(cancellationToken);
+            await CloseJoinedStudentsReservationsAsync(roundId, studentIds, topicId, now, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return JoinGroupOutcome.Joined;
         }
