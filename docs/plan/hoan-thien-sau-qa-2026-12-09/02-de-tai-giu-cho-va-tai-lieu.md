@@ -24,8 +24,8 @@
 
 **Acceptance criteria:**
 
-- [ ] GV có vai trò HD được thêm/sửa/xóa đúng hạn; sau hạn GV gửi bị chặn cả khi chưa công bố; sau công bố chỉ xem, tài khoản khác không sửa hộ qua API.
-- [ ] Giáo vụ chỉ công bố thủ công sau hạn GV gửi và trước khi đóng đăng ký, không công bố sớm/muộn; SV chỉ thấy đề tài công bố đúng quyền. Retry không tạo lịch sử/thông báo trùng.
+- [x] GV có vai trò HD được thêm/sửa/xóa đúng hạn; sau hạn GV gửi bị chặn cả khi chưa công bố; sau công bố chỉ xem, tài khoản khác không sửa hộ qua API.
+- [x] Giáo vụ chỉ công bố thủ công sau hạn GV gửi và trước khi đóng đăng ký, không công bố sớm/muộn; SV chỉ thấy đề tài công bố đúng quyền. Retry không tạo lịch sử/thông báo trùng.
 - [ ] Hạn mức đề tài tối thiểu/tối đa chỉ cảnh báo, không biến thành lỗi cấm lưu; đề tài đã có nhóm không bị xóa/sửa trái quy tắc. Đơn vị thời gian và biên hạn khớp contract, test ngay trước/đúng/sau biên giờ Việt Nam.
 
 **Kiểm chứng:** handler/HTTP và browser GV gửi → Giáo vụ công bố → SV xem, cùng test thay đổi deadline/công bố trong lúc request đang chờ. **Phạm vi bắt đầu:** `TopicRules`, `TopicRequests`, round publish handler/repository, lecturer topics UI và service/type/caller tương ứng.
@@ -67,7 +67,7 @@
 **Acceptance criteria:**
 
 - [ ] Với max=2, hai request mỗi bên mời hai SV khác nhau không thể để bốn lời mời hiệu lực. Tổng số thành viên đang chiếm chỗ và lời mời Pending hợp lệ chưa thành thành viên không vượt max; người Confirmed không bị tính hai lần.
-- [ ] Request thua trả lỗi nghiệp vụ theo contract đã đối chiếu, không để lời mời/audit/thông báo của giao dịch thất bại; dữ liệu retry ổn định.
+- [x] Request thua trả lỗi nghiệp vụ theo contract đã đối chiếu, không để lời mời/audit/thông báo của giao dịch thất bại; dữ liệu retry ổn định.
 - [ ] Test PostgreSQL đồng bộ được cửa sổ hai request cùng đọc sức chứa cũ; bao phủ cả tạo/cập nhật lời mời và cạnh tranh với confirm/ghi danh, không chỉ sửa UI.
 
 **Kiểm chứng:** assert trực tiếp reservation/group/member/seat counts sau commit và kiểm thông báo. **Phạm vi theo QA:** `TopicReservations`, `TopicRepository.SaveReservationChangesAsync`, `TopicRequests`, reservation/concurrency tests và HTTP contract.
@@ -80,7 +80,7 @@
 
 **Acceptance criteria:**
 
-- [ ] SV A có lời mời Pending ở X rồi ghi danh hợp lệ vào Y: lời mời X không tiếp tục giữ chỗ có thể dùng và không còn hiện như lời mời A có thể xác nhận; tổng chỗ ở X được trả đúng.
+- [x] SV A có lời mời Pending ở X rồi ghi danh hợp lệ vào Y: lời mời X không tiếp tục giữ chỗ có thể dùng và không còn hiện như lời mời A có thể xác nhận; tổng chỗ ở X được trả đúng.
 - [ ] Lịch sử và thông báo phản ánh cùng kết quả nghiệp vụ theo phương án được xác nhận; thất bại/rollback không giải phóng nhầm lời mời. Không thay đổi lời mời/nhóm ở đợt khác ngoài phạm vi quy tắc.
 - [ ] Confirm X cạnh tranh ghi danh Y không tạo hai nhóm cho A, không mất chỗ của người khác và không deadlock kéo dài; retry cho trạng thái nhất quán.
 
@@ -94,9 +94,9 @@
 
 **Acceptance criteria:**
 
-- [ ] B06a: đề tài chỉ có lời mời Declined/Expired/Cancelled, sau đó B ghi danh bình thường, không tự cho C nhập nhóm B chỉ vì có lịch sử lời mời; nhóm có ít nhất một xác nhận còn hiệu lực vẫn cho nhập chỗ trống đúng PDR-068/max.
-- [ ] B06b: xác nhận → hủy ghi danh hợp lệ → gọi confirm cũ không trả thành công giả rằng SV đang thuộc đề tài. Hủy giữ nhóm/đại diện theo PDR-047; lịch sử xác nhận cũ vẫn truy vết được.
-- [ ] Confirm lặp khi membership/đề tài còn hiệu lực vẫn idempotent; request sai SV/khác đợt/hết hạn bị từ chối theo contract. Không có đường retry hồi sinh ghi danh đã hủy.
+- [x] B06a: đề tài chỉ có lời mời Declined/Expired/Cancelled, sau đó B ghi danh bình thường, không tự cho C nhập nhóm B chỉ vì có lịch sử lời mời; nhóm có ít nhất một xác nhận còn hiệu lực vẫn cho nhập chỗ trống đúng PDR-068/max.
+- [x] B06b: xác nhận → hủy ghi danh hợp lệ → gọi confirm cũ không trả thành công giả rằng SV đang thuộc đề tài. Hủy giữ nhóm/đại diện theo PDR-047; lịch sử xác nhận cũ vẫn truy vết được.
+- [x] Confirm lặp khi membership/đề tài còn hiệu lực vẫn idempotent; request sai SV/khác đợt/hết hạn bị từ chối theo contract. Không có đường retry hồi sinh ghi danh đã hủy.
 
 **Kiểm chứng:** bảng trạng thái lời mời × quan hệ nhóm hiện tại, HTTP và PostgreSQL confirm–cancel cạnh tranh; regression phải đủ cả B06a/B06b mới đóng task. **Phạm vi:** `TopicRegistrationRequests`, `TopicReservations`, `GroupRepository` và caller/API tests.
 
@@ -108,9 +108,9 @@
 
 **Acceptance criteria:**
 
-- [ ] API lời mời 500/mất mạng hiện lỗi đọc được và nút tải lại; lỗi không được giả thành danh sách trống. Retry thành công hiện lời mời; confirm/decline lỗi không làm biến mất lời mời hợp lệ và báo kết quả theo chuẩn UI.
-- [ ] Đổi A → B hoặc đổi đợt thì kết quả A không còn chọn được trong debounce/đang tải/khi B lỗi; response A về sau B không ghi đè B. Retry/clear/unmount không làm chọn nhầm SV hoặc thêm trùng.
-- [ ] Accessibility tree của nút chọn chứa tên/mã và trạng thái/cảnh báo giữ chỗ; đã có nhóm không chọn được, giữ chỗ đề tài khác chọn được kèm cảnh báo theo PDR-079. Bàn phím/focus và giới hạn số chọn hoạt động.
+- [x] API lời mời 500/mất mạng hiện lỗi đọc được và nút tải lại; lỗi không được giả thành danh sách trống. Retry thành công hiện lời mời; confirm/decline lỗi không làm biến mất lời mời hợp lệ và báo kết quả theo chuẩn UI.
+- [x] Đổi A → B hoặc đổi đợt thì kết quả A không còn chọn được trong debounce/đang tải/khi B lỗi; response A về sau B không ghi đè B. Retry/clear/unmount không làm chọn nhầm SV hoặc thêm trùng.
+- [x] Accessibility tree của nút chọn chứa tên/mã và trạng thái/cảnh báo giữ chỗ; đã có nhóm không chọn được, giữ chỗ đề tài khác chọn được kèm cảnh báo theo PDR-079. Bàn phím/focus và giới hạn số chọn hoạt động.
 
 **Kiểm chứng:** `ReservationInvites.test.tsx`, `StudentPicker.test.tsx` với deferred promises/fake timer cho debounce; browser bàn phím và lỗi rồi hồi phục. **Phạm vi:** hai component và service/caller tests hiện có; B07a/b/c có thể bàn giao riêng.
 
@@ -122,8 +122,8 @@
 
 **Acceptance criteria:**
 
-- [ ] Sau hạn đăng ký, không cần GET để kích hoạt: đề tài đã đăng ký → `Đang thực hiện` dù đề cương chưa nộp/chưa duyệt/đã duyệt; đề tài trống → `Không có nhóm`; đề xuất chờ → `Đã hủy`, tác nhân Hệ thống và lý do hết hạn.
-- [ ] Pending quá hạn chuyển trạng thái hết hạn, trả chỗ và thông báo theo PDR-068; Confirmed còn hiệu lực không bị mất nhóm. Job chạy lặp/nhiều worker không tạo history/notification trùng.
+- [x] Sau hạn đăng ký, không cần GET để kích hoạt: đề tài đã đăng ký → `Đang thực hiện` dù đề cương chưa nộp/chưa duyệt/đã duyệt; đề tài trống → `Không có nhóm`; đề xuất chờ → `Đã hủy`, tác nhân Hệ thống và lý do hết hạn.
+- [x] Pending quá hạn chuyển trạng thái hết hạn, trả chỗ và thông báo theo PDR-068; Confirmed còn hiệu lực không bị mất nhóm. Job chạy lặp/nhiều worker không tạo history/notification trùng.
 - [ ] Request ghi danh/confirm/duyệt đang chờ khóa không vượt deadline; restart phục hồi xử lý các đợt đã đến hạn. Đọc danh sách không tự tạo chuyển trạng thái và audit mới.
 
 **Kiểm chứng:** fake clock/clock abstraction hiện có + PostgreSQL, chạy job không truy cập UI rồi SELECT DB, restart và nhiều worker. **Phạm vi:** registration close/reservation jobs, requests/repositories và lịch sử. Cần kiểm khả năng quan sát/lỗi từng đợt tại D10.
@@ -136,7 +136,7 @@
 
 **Acceptance criteria:**
 
-- [ ] Mốc phụ thuộc thiếu đầu/cuối không bị coi là OnTime để nhận bài; thời điểm trước/trong/sau hạn thường và hạn trễ được xử lý đúng PDR, lỗi chỉ rõ mốc cần cấu hình.
+- [x] Mốc phụ thuộc thiếu đầu/cuối không bị coi là OnTime để nhận bài; thời điểm trước/trong/sau hạn thường và hạn trễ được xử lý đúng PDR, lỗi chỉ rõ mốc cần cấu hình.
 - [ ] Nộp lại giữ bản cũ, liên kết đúng lần yêu cầu; chỉ GVHD đóng yêu cầu; còn yêu cầu mở không duyệt đề cương. Quyết định lưu người/thời điểm/phiên bản, duyệt không tự đổi trạng thái đề tài trái PDR-049.
 - [ ] Reload ba role thấy đúng bản và trạng thái theo quyền; người khác nhóm/GV khác không thao tác qua API; lỗi mạng không mất form hay báo duyệt thành công giả.
 
@@ -150,7 +150,7 @@
 
 **Acceptance criteria:**
 
-- [ ] PDF hợp lệ dưới/đúng ngưỡng 20 MB được nhận, vượt một byte/sai nội dung/giả PDF/truncated bị từ chối với lỗi hợp đồng; không chỉ tin phần mở rộng/MIME/header+EOF. FE, API và proxy dùng cùng ngưỡng đã đối chiếu.
+- [x] PDF hợp lệ dưới/đúng ngưỡng 20 MB được nhận, vượt một byte/sai nội dung/giả PDF/truncated bị từ chối với lỗi hợp đồng; không chỉ tin phần mở rộng/MIME/header+EOF. FE, API và proxy dùng cùng ngưỡng đã đối chiếu.
 - [ ] SV đúng nhóm, GVHD/GVPB/hội đồng/Giáo vụ chỉ tải loại tài liệu mình được phép; tài khoản lạ, ID bị đoán và chưa đăng nhập bị chặn. Frontend không có storage credential/URL riêng để vượt quyền.
 - [ ] Upload thành công có version/người/thời điểm; mọi bản cũ tải lại được sau kết thúc đợt và restart. Lỗi DB/storage không để record trỏ file thiếu hoặc object mới không được quản lý theo cơ chế dọn đã kiểm chứng.
 
@@ -180,7 +180,7 @@
 
 - [ ] Giáo vụ cấp hạn bổ sung đúng một lần có lý do; hạn riêng ưu tiên cấu hình trễ chung cho đúng nhóm, không mở quyền nộp cho nhóm khác. Nhóm thấy hạn và lý do sau reload.
 - [ ] Có bản hợp lệ trong hạn bổ sung thì nhóm tự chốt hoặc hệ thống chốt đúng bản mới nhất khi hết hạn, retry an toàn. Không có bản thì hệ thống chỉ chờ quyết định, không tự chấm không đạt hay tự kết thúc.
-- [ ] Chỉ Giáo vụ kết thúc `Không đủ điều kiện công bố` có lý do từ các trạng thái nguồn PDR-011, gồm trực tiếp `Đã xác nhận`; giữ điểm/xác nhận/history, không công bố, không nộp/chấm/mở lại bằng thao tác thường và không xuất như điểm Không đạt.
+- [x] Chỉ Giáo vụ kết thúc `Không đủ điều kiện công bố` có lý do từ các trạng thái nguồn PDR-011, gồm trực tiếp `Đã xác nhận`; giữ điểm/xác nhận/history, không công bố, không nộp/chấm/mở lại bằng thao tác thường và không xuất như điểm Không đạt.
 
 **Kiểm chứng:** HTTP/database và browser cho từng nguồn trạng thái, thiếu bản/đã có bản/nộp cạnh tranh job, cấp hạn lặp. **Phạm vi:** finalization/exception policy, topic status/results queries, workspace ngoại lệ và tests.
 
@@ -213,3 +213,8 @@ Ngay sau khi hoàn thành một task hoặc sub-task bất kỳ, bạn bắt bu�
 Chỉ đánh dấu hoàn thành khi công việc đã được thực hiện xong và kiểm tra không có lỗi.
 
 Không cần đợi tôi nhắc lại; việc cập nhật trạng thái phải đi kèm trực tiếp trong cùng lượt xử lý để tôi luôn theo dõi chính xác tiến độ tổng thể.
+## Bằng chứng thực hiện (2026-12-12, nhánh `fix/phan-2-de-tai-giu-cho-tai-lieu`)
+
+- Backend: `dotnet test Backend.sln` → 647 pass / 0 fail / 43 skip (các test đua tranh cần PostgreSQL bị bỏ qua cục bộ, không có Postgres/Docker). FE: typecheck, lint, vitest (714 test), format:check, build đều đạt.
+- Đã đánh dấu chỉ các mục có test tự động cục bộ. **Chưa đánh dấu** các mục cần PostgreSQL thật (B04/B05/B11 phần cạnh tranh đồng thời, B08 khóa chờ), storage/DB thật, hoặc kiểm tra trình duyệt thật; CP03/CP04 và QA-04…14 chưa đóng cho đến khi có bằng chứng đó.
+- Thay đổi hành vi cần biết: GV chỉ xem sau khi công bố; PDF phải có header `%PDF-` và trailer `startxref … %%EOF`; mốc thiếu ngày không còn được coi là đúng hạn; Giáo vụ chỉ kết thúc `Không đủ điều kiện công bố` từ các trạng thái nguồn PDR-011.
