@@ -373,7 +373,7 @@ public sealed class OutlineWorkflowTests : IDisposable
         _clock.Set(new DateTimeOffset(2026, 9, 9, 3, 0, 0, TimeSpan.Zero));
         await Submit(w, w.Rep);
 
-        var cancel = await Send(new CancelRegistrationCommand(w.Partner.Id, w.TopicId));
+        var cancel = await Send(new CancelRegistrationCommand(w.Rep.Id, w.TopicId));
 
         Assert.Equal(TopicResultStatus.Conflict, cancel.Status);
         Assert.Equal(TopicRules.OutlineSubmittedMessage, cancel.Response.Message);

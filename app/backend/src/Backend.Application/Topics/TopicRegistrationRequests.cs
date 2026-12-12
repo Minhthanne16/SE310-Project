@@ -31,8 +31,8 @@ internal static class RegistrationMapping
         {
             dto.Topic = TopicMapping.ToDto(topic, round, today, viewerIsSupervisor: false,
                 new Dictionary<Guid, ThesisGroup> { [group.Id] = group });
-            dto.CanCancel = open && topic.Source == TopicSource.Lecturer && topic.Status == TopicStatus.Registered &&
-                !await outlines.HasOutlineAsync(topic.Id, cancellationToken);
+            dto.CanCancel = open && group.RepresentativeId == studentId && topic.Source == TopicSource.Lecturer
+                && topic.Status == TopicStatus.Registered && !await outlines.HasOutlineAsync(topic.Id, cancellationToken);
         }
 
         var registrations = await groups.ListRegistrationsAsync(group.Id, cancellationToken);
@@ -119,18 +119,14 @@ public sealed class RegisterTopicHandler(
                 group.Members.Add(new GroupMember { GroupId = group.Id, RoundId = round.Id, StudentId = studentId, CreatedAt = now });
         }
 
-        // Giữ chỗ (PDR-068 mục 4, G1 mặc định): chỗ đang giữ cho sinh viên được mời không bị chiếm; đề tài giữ chỗ đã có
-        // nhóm (do sinh viên xác nhận) thì chỗ còn trống mở cho sinh viên chưa có nhóm vào chính nhóm đó.
-        var reservations = await topics.ListReservationsAsync([topic.Id], cancellationToken);
-        var pendingSeats = reservations.Count(r => ReservationRules.ActivePending(r, round, today));
-        if (topic.GroupId is { } existingGroup && newGroup && reservations.Count > 0
-            && TopicRules.Effective(topic, round, today) == TopicStatus.Registered)
-            return await JoinAsync(topic, existingGroup, round, group, me, now, today, cancellationToken);
+        // Đề tài đã có nhóm thì không ai ghi danh vào thêm (QA-13; PDR-068 G1 bỏ 2026-12-12).
         if (topic.GroupId is not null || TopicRules.Effective(topic, round, today) != TopicStatus.NotRegistered)
             return Fail(TopicResultStatus.Conflict, TopicRules.TopicTakenMessage);
-        if (group.Members.Count > round.MaxGroupSize - pendingSeats)
-            return Fail(TopicResultStatus.Conflict,
-                $"Đề tài chỉ còn {Math.Max(0, round.MaxGroupSize - pendingSeats)} chỗ trống ({pendingSeats} chỗ đang giữ cho sinh viên được giảng viên mời).");
+        // Đề tài còn lời mời giữ chỗ hiệu lực thì tạm không nhận ghi danh từ sinh viên (kể cả người được mời):
+        // người được mời dùng xác nhận lời mời. Lời mời đã từ chối/hết hạn/hủy/thay thế thì không còn giữ đề tài.
+        var reservations = await topics.ListReservationsAsync([topic.Id], cancellationToken);
+        if (reservations.Any(r => r.Status == ReservationStatus.Confirmed || ReservationRules.ActivePending(r, round, today)))
+            return Fail(TopicResultStatus.Conflict, TopicRules.TopicReservedMessage);
 
         var names = await topics.GetUserNamesAsync(group.Members.Select(m => m.StudentId).ToList(), cancellationToken);
         var memberText = string.Join(", ", group.Members
@@ -164,36 +160,6 @@ public sealed class RegisterTopicHandler(
         };
     }
 
-    // Vào nhóm sẵn có của đề tài giữ chỗ (chỗ còn trống, G1 mặc định).
-    private async Task<TopicResult<MyRegistrationDto>> JoinAsync(ThesisTopic topic, Guid groupId, ThesisRound round, ThesisGroup joining,
-        Guid me, DateTime now, DateOnly today, CancellationToken cancellationToken)
-    {
-        var ids = joining.Members.Select(m => m.StudentId).ToList();
-        var names = await topics.GetUserNamesAsync(ids, cancellationToken);
-        var history = TopicMapping.History(topic, me, TopicHistoryCategories.Group, "Vào nhóm đề tài", now,
-            $"Thêm: {string.Join(", ", ids.Select(id => names.GetValueOrDefault(id, "")))}");
-        var existing = (await groups.GetGroupsAsync([groupId], cancellationToken)).GetValueOrDefault(groupId);
-        var batch = Guid.NewGuid();
-        var myName = names.GetValueOrDefault(me, "Sinh viên");
-        var notifications = (existing?.Members.Select(m => m.StudentId) ?? []).Append(topic.SupervisorId)
-            .Concat(ids.Where(id => id != me))
-            .Select(id => new Notification
-            {
-                BatchId = batch, RecipientUserId = id, SenderUserId = me, Kind = NotificationKinds.Assign, CreatedAt = now,
-                Text = $"{myName} đã vào nhóm đề tài {topic.Code} “{topic.Title}”.",
-                Href = id == topic.SupervisorId ? RoundMapping.LecturerRoundHref(round.Id) : "/sv/dang-ky"
-            }).ToList();
-        var outcome = await groups.JoinTopicGroupAsync(topic.Id, groupId, round.Id, ids, round.MaxGroupSize, now, history, notifications, cancellationToken);
-        return outcome switch
-        {
-            JoinGroupOutcome.Joined => TopicResult<MyRegistrationDto>.Ok(
-                await RegistrationMapping.BuildAsync(groups, topics, outlines, round, me, today, cancellationToken), "Đã vào nhóm của đề tài"),
-            JoinGroupOutcome.NoSeat => Fail(TopicResultStatus.Conflict, "Nhóm của đề tài đã đủ sinh viên (tính cả chỗ đang giữ)."),
-            JoinGroupOutcome.TopicChanged => Fail(TopicResultStatus.Conflict, TopicRules.TopicTakenMessage),
-            _ => Fail(TopicResultStatus.Conflict, "Bạn hoặc thành viên vừa vào một nhóm khác trong đợt. Tải lại trang rồi thử lại.")
-        };
-    }
-
     private static TopicResult<MyRegistrationDto> Fail(TopicResultStatus status, string message) =>
         TopicResult<MyRegistrationDto>.Fail(status, message);
 }
@@ -214,6 +180,8 @@ public sealed class CancelRegistrationHandler(
 
         var group = await groups.GetByStudentAsync(round.Id, me, cancellationToken);
         if (group is null || topic.GroupId != group.Id) return Fail(TopicResultStatus.Conflict, TopicRules.NotRegisteredMessage);
+        // Cả nhóm thống nhất bên ngoài hệ thống; chỉ đại diện thao tác hủy, không có bước xác nhận của thành viên khác.
+        if (group.RepresentativeId != me) return Fail(TopicResultStatus.Forbidden, TopicRules.OnlyRepresentativeCancelMessage);
         var today = RoundRules.TodayVietnam(clock);
         if (!TopicRules.RegistrationOpen(round, today)) return Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage);
         // PDR-047: chỉ hủy khi nhóm chưa nộp đề cương.

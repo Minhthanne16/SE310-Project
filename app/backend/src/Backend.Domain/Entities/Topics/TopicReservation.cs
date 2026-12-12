@@ -11,7 +11,7 @@ public enum ReservationStatus
     Expired = 4,
     // Đề tài bị xóa hoặc Giảng viên bỏ Sinh viên khỏi danh sách.
     Cancelled = 5,
-    // Sinh viên đã xác nhận giữ chỗ ở đề tài khác.
+    // Sinh viên đã vào nhóm khác trong đợt (xác nhận giữ chỗ ở đề tài khác, ghi danh, vào nhóm hoặc đề xuất đề tài).
     Superseded = 6
 }
 
@@ -35,13 +35,4 @@ public enum ReservationConfirmOutcome
     StudentHasGroup,
     // Nhóm của đề tài đã đủ số Sinh viên.
     NoSeat
-}
-
-// Kết quả Sinh viên vào nhóm sẵn có của đề tài giữ chỗ (chỗ còn trống, G1).
-public enum JoinGroupOutcome
-{
-    Joined,
-    NoSeat,
-    MemberTaken,
-    TopicChanged
 }

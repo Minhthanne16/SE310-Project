@@ -182,14 +182,16 @@ Frontend từ `app/frontend/`: `npm ci` cho clean install; `npm run typecheck`, 
 
 ### A09 — Sửa miền giá trị hệ số điểm (QA-11)
 
+**Trạng thái 2026-12-12:** đã code và test backend + form (validator `RoundRequests.cs`, `GradingConfigSection.tsx`, `RoundGradingAndConfigTests`, `RoundEvaluationTab.test.tsx`). Còn kiểm tiêu chí 3 (phép tính/xuất khi một hệ số bằng 0) và regression HTTP.
+
 **Loại/ưu tiên/owner:** bug P1, BE + FE. **Ánh xạ:** P02-S02, G2.3, G7.2; PDR-065, audit R41. **Phụ thuộc:** A04; A02 chỉ cho giới hạn lớn còn mơ hồ.
 
 **Đầu việc:** đồng bộ validator, form, types và test kỳ vọng đang cho hệ số thập phân; kiểm giới hạn biểu diễn/lưu trữ của dữ liệu, không tự giữ trần 10 như quy tắc nghiệp vụ.
 
 **Acceptance criteria:**
 
-- [ ] `(hCT,hTK,hHD,hPB)=(0,1,2,2)` được lưu khi Nháp; `(1.5,1.5,2.5,2.5)`, số âm và `(0,0,0,0)` bị từ chối ở API và UI.
-- [ ] Không có giới hạn nghiệp vụ mới ngoài PDR/biên đã được xác nhận; đầu vào quá miền lưu trữ trả validation, không overflow/500.
+- [x] `(hCT,hTK,hHD,hPB)=(0,1,2,2)` được lưu khi Nháp; `(1.5,1.5,2.5,2.5)`, số âm và `(0,0,0,0)` bị từ chối ở API và UI.
+- [x] Không có giới hạn nghiệp vụ mới ngoài PDR/biên đã được xác nhận; đầu vào quá miền lưu trữ trả validation, không overflow/500. (Trần 999 theo `numeric(5,2)`; bỏ trần 10 cũ.)
 - [ ] Đủ bốn phiếu mới tính tổng dù một hệ số bằng 0; xem trước UI, kết quả backend và xuất dùng cùng cấu hình đợt.
 
 **Kiểm chứng/bàn giao:** regression validator/HTTP, form và phép tính; `RoundGradingAndConfigTests` không còn xác nhận sai yêu cầu. C07/C08 kiểm tiếp tác động kết quả.

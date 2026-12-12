@@ -208,6 +208,13 @@ public sealed class TopicReservationHandler(
         if (fail is not null) return fail;
         var today = RoundRules.TodayVietnam(clock);
         if (reservation!.Status == ReservationStatus.Confirmed)
+        {
+            // QA-14: "đã xác nhận" chỉ đúng khi nhóm của sinh viên vẫn đang giữ đề tài; dữ liệu cũ sau khi hủy ghi danh thì không.
+            var mine = await groups.GetByStudentAsync(round!.Id, request.StudentId, ct);
+            if (mine is null || topic!.GroupId != mine.Id)
+                return Fail(TopicResultStatus.Conflict, "Lời mời không còn hiệu lực vì bạn đã hủy ghi danh đề tài này.");
+        }
+        if (reservation.Status == ReservationStatus.Confirmed)
             return TopicResult<List<MyReservationDto>>.Ok(await Mine(round!, request.StudentId, ct), "Bạn đã xác nhận giữ chỗ này.");
         if (ReservationRules.Effective(reservation, round!, today) != ReservationStatus.Pending)
             return Fail(TopicResultStatus.Conflict, "Lời mời không còn chờ xác nhận.");

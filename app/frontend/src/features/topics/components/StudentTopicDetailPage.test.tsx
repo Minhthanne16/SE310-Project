@@ -255,14 +255,14 @@ it('hides registration when another group holds the topic', async () => {
   ).not.toBeInTheDocument();
 });
 
-it('lets a member who is not the representative cancel for the whole group after confirming', async () => {
+it('lets the representative cancel for the whole group after confirming', async () => {
   const cancelled = mine({
     group: group(),
     history: [
       {
         ...registeredHere().history[0],
         cancelledAt: '2026-11-13T03:00:00Z',
-        cancelledBy: 'Lê Thị Bích',
+        cancelledBy: 'Nguyễn Văn An',
       },
     ],
   });
@@ -276,7 +276,7 @@ it('lets a member who is not the representative cancel for the whole group after
     myRegistration: vi.fn().mockResolvedValue(registeredHere()),
     cancel: vi.fn().mockResolvedValue(cancelled),
   });
-  renderPage(service, 'sv2');
+  renderPage(service);
 
   fireEvent.click(await screen.findByRole('button', { name: 'Hủy ghi danh' }));
   const dialog = await screen.findByRole('alertdialog', {
@@ -303,12 +303,29 @@ it('lets a member who is not the representative cancel for the whole group after
   expect(
     await screen.findByText('Đã hủy ghi danh cho cả nhóm.'),
   ).toBeInTheDocument();
-  // Đề tài trống trở lại; nhóm cũ còn nhưng chỉ đại diện ghi danh lại.
+  // Đề tài trống trở lại; nhóm cũ còn nên đại diện ghi danh lại được.
   expect(
-    await screen.findByText(/Chỉ đại diện nhóm \(Nguyễn Văn An\)/),
+    await screen.findByRole('button', { name: 'Ghi danh bằng nhóm này' }),
   ).toBeInTheDocument();
   const history = screen.getByRole('list', { name: 'Lịch sử ghi danh' });
-  expect(history).toHaveTextContent(/Đã hủy .* bởi Lê Thị Bích/);
+  expect(history).toHaveTextContent(/Đã hủy .* bởi Nguyễn Văn An/);
+});
+
+it('shows a non-representative member who may cancel only through the representative', async () => {
+  const service = fakeService({
+    get: vi.fn().mockResolvedValue(topic({ status: 'Đã đăng ký' })),
+    myRegistration: vi
+      .fn()
+      .mockResolvedValue(registeredHere({ canCancel: false })),
+  });
+  renderPage(service, 'sv2');
+
+  expect(
+    await screen.findByText(/Chỉ đại diện nhóm \(Nguyễn Văn An\) hủy được/),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Hủy ghi danh' }),
+  ).not.toBeInTheDocument();
 });
 
 it('lets the representative register again with the same group and members', async () => {

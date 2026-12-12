@@ -321,7 +321,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
     }
 
     [Fact]
-    public async Task StudentsRegisterAsAGroupAndAnyMemberCancels()
+    public async Task StudentsRegisterAsAGroupAndOnlyTheRepresentativeCancels()
     {
         var staff = await Login(UserRole.AcademicAffairs);
         var lecturer = await Login(UserRole.Lecturer);
@@ -381,7 +381,10 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var partnerView = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/my-registration?roundId={roundId}", partner))).GetProperty("data");
         Assert.Equal(topicId, partnerView.GetProperty("topic").GetProperty("id").GetGuid());
 
-        var cancelled = await Send(HttpMethod.Delete, $"/api/topics/{topicId}/registration", partner);
+        // Chỉ đại diện hủy được; thành viên còn lại không thấy quyền hủy.
+        Assert.False(partnerView.GetProperty("canCancel").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Delete, $"/api/topics/{topicId}/registration", partner)).StatusCode);
+        var cancelled = await Send(HttpMethod.Delete, $"/api/topics/{topicId}/registration", rep);
         Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
         var after = (await ReadJson(cancelled)).GetProperty("data");
         Assert.Equal(JsonValueKind.Null, after.GetProperty("topic").ValueKind);

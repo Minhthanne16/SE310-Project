@@ -178,6 +178,49 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
     });
   });
 
+  it('only accepts whole-number weights with a positive sum (QA-11)', async () => {
+    const service = createRoundService();
+    const rounds = await service.list();
+    const draftRound = rounds.find((r) => r.status === 'Nháp')!;
+
+    render(
+      <RoundEvaluationTab
+        round={draftRound}
+        roundService={service}
+        evaluationService={fakeEvaluation()}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Chỉnh sửa cấu hình điểm' }),
+    );
+    const saveBtn = () =>
+      screen.getByRole('button', { name: 'Lưu cấu hình điểm' });
+    const chair = screen.getByLabelText('Chủ tịch hội đồng');
+    const secretary = screen.getByLabelText('Thư ký hội đồng');
+
+    // Hệ số 0 hợp lệ khi tổng còn dương.
+    fireEvent.change(chair, { target: { value: '0' } });
+    expect(saveBtn()).toBeEnabled();
+
+    // Hệ số lẻ bị chặn.
+    fireEvent.change(chair, { target: { value: '1.5' } });
+    expect(saveBtn()).toBeDisabled();
+    fireEvent.change(chair, { target: { value: '3' } });
+    expect(saveBtn()).toBeEnabled();
+
+    // Cả bốn hệ số bằng 0: tổng không dương.
+    fireEvent.change(chair, { target: { value: '0' } });
+    fireEvent.change(secretary, { target: { value: '0' } });
+    fireEvent.change(screen.getByLabelText('GV hướng dẫn'), {
+      target: { value: '0' },
+    });
+    fireEvent.change(screen.getByLabelText('GV phản biện'), {
+      target: { value: '0' },
+    });
+    expect(saveBtn()).toBeDisabled();
+    expect(screen.getByText('Tổng hệ số phải lớn hơn 0.')).toBeInTheDocument();
+  });
+
   it('edits grade bounds, classifies the example with them and sends them on save', async () => {
     const service = createRoundService();
     const rounds = await service.list();

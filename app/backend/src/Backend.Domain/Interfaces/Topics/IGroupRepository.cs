@@ -27,9 +27,6 @@ public interface IGroupRepository
     // tạo nhóm (đại diện) và nhận đề tài, có rồi thì vào nhóm đó nếu còn chỗ; các lời mời chờ khác của sinh viên → Superseded.
     Task<ReservationConfirmOutcome> ConfirmReservationAsync(TopicReservation reservation, int maxGroupSize, DateTime now,
         TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
-    // Sinh viên chưa có nhóm vào nhóm sẵn có của đề tài giữ chỗ khi còn chỗ (thành viên + lời mời chờ + người mới ≤ tối đa).
-    Task<JoinGroupOutcome> JoinTopicGroupAsync(Guid topicId, Guid groupId, Guid roundId, IReadOnlyCollection<Guid> studentIds, int maxGroupSize,
-        DateTime now, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
     // Trả đề tài về Chưa đăng ký nếu vẫn thuộc nhóm; false khi đã được hủy trước đó (hủy lặp).
     Task<bool> CancelAsync(Guid topicId, Guid groupId, Guid actorId, DateTime now, TopicHistoryEntry history,
         CancellationToken cancellationToken = default);
