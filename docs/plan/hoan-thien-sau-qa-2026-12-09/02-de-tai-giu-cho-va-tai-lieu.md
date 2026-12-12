@@ -26,7 +26,7 @@
 
 - [x] GV có vai trò HD được thêm/sửa/xóa đúng hạn; sau hạn GV gửi bị chặn cả khi chưa công bố; sau công bố chỉ xem, tài khoản khác không sửa hộ qua API.
 - [x] Giáo vụ chỉ công bố thủ công sau hạn GV gửi và trước khi đóng đăng ký, không công bố sớm/muộn; SV chỉ thấy đề tài công bố đúng quyền. Retry không tạo lịch sử/thông báo trùng.
-- [ ] Hạn mức đề tài tối thiểu/tối đa chỉ cảnh báo, không biến thành lỗi cấm lưu; đề tài đã có nhóm không bị xóa/sửa trái quy tắc. Đơn vị thời gian và biên hạn khớp contract, test ngay trước/đúng/sau biên giờ Việt Nam.
+- [x] Hạn mức đề tài tối thiểu/tối đa chỉ cảnh báo, không biến thành lỗi cấm lưu; đề tài đã có nhóm không bị xóa/sửa trái quy tắc. Đơn vị thời gian và biên hạn khớp contract, test ngay trước/đúng/sau biên giờ Việt Nam.
 
 **Kiểm chứng:** handler/HTTP và browser GV gửi → Giáo vụ công bố → SV xem, cùng test thay đổi deadline/công bố trong lúc request đang chờ. **Phạm vi bắt đầu:** `TopicRules`, `TopicRequests`, round publish handler/repository, lecturer topics UI và service/type/caller tương ứng.
 
@@ -38,8 +38,8 @@
 
 **Acceptance criteria:**
 
-- [ ] Chỉ GVHD được chọn trong đề xuất quyết định; từ chối có lý do; chấp nhận tạo đúng một ghi danh hợp lệ và lịch sử, người khác không quyết định được.
-- [ ] Hủy khi chờ lưu `Đã hủy`, giữ nhóm/thành viên/đại diện và cho đề xuất lại trong hạn theo PDR-012; hủy sau quyết định hoặc hủy lặp bị từ chối theo contract, không xóa lịch sử.
+- [x] Chỉ GVHD được chọn trong đề xuất quyết định; từ chối có lý do; chấp nhận tạo đúng một ghi danh hợp lệ và lịch sử, người khác không quyết định được.
+- [x] Hủy khi chờ lưu `Đã hủy`, giữ nhóm/thành viên/đại diện và cho đề xuất lại trong hạn theo PDR-012; hủy sau quyết định hoặc hủy lặp bị từ chối theo contract, không xóa lịch sử.
 - [ ] Duyệt/từ chối/tạo đề xuất sau hạn bị chặn kể cả request đọc trước hạn rồi chờ khóa; cạnh tranh duyệt–hủy–tác vụ đóng hạn chỉ có kết quả hợp lệ, không sinh nhóm/đề xuất hoạt động trùng.
 
 **Kiểm chứng:** PostgreSQL race có điều khiển, HTTP quyền và response từng trạng thái, browser SV theo dõi/GV xử lý. **Phạm vi:** proposal requests/repository, GV proposal UI, SV đơn đăng ký và tests hiện có.
@@ -52,9 +52,9 @@
 
 **Acceptance criteria:**
 
-- [ ] Cấu hình max 1/2/3 cho phép nhóm tương ứng 1/2/3 SV; max+1, trùng mã, người khác đợt, đã có nhóm/đơn hoạt động theo PDR bị chặn, không chỉ khóa nút UI.
-- [ ] Hai nhóm tranh một đề tài chỉ một bên thắng; một SV không thuộc hai nhóm trong cùng đợt. Reload giữ đúng đại diện, thành viên và lịch sử.
-- [ ] Hủy ghi danh theo PDR-047: thành viên bất kỳ được hủy khi còn đăng ký/chưa nộp đề cương; giữ nhóm, giải phóng đề tài; hủy lặp không nhân đôi lịch sử hay mở lại đề tài đã được nhóm khác nhận.
+- [x] Cấu hình max 1/2/3 cho phép nhóm tương ứng 1/2/3 SV; max+1, trùng mã, người khác đợt, đã có nhóm/đơn hoạt động theo PDR bị chặn, không chỉ khóa nút UI.
+- [x] Hai nhóm tranh một đề tài chỉ một bên thắng; một SV không thuộc hai nhóm trong cùng đợt. Reload giữ đúng đại diện, thành viên và lịch sử.
+- [x] Hủy ghi danh theo PDR-047: thành viên bất kỳ được hủy khi còn đăng ký/chưa nộp đề cương; giữ nhóm, giải phóng đề tài; hủy lặp không nhân đôi lịch sử hay mở lại đề tài đã được nhóm khác nhận.
 
 **Kiểm chứng:** `RegistrationConcurrencyTests` và test HTTP/browser với max 1/2/3; kiểm lại ca resubmission từng thất bại theo audit. **Phạm vi:** registration/group repositories, `StudentTopicDetailPage`, `ProposalFormDialog`, services/types/fixtures liên quan.
 
@@ -137,7 +137,7 @@
 **Acceptance criteria:**
 
 - [x] Mốc phụ thuộc thiếu đầu/cuối không bị coi là OnTime để nhận bài; thời điểm trước/trong/sau hạn thường và hạn trễ được xử lý đúng PDR, lỗi chỉ rõ mốc cần cấu hình.
-- [ ] Nộp lại giữ bản cũ, liên kết đúng lần yêu cầu; chỉ GVHD đóng yêu cầu; còn yêu cầu mở không duyệt đề cương. Quyết định lưu người/thời điểm/phiên bản, duyệt không tự đổi trạng thái đề tài trái PDR-049.
+- [x] Nộp lại giữ bản cũ, liên kết đúng lần yêu cầu; chỉ GVHD đóng yêu cầu; còn yêu cầu mở không duyệt đề cương. Quyết định lưu người/thời điểm/phiên bản, duyệt không tự đổi trạng thái đề tài trái PDR-049.
 - [ ] Reload ba role thấy đúng bản và trạng thái theo quyền; người khác nhóm/GV khác không thao tác qua API; lỗi mạng không mất form hay báo duyệt thành công giả.
 
 **Kiểm chứng:** workflow/HTTP và browser vòng yêu cầu → nộp lại → đóng → duyệt; test biên deadline và concurrent đổi mốc. **Phạm vi:** outline/submission rules, requests, revision handlers, workspace sections và tests.
@@ -166,7 +166,7 @@
 
 - [x] Chốt thủ công không vượt qua yêu cầu sửa Cuối kỳ còn mở; tạo yêu cầu và chốt cạnh tranh không cùng thắng theo cách tạo trạng thái bất hợp lệ.
 - [ ] Tự chốt khi hết hạn chọn đúng bản mới nhất **đủ điều kiện theo hạn và đã được ghi nhận hợp lệ**; không chọn snapshot cũ chỉ vì đã đọc trước lock, không kết luận thiếu bản khi bản hợp lệ đang hoàn tất ghi theo quy tắc deadline.
-- [ ] Mỗi đề tài có một bản cuối, bản cũ còn nguyên; job/retry không đổi bản đã chốt hoặc nhân đôi lịch sử. Tự chốt cuối hạn vẫn tuân theo quy tắc PDR-060, không áp nhầm blocker của thao tác thủ công.
+- [x] Mỗi đề tài có một bản cuối, bản cũ còn nguyên; job/retry không đổi bản đã chốt hoặc nhân đôi lịch sử. Tự chốt cuối hạn vẫn tuân theo quy tắc PDR-060, không áp nhầm blocker của thao tác thủ công.
 
 **Kiểm chứng:** PostgreSQL barriers cho upload–finalize và revision–finalize, query final version/history sau hai thứ tự cạnh tranh. **Phạm vi:** finalization requests/job, submission repository và tests; file source cụ thể phải kiểm trên HEAD nhận task.
 
@@ -178,8 +178,8 @@
 
 **Acceptance criteria:**
 
-- [ ] Giáo vụ cấp hạn bổ sung đúng một lần có lý do; hạn riêng ưu tiên cấu hình trễ chung cho đúng nhóm, không mở quyền nộp cho nhóm khác. Nhóm thấy hạn và lý do sau reload.
-- [ ] Có bản hợp lệ trong hạn bổ sung thì nhóm tự chốt hoặc hệ thống chốt đúng bản mới nhất khi hết hạn, retry an toàn. Không có bản thì hệ thống chỉ chờ quyết định, không tự chấm không đạt hay tự kết thúc.
+- [x] Giáo vụ cấp hạn bổ sung đúng một lần có lý do; hạn riêng ưu tiên cấu hình trễ chung cho đúng nhóm, không mở quyền nộp cho nhóm khác. Nhóm thấy hạn và lý do sau reload.
+- [x] Có bản hợp lệ trong hạn bổ sung thì nhóm tự chốt hoặc hệ thống chốt đúng bản mới nhất khi hết hạn, retry an toàn. Không có bản thì hệ thống chỉ chờ quyết định, không tự chấm không đạt hay tự kết thúc.
 - [x] Chỉ Giáo vụ kết thúc `Không đủ điều kiện công bố` có lý do từ các trạng thái nguồn PDR-011, gồm trực tiếp `Đã xác nhận`; giữ điểm/xác nhận/history, không công bố, không nộp/chấm/mở lại bằng thao tác thường và không xuất như điểm Không đạt.
 
 **Kiểm chứng:** HTTP/database và browser cho từng nguồn trạng thái, thiếu bản/đã có bản/nộp cạnh tranh job, cấp hạn lặp. **Phạm vi:** finalization/exception policy, topic status/results queries, workspace ngoại lệ và tests.
@@ -216,5 +216,5 @@ Không cần đợi tôi nhắc lại; việc cập nhật trạng thái phải 
 ## Bằng chứng thực hiện (2026-12-12, nhánh `fix/phan-2-de-tai-giu-cho-tai-lieu`)
 
 - Backend: `dotnet test Backend.sln` (SQLite) → 647 pass / 0 fail / 43 skip; chạy `app/scripts/test-ghi-danh.ps1 -All` với PostgreSQL thật trong Docker → 692 pass / 0 skip, gồm hai test đua tranh mới (`TwoInviteRequestsReadingTheSameCapacity…`, `ManualFinalLockAndAFinalRevisionRequestCannotBothSucceed`). FE: typecheck, lint, vitest (714 test), format:check, build đều đạt.
-- Đã đánh dấu chỉ các mục có test tự động cục bộ. **Chưa đánh dấu** các mục chưa có test cạnh tranh riêng (B05 confirm–ghi danh đồng thời, B08 khóa chờ), storage thật, hoặc kiểm tra trình duyệt thật; CP03/CP04 và QA-04…14 chưa đóng cho đến khi có bằng chứng đó.
+- Đã đánh dấu chỉ các mục có test tự động cục bộ. **Chưa đánh dấu** (đã rà từng dòng): dòng 43 và 127 (đua tranh với mốc đóng hạn/khóa chờ chưa có test Postgres riêng), 84–85 (rollback và confirm–ghi danh đồng thời), 141/154/155 (lỗi mạng FE, credential FE, restart và cơ chế dọn object chưa kiểm), 168 (đọc bản cũ trước lock: chỉ có logic thử lại, chưa có test mô phỏng), CP03/CP04 và dòng QA-04…14 (cần storage thật/trình duyệt thật), storage thật, hoặc kiểm tra trình duyệt thật; CP03/CP04 và QA-04…14 chưa đóng cho đến khi có bằng chứng đó.
 - Thay đổi hành vi cần biết: GV chỉ xem sau khi công bố; PDF phải có header `%PDF-` và trailer `startxref … %%EOF`; mốc thiếu ngày không còn được coi là đúng hạn; Giáo vụ chỉ kết thúc `Không đủ điều kiện công bố` từ các trạng thái nguồn PDR-011.
