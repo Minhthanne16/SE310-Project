@@ -216,14 +216,9 @@ export const LecturerRoundPage: React.FC<LecturerRoundPageProps> = ({
         {tab === 'de-tai' && (
           <LecturerTopicsPage roundId={round.id} service={topicService} />
         )}
-        {tab === 'sinh-vien' &&
-          (myRole?.isSupervisor === false ? (
-            <p role="note" className="app-lock-note">
-              Chỉ giảng viên hướng dẫn của đợt xem được danh sách sinh viên.
-            </p>
-          ) : (
-            <StudentsTab roundId={round.id} service={studentService} />
-          ))}
+        {tab === 'sinh-vien' && (
+          <StudentsTab roundId={round.id} service={studentService} />
+        )}
         {tab === 'de-xuat' && <LecturerProposalsPage roundId={round.id} />}
         {tab === 'thong-bao' && (
           <NoticePanel mode="lecturer" round={round} service={noticeService} />

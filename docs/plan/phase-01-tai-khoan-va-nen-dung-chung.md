@@ -1,5 +1,9 @@
 # Phase 01 — Tài khoản và nền dùng chung
 
+## Bằng chứng bổ sung 13/12/2026
+
+Trên PostgreSQL/MinIO/Mailpit cô lập, full backend **686/686 pass, 0 skip** và `tests/acceptance/profile-reset.mjs` **6/6 nhóm pass**: hồ sơ lưu/đọc lại, ảnh PNG dưới/đúng 2 MiB, ảnh giả/quá ngưỡng không thay ảnh cũ, kiểm quyền đọc ảnh, upload đồng thời, SMTP thật, cooldown/token reset 30 phút một lần và thu hồi phiên cũ. `ProfileConcurrencyTests` kiểm tra khóa user/cleanup; `UserManagementTests`/`UserManagementApiTests` kiểm tra xóa tài khoản trắng theo PDR-082 (`Created` target được bỏ qua, audit khác chặn). Frontend **727/727 test** (`--maxWorkers=4`), typecheck/lint/format/build 30 route pass. Giữ các ô nghiệm thu UI nhập Excel, ảnh ở ba vai trò, quyền tài khoản và CP01 mở vì chưa có bằng chứng luồng hoàn chỉnh; không suy từ suite tổng.
+
 ## Mục tiêu
 
 **Tiến độ rà soát 02/12/2026:** 15/42 checkbox (27 mở), CP01 0/3. Các tick mới là tiêu chí kiểm thử độc lập có bằng chứng; các luồng tích hợp vẫn mở.

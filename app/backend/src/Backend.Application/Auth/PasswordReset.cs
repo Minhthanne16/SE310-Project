@@ -139,8 +139,9 @@ public sealed class RequestPasswordResetHandler(
         }
         catch (Exception ex)
         {
-            // Không ghi liên kết/token ra log.
-            logger.LogError(ex, "Failed to send password reset link to user {UserId}", user.Id);
+            // SMTP exceptions (including inner exceptions) may contain the link or credentials.
+            logger.LogError("Failed to send password reset link to user {UserId} ({ExceptionType}, SMTP status {SmtpStatus})",
+                user.Id, ex.GetType().Name, (ex as System.Net.Mail.SmtpException)?.StatusCode);
         }
     }
 

@@ -1,9 +1,21 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/request';
+import { createFakeUserService } from '@/test/fakeUserService';
 import type { ManagedUser, UserImportReport, UserInput } from '@/types/user';
 import { createUserService, DuplicateUserError } from './userService';
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('fake deletion rejects referenced accounts without disabling them', async () => {
+  const service = createFakeUserService();
+  const target = (await service.list()).find((u) => u.hasData && u.isActive)!;
+  await expect(service.remove(target.id)).rejects.toMatchObject({
+    status: 409,
+  });
+  expect((await service.list()).find((u) => u.id === target.id)).toEqual(
+    target,
+  );
+});
 
 const report: UserImportReport = {
   totalRows: 1,
@@ -157,11 +169,33 @@ it('changes status with PATCH and returns the delete outcome', async () => {
     body: { isActive: false },
   });
 
-  fetchMock = ok({ result: 'disabled' });
-  await expect(createUserService().remove(user.id)).resolves.toBe('disabled');
+  fetchMock = ok({ result: 'deleted' });
+  await expect(createUserService().remove(user.id)).resolves.toBe('deleted');
   expect(sent(fetchMock)).toMatchObject({
     url: `/api/users/${user.id}`,
     method: 'DELETE',
+  });
+});
+
+it('preserves a delete conflict without issuing a status change', async () => {
+  const message = 'Tài khoản đã có dữ liệu. Hãy dùng Vô hiệu hóa.';
+  const fetchMock = stubFetch(409, {
+    success: false,
+    message,
+    data: null,
+  });
+
+  await expect(createUserService().remove(user.id)).rejects.toMatchObject({
+    name: 'ApiError',
+    status: 409,
+    message,
+    data: null,
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(sent(fetchMock)).toEqual({
+    url: `/api/users/${user.id}`,
+    method: 'DELETE',
+    body: undefined,
   });
 });
 

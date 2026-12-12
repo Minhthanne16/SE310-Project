@@ -47,10 +47,10 @@ public sealed class GetRoundStudentBoardHandler(IRoundRepository rounds, ITopicR
         var round = await rounds.GetByIdAsync(request.RoundId, ct);
         if (round is null || !RoundMapping.CanView(round, request.LecturerId))
             return TopicResult<RoundStudentBoardDto>.Fail(TopicResultStatus.NotFound, RoundRules.NotFoundMessage);
-        // G2: tạm, chỉ Giảng viên có vai trò Hướng dẫn trong đợt xem được.
-        if (!round.Participants.Any(p => p.UserId == request.LecturerId && p.Kind == ParticipantKind.Lecturer && p.IsSupervisor))
+        if (!round.Participants.Any(p => p.UserId == request.LecturerId && p.Kind == ParticipantKind.Lecturer
+            && (p.IsSupervisor || p.IsReviewer || p.IsCommittee)))
             return TopicResult<RoundStudentBoardDto>.Fail(TopicResultStatus.Forbidden,
-                "Chỉ giảng viên hướng dẫn của đợt xem được danh sách sinh viên.");
+                "Chỉ giảng viên có vai trò trong đợt xem được danh sách sinh viên.");
 
         var students = round.Participants.Where(p => p.Kind == ParticipantKind.Student && p.User is not null)
             .Select(p => p.User!).ToList();

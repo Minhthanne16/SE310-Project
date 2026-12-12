@@ -128,10 +128,11 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.MaxGroupSize).HasDefaultValue(2);
             entity.OwnsOne(e => e.GradingConfig, cfg =>
             {
-                cfg.Property(p => p.WeightChair).HasPrecision(5, 2).HasDefaultValue(1m);
-                cfg.Property(p => p.WeightSecretary).HasPrecision(5, 2).HasDefaultValue(1m);
-                cfg.Property(p => p.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
-                cfg.Property(p => p.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
+                // ValueGeneratedNever: hệ số 0 hợp lệ theo PDR-065/082, không để EF thay bằng mặc định của cột khi thêm mới.
+                cfg.Property(p => p.WeightChair).HasPrecision(5, 2).HasDefaultValue(1m).ValueGeneratedNever();
+                cfg.Property(p => p.WeightSecretary).HasPrecision(5, 2).HasDefaultValue(1m).ValueGeneratedNever();
+                cfg.Property(p => p.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m).ValueGeneratedNever();
+                cfg.Property(p => p.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m).ValueGeneratedNever();
                 cfg.Property(p => p.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
                 // ValueGeneratedNever: cận 0 hợp lệ, không để EF thay bằng mặc định của cột khi thêm mới.
                 cfg.Property(p => p.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
@@ -174,10 +175,10 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Program).IsRequired().HasMaxLength(32);
             entity.HasIndex(e => e.Program).IsUnique();
             entity.Property(e => e.MaxGroupSize).HasDefaultValue(2);
-            entity.Property(e => e.WeightChair).HasPrecision(5, 2).HasDefaultValue(1m);
-            entity.Property(e => e.WeightSecretary).HasPrecision(5, 2).HasDefaultValue(1m);
-            entity.Property(e => e.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
-            entity.Property(e => e.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
+            entity.Property(e => e.WeightChair).HasPrecision(5, 2).HasDefaultValue(1m).ValueGeneratedNever();
+            entity.Property(e => e.WeightSecretary).HasPrecision(5, 2).HasDefaultValue(1m).ValueGeneratedNever();
+            entity.Property(e => e.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m).ValueGeneratedNever();
+            entity.Property(e => e.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m).ValueGeneratedNever();
             entity.Property(e => e.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
             entity.Property(e => e.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
             entity.Property(e => e.GoodMin).HasPrecision(5, 2).HasDefaultValue(8m).ValueGeneratedNever();

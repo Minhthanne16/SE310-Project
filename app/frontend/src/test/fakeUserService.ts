@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/request';
 import {
   DuplicateUserError,
   type UserService,
@@ -185,8 +186,10 @@ export function createFakeUserService(): UserService {
     async remove(id) {
       const user = find(id);
       if (user.hasData) {
-        replace({ ...user, isActive: false });
-        return 'disabled';
+        throw new ApiError(
+          'Tài khoản đã có dữ liệu nên không thể xóa. Hãy dùng Vô hiệu hóa.',
+          409,
+        );
       }
       users = users.filter((u) => u.id !== id);
       return 'deleted';
