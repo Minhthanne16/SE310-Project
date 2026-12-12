@@ -77,7 +77,7 @@ const HistoryList: React.FC<{ items: RegistrationHistoryItem[] }> = ({
 );
 
 // SV-ChiTietDeTai (P03-S02): xem đề tài, ghi danh (người bấm là đại diện, PDR-054) và hủy ghi
-// danh cho cả nhóm (bất kỳ thành viên nào, PDR-047). Mọi quy tắc được máy chủ kiểm lại; màn hình
+// danh cho cả nhóm (chỉ đại diện, sau khi cả nhóm thống nhất ngoài hệ thống; PDR-047 sửa 2026-12-12). Mọi quy tắc được máy chủ kiểm lại; màn hình
 // chỉ chọn trạng thái hiển thị và luôn tải lại sau lỗi tranh chấp.
 export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
   topicId,
@@ -197,8 +197,9 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
           {mine.canCancel ? (
             <>
               <p className="tpc-hint">
-                Bất kỳ thành viên nào cũng hủy được ghi danh cho cả nhóm khi đợt
-                còn mở đăng ký và nhóm chưa nộp đề cương.
+                Đại diện nhóm hủy được ghi danh cho cả nhóm khi đợt còn mở đăng
+                ký và nhóm chưa nộp đề cương. Hãy thống nhất với các thành viên
+                trước khi hủy.
               </p>
               <div className="tpc-actions">
                 <button
@@ -210,6 +211,11 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
                 </button>
               </div>
             </>
+          ) : !isRepresentative ? (
+            <p className="tpc-note">
+              <Info size={16} aria-hidden="true" />
+              {`Chỉ đại diện nhóm${representative ? ` (${representative.name})` : ''} hủy được ghi danh cho cả nhóm.`}
+            </p>
           ) : (
             <p className="tpc-note">
               <Info size={16} aria-hidden="true" />

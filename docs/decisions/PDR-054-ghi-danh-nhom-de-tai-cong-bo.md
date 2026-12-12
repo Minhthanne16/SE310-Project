@@ -51,7 +51,7 @@ Ba endpoint chỉ dành cho vai trò `Student`; lỗi dùng `ApiResponse`.
   - Chỉ mục duy nhất `GroupMembers(RoundId, StudentId)` chặn một sinh viên thuộc hai nhóm trong đợt.
   - Chỉ mục duy nhất `ThesisTopics(GroupId)` chặn một nhóm giữ hai đề tài, kể cả khi có thao tác đồng thời.
 - **Hủy (PDR-047):**
-  - Bất kỳ thành viên nào cũng hủy được, cho cả nhóm.
+  - Chỉ đại diện hủy được, cho cả nhóm (sửa 2026-12-12, PDR-047).
   - Đề tài về `Chưa đăng ký`; nhóm giữ nguyên thành viên và đại diện.
   - Lần ghi danh được giữ trong `TopicRegistrations` với người/thời điểm hủy.
   - Hủy lặp hoặc hủy đồng thời chỉ có một lần hiệu lực.

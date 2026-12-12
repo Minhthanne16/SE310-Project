@@ -306,7 +306,7 @@ export interface StudentTopicService {
   // Người gọi là đại diện; memberCode là mã sinh viên thành viên thứ hai (rỗng nếu đăng ký một mình
   // hoặc ghi danh lại bằng nhóm cũ).
   register(topicId: string, memberCode: string): Promise<MyRegistration>;
-  // Bất kỳ thành viên nào hủy cho cả nhóm (PDR-047).
+  // Đại diện nhóm hủy cho cả nhóm (PDR-047, sửa 2026-12-12).
   cancel(topicId: string): Promise<MyRegistration>;
 }
 

@@ -346,4 +346,60 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(0, published.ReservedCount);
         Assert.Equal(2, published.OpenSeats);
     }
+
+    // QA-14: hủy ghi danh thì lời mời đã xác nhận đóng hẳn, không xác nhận lại để "giữ chỗ" nữa.
+    [Fact]
+    public async Task CancellingRegistrationClosesTheConfirmedInvitationForGood()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var invite = (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single();
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
+
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new CancelRegistrationCommand(s[0], x.Id))).Status);
+
+        Assert.Equal(ReservationStatus.Cancelled, (await Reservations(x.Id)).Single().Status);
+        Assert.Equal(TopicStatus.NotRegistered, (await Read(db => db.ThesisTopics.SingleAsync(t => t.Id == x.Id))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new DeclineReservationCommand(s[0], invite.Id))).Status);
+    }
+
+    // Dữ liệu cũ: lời mời còn Confirmed dù nhóm đã hủy ghi danh vẫn không được báo "đã xác nhận".
+    [Fact]
+    public async Task LegacyConfirmedInvitationWithoutGroupIsNotReportedAsConfirmed()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var invite = (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single();
+        await Read(async db =>
+        {
+            (await db.TopicReservations.SingleAsync(r => r.Id == invite.Id)).Status = ReservationStatus.Confirmed;
+            return await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
+    }
+
+    // QA-13: mọi lời mời đã bị từ chối thì đề tài không còn ở chế độ giữ chỗ; người thứ ba không chen vào nhóm đã đăng ký.
+    [Fact]
+    public async Task OnlyLiveInvitationsKeepATopicOpenToJoinersAfterItHasAGroup()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        foreach (var student in new[] { s[0], s[1] })
+        {
+            var invite = (await Send(new ListMyReservationsQuery(student, w.RoundId))).Response.Data!.Single();
+            Assert.Equal(TopicResultStatus.Ok, (await Send(new DeclineReservationCommand(student, invite.Id))).Status);
+        }
+
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[2], x.Id, null))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[3], x.Id, null))).Status);
+        Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.RoundId == w.RoundId)));
+    }
 }

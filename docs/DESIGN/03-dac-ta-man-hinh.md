@@ -257,7 +257,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Hành vi**
 
 - Ghi danh: nhập thành viên bằng MSSV (kiểm tra hợp lệ).
-- Hủy ghi danh có hộp xác nhận với hai nút "Giữ ghi danh" và "Hủy ghi danh"; bất kỳ thành viên nhóm nào cũng thao tác được khi đợt còn mở đăng ký và nhóm chưa nộp đề cương. Hộp xác nhận nói rõ hủy cho cả nhóm; sau hủy giữ nguyên nhóm/đại diện và lịch sử theo [PDR-047](../decisions/PDR-047-huy-ghi-danh-de-tai-cong-bo.md).
+- Hủy ghi danh có hộp xác nhận với hai nút "Giữ ghi danh" và "Hủy ghi danh"; chỉ đại diện nhóm thao tác được (thành viên khác thấy ghi chú "Chỉ đại diện nhóm hủy được") khi đợt còn mở đăng ký và nhóm chưa nộp đề cương. Hộp xác nhận nói rõ hủy cho cả nhóm; sau hủy giữ nguyên nhóm/đại diện và lịch sử theo [PDR-047](../decisions/PDR-047-huy-ghi-danh-de-tai-cong-bo.md).
 - Hiện trạng thái đề tài và mức tối đa của GV; ẩn Ghi danh khi đề tài đã có nhóm.
 
 **Quy tắc nghiệp vụ**

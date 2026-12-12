@@ -28,6 +28,7 @@ public static class TopicRules
     public const string TopicTakenMessage = "Đề tài vừa có nhóm khác nhận. Tải lại danh sách và chọn đề tài khác.";
     public const string GroupHasTopicMessage = "Nhóm của bạn đã ghi danh một đề tài. Hủy ghi danh trước khi chọn đề tài khác.";
     public const string OnlyRepresentativeMessage = "Chỉ đại diện nhóm được ghi danh cho nhóm.";
+    public const string OnlyRepresentativeCancelMessage = "Chỉ đại diện nhóm được hủy ghi danh cho cả nhóm.";
     public const string FixedMembersMessage = "Nhóm đã có thành viên cố định; không đổi thành viên khi ghi danh lại.";
     public const string NotRegisteredMessage = "Nhóm không còn ghi danh đề tài này.";
     public const string NotPublicTopicMessage = "Chỉ ghi danh được đề tài giảng viên đã công bố.";

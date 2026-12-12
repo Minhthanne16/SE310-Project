@@ -34,7 +34,7 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 - [ ] Xác thực thành viên thuộc đợt, chưa có nhóm, từ 1 đến số tối đa của đợt (PDR-069), có một đại diện; chỉ người được phép gửi yêu cầu. *(Audit 29/11: PDR-069: frontend giới hạn cứng một thành viên bổ sung. )*
 - [x] Thiết kế ràng buộc database/transaction cho cạnh tranh ghi danh và thao tác lặp; lưu lịch sử từng thành viên.
 - [x] Dựng tìm kiếm, chi tiết, xác nhận ghi danh và lỗi đề tài vừa được nhóm khác nhận.
-- [x] Triển khai hủy ghi danh theo PDR-047: bất kỳ thành viên nào thao tác khi đợt còn mở đăng ký và nhóm chưa nộp đề cương; giữ nguyên nhóm và lịch sử, đề tài quay lại `Chưa đăng ký`.
+- [x] Triển khai hủy ghi danh theo PDR-047: chỉ đại diện thao tác (sửa 2026-12-12; trước đó bất kỳ thành viên) khi đợt còn mở đăng ký và nhóm chưa nộp đề cương; giữ nguyên nhóm và lịch sử, đề tài quay lại `Chưa đăng ký`.
 
 **Acceptance criteria:**
 - [x] Hai nhóm ghi danh đồng thời: đúng một nhóm thành công; nhóm thua nhận lỗi rõ và có thể làm mới danh sách.

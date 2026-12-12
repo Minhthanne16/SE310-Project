@@ -319,6 +319,13 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
         await context.TopicRegistrations
             .Where(r => r.TopicId == topicId && r.GroupId == groupId && r.CancelledAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.CancelledAt, now).SetProperty(r => r.CancelledById, actorId), cancellationToken);
+        // QA-14: thành viên nhóm được mời vào đề tài này mà hủy ghi danh thì lời mời đóng hẳn (Cancelled), không xác nhận lại được.
+        var memberIds = context.GroupMembers.Where(m => m.GroupId == groupId).Select(m => m.StudentId);
+        await context.TopicReservations
+            .Where(r => r.TopicId == topicId && memberIds.Contains(r.StudentId)
+                && (r.Status == ReservationStatus.Confirmed || r.Status == ReservationStatus.Pending))
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Cancelled).SetProperty(r => r.RespondedAt, now),
+                cancellationToken);
         context.TopicHistoryEntries.Add(history);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

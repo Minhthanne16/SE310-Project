@@ -90,6 +90,8 @@
 
 ### B06 — Eligibility nhập nhóm và confirm sau hủy (QA-13/14)
 
+**Trạng thái 2026-12-12:** B06a và B06b đã code và test backend (SQLite). Quyết định: hủy ghi danh thì lời mời của SV đó đóng hẳn (Cancelled), không có đường xác nhận lại. Còn kiểm HTTP/FE (hiển thị lời mời Cancelled) và PostgreSQL.
+
 **Loại/ưu tiên/owner:** hai bug P2 cùng vòng đời, BE + FE nếu response đổi. **Ánh xạ:** P03-S02/G3.4; PDR-047/068. **Phụ thuộc:** B04/B05.
 
 **Đầu việc:** chia hai regression/PR con: B06a kiểm nhóm có giữ chỗ hiệu lực để cho join; B06b hòa giải Confirmed khi hủy ghi danh. Không dùng `reservations.Count > 0` như bằng chứng luôn cho nhập nhóm; không trả confirm thành công chỉ từ trạng thái lịch sử.

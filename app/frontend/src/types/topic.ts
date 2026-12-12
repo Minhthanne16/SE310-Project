@@ -342,7 +342,7 @@ export interface MyReservation {
   canRespond: boolean;
 }
 
-// Hợp đồng P03-S03. Người gửi là đại diện khi tạo/sửa; bất kỳ thành viên nào hủy khi đơn còn chờ.
+// Hợp đồng P03-S03. Người gửi là đại diện khi tạo/sửa; bất kỳ thành viên nào hủy khi đơn còn chờ (PDR-012; riêng hủy ghi danh đề tài công bố chỉ đại diện, PDR-047).
 export interface ProposalInput extends TopicInput {
   roundId: string;
   supervisorId: string;
