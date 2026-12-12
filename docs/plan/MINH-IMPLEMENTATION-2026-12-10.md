@@ -1,6 +1,10 @@
 # Theo dõi triển khai Minh.md — 10/12/2026
 
-## Kết quả kiểm chứng mới nhất 13/12/2026
+## Đối chiếu PR #69 với main ngày 13/12/2026
+
+Nhánh đã chứa main tại `31268f4`. Backend build Release đạt sau khi bổ sung `BarrierRoundRepository.GetMilestoneAsync` theo interface mới; **742/742 test pass, 0 skip** trên PostgreSQL 17 cô lập. Restore NuGet đầy đủ trên máy này bị chặn kết nối; CI sẽ xác minh restore trên GitHub. Frontend CI trước bản sửa đã pass; diff hiện tại chỉ sửa test C#. Phase 00–08 hiện **135/222, còn 87** (15/24, 15/42, 9/25, 12/22, 14/23, 18/20, 20/21, 21/25, 11/20); backlog G0–G8 hiện **50/81, còn 31**, bốn ô phê duyệt vẫn mở. Không tick thêm vì sửa test không hoàn tất tiêu chí nghiệp vụ.
+
+## Ảnh chụp trước khi merge main ngày 13/12/2026
 
 HEAD `ffe5b99c6f6f13c494293bdae27aba901bc38c19`, working tree có thay đổi chưa commit. Full backend `dotnet test Backend.sln --no-restore --configuration Release` trên PostgreSQL 17 cô lập: **686/686 pass, 0 skip**. Frontend: **727/727 test** (`--maxWorkers=4`), `typecheck`, `lint`, `format:check` và `build` **30/30 route** đều pass. Build cần xóa cache `.next` sinh ra từ dev và quyền tải Google Fonts. `git diff --check` pass. Phase 00–08 đếm hiện hành **121/222, còn 101** (15/24, 15/42, 9/25, 12/22, 14/23, 10/20, 14/21, 21/25, 11/20). MVP G0–G8 **41/82, còn 41**; 4 ô phê duyệt riêng đều mở. Con số 44/81 trong ảnh chụp 12/12 đếm sai G8, đã hiệu chỉnh trong MVP plan.
 

@@ -1,5 +1,9 @@
 # Phase 02 — Đợt khóa luận, mốc và người tham gia
 
+## Đối chiếu PR #69 với main ngày 13/12/2026
+
+`IRoundRepository.GetMilestoneAsync` mới trên main làm `BarrierRoundRepository` trong `RoundConfigConcurrencyTests` không biên dịch (CS0535); đã bổ sung ủy quyền cùng chữ ký như repository thật. Build Release đạt, backend **742/742 pass, 0 skip** trên PostgreSQL test cô lập. Phase 02 vẫn **9/25, còn 16; CP02 0/3** vì bản sửa chỉ khôi phục kiểm thử, các tiêu chí nghiệm thu bên dưới còn mở.
+
 ## Bằng chứng bổ sung 13/12/2026
 
 Full backend **686/686 pass trên PostgreSQL cô lập, 0 skip**; frontend **727/727 pass**. `RoundLecturerRoleTests` **7/7 pass** xác nhận import cùng GV qua mã/email chỉ nhận một dòng, báo trùng theo dòng và audit cập nhật vai trò đơn/hàng loạt có target, cờ trước/sau. `LecturerRoleImportDialog.test.tsx` đọc `.xlsx` thực, preview và import cùng dữ liệu. `RoundWorkflowTests` kiểm xóa Nháp đóng liên kết mẫu; `RoundConfigTab.test.tsx` kiểm gợi ý dời cả khoảng mốc; `RoundConfigConcurrencyTests` kiểm transaction/khóa khi mở. Browser 12/12 xác nhận Giáo vụ tạo Nháp, tự điền chín mốc, lưu/reload và thấy Gantt. **Quyết định mới 13/12:** HD/PB/HĐ tham gia đợt đều xem tab Sinh viên và trạng thái nhóm theo [PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md); test `RoundStudentBoardTests`, `TopicApiTests.LecturerRoundStudentsOverHttp`, `LecturerRoundPage.test.tsx` đạt. Giữ các ô A11/A12 gộp và CP02 mở: chưa nghiệm thu copy/xóa/mở/kết thúc toàn luồng, import Excel qua UI/API thật, dashboard/HTTP đủ ba vai trò; OQ-033(a), MT06, OQ-033(e/f) còn chờ quyết định.

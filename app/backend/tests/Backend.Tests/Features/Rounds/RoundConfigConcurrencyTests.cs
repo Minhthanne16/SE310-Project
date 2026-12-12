@@ -337,6 +337,7 @@ public sealed class RoundConfigConcurrencyTests : IAsyncLifetime
         }
 
         public Task<IReadOnlyList<ThesisRound>> ListAsync(RoundStatus? status, string? program, string? normalizedSearch, CancellationToken cancellationToken = default) => inner.ListAsync(status, program, normalizedSearch, cancellationToken);
+        public Task<RoundMilestone?> GetMilestoneAsync(Guid roundId, MilestoneKey key, CancellationToken cancellationToken = default) => inner.GetMilestoneAsync(roundId, key, cancellationToken);
         public Task<bool> NameExistsAsync(string normalizedName, Guid? exceptId, CancellationToken cancellationToken = default) => inner.NameExistsAsync(normalizedName, exceptId, cancellationToken);
         public Task AddAsync(ThesisRound round, CancellationToken cancellationToken = default) => inner.AddAsync(round, cancellationToken);
         public Task SaveAsync(CancellationToken cancellationToken = default) => inner.SaveAsync(cancellationToken);
