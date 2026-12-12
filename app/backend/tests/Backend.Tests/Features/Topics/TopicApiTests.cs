@@ -434,7 +434,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff);
         await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", rep, new { memberCodes = Array.Empty<string>() });
         var url = $"/api/topics/{topicId}/outline";
-        var pdf = System.Text.Encoding.UTF8.GetBytes("%PDF-1.7\nđề cương\n%%EOF");
+        var pdf = System.Text.Encoding.UTF8.GetBytes("%PDF-1.7\nđề cương\nstartxref\n0\n%%EOF");
 
         var empty = await ReadJson(await Send(HttpMethod.Get, url, rep));
         Assert.Equal("member", empty.GetProperty("data").GetProperty("viewerRole").GetString());

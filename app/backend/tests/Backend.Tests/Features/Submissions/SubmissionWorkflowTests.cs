@@ -71,7 +71,7 @@ public sealed class SubmissionWorkflowTests : IDisposable
     internal static byte[] Pdf(string marker = "x", int padTo = 0)
     {
         var body = $"%PDF-1.7\n1 0 obj\n<< /Marker ({marker}) >>\nendobj\n";
-        var tail = "\ntrailer\n<< >>\n%%EOF\n";
+        var tail = "\ntrailer\n<< >>\nstartxref\n0\n%%EOF\n";
         var pad = Math.Max(0, padTo - body.Length - tail.Length);
         return Encoding.ASCII.GetBytes(body + new string(' ', pad) + tail);
     }
@@ -90,6 +90,9 @@ public sealed class SubmissionWorkflowTests : IDisposable
 
     private sealed record Person(Guid Id, string Code);
     private sealed record World(Guid RoundId, Person Lecturer, Person OtherLecturer, Person[] Students, Guid TopicId, Guid OtherTopicId);
+
+    private Task SetStatus(Guid topicId, TopicStatus status) =>
+        Db(async db => await db.ThesisTopics.Where(t => t.Id == topicId).ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, status)));
 
     private async Task<Person> Seed(UserRole role, string code)
     {
@@ -234,6 +237,7 @@ public sealed class SubmissionWorkflowTests : IDisposable
         _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
         Assert.Equal(TopicResultStatus.Ok, (await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId,
             "2026-11-05", "Ngoại lệ"))).Status);
+        await SetStatus(w.TopicId, TopicStatus.InProgress); // đăng ký đã đóng nên đề tài đang thực hiện
         _clock.Set(new DateTimeOffset(2026, 11, 6, 3, 0, 0, TimeSpan.Zero));
         Assert.Equal(0, await Send(new FinalizeExpiredThesesCommand()));
         Assert.Equal(TopicResultStatus.Invalid, (await Send(new MarkThesisIneligibleCommand(w.Lecturer.Id, w.TopicId, " "))).Status);
@@ -269,6 +273,57 @@ public sealed class SubmissionWorkflowTests : IDisposable
         Assert.Equal(2, state.Versions.Count);
         Assert.Equal(TopicResultStatus.Ok, (await Download(w.Students[0], versions[0].Id)).Status);
         Assert.Equal(TopicResultStatus.Ok, (await Download(w.Students[0], versions[1].Id)).Status);
+    }
+
+    [Theory]
+    [InlineData(TopicStatus.Confirmed, true)]
+    [InlineData(TopicStatus.Graded, true)]
+    [InlineData(TopicStatus.Registered, false)]
+    public async Task IneligibleDecisionOnlyFromThePdr011SourceStatesAndKeepsHistory(TopicStatus source, bool allowed)
+    {
+        var w = await RunningTopic();
+        _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId, "2026-11-05", "Ngoại lệ"))).Status);
+        await SetStatus(w.TopicId, source);
+        _clock.Set(new DateTimeOffset(2026, 11, 6, 3, 0, 0, TimeSpan.Zero));
+        var result = await Send(new MarkThesisIneligibleCommand(w.Lecturer.Id, w.TopicId, "Không nộp"));
+        Assert.Equal(allowed ? TopicResultStatus.Ok : TopicResultStatus.Conflict, result.Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new MarkThesisIneligibleCommand(w.Lecturer.Id, w.TopicId, "Lặp"))).Status);
+        await Db(async db =>
+        {
+            Assert.Equal(allowed ? TopicStatus.Ineligible : source, (await db.ThesisTopics.AsNoTracking().SingleAsync(t => t.Id == w.TopicId)).Status);
+            Assert.Equal(allowed ? 1 : 0, await db.TopicHistoryEntries.CountAsync(h => h.TopicId == w.TopicId && h.Action == "Không đủ điều kiện công bố"));
+        });
+    }
+
+    [Fact]
+    public async Task ManualLockIsBlockedByAnOpenFinalRequestButTheSystemLockIsNot()
+    {
+        var w = await RunningTopic();
+        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
+        var latest = Kind((await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"))).Response.Data!, "thesis").Versions[0].Id;
+        await Db(async db =>
+        {
+            db.RevisionRequests.Add(new RevisionRequest { TopicId = w.TopicId, Kind = SubmissionKind.Final, Content = "Sửa lại",
+                CreatedById = w.Lecturer.Id, RaisedOnSubmissionId = latest, CreatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+            var repo = new SubmissionRepository(db);
+            var history = new TopicHistoryEntry { TopicId = w.TopicId, Action = "Chốt", CreatedAt = DateTime.UtcNow };
+            Assert.False(await repo.LockThesisAsync(w.TopicId, latest, w.Students[0].Id, DateTime.UtcNow, history));
+            Assert.True(await repo.LockThesisAsync(w.TopicId, latest, null, DateTime.UtcNow,
+                new TopicHistoryEntry { TopicId = w.TopicId, Action = "Hệ thống chốt", CreatedAt = DateTime.UtcNow }));
+        });
+    }
+
+    [Fact]
+    public async Task AFinalRequestIsRejectedOnceTheThesisIsLocked()
+    {
+        var w = await RunningTopic();
+        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
+        var latest = Kind((await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"))).Response.Data!, "thesis").Versions[0].Id;
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new LockThesisCommand(w.Students[0].Id, w.TopicId, latest))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new CreateSubmissionRevisionRequestCommand(w.Lecturer.Id, w.TopicId, "final", "Sửa thêm"))).Status);
+        await Db(async db => Assert.Empty(await db.RevisionRequests.Where(r => r.TopicId == w.TopicId && r.Kind == SubmissionKind.Final).ToListAsync()));
     }
 
     [Fact]
@@ -652,7 +707,7 @@ public sealed class SubmissionWorkflowTests : IDisposable
             inner.ListLinksAsync(topicId, cancellationToken);
         public Task<RevisionRequest?> GetRequestAsync(Guid requestId, CancellationToken cancellationToken = default) =>
             inner.GetRequestAsync(requestId, cancellationToken);
-        public Task AddRequestAsync(RevisionRequest request, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default) =>
+        public Task<bool> AddRequestAsync(RevisionRequest request, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default) =>
             inner.AddRequestAsync(request, history, notifications, cancellationToken);
         public Task<bool> ResolveRequestAsync(Guid requestId, Guid actorId, DateTime now, TopicHistoryEntry history, CancellationToken cancellationToken = default) =>
             inner.ResolveRequestAsync(requestId, actorId, now, history, cancellationToken);
