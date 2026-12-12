@@ -180,7 +180,10 @@ public sealed class CreateProposalHandler(
         };
         proposal.History.Add(TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status,
             TopicHistoryActions.ProposalSubmitted, now, "Đề xuất đang chờ giảng viên hướng dẫn duyệt."));
-        var created = await groups.CreateProposalAsync(group, newGroup, proposal, cancellationToken);
+        var created = await groups.CreateProposalAsync(group, newGroup, proposal,
+            () => !TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock)), cancellationToken);
+        if (created == ProposalCreateOutcome.RegistrationClosed)
+            return Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage);
         if (created == ProposalCreateOutcome.MemberTaken)
             return Fail(TopicResultStatus.Conflict, "Bạn hoặc thành viên vừa vào một nhóm khác trong đợt. Tải lại trang rồi thử lại.");
         if (created != ProposalCreateOutcome.Created)
@@ -264,7 +267,7 @@ public sealed class CancelProposalHandler(
         var history = TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status, "Hủy đề xuất", now,
             "Hủy cho cả nhóm; nhóm giữ nguyên thành viên và đại diện.");
         if (!await topics.TransitionPendingProposalAsync(proposal.Id, null, TopicStatus.Cancelled, now, history, cancellationToken,
-                registrationToday: RoundRules.TodayVietnam(clock)))
+                registrationToday: () => RoundRules.TodayVietnam(clock)))
             return Fail(TopicResultStatus.Conflict, TopicRules.ProposalNotPendingMessage);
 
         proposal.Status = TopicStatus.Cancelled;
@@ -324,7 +327,7 @@ internal static class ProposalDecision
             Href = "/sv/don-dang-ky", CreatedAt = now
         }).ToList();
         if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken, notices,
-                RoundRules.TodayVietnam(clock)))
+                () => RoundRules.TodayVietnam(clock)))
             return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, "Đề xuất đã thay đổi. Tải lại trang rồi thử lại.");
 
         proposal.Status = nextStatus;

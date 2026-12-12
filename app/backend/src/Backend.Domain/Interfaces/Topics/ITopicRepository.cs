@@ -28,7 +28,7 @@ public interface ITopicRepository
     // cập nhật nên yêu cầu đọc trước hạn rồi chờ khóa vẫn bị chặn sau hạn (PDR-064, B02).
     Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
         TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null,
-        DateOnly? registrationToday = null);
+        Func<DateOnly>? registrationToday = null);
     // Lịch sử của các đề tài, không theo dõi thay đổi; lọc theo nhóm, hành động và thời điểm (UTC) nếu có.
     Task<IReadOnlyList<TopicHistoryEntry>> ListHistoryAsync(IReadOnlyCollection<Guid> topicIds, string? category = null,
         IReadOnlyCollection<string>? actions = null, DateTime? since = null, CancellationToken cancellationToken = default);

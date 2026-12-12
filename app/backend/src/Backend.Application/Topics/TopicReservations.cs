@@ -234,7 +234,8 @@ public sealed class TopicReservationHandler(
                 Href = RoundMapping.LecturerRoundHref(round.Id)
             }
         };
-        var outcome = await groups.ConfirmReservationAsync(reservation, round.MaxGroupSize, now, history, notifications, ct);
+        var outcome = await groups.ConfirmReservationAsync(reservation, round.MaxGroupSize, now, history, notifications,
+            () => !TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock)), ct);
         return outcome switch
         {
             ReservationConfirmOutcome.Confirmed => TopicResult<List<MyReservationDto>>.Ok(await Mine(round, request.StudentId, ct),
@@ -242,6 +243,7 @@ public sealed class TopicReservationHandler(
             ReservationConfirmOutcome.NotPending => (await topics.GetReservationAsync(reservation.Id, ct))?.Status == ReservationStatus.Confirmed
                 ? await AlreadyConfirmed(round, topic, request.StudentId, ct)
                 : Fail(TopicResultStatus.Conflict, "Lời mời không còn chờ xác nhận."),
+            ReservationConfirmOutcome.RegistrationClosed => Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage),
             ReservationConfirmOutcome.StudentHasGroup => Fail(TopicResultStatus.Conflict, "Bạn đã có nhóm trong đợt nên không xác nhận được giữ chỗ."),
             _ => Fail(TopicResultStatus.Conflict, "Nhóm của đề tài đã đủ sinh viên.")
         };

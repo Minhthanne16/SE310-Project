@@ -318,6 +318,24 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.StudentId == s[0])));
     }
 
+    // B05: ghi danh thất bại (rollback) không được giải phóng nhầm lời mời của SV.
+    [Fact]
+    public async Task AFailedRegistrationDoesNotReleaseTheStudentsInvitation()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0])).Response.Data!;
+        var y = (await Create(w, w.B)).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[1], y.Id, null))).Status);
+
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[0], y.Id, null))).Status);
+
+        Assert.Equal(ReservationStatus.Pending, (await Reservations(x.Id)).Single().Status);
+        Assert.Equal(0, await Read(db => db.TopicHistoryEntries.CountAsync(h => h.Action == "Giữ chỗ được thay thế")));
+        Assert.Equal(0, await Read(db => db.GroupMembers.CountAsync(m => m.StudentId == s[0])));
+    }
+
     [Fact]
     public async Task JoiningAReservationGroupReleasesTheJoinersOtherInvitation()
     {
@@ -460,6 +478,13 @@ public sealed class TopicReservationTests : IDisposable
 
         _clock.Set(new DateTimeOffset(2026, 9, 17, 0, 0, 0, TimeSpan.FromHours(7)));
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new AcceptProposalCommand(w.A, proposal.Id))).Status);
+        // B08: đọc danh sách sau hạn không tự chuyển trạng thái và không ghi audit mới; chỉ job mới làm.
+        var historyBefore = await Read(db => db.TopicHistoryEntries.CountAsync());
+        var statusesBefore = await Read(db => db.ThesisTopics.OrderBy(t => t.Id).Select(t => t.Status).ToListAsync());
+        await Send(new ListRoundTopicsQuery(w.RoundId));
+        await Send(new GetMyRegistrationQuery(s[0], w.RoundId));
+        Assert.Equal(historyBefore, await Read(db => db.TopicHistoryEntries.CountAsync()));
+        Assert.Equal(statusesBefore, await Read(db => db.ThesisTopics.OrderBy(t => t.Id).Select(t => t.Status).ToListAsync()));
         Assert.Equal(3, await Send(new CloseRegistrationsCommand()));
         Assert.Equal(0, await Send(new CloseRegistrationsCommand()));
 

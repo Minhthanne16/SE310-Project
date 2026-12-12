@@ -42,13 +42,18 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     }
 
     public async Task<ProposalCreateOutcome> CreateProposalAsync(ThesisGroup group, bool newGroup, ThesisTopic proposal,
-        CancellationToken cancellationToken = default)
+        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default)
     {
         for (var attempt = 1; attempt <= 3; attempt++)
         {
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             try
             {
+                if (registrationClosed?.Invoke() == true)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    return ProposalCreateOutcome.RegistrationClosed;
+                }
                 if (newGroup) context.ThesisGroups.Add(group);
                 proposal.Number = (await context.ThesisTopics.Where(t => t.RoundId == proposal.RoundId)
                     .MaxAsync(t => (int?)t.Number, cancellationToken) ?? 0) + 1;
@@ -92,11 +97,18 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     }
 
     public async Task<RegisterOutcome> RegisterAsync(ThesisGroup group, bool newGroup, Guid topicId, TopicRegistration registration,
-        TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
+        TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, Func<bool>? registrationClosed = null,
+        CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            await LockTopicAsync(topicId, cancellationToken);
+            if (registrationClosed?.Invoke() == true)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return RegisterOutcome.RegistrationClosed;
+            }
             if (newGroup)
             {
                 // Chỉ mục duy nhất (RoundId, StudentId) của GroupMembers chặn sinh viên vào hai nhóm.
@@ -158,12 +170,18 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     }
 
     public async Task<ReservationConfirmOutcome> ConfirmReservationAsync(TopicReservation reservation, int maxGroupSize, DateTime now,
-        TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
+        TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, Func<bool>? registrationClosed = null,
+        CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             await LockTopicAsync(reservation.TopicId, cancellationToken);
+            if (registrationClosed?.Invoke() == true)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return ReservationConfirmOutcome.RegistrationClosed;
+            }
             var confirmed = await context.TopicReservations
                 .Where(r => r.Id == reservation.Id && r.StudentId == reservation.StudentId && r.Status == ReservationStatus.Pending)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Confirmed).SetProperty(r => r.RespondedAt, now),
@@ -235,12 +253,17 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
 
     public async Task<JoinGroupOutcome> JoinTopicGroupAsync(Guid topicId, Guid groupId, Guid roundId, IReadOnlyCollection<Guid> studentIds,
         int maxGroupSize, DateTime now, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications,
-        CancellationToken cancellationToken = default)
+        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             await LockTopicAsync(topicId, cancellationToken);
+            if (registrationClosed?.Invoke() == true)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return JoinGroupOutcome.RegistrationClosed;
+            }
             var current = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == topicId).Select(t => t.GroupId).SingleAsync(cancellationToken);
             if (current != groupId)
             {

@@ -135,14 +135,17 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
 
     public async Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
         TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null,
-        DateOnly? registrationToday = null)
+        Func<DateOnly>? registrationToday = null)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Khóa dòng trước rồi mới đọc ngày: request chờ khóa phải dùng thời điểm sau khi có khóa, không phải lúc bắt đầu chờ.
+        await LockTopicAsync(topicId, cancellationToken);
+        var today = registrationToday?.Invoke();
         var updated = await context.ThesisTopics
             .Where(t => t.Id == topicId && t.Source == TopicSource.StudentProposal && t.Status == TopicStatus.PendingApproval)
             .Where(t => expectedSupervisorId == null || t.SupervisorId == expectedSupervisorId)
-            .Where(t => registrationToday == null || !context.RoundMilestones.Any(m => m.RoundId == t.RoundId
-                && m.Key == MilestoneKey.TopicRegistration && m.EndDate < registrationToday))
+            .Where(t => today == null || !context.RoundMilestones.Any(m => m.RoundId == t.RoundId
+                && m.Key == MilestoneKey.TopicRegistration && m.EndDate < today))
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, nextStatus).SetProperty(t => t.UpdatedAt, now), cancellationToken);
         if (updated == 0) return false;
 

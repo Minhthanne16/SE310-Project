@@ -40,6 +40,8 @@ public sealed class SubmissionWorkflowTests : IDisposable
     private readonly ManualTimeProvider _clock = new(DuringSubmission);
     private readonly InMemoryDocumentStorage _storage = new();
     private bool _failDatabase;
+    // Chạy một lần ngay sau lần đọc danh sách phiên bản kế tiếp (mô phỏng nhóm nộp thêm giữa lúc đọc và chốt).
+    private Func<Task>? _afterListReports;
 
     public SubmissionWorkflowTests()
     {
@@ -55,7 +57,7 @@ public sealed class SubmissionWorkflowTests : IDisposable
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<IOutlineRepository, OutlineRepository>();
         services.AddScoped<ISubmissionRepository>(p =>
-            new FailingRepository(new SubmissionRepository(p.GetRequiredService<ApplicationDbContext>()), () => _failDatabase));
+            new FailingRepository(new SubmissionRepository(p.GetRequiredService<ApplicationDbContext>()), () => _failDatabase, () => { var hook = _afterListReports; _afterListReports = null; return hook; }));
         services.AddSingleton<IDocumentStorage>(_storage);
         _provider = services.BuildServiceProvider();
         using var scope = _provider.CreateScope();
@@ -324,6 +326,31 @@ public sealed class SubmissionWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.Ok, (await Send(new LockThesisCommand(w.Students[0].Id, w.TopicId, latest))).Status);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new CreateSubmissionRevisionRequestCommand(w.Lecturer.Id, w.TopicId, "final", "Sửa thêm"))).Status);
         await Db(async db => Assert.Empty(await db.RevisionRequests.Where(r => r.TopicId == w.TopicId && r.Kind == SubmissionKind.Final).ToListAsync()));
+    }
+
+    // B11: bản cũ đọc trước lock không được chốt; thử lại thấy bản mới nhất và chốt đúng một lần.
+    [Fact]
+    public async Task AutoLockRereadsTheNewestVersionWhenOneArrivesBetweenReadAndLock()
+    {
+        var w = await RunningTopic();
+        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
+        await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"));
+        var newest = Guid.NewGuid();
+        _afterListReports = () => Db(async db =>
+        {
+            db.TopicSubmissions.Add(new TopicSubmission { Id = newest, TopicId = w.TopicId, Kind = SubmissionKind.Thesis, VersionNo = 2,
+                ObjectKey = $"k/{newest}", FileName = "v2.pdf", SizeBytes = 10, SubmittedById = w.Students[0].Id });
+            await db.SaveChangesAsync();
+        });
+        _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
+        Assert.Equal(1, await Send(new FinalizeExpiredThesesCommand()));
+        Assert.Equal(0, await Send(new FinalizeExpiredThesesCommand()));
+        await Db(async db =>
+        {
+            Assert.Equal(newest, (await db.ThesisTopics.AsNoTracking().SingleAsync(t => t.Id == w.TopicId)).FinalThesisSubmissionId);
+            Assert.Single(await db.TopicHistoryEntries.Where(h => h.TopicId == w.TopicId && h.Action == "Hệ thống chốt bản khóa luận cuối").ToListAsync());
+            Assert.Equal(2, await db.TopicSubmissions.CountAsync(s => s.TopicId == w.TopicId && s.Kind == SubmissionKind.Thesis));
+        });
     }
 
     [Fact]
@@ -687,10 +714,14 @@ public sealed class SubmissionWorkflowTests : IDisposable
         Assert.All(copy.Milestones, m => Assert.Equal(string.Empty, m.LateEndDate));
     }
 
-    private sealed class FailingRepository(ISubmissionRepository inner, Func<bool> fail) : ISubmissionRepository
+    private sealed class FailingRepository(ISubmissionRepository inner, Func<bool> fail, Func<Func<Task>?> hook) : ISubmissionRepository
     {
-        public Task<IReadOnlyList<TopicSubmission>> ListReportsAsync(Guid topicId, CancellationToken cancellationToken = default) =>
-            inner.ListReportsAsync(topicId, cancellationToken);
+        public async Task<IReadOnlyList<TopicSubmission>> ListReportsAsync(Guid topicId, CancellationToken cancellationToken = default)
+        {
+            var result = await inner.ListReportsAsync(topicId, cancellationToken);
+            if (hook() is { } after) await after();
+            return result;
+        }
         public Task<IReadOnlyList<TopicSubmission>> ListThesesForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
             inner.ListThesesForTopicsAsync(topicIds, cancellationToken);
         public Task<IReadOnlyList<TopicSubmission>> ListForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
