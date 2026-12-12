@@ -119,18 +119,14 @@ public sealed class RegisterTopicHandler(
                 group.Members.Add(new GroupMember { GroupId = group.Id, RoundId = round.Id, StudentId = studentId, CreatedAt = now });
         }
 
-        // Giữ chỗ (PDR-068 mục 4): chỗ đang giữ cho sinh viên được mời không bị người khác chiếm.
-        var reservations = await topics.ListReservationsAsync([topic.Id], cancellationToken);
-        // Lời mời của chính những người đang ghi danh không tính là chỗ giữ cho người khác (QA-10).
-        var registrants = group.Members.Select(m => m.StudentId).ToHashSet();
-        var pendingSeats = reservations.Count(r => ReservationRules.ActivePending(r, round, today) && !registrants.Contains(r.StudentId));
-        // Đề tài đã có nhóm (kể cả đề tài giữ chỗ) thì không ai ghi danh vào thêm: nhóm lập sẵn khi ghi danh (khai đủ thành viên)
-        // hoặc qua lời mời giữ chỗ; sinh viên được mời dùng xác nhận lời mời, không tự vào nhóm (QA-13; PDR-068 G1 bỏ 2026-12-12).
+        // Đề tài đã có nhóm thì không ai ghi danh vào thêm (QA-13; PDR-068 G1 bỏ 2026-12-12).
         if (topic.GroupId is not null || TopicRules.Effective(topic, round, today) != TopicStatus.NotRegistered)
             return Fail(TopicResultStatus.Conflict, TopicRules.TopicTakenMessage);
-        if (group.Members.Count > round.MaxGroupSize - pendingSeats)
-            return Fail(TopicResultStatus.Conflict,
-                $"Đề tài chỉ còn {Math.Max(0, round.MaxGroupSize - pendingSeats)} chỗ trống ({pendingSeats} chỗ đang giữ cho sinh viên được giảng viên mời).");
+        // Đề tài còn lời mời giữ chỗ hiệu lực thì tạm không nhận ghi danh từ sinh viên (kể cả người được mời):
+        // người được mời dùng xác nhận lời mời. Lời mời đã từ chối/hết hạn/hủy/thay thế thì không còn giữ đề tài.
+        var reservations = await topics.ListReservationsAsync([topic.Id], cancellationToken);
+        if (reservations.Any(r => r.Status == ReservationStatus.Confirmed || ReservationRules.ActivePending(r, round, today)))
+            return Fail(TopicResultStatus.Conflict, TopicRules.TopicReservedMessage);
 
         var names = await topics.GetUserNamesAsync(group.Members.Select(m => m.StudentId).ToList(), cancellationToken);
         var memberText = string.Join(", ", group.Members
