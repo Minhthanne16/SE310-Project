@@ -20,6 +20,20 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
     private readonly ServiceProvider _provider;
 
+    // Mẫu chỉ gán được cho đợt có thật; thứ tự mã đợt giữ nguyên thứ tự mà test liệt kê gán mong đợi.
+    internal const string Ths = "11111111-1111-1111-1111-111111111111";
+    internal const string Vb1 = "22222222-2222-2222-2222-222222222222";
+    internal const string Vb2 = "33333333-3333-3333-3333-333333333333";
+    internal const string R1 = "44444444-4444-4444-4444-444444444444";
+
+    internal static async Task SeedRounds(ApplicationDbContext db)
+    {
+        foreach (var id in new[] { Ths, Vb1, Vb2, R1 })
+            if (!await db.ThesisRounds.AnyAsync(r => r.Id == Guid.Parse(id)))
+                db.ThesisRounds.Add(new ThesisRound { Id = Guid.Parse(id), Name = id, NormalizedName = id, Program = "Văn bằng 1", PeriodLabel = "K1" });
+        await db.SaveChangesAsync();
+    }
+
     public EvaluationTemplateWorkflowTests()
     {
         _connection.Open();
@@ -31,7 +45,9 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
         services.AddScoped<IScoreRepository, ScoreRepository>();
         _provider = services.BuildServiceProvider();
         using var scope = _provider.CreateScope();
-        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Database.EnsureCreated();
+        SeedRounds(db).GetAwaiter().GetResult();
     }
 
     public void Dispose()
@@ -201,7 +217,7 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
         Assert.Equal("Active", (await Send(new UpdateEvaluationTemplateCommand(created.Id, CommitteeTemplate()))).Response.Data!.Status);
 
         // Đang được gán thì phải giữ đủ điều kiện.
-        await Send(new AssignEvaluationTemplateCommand("r-vb1-hk1", "Committee", created.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb1, "Committee", created.Id));
         var assignedToDraft = await Send(new UpdateEvaluationTemplateCommand(created.Id, CommitteeTemplate(status: "Draft")));
         Assert.Equal(EvaluationResultStatus.Invalid, assignedToDraft.Status);
         Assert.Equal(EvaluationMapping_AssignedKeepValid, assignedToDraft.Response.Message);
@@ -216,40 +232,172 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
         var other = await Create(CommitteeTemplate("Mẫu hội đồng 2"));
         var draft = await Create(CommitteeTemplate("Mẫu nháp", "Draft"));
 
-        var notActive = await Send(new AssignEvaluationTemplateCommand("r-ths-1-2026", "Committee", draft.Id));
+        var notActive = await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Ths, "Committee", draft.Id));
         Assert.Equal(EvaluationResultStatus.Invalid, notActive.Status);
-        var missing = await Send(new AssignEvaluationTemplateCommand("r-ths-1-2026", "Committee", Guid.NewGuid()));
+        var missing = await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Ths, "Committee", Guid.NewGuid()));
         Assert.Equal(EvaluationResultStatus.NotFound, missing.Status);
 
-        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new AssignEvaluationTemplateCommand("r-ths-1-2026", "Committee", other.Id))).Status);
-        var reassigned = await Send(new AssignEvaluationTemplateCommand("r-ths-1-2026", "Committee", active.Id));
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Ths, "Committee", other.Id))).Status);
+        var reassigned = await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Ths, "Committee", active.Id));
         Assert.Equal("Mẫu hội đồng", reassigned.Response.Data!.TemplateName);
-        await Send(new AssignEvaluationTemplateCommand("r-vb1-hk1", "Supervisor", active.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb1, "Supervisor", active.Id));
 
-        var forRound = (await Send(new GetEvaluationAssignmentsQuery("r-ths-1-2026"))).Data!;
+        var forRound = (await Send(new GetEvaluationAssignmentsQuery(EvaluationTemplateWorkflowTests.Ths))).Data!;
         var only = Assert.Single(forRound);
         Assert.Equal(("Committee", active.Id, "Mẫu hội đồng"), (only.Role, only.TemplateId, only.TemplateName));
         var listed = (await Send(new GetEvaluationTemplatesQuery())).Data!.Single(t => t.Id == active.Id);
-        Assert.Equal(["r-ths-1-2026:Committee", "r-vb1-hk1:Supervisor"], listed.Assignments.Select(a => $"{a.RoundId}:{a.Role}"));
+        Assert.Equal([$"{EvaluationTemplateWorkflowTests.Ths}:Committee", $"{EvaluationTemplateWorkflowTests.Vb1}:Supervisor"], listed.Assignments.Select(a => $"{a.RoundId}:{a.Role}"));
 
         var blocked = await Send(new DeleteEvaluationTemplateCommand(active.Id));
         Assert.Equal(EvaluationResultStatus.Conflict, blocked.Status);
         Assert.Equal(DeleteEvaluationTemplateHandler.AssignedMessage, blocked.Response.Message);
 
-        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new UnassignEvaluationTemplateCommand("r-ths-1-2026", "Committee"))).Status);
-        Assert.Equal(EvaluationResultStatus.NotFound, (await Send(new UnassignEvaluationTemplateCommand("r-ths-1-2026", "Committee"))).Status);
-        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new UnassignEvaluationTemplateCommand("r-vb1-hk1", "Supervisor"))).Status);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new UnassignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Ths, "Committee"))).Status);
+        Assert.Equal(EvaluationResultStatus.NotFound, (await Send(new UnassignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Ths, "Committee"))).Status);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new UnassignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb1, "Supervisor"))).Status);
         Assert.Equal(EvaluationResultStatus.Conflict, (await Send(new DeleteEvaluationTemplateCommand(active.Id))).Status);
         Assert.Equal(EvaluationResultStatus.Ok, (await Send(new GetEvaluationTemplateQuery(active.Id))).Status);
         Assert.Equal(EvaluationResultStatus.Ok, (await Send(new DeleteEvaluationTemplateCommand(draft.Id))).Status);
         Assert.Equal(EvaluationResultStatus.NotFound, (await Send(new GetEvaluationTemplateQuery(draft.Id))).Status);
     }
 
+    // PDR-035: biên tổng điểm khi đưa vào dùng; mẫu nháp vẫn lưu được.
+    [Theory]
+    [InlineData(9.99, false)]
+    [InlineData(10, true)]
+    [InlineData(10.01, false)]
+    public async Task OnlyATotalOfExactlyTenCanBePutIntoUse(double total, bool accepted)
+    {
+        EvaluationTemplateInputDto Input(string name, string status)
+        {
+            var input = CommitteeTemplate(name, status);
+            input.MaxScore = (decimal)total;
+            input.Criteria = [Criterion("Một", (decimal)total, ("Hạng mục", (decimal)total))];
+            return input;
+        }
+        var draft = await Create(Input("Mẫu biên", "Draft"));
+
+        var activate = await Send(new ChangeEvaluationTemplateStatusCommand(draft.Id, "Active"));
+
+        Assert.Equal(accepted ? EvaluationResultStatus.Ok : EvaluationResultStatus.Invalid, activate.Status);
+        if (accepted) return;
+        Assert.Contains(EvaluationTemplateRules.UsableScoreMessage, activate.Response.Errors!);
+        var create = await Assert.ThrowsAsync<ValidationException>(() => Send(new CreateEvaluationTemplateCommand(Input("Mẫu biên 2", "Active"))));
+        Assert.Contains(create.Errors, e => e.ErrorMessage == EvaluationTemplateRules.UsableScoreMessage);
+    }
+
+    // Mẫu thang 100 có từ trước: không gán mới, không mở lại, nhưng vẫn đóng được; liên kết đã gán giữ nguyên.
+    [Fact]
+    public async Task LegacyTemplateOnAnotherScaleCannotBeNewlyUsed()
+    {
+        var template = await Create(CommitteeTemplate());
+        await Send(new AssignEvaluationTemplateCommand(R1, "Committee", template.Id));
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            (await db.EvaluationTemplates.SingleAsync(t => t.Id == template.Id)).MaxScore = 100m;
+            await db.SaveChangesAsync();
+        }
+
+        var same = await Send(new AssignEvaluationTemplateCommand(R1, "Committee", template.Id));
+        var newRound = await Send(new AssignEvaluationTemplateCommand(Vb1, "Committee", template.Id));
+
+        Assert.Equal(EvaluationResultStatus.Ok, same.Status);
+        Assert.Equal(EvaluationResultStatus.Invalid, newRound.Status);
+        Assert.Equal(EvaluationTemplateRules.UsableScoreMessage, newRound.Response.Message);
+        var active = (await Send(new GetEvaluationTemplateQuery(template.Id))).Response.Data!;
+        Assert.Equal(100m, active.MaxScore);
+        Assert.Single(active.Assignments);
+    }
+
+    // Mã đợt viết hoa hoặc không gạch nối vẫn lưu và tìm theo dạng chuẩn.
+    [Fact]
+    public async Task AssignmentStoresTheCanonicalRoundId()
+    {
+        var template = await Create(CommitteeTemplate());
+        var id = Guid.NewGuid();
+        using (var scope = _provider.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.ThesisRounds.Add(new ThesisRound { Id = id, Name = "Đợt chuẩn hóa", NormalizedName = "đợt chuẩn hóa", Program = "Văn bằng 1", PeriodLabel = "K1" });
+            await db.SaveChangesAsync();
+        }
+
+        var assigned = await Send(new AssignEvaluationTemplateCommand(id.ToString("N").ToUpperInvariant(), "Committee", template.Id));
+
+        Assert.Equal(id.ToString(), assigned.Response.Data!.RoundId);
+        Assert.Single((await Send(new GetEvaluationAssignmentsQuery(id.ToString().ToUpperInvariant()))).Data!);
+        Assert.Equal(EvaluationResultStatus.Ok, (await Send(new UnassignEvaluationTemplateCommand(id.ToString("N"), "Committee"))).Status);
+    }
+
+    [Fact]
+    public async Task UnknownRoundIsRejected()
+    {
+        var template = await Create(CommitteeTemplate());
+        foreach (var roundId in new[] { Guid.NewGuid().ToString(), "khong-phai-ma-dot" })
+        {
+            var result = await Send(new AssignEvaluationTemplateCommand(roundId, "Committee", template.Id));
+            Assert.Equal(EvaluationResultStatus.NotFound, result.Status);
+            Assert.Equal("Không tìm thấy đợt khóa luận.", result.Response.Message);
+        }
+        var stored = (await Send(new GetEvaluationTemplateQuery(template.Id))).Response.Data!;
+        Assert.False(stored.IsVersionLocked);
+        Assert.Empty(stored.AssignmentHistory);
+    }
+
+    [Fact]
+    public async Task RepeatingAnAssignmentOfAClosedTemplateIsStillAccepted()
+    {
+        var template = await Create(CommitteeTemplate());
+        await Send(new AssignEvaluationTemplateCommand(R1, "Committee", template.Id));
+        await Send(new ChangeEvaluationTemplateStatusCommand(template.Id, "Closed"));
+
+        var again = await Send(new AssignEvaluationTemplateCommand(R1, "Committee", template.Id));
+        var newRound = await Send(new AssignEvaluationTemplateCommand(Vb1, "Committee", template.Id));
+
+        Assert.Equal(EvaluationResultStatus.Ok, again.Status);
+        Assert.Equal(EvaluationResultStatus.Invalid, newRound.Status);
+        Assert.Single((await Send(new GetEvaluationTemplateQuery(template.Id))).Response.Data!.AssignmentHistory);
+    }
+
+    [Fact]
+    public async Task ClosingAndReopeningKeepsWhoAndWhen()
+    {
+        var template = await Create(CommitteeTemplate());
+        Guid actor;
+        using (var scope = _provider.CreateScope())
+            actor = await RoundWorkflowTests.SeedUser(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>(),
+                UserRole.AcademicAffairs, "GVU9", "Giáo vụ Chín", "CNPM");
+        await Send(new ChangeEvaluationTemplateStatusCommand(template.Id, "Closed", actor));
+        await Send(new ChangeEvaluationTemplateStatusCommand(template.Id, "Closed", actor));
+        await Send(new ChangeEvaluationTemplateStatusCommand(template.Id, "Active", actor));
+
+        var history = (await Send(new GetEvaluationTemplateQuery(template.Id))).Response.Data!.StatusHistory;
+
+        // Lần đóng lặp không ghi thêm; mới nhất đứng trước.
+        Assert.Equal([("Closed", "Active"), ("Active", "Closed")], history.Select(h => (h.From, h.To)));
+        Assert.All(history, h => Assert.Equal((actor, "Giáo vụ Chín"), (h.ActorUserId!.Value, h.ActorName)));
+        Assert.All(history, h => Assert.NotEqual(default, h.ChangedAt));
+    }
+
+    [Theory]
+    [InlineData(1000, 1)]
+    [InlineData(1, 1000)]
+    public async Task DraftRejectsScoresOutsideTheStorableRange(int criterionScore, int subScore)
+    {
+        var draft = CommitteeTemplate("Mẫu tràn số", "Draft");
+        draft.Criteria = [Criterion("Một", criterionScore, ("Hạng mục", subScore))];
+
+        var error = await Assert.ThrowsAsync<ValidationException>(() => Send(new CreateEvaluationTemplateCommand(draft)));
+
+        Assert.Contains(error.Errors, e => e.ErrorMessage.EndsWith("tối đa 100."));
+    }
+
     [Fact]
     public async Task RepeatingSameAssignmentDoesNotCreateAnotherHistoryRecord()
     {
         var template = await Create(CommitteeTemplate());
-        var command = new AssignEvaluationTemplateCommand("r-1", "Committee", template.Id);
+        var command = new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee", template.Id);
         Assert.Equal(EvaluationResultStatus.Ok, (await Send(command)).Status);
         Assert.Equal(EvaluationResultStatus.Ok, (await Send(command)).Status);
         using var scope = _provider.CreateScope();
@@ -262,9 +410,9 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
     {
         var first = await Create(CommitteeTemplate("First"));
         var second = await Create(CommitteeTemplate("Second"));
-        await Send(new AssignEvaluationTemplateCommand("r-1", "Committee", first.Id));
-        await Send(new AssignEvaluationTemplateCommand("r-1", "Reviewer", first.Id));
-        await Send(new AssignEvaluationTemplateCommand("r-1", "Committee", second.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee", first.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Reviewer", first.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee", second.Id));
 
         var old = (await Send(new GetEvaluationTemplateQuery(first.Id))).Response.Data!;
         var replacement = (await Send(new GetEvaluationTemplateQuery(second.Id))).Response.Data!;
@@ -273,13 +421,13 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
         Assert.Equal(Assert.Single(replacement.AssignmentHistory).AssignedAt, ended.EndedAt);
         Assert.Null(old.AssignmentHistory.Single(h => h.Role == "Reviewer").EndedAt);
 
-        await Send(new UnassignEvaluationTemplateCommand("r-1", "Committee"));
+        await Send(new UnassignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee"));
         var unassigned = (await Send(new GetEvaluationTemplateQuery(second.Id))).Response.Data!;
         Assert.Empty(unassigned.Assignments);
         Assert.NotNull(Assert.Single(unassigned.AssignmentHistory).EndedAt);
         Assert.True(unassigned.IsVersionLocked);
 
-        await Send(new AssignEvaluationTemplateCommand("r-1", "Committee", second.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee", second.Id));
         var listed = (await Send(new GetEvaluationTemplatesQuery())).Data!.Single(t => t.Id == second.Id);
         Assert.Single(listed.Assignments);
         Assert.Equal(2, listed.AssignmentHistory.Count);
@@ -297,12 +445,12 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
             entity.IsVersionLocked = true;
             db.EvaluationTemplateAssignmentHistory.Add(new EvaluationTemplateAssignmentHistory
             {
-                TemplateId = template.Id, RoundId = "r-1", Role = GradingRole.Committee, IsLegacyUncertain = true
+                TemplateId = template.Id, RoundId = EvaluationTemplateWorkflowTests.R1, Role = GradingRole.Committee, IsLegacyUncertain = true
             });
             await db.SaveChangesAsync();
         }
-        await Send(new AssignEvaluationTemplateCommand("r-1", "Committee", template.Id));
-        await Send(new UnassignEvaluationTemplateCommand("r-1", "Committee"));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee", template.Id));
+        await Send(new UnassignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee"));
         var loaded = (await Send(new GetEvaluationTemplateQuery(template.Id))).Response.Data!;
         Assert.True(loaded.IsVersionLocked);
         Assert.Empty(loaded.Assignments);
@@ -315,9 +463,9 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
     {
         var template = await Create(CommitteeTemplate("Mẫu gỡ gán"));
         var kept = await Create(CommitteeTemplate("Mẫu giữ lại"));
-        await Send(new AssignEvaluationTemplateCommand("r-vb1-hk1", "Committee", template.Id));
-        await Send(new AssignEvaluationTemplateCommand("r-vb2-hk1", "Reviewer", template.Id));
-        await Send(new AssignEvaluationTemplateCommand("r-vb1-hk1", "Supervisor", kept.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb1, "Committee", template.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb2, "Reviewer", template.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb1, "Supervisor", kept.Id));
 
         var result = await Send(new DeleteEvaluationTemplateCommand(template.Id, RemoveAssignments: true));
 
@@ -330,11 +478,11 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
     public async Task PreviouslyAssignedTemplateRetainsCriteriaAfterUnassignment()
     {
         var created = await Create(CommitteeTemplate());
-        await Send(new AssignEvaluationTemplateCommand("r-vb1-hk1", "Committee", created.Id));
+        await Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb1, "Committee", created.Id));
         var input = CommitteeTemplate("Phiếu sửa");
         input.Criteria = [Criterion("Tiêu chí mới", 10, ("A", 10))];
         Assert.False((await Send(new UpdateEvaluationTemplateCommand(created.Id, input))).Response.Success);
-        await Send(new UnassignEvaluationTemplateCommand("r-vb1-hk1", "Committee"));
+        await Send(new UnassignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb1, "Committee"));
         Assert.False((await Send(new UpdateEvaluationTemplateCommand(created.Id, input))).Response.Success);
         Assert.False((await Send(new ChangeEvaluationTemplateStatusCommand(created.Id, "Draft"))).Response.Success);
         var loaded = (await Send(new GetEvaluationTemplateQuery(created.Id))).Response.Data!;
@@ -354,7 +502,7 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
         using var scope = _provider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var history = Assert.Single(await db.EvaluationTemplateAssignmentHistory.ToListAsync());
-        Assert.Equal((created.Id, "r-vb1-hk1", GradingRole.Committee), (history.TemplateId, history.RoundId, history.Role));
+        Assert.Equal((created.Id, EvaluationTemplateWorkflowTests.Vb1, GradingRole.Committee), (history.TemplateId, history.RoundId, history.Role));
     }
 
     [Fact]
@@ -400,8 +548,8 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
 
     [Theory]
     [InlineData("r 1", "Committee", "Mã đợt không hợp lệ.")]
-    [InlineData("r-1", "Chair", "Vai trò chấm phải là Supervisor, Reviewer hoặc Committee.")]
-    [InlineData("r-1", "1", "Vai trò chấm phải là Supervisor, Reviewer hoặc Committee.")]
+    [InlineData(EvaluationTemplateWorkflowTests.R1, "Chair", "Vai trò chấm phải là Supervisor, Reviewer hoặc Committee.")]
+    [InlineData(EvaluationTemplateWorkflowTests.R1, "1", "Vai trò chấm phải là Supervisor, Reviewer hoặc Committee.")]
     public async Task RejectsInvalidAssignmentKeys(string roundId, string role, string message)
     {
         var ex = await Assert.ThrowsAsync<ValidationException>(() =>

@@ -14,6 +14,8 @@ public sealed class EvaluationTemplateDto
     public List<EvaluationCriterionDto> Criteria { get; set; } = [];
     public List<EvaluationTemplateUsageDto> Assignments { get; set; } = [];
     public List<EvaluationAssignmentHistoryDto> AssignmentHistory { get; set; } = [];
+    // Chỉ có ở GET chi tiết.
+    public List<EvaluationStatusChangeDto> StatusHistory { get; set; } = [];
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
@@ -90,4 +92,13 @@ public sealed class EvaluationAssignmentDto
 public sealed class AssignEvaluationTemplateDto
 {
     public Guid TemplateId { get; set; }
+}
+
+public class EvaluationStatusChangeDto
+{
+    public string From { get; set; } = string.Empty;
+    public string To { get; set; } = string.Empty;
+    public Guid? ActorUserId { get; set; }
+    public string? ActorName { get; set; }
+    public DateTime ChangedAt { get; set; }
 }

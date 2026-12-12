@@ -124,6 +124,31 @@ public sealed class ScoreConcurrencyTests : IAsyncLifetime
         Assert.Equal(TopicStatus.Graded, await Query(db => db.ThesisTopics.Where(x => x.Id == t.Id).Select(x => x.Status).SingleAsync()));
     }
 
+    // Sửa phiếu đua với xác nhận: bản xác nhận phải ghi đúng điểm đang lưu, và sau xác nhận không sửa lọt được nữa.
+    [PostgresFact]
+    public async Task EditingASheetNeverSlipsPastAConfirmation()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var (w, t) = await Setup();
+            foreach (var (actor, role) in new[] { (w.A, ScoreRole.Supervisor), (w.B, ScoreRole.Reviewer), (w.D, ScoreRole.Chair), (w.D, ScoreRole.Secretary) })
+                Assert.Equal(TopicResultStatus.Ok, (await Save(w, actor, t, role, 8)()).Status);
+
+            var edit = Send(new SaveScoreSheetCommand(w.A, t.Id, t.Students[0], "Supervisor",
+                new ScoreSheetInputDto { Version = 1, Items = ScoreWorkflowTests.Items(w, 9) }));
+            var confirm = Send(new ConfirmResultsCommand(w.Staff, [t.Id]));
+            await Task.WhenAll(edit, confirm);
+
+            Assert.True((await confirm).Response.Data!.Single().Ok);
+            var saved = (await edit).Status == TopicResultStatus.Ok;
+            var detail = await Query(db => db.TopicHistoryEntries
+                .Where(h => h.TopicId == t.Id && h.Action == "Xác nhận kết quả").Select(h => h.Detail!).SingleAsync());
+            // (8 + 8 + 2 × 9 + 2 × 8) / 6 = 8.33 nếu sửa kịp trước xác nhận.
+            Assert.Contains(saved ? "8.33" : "8.00", detail);
+            Assert.Equal(TopicStatus.Confirmed, await Query(db => db.ThesisTopics.Where(x => x.Id == t.Id).Select(x => x.Status).SingleAsync()));
+        }
+    }
+
     [PostgresFact]
     public async Task RepeatedConcurrentConfirmAndPublishRecordOnce()
     {

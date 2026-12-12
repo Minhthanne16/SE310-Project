@@ -382,6 +382,38 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.ToTable("EvaluationTemplateAssignmentHistory");
                 });
 
+            modelBuilder.Entity("Backend.Domain.Entities.EvaluationTemplateStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FromStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("TemplateId");
+
+                    b.ToTable("EvaluationTemplateStatusChanges");
+                });
+
             modelBuilder.Entity("Backend.Domain.Entities.GroupMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1734,6 +1766,22 @@ namespace Backend.Infrastructure.Data.Migrations
                         .HasForeignKey("TemplateId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.EvaluationTemplateStatusChange", b =>
+                {
+                    b.HasOne("Backend.Domain.Entities.User", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Backend.Domain.Entities.EvaluationTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.GroupMember", b =>

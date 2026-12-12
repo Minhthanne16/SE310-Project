@@ -955,6 +955,7 @@ textarea:disabled,
 .app-logo {
   display: flex;
   align-items: center;
+  min-height: 40px;
   gap: 12px;
   padding: 0 8px;
   font-size: var(--font-size-emphasis);

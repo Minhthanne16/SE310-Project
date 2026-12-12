@@ -134,6 +134,28 @@ public sealed class ReviewerAssignmentApiTests : IClassFixture<TopicApiTests.Fac
     }
 
     // Đợt đang diễn ra với một đề tài đã có nhóm và đề cương được duyệt (đặt trực tiếp trong database).
+    // PDR-070 mục 3 qua HTTP: đổi vai trò bằng API của đợt rồi gán trực tiếp, không qua UI.
+    [Fact]
+    public async Task OnlyALecturerWithTheReviewerRoleCanBeAssignedThroughTheApi()
+    {
+        var s = await Prepare();
+        Task<HttpResponseMessage> Roles(Account who, bool supervisor, bool reviewer, bool committee) =>
+            Send(HttpMethod.Put, $"/api/rounds/{s.RoundId}/lecturers/{who.Id}/roles", s.Staff,
+                new { isSupervisor = supervisor, isReviewer = reviewer, isCommittee = committee });
+        Task<HttpResponseMessage> Assign(Account who) => Send(HttpMethod.Put, $"/api/reviewer-assignments/{s.TopicId}", s.Staff,
+            new { reviewerId = who.Id, expectedReviewerId = (Guid?)null });
+
+        Assert.Equal(HttpStatusCode.OK, (await Roles(s.Reviewer, false, true, false)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Roles(s.Other, true, false, true)).StatusCode);
+
+        var rejected = await Assign(s.Other);
+        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        Assert.Equal("Giảng viên không có vai trò Phản biện trong đợt", (await ReadJson(rejected)).GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await Assign(s.Reviewer)).StatusCode);
+        var mine = (await ReadJson(await Send(HttpMethod.Get, "/api/reviewer-assignments/mine", s.Reviewer))).GetProperty("data");
+        Assert.Equal(s.TopicId, mine.GetProperty("items").EnumerateArray().Single().GetProperty("topicId").GetGuid());
+    }
+
     private async Task<Setup> Prepare()
     {
         var staff = await Login(UserRole.AcademicAffairs);

@@ -254,6 +254,70 @@ public sealed class ReviewerAssignmentWorkflowTests : IDisposable
         }));
     }
 
+    // PDR-070 mục 3: cờ Phản biện quyết định, không phải cờ Hướng dẫn.
+    private Task Roles(World w, Person lecturer, bool supervisor, bool reviewer, bool committee) => Db(async db =>
+    {
+        var p = await db.RoundParticipants.SingleAsync(x => x.RoundId == w.RoundId && x.UserId == lecturer.Id);
+        (p.IsSupervisor, p.IsReviewer, p.IsCommittee) = (supervisor, reviewer, committee);
+        await db.SaveChangesAsync();
+    });
+
+    // PDR-067 mục 4: mốc Lịch phản biện còn trống (đầu hoặc cuối) thì chưa phân công được.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AssigningNeedsTheReviewScheduleMilestone(bool clearStart)
+    {
+        var (w, topics) = await Eligible();
+        await Db(async db =>
+        {
+            var milestone = (await db.ThesisRounds.Include(r => r.Milestones).SingleAsync(r => r.Id == w.RoundId))
+                .Milestones.Single(m => m.Key == MilestoneKey.ReviewSchedule);
+            if (clearStart) milestone.StartDate = null; else milestone.EndDate = null;
+            await db.SaveChangesAsync();
+        });
+
+        var result = await Assign(w, topics[0], w.B);
+
+        Assert.Equal(TopicResultStatus.Conflict, result.Status);
+        Assert.Equal(ReviewerRules.NoReviewScheduleMessage, result.Response.Message);
+        Assert.Equal(ReviewerRules.NoReviewScheduleMessage, (await List(w)).Topics[0].BlockedReason);
+        Assert.Null((await Topic(topics[0])).ReviewerId);
+    }
+
+    [Fact]
+    public async Task OnlyTheReviewerRoleMakesALecturerACandidate()
+    {
+        var (w, topics) = await Eligible();
+        await Roles(w, w.B, false, true, false);   // chỉ Phản biện
+        await Roles(w, w.C, true, false, false);   // chỉ Hướng dẫn
+
+        var supervisorOnly = await Assign(w, topics[0], w.C);
+        await Roles(w, w.C, false, false, true);   // chỉ Hội đồng
+        var committeeOnly = await Assign(w, topics[0], w.C);
+        var listed = (await List(w)).Lecturers;
+        var suggested = (await Send(new SuggestReviewersQuery(w.RoundId))).Response.Data!;
+        var batch = (await Send(new AssignReviewersBatchCommand(w.Staff.Id, new ReviewerBatchInputDto
+        {
+            RoundId = w.RoundId,
+            Items = [new() { TopicId = topics[0], ReviewerId = w.B.Id }, new() { TopicId = topics[1], ReviewerId = w.C.Id }]
+        }))).Response.Data!;
+
+        foreach (var rejected in new[] { supervisorOnly, committeeOnly })
+        {
+            Assert.Equal(TopicResultStatus.Conflict, rejected.Status);
+            Assert.Equal(ReviewerRules.NotRoundLecturerMessage, rejected.Response.Message);
+        }
+        Assert.Contains(listed, l => l.Id == w.B.Id);
+        Assert.DoesNotContain(listed, l => l.Id == w.C.Id);
+        Assert.DoesNotContain(suggested, x => x.LecturerId == w.C.Id);
+        Assert.Equal([true, false], batch.Results.Select(r => r.Ok));
+        Assert.Equal(ReviewerRules.NotRoundLecturerMessage, batch.Results[1].Message);
+        Assert.Equal(w.B.Id, (await Topic(topics[0])).ReviewerId);
+        Assert.Null((await Topic(topics[1])).ReviewerId);
+        await Db(async db => Assert.False(await db.Notifications.AnyAsync(n => n.RecipientUserId == w.C.Id && n.Text.StartsWith("Bạn được phân công"))));
+    }
+
     [Fact]
     public async Task RepeatedAssignmentIsIdempotentAndStaleExpectationIsRejected()
     {

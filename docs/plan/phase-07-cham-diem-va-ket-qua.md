@@ -38,7 +38,7 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 - [x] Tổng hợp trạng thái từng SV và đề tài khi một thành viên thiếu phiếu.
 
 **Acceptance criteria:**
-- [ ] Chỉ tính điểm tổng khi đủ bốn giá trị mỗi SV; cùng đầu vào cho cùng kết quả ở API/UI/xuất dữ liệu. *(API và UI dùng cùng công thức/làm tròn, có test. Từ 2026-12-02 `grades.csv` và Excel bảng điểm lấy cùng hàng điểm với màn kết quả ([PDR-078](../decisions/PDR-078-bang-diem-va-phan-bo-diem.md), `ScoreWorkflowTests.GradebookAndDistributionCoverOnlyConfirmedOrPublishedTopics`); để người phụ trách P07 xét tick.)*
+- [ ] Chỉ tính điểm tổng khi đủ bốn giá trị mỗi SV; cùng đầu vào cho cùng kết quả ở API/UI/xuất dữ liệu. *(API và UI dùng cùng công thức/làm tròn, có test. Từ 2026-12-02 `grades.csv` và Excel bảng điểm lấy cùng hàng điểm với màn kết quả ([PDR-078](../decisions/PDR-078-bang-diem-va-phan-bo-diem.md), `ScoreWorkflowTests.GradebookAndDistributionCoverOnlyConfirmedOrPublishedTopics`); để người phụ trách P07 xét tick.)* *(10/12/2026, nhánh `phuc`: `ResultsStatisticsAndExcelAgreeRowByRow`, `ZeroWeightStillNeedsAllFourScoresAndRoundingDoesNotAffectDeviation`; đối chiếu thống kê và Excel thật trên trình duyệt.)*
 - [x] Mốc lệch ngay dưới và đúng bằng ngưỡng, hệ số khác mặc định, điểm đang nhập lệch so với điểm người khác lệch, cùng các giá trị làm tròn giữa và biên xếp loại được test bằng ví dụ đã chốt.
 
 **Verification:** Unit test công thức và test tích hợp 1/2 SV, thiếu một phiếu, điểm 0/10, cảnh báo biên.

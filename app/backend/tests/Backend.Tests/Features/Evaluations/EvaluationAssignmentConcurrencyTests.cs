@@ -47,8 +47,8 @@ public sealed class EvaluationAssignmentConcurrencyTests
         {
             using var scope = provider.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var current = await db.EvaluationTemplateAssignments.SingleOrDefaultAsync(a => a.RoundId == "r-1");
-            var history = await db.EvaluationTemplateAssignmentHistory.Where(h => h.RoundId == "r-1").OrderBy(h => h.CreatedAt).ToListAsync();
+            var current = await db.EvaluationTemplateAssignments.SingleOrDefaultAsync(a => a.RoundId == EvaluationTemplateWorkflowTests.R1);
+            var history = await db.EvaluationTemplateAssignmentHistory.Where(h => h.RoundId == EvaluationTemplateWorkflowTests.R1).OrderBy(h => h.CreatedAt).ToListAsync();
             Assert.Equal(expected, history.Count);
             var active = history.Where(h => h.EndedAt == null && !h.IsLegacyUncertain).ToList();
             if (current is null) Assert.Empty(active);
@@ -60,12 +60,14 @@ public sealed class EvaluationAssignmentConcurrencyTests
         {
             using (var scope = provider.CreateScope())
                 await VerifyLegacyMigrationAsync(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
+            using (var scope = provider.CreateScope())
+                await EvaluationTemplateWorkflowTests.SeedRounds(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
             var first = (await Send(new CreateEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.CommitteeTemplate("First")))).Response.Data!;
             var second = (await Send(new CreateEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.CommitteeTemplate("Second")))).Response.Data!;
             var commands = new[]
             {
-                new AssignEvaluationTemplateCommand("r-1", "Committee", first.Id),
-                new AssignEvaluationTemplateCommand("r-1", "Committee", second.Id)
+                new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee", first.Id),
+                new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee", second.Id)
             };
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var tasks = commands.Select(async command => { await gate.Task; return await Send(command); }).ToArray();
@@ -73,18 +75,42 @@ public sealed class EvaluationAssignmentConcurrencyTests
             Assert.All(await Task.WhenAll(tasks), result => Assert.Equal(EvaluationResultStatus.Ok, result.Status));
             await AssertIntervals(2);
 
-            var current = Assert.Single((await Send(new GetEvaluationAssignmentsQuery("r-1"))).Data!);
-            var repeat = new AssignEvaluationTemplateCommand("r-1", "Committee", current.TemplateId);
+            var current = Assert.Single((await Send(new GetEvaluationAssignmentsQuery(EvaluationTemplateWorkflowTests.R1))).Data!);
+            var repeat = new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee", current.TemplateId);
             Assert.All(await Task.WhenAll(Send(repeat), Send(repeat)), result => Assert.Equal(EvaluationResultStatus.Ok, result.Status));
             await AssertIntervals(2);
 
             var replacement = current.TemplateId == first.Id ? commands[1] : commands[0];
             var assignTask = Send(replacement);
-            var unassignTask = Send(new UnassignEvaluationTemplateCommand("r-1", "Committee"));
+            var unassignTask = Send(new UnassignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.R1, "Committee"));
             await Task.WhenAll(assignTask, unassignTask);
             Assert.Equal(EvaluationResultStatus.Ok, (await assignTask).Status);
             Assert.Equal(EvaluationResultStatus.Ok, (await unassignTask).Status);
             await AssertIntervals(3);
+
+            // Gán chạy đua với đóng và sửa mẫu chưa khóa: bên nào trước cũng được, nhưng không phá bất biến.
+            for (var i = 0; i < 5; i++)
+            {
+                var closing = (await Send(new CreateEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.CommitteeTemplate($"Close {i}")))).Response.Data!;
+                var assignClosing = Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb1, "Committee", closing.Id));
+                var close = Send(new ChangeEvaluationTemplateStatusCommand(closing.Id, "Closed"));
+                await Task.WhenAll(assignClosing, close);
+                Assert.Equal(EvaluationResultStatus.Ok, (await close).Status);
+                var closedNow = (await Send(new GetEvaluationTemplateQuery(closing.Id))).Response.Data!;
+                // Gán thành công thì phải để lại đúng một lịch sử và khóa phiên bản; bị từ chối thì không để lại gì.
+                var assignedClosing = (await assignClosing).Status == EvaluationResultStatus.Ok;
+                Assert.Equal(assignedClosing ? 1 : 0, closedNow.AssignmentHistory.Count);
+                Assert.Equal(assignedClosing, closedNow.IsVersionLocked);
+
+                var editing = (await Send(new CreateEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.CommitteeTemplate($"Edit {i}")))).Response.Data!;
+                var assignEditing = Send(new AssignEvaluationTemplateCommand(EvaluationTemplateWorkflowTests.Vb2, "Committee", editing.Id));
+                var edit = Send(new UpdateEvaluationTemplateCommand(editing.Id, EvaluationTemplateWorkflowTests.CommitteeTemplate($"Edit {i}", "Draft")));
+                await Task.WhenAll(assignEditing, edit);
+                var editedNow = (await Send(new GetEvaluationTemplateQuery(editing.Id))).Response.Data!;
+                // Không bao giờ có chuyện mẫu đã gán mà bị sửa về Nháp.
+                Assert.NotEqual((await assignEditing).Status == EvaluationResultStatus.Ok, (await edit).Status == EvaluationResultStatus.Ok);
+                Assert.Equal(editedNow.IsVersionLocked ? "Active" : "Draft", editedNow.Status);
+            }
         }
         finally
         {

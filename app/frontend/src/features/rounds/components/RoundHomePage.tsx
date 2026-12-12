@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { StatusState } from '@/components/ui/StatusState';
 import { useSession } from '@/features/auth/session/SessionProvider';
 import { TopbarContent } from '@/features/navigation/components/TopbarSlot';
+import { LecturerHomeSections } from '@/features/rounds/components/LecturerHomeSections';
 import { NoticeBoard } from '@/features/rounds/components/NoticeBoard';
 import { RoundGantt } from '@/features/rounds/components/RoundGantt';
 import {
@@ -37,6 +38,7 @@ import type {
   AttentionAlertKind,
   OverviewStatistics,
   RoundOverview,
+  LecturerHome,
 } from '@/types/round';
 import type { UserRole } from '@/types/auth';
 
@@ -497,6 +499,25 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
     };
   }, [roundService, staff]);
 
+  const lecturer = role === 'Lecturer';
+  const [lecturerHome, setLecturerHome] = useState<LecturerHome | null>(null);
+  const [lecturerHomeError, setLecturerHomeError] = useState(false);
+  useEffect(() => {
+    if (!lecturer) return;
+    let active = true;
+    roundService
+      .getLecturerHome()
+      .then((data) => {
+        if (active) setLecturerHome(data);
+      })
+      .catch(() => {
+        if (active) setLecturerHomeError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [roundService, lecturer]);
+
   const visibleRounds = rounds.filter(
     (r) =>
       staff ||
@@ -683,6 +704,29 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
         />
       )}
       {staff && <RecentUpdates feed={overview?.feed ?? []} />}
+      {lecturer && lecturerHomeError && (
+        <p role="alert" className="app-muted">
+          Không tải được việc cần làm và lịch hội đồng. Tải lại trang để thử
+          lại.
+        </p>
+      )}
+      {lecturer && lecturerHome && (
+        <>
+          <LecturerHomeSections home={lecturerHome} today={today} />
+          {lecturerHome.rounds.map((r) => (
+            <React.Fragment key={r.roundId}>
+              {lecturerHome.rounds.length > 1 && (
+                <p className="app-muted">Thông báo của đợt {r.name}</p>
+              )}
+              <NoticeBoard
+                roundId={r.roundId}
+                roundService={roundService}
+                composeHref={null}
+              />
+            </React.Fragment>
+          ))}
+        </>
+      )}
       {visibleRounds.length === 0 ? (
         <section className="status-state app-empty">
           <h2>Chưa có đợt nào</h2>

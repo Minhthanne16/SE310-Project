@@ -32,11 +32,11 @@ public sealed class EvaluationTemplatesController(ISender sender) : ControllerBa
 
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<EvaluationTemplateDto>>> Update(Guid id, EvaluationTemplateInputDto dto, CancellationToken cancellationToken) =>
-        ToAction(await sender.Send(new UpdateEvaluationTemplateCommand(id, dto), cancellationToken));
+        ToAction(await sender.Send(new UpdateEvaluationTemplateCommand(id, dto, CurrentUserId), cancellationToken));
 
     [HttpPut("{id:guid}/status")]
     public async Task<ActionResult<ApiResponse<EvaluationTemplateDto>>> ChangeStatus(Guid id, EvaluationTemplateStatusDto dto, CancellationToken cancellationToken) =>
-        ToAction(await sender.Send(new ChangeEvaluationTemplateStatusCommand(id, dto.Status), cancellationToken));
+        ToAction(await sender.Send(new ChangeEvaluationTemplateStatusCommand(id, dto.Status, CurrentUserId), cancellationToken));
 
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ApiResponse<bool>>> Delete(Guid id, [FromQuery] bool removeAssignments, CancellationToken cancellationToken) =>
@@ -53,6 +53,8 @@ public sealed class EvaluationTemplatesController(ISender sender) : ControllerBa
     [HttpDelete("assignments/{roundId}/{role}")]
     public async Task<ActionResult<ApiResponse<bool>>> Unassign(string roundId, string role, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new UnassignEvaluationTemplateCommand(roundId, role), cancellationToken));
+
+    private Guid CurrentUserId => Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value);
 
     private ActionResult<ApiResponse<T>> ToAction<T>(EvaluationResult<T> result) => result.Status switch
     {

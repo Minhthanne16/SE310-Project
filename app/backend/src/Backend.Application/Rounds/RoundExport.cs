@@ -95,6 +95,8 @@ public sealed class ExportRoundHandler(
     public const string XlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     public const string ZipType = "application/zip";
     public const string UnreadableList = "tep/_khong-doc-duoc.txt";
+    // OQ-041(d): tạm. Từng này lần đọc liên tiếp ném lỗi, hoặc không đọc được tệp nào, là storage hỏng.
+    private const int OutageAfter = 3;
 
     public async Task<RoundExportResult> Handle(ExportRoundQuery request, CancellationToken ct)
     {
@@ -190,10 +192,24 @@ public sealed class ExportRoundHandler(
     {
         var unreadable = new List<string>();
         var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        StorageUnavailableException? failure = null;
+        int read = 0, failedInARow = 0;
         foreach (var topic in topics.OrderBy(t => t.Code, StringComparer.Ordinal))
         {
             if (!finals.TryGetValue(topic.Id, out var final)) continue;
-            var bytes = await storage.ReadAsync(final.ObjectKey, ct);
+            byte[]? bytes;
+            try
+            {
+                bytes = await storage.ReadAsync(final.ObjectKey, ct);
+                failedInARow = 0;
+            }
+            catch (StorageUnavailableException error)
+            {
+                // QA-15: lỗi riêng một tệp thì ghi lại và đi tiếp; yêu cầu bị hủy không rơi vào đây.
+                if (++failedInARow >= OutageAfter) throw;
+                failure = error;
+                bytes = null;
+            }
             if (bytes is null)
             {
                 unreadable.Add($"{topic.Code}\t{final.FileName}");
@@ -203,7 +219,9 @@ public sealed class ExportRoundHandler(
             var name = ExportNames.SafeFileName(final.FileName, new HashSet<string>(), "khoa-luan.pdf");
             await using var entry = zip.CreateEntry($"tep/{folder}/{name}", CompressionLevel.Optimal).Open();
             await entry.WriteAsync(bytes, ct);
+            read++;
         }
+        if (failure is not null && read == 0) throw failure;
         if (unreadable.Count == 0) return;
         await using var list = zip.CreateEntry(UnreadableList).Open();
         var text = "Không đọc được tệp của các đề tài sau (mã đề tài, tên tệp):\n" + string.Join('\n', unreadable) + "\n";
@@ -268,14 +286,16 @@ public sealed class ExportRoundHandler(
     {
         var rows = new List<IReadOnlyList<string>>
         {
-            new[] { "Tên hội đồng", "Chủ tịch", "Thư ký", "Ngày", "Giờ", "Phòng", "Số đề tài", "Mã đề tài" }
+            new[] { "Tên hội đồng", "Chủ tịch", "Thư ký", "Ngày", "Giờ", "Phòng", "Số đề tài", "Mã đề tài", "Đính chính" }
         };
         foreach (var c in councils)
         {
             var slots = c.Slots.OrderBy(s => s.Order).ToList();
             var time = slots.Count == 0 ? string.Empty : $"{slots[0].Start}–{slots[^1].End}";
             rows.Add([c.Name, c.Chair.Name, c.Secretary.Name, Day(c.Date), time, c.Room, slots.Count.ToString(),
-                string.Join(", ", slots.Select(s => s.Code))]);
+                string.Join(", ", slots.Select(s => s.Code)),
+                // PDR-018: lịch gốc giữ nguyên, đính chính đi kèm.
+                string.Join("; ", c.Corrections.Select(x => $"{x.Content} (Lý do: {x.Reason})"))]);
         }
         return new XlsxSheet("Hội đồng", rows);
     }

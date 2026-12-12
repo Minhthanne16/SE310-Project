@@ -148,6 +148,27 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Post, $"/api/councils/{id}/cancel", s.Staff, new { reason = "Lặp" })).StatusCode);
     }
 
+    // PDR-070 mục 3 qua HTTP: đổi vai trò bằng API của đợt rồi gọi hội đồng trực tiếp, không qua UI.
+    [Fact]
+    public async Task OnlyLecturersWithTheCommitteeRoleCanSitOnACouncil()
+    {
+        var s = await Prepare();
+        Task<HttpResponseMessage> Roles(Account who, bool supervisor, bool reviewer, bool committee) =>
+            Send(HttpMethod.Put, $"/api/rounds/{s.RoundId}/lecturers/{who.Id}/roles", s.Staff,
+                new { isSupervisor = supervisor, isReviewer = reviewer, isCommittee = committee });
+
+        Assert.Equal(HttpStatusCode.OK, (await Roles(s.Chair, true, true, false)).StatusCode);
+        var rejected = await Send(HttpMethod.Post, "/api/councils", s.Staff, Body(s));
+        Assert.Equal(HttpStatusCode.Conflict, rejected.StatusCode);
+        Assert.Contains((await ReadJson(rejected)).GetProperty("errors").EnumerateArray(),
+            e => e.GetString() == "Chủ tịch không có vai trò Hội đồng trong đợt.");
+
+        Assert.Equal(HttpStatusCode.OK, (await Roles(s.Chair, false, false, true)).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/api/councils", s.Staff, Body(s))).StatusCode);
+        // Đã ngồi hội đồng thì không bỏ được vai trò Hội đồng (PDR-070, PDR-030).
+        Assert.Equal(HttpStatusCode.Conflict, (await Roles(s.Chair, true, false, false)).StatusCode);
+    }
+
     // Đợt đang diễn ra với một đề tài đã có nhóm và đề cương được duyệt (đặt trực tiếp trong database).
     private async Task<Setup> Prepare()
     {

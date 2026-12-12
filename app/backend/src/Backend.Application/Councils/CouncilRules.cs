@@ -100,6 +100,8 @@ public static class CouncilRules
         return null;
     }
 
+    public const string NoDefenseScheduleMessage = "Chưa cấu hình mốc Lịch bảo vệ nên chưa công bố được.";
+
     // Đề tài hiện trong kho xếp hội đồng: bỏ đề xuất chưa nhận/bị từ chối/đã hủy.
     public static bool Listed(ThesisTopic topic) => TopicRules.CountsTowardLoad(topic);
 
@@ -117,7 +119,7 @@ public static class CouncilRules
         if (ctx.RoundCouncils.Any(c => c.Id != plan.CouncilId && c.Status != CouncilStatus.Cancelled && NormalizeName(c.Name) == normalizedName))
             Add(DuplicateNameMessage);
 
-        // Thành viên: đúng hai người khác nhau, là giảng viên đang hoạt động của đợt (ROLES).
+        // Thành viên: đúng hai người khác nhau, là giảng viên đang hoạt động có vai trò Hội đồng trong đợt (PDR-070 mục 3).
         if (plan.ChairId == plan.SecretaryId) Add(SameMemberMessage);
         MemberProblem("Chủ tịch", plan.ChairId, ctx, Add);
         MemberProblem("Thư ký", plan.SecretaryId, ctx, Add);
@@ -196,9 +198,9 @@ public static class CouncilRules
 
     private static void MemberProblem(string role, Guid id, CouncilCheckContext ctx, Action<string> add)
     {
-        if (!ctx.Users.TryGetValue(id, out var user) || user.Role != UserRole.Lecturer || !TopicMapping.IsLecturerOf(ctx.Round, id))
+        if (!ctx.Users.TryGetValue(id, out var user) || user.Role != UserRole.Lecturer || !TopicMapping.IsCommitteeOf(ctx.Round, id))
         {
-            add($"{role} không thuộc danh sách giảng viên của đợt.");
+            add($"{role} không có vai trò Hội đồng trong đợt.");
             return;
         }
         if (!user.IsActive) add($"Tài khoản {role.ToLowerInvariant()} {user.FullName} đang bị vô hiệu hóa.");

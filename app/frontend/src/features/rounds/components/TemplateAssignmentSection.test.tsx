@@ -210,3 +210,26 @@ describe('TemplateAssignmentSection: chi tiết mẫu và tạo mẫu trong pane
     expect(await within(dialog).findByText('Chi tiết mẫu')).toBeInTheDocument();
   });
 });
+
+describe('TemplateAssignmentSection: mẫu tổng khác 10', () => {
+  it('keeps it in the list, disabled, with the reason', async () => {
+    const round = await loadRound('Nháp');
+    const service = fakeService();
+    vi.mocked(service.list).mockResolvedValue([
+      template(),
+      template({ id: 't-100', name: 'Mẫu thang 100', maxScore: 100 }),
+    ]);
+    render(
+      <TemplateAssignmentSection round={round} evaluationService={service} />,
+    );
+    const dialog = await openSupervisor();
+    expect(
+      within(dialog).getByRole('option', {
+        name: 'Mẫu thang 100 (tổng 100, không gán được)',
+      }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole('option', { name: 'Phiếu hướng dẫn chuẩn' }),
+    ).toBeEnabled();
+  });
+});

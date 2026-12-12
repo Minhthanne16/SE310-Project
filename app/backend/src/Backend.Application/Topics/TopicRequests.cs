@@ -144,6 +144,13 @@ internal static class TopicMapping
     public static bool IsLecturerOf(ThesisRound round, Guid userId) =>
         round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Lecturer && p.IsSupervisor);
 
+    // PDR-070 mục 3: phân công phản biện và lập hội đồng xét đúng cờ vai trò; không dùng IsLecturerOf (cờ Hướng dẫn).
+    public static bool IsReviewerOf(ThesisRound round, Guid userId) =>
+        round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Lecturer && p.IsReviewer);
+
+    public static bool IsCommitteeOf(ThesisRound round, Guid userId) =>
+        round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Lecturer && p.IsCommittee);
+
     public static bool IsStudentOf(ThesisRound round, Guid userId) =>
         round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Student);
 }
@@ -348,10 +355,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
             .ToLookup(s => s.TopicId);
         var councils = await topics.GetActiveCouncilNamesAsync(visible.Select(t => t.Id).ToList(), cancellationToken);
         var sheets = (await scores.ListByTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken)).ToLookup(s => s.TopicId);
-        return TopicResult<RoundTopicsDto>.Ok(new RoundTopicsDto
-        {
-            Round = TopicRules.RoundInfo(round, today, forLecturer: false),
-            Items = visible.Select(t =>
+        var items = visible.Select(t =>
             {
                 var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today,
                     versions[t.Id].Where(s => s.Kind == SubmissionKind.Thesis));
@@ -359,7 +363,13 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
                 dto.Scores = Backend.Application.Scores.ScoreMapping.Rows(dto.Group, sheets[t.Id].ToList(), round.GradingConfig);
                 dto.Council = councils.GetValueOrDefault(t.Id);
                 return dto;
-            }).ToList(),
+            }).ToList();
+        // Tab Sinh viên lọc loc=giu-cho theo danh sách này.
+        await ReservationPlanner.FillAsync(items, round, today, withNames: true, topics, cancellationToken);
+        return TopicResult<RoundTopicsDto>.Ok(new RoundTopicsDto
+        {
+            Round = TopicRules.RoundInfo(round, today, forLecturer: false),
+            Items = items,
             Loads = RoundMapping.LecturerIdsForSupervisor(round).Select(id => TopicRules.Load(id, all, round)).ToList()
         });
     }

@@ -62,6 +62,16 @@ public class EvaluationTemplateRepository(ApplicationDbContext context) : IEvalu
         return await query.ToListAsync(cancellationToken);
     }
 
+    public async Task<bool> RoundExistsAsync(string roundId, CancellationToken cancellationToken = default) =>
+        Guid.TryParse(roundId, out var roundGuid)
+        && await context.ThesisRounds.AsNoTracking().AnyAsync(r => r.Id == roundGuid, cancellationToken);
+
+    public void AddStatusChange(EvaluationTemplateStatusChange change) => context.EvaluationTemplateStatusChanges.Add(change);
+
+    public async Task<IReadOnlyList<EvaluationTemplateStatusChange>> GetStatusHistoryAsync(Guid templateId, CancellationToken cancellationToken = default) =>
+        await context.EvaluationTemplateStatusChanges.AsNoTracking().Include(c => c.Actor)
+            .Where(c => c.TemplateId == templateId).OrderByDescending(c => c.CreatedAt).ToListAsync(cancellationToken);
+
     public Task<bool> NameExistsAsync(string normalizedName, Guid? exceptId, CancellationToken cancellationToken = default)
     {
         var query = context.EvaluationTemplates.Where(t => t.NormalizedName == normalizedName);
@@ -168,7 +178,10 @@ public class EvaluationTemplateRepository(ApplicationDbContext context) : IEvalu
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_EvaluationTemplates_NormalizedName"
+        })
         {
             // Một yêu cầu khác vừa tạo trùng tên mẫu sau bước kiểm tra.
             context.ChangeTracker.Clear();

@@ -8,6 +8,7 @@ namespace Backend.Tests;
 internal sealed class ScoreWorld
 {
     public Guid RoundId, TopicId, CouncilId, Staff, A, B, C, D, E, S1, S2;
+    public List<Guid> Students = [];
     public Dictionary<GradingRole, EvaluationTemplate> Templates = [];
     public string RoundKey => RoundId.ToString();
 }
@@ -63,7 +64,8 @@ internal static class ScoreSeed
         return Items(template, first, second, score - first - second);
     }
 
-    public static async Task<ScoreWorld> SeedAsync(ApplicationDbContext db, bool finalReport = true, bool council = true, bool assignTemplates = true)
+    public static async Task<ScoreWorld> SeedAsync(ApplicationDbContext db, bool finalReport = true, bool council = true, bool assignTemplates = true,
+        int students = 2)
     {
         var n = Interlocked.Increment(ref _counter);
         var w = new ScoreWorld();
@@ -75,7 +77,9 @@ internal static class ScoreSeed
         var e = NewUser(UserRole.Lecturer, "GV Ngoài");
         var s1 = NewUser(UserRole.Student, "SV Một");
         var s2 = NewUser(UserRole.Student, "SV Hai");
-        db.Users.AddRange(staff, a, b, c, d, e, s1, s2);
+        var members = new[] { s1, s2, NewUser(UserRole.Student, "SV Ba") }.Take(students).ToList();
+        db.Users.AddRange(staff, a, b, c, d, e);
+        db.Users.AddRange(members);
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var round = new ThesisRound
         {
@@ -84,8 +88,8 @@ internal static class ScoreSeed
         };
         db.ThesisRounds.Add(round);
         var group = new ThesisGroup { RoundId = round.Id, RepresentativeId = s1.Id };
-        group.Members.Add(new GroupMember { GroupId = group.Id, RoundId = round.Id, StudentId = s1.Id });
-        group.Members.Add(new GroupMember { GroupId = group.Id, RoundId = round.Id, StudentId = s2.Id });
+        foreach (var member in members)
+            group.Members.Add(new GroupMember { GroupId = group.Id, RoundId = round.Id, StudentId = member.Id });
         db.ThesisGroups.Add(group);
         var topic = new ThesisTopic
         {
@@ -119,6 +123,7 @@ internal static class ScoreSeed
         await db.SaveChangesAsync();
         (w.RoundId, w.TopicId, w.CouncilId) = (round.Id, topic.Id, defense.Id);
         (w.Staff, w.A, w.B, w.C, w.D, w.E, w.S1, w.S2) = (staff.Id, a.Id, b.Id, c.Id, d.Id, e.Id, s1.Id, s2.Id);
+        w.Students = members.Select(m => m.Id).ToList();
         return w;
     }
 }

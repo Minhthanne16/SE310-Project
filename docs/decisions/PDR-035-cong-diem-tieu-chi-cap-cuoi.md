@@ -19,3 +19,11 @@ Mẫu phiếu có tiêu chí cha/con nhưng chưa có quy tắc tính điểm t�
 
 - Backend kiểm tra tổng điểm tối đa khi đưa mẫu vào dùng và khi lưu phiếu; hiển thị lỗi theo tiêu chí nếu điểm vượt mức/thiếu.
 - Kiểm thử cấu trúc cha/con nhiều cấp, tổng tối đa dưới/trên/đúng 10, tiêu chí bằng 0/điểm tối đa, thiếu tiêu chí và không cộng trùng tiêu chí cha.
+
+## Cập nhật 2026-12-10 (đóng OQ-034(c))
+
+Người dùng xác nhận giữ thang 10. Cách áp dụng:
+
+- Đưa mẫu vào dùng (tạo, sửa hoặc mở lại thành `Đang dùng`) và gán mới cho đợt chỉ nhận mẫu có tổng đúng 10. Mẫu Nháp được lưu khi chưa đạt.
+- Mẫu thang khác 10 đã gán từ trước giữ nguyên liên kết và vẫn chấm tiếp, quy về thang 10 như trước; vẫn đóng được.
+- Phiếu đã chấm giữ nguyên điểm gốc, thang và điểm quy đổi; không tính lại.
