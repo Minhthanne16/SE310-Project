@@ -152,6 +152,7 @@ public sealed class CouncilWorkflowTests : IDisposable
             }));
             w.T.Add(created.Response.Data!.Id);
         }
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(w.RoundId))).Status);
         var cursor = 0;
         for (var i = 0; i < specs.Length; i++)

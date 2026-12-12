@@ -54,6 +54,11 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                     .MaxAsync(t => (int?)t.Number, cancellationToken) ?? 0) + 1;
                 context.ThesisTopics.Add(proposal);
                 await context.SaveChangesAsync(cancellationToken);
+                if (newGroup)
+                {
+                    await SupersedeInvitesAsync(proposal.RoundId, group.Members.Select(m => m.StudentId).ToList(), null, proposal.CreatedAt, cancellationToken);
+                    await context.SaveChangesAsync(cancellationToken);
+                }
                 await transaction.CommitAsync(cancellationToken);
                 return ProposalCreateOutcome.Created;
             }
@@ -114,6 +119,8 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 return RegisterOutcome.TopicTaken;
             }
 
+            if (newGroup)
+                await SupersedeInvitesAsync(group.RoundId, group.Members.Select(m => m.StudentId).ToList(), null, registration.CreatedAt, cancellationToken);
             context.TopicRegistrations.Add(registration);
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
@@ -205,11 +212,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 });
             }
 
-            await context.TopicReservations
-                .Where(r => r.RoundId == reservation.RoundId && r.StudentId == reservation.StudentId && r.Id != reservation.Id
-                    && r.Status == ReservationStatus.Pending)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Superseded).SetProperty(r => r.RespondedAt, now),
-                    cancellationToken);
+            await SupersedeInvitesAsync(reservation.RoundId, [reservation.StudentId], reservation.Id, now, cancellationToken);
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
             await context.SaveChangesAsync(cancellationToken);
@@ -252,6 +255,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 return JoinGroupOutcome.NoSeat;
             }
             context.GroupMembers.AddRange(studentIds.Select(id => new GroupMember { GroupId = groupId, RoundId = roundId, StudentId = id, CreatedAt = now }));
+            await SupersedeInvitesAsync(roundId, studentIds, null, now, cancellationToken);
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
             await context.SaveChangesAsync(cancellationToken);
@@ -297,6 +301,38 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    // QA-10: sinh viên vừa vào nhóm (ghi danh thường, đề xuất, vào nhóm, xác nhận giữ chỗ) thì lời mời chờ ở đề tài khác
+    // không còn xác nhận được nên chuyển Superseded để trả chỗ, ghi lịch sử (Hệ thống) và báo GV. Gọi trong transaction của việc vào nhóm.
+    private async Task SupersedeInvitesAsync(Guid roundId, IReadOnlyCollection<Guid> studentIds, Guid? exceptReservationId, DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var invites = await context.TopicReservations.AsNoTracking()
+            .Where(r => r.RoundId == roundId && studentIds.Contains(r.StudentId) && r.Status == ReservationStatus.Pending && r.Id != exceptReservationId)
+            .ToListAsync(cancellationToken);
+        foreach (var invite in invites)
+        {
+            var updated = await context.TopicReservations.Where(r => r.Id == invite.Id && r.Status == ReservationStatus.Pending)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Superseded).SetProperty(r => r.RespondedAt, now),
+                    cancellationToken);
+            if (updated == 0) continue;
+            var topic = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == invite.TopicId)
+                .Select(t => new { t.SupervisorId, t.Code, t.Title }).SingleAsync(cancellationToken);
+            var student = await context.Users.AsNoTracking().Where(u => u.Id == invite.StudentId)
+                .Select(u => u.FullName).SingleAsync(cancellationToken);
+            context.TopicHistoryEntries.Add(new TopicHistoryEntry
+            {
+                TopicId = invite.TopicId, ActorUserId = null, Category = TopicHistoryCategories.Group, CreatedAt = now,
+                Action = "Giữ chỗ được thay thế", Detail = $"{student} đã vào nhóm ở đề tài khác; chỗ đã trả lại."
+            });
+            context.Notifications.Add(new Notification
+            {
+                BatchId = Guid.NewGuid(), RecipientUserId = topic.SupervisorId, Kind = NotificationKinds.Reservation, CreatedAt = now,
+                Text = $"{student} đã vào nhóm ở đề tài khác nên lời mời giữ chỗ ở đề tài {topic.Code} “{topic.Title}” hết hiệu lực; chỗ đã trả lại.",
+                Href = $"/gv/dot/{roundId}"
+            });
+        }
     }
 
     private void Reset() => context.ChangeTracker.Clear();

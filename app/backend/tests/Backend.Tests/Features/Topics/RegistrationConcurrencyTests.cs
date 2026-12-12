@@ -133,6 +133,7 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
                 RoundId = round.Id, Title = $"Đề tài {i}", Field = "CNPM", Description = "Mô tả"
             }))).Response.Data!.Id);
         _clock.Advance(TimeSpan.FromMinutes(1));
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(round.Id))).Status);
         _clock.Advance(TimeSpan.FromMinutes(1));
         return new World(round.Id, lecturer.Id, people.ToArray(), ids.ToArray());

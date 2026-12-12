@@ -103,8 +103,8 @@ internal static class TopicMapping
         dto.Status = TopicRules.Label(TopicRules.Effective(topic, round, today));
         dto.CreatedAt = DateTime.SpecifyKind(topic.CreatedAt, DateTimeKind.Utc);
         dto.UpdatedAt = topic.UpdatedAt is { } updated ? DateTime.SpecifyKind(updated, DateTimeKind.Utc) : null;
-        dto.CanEdit = viewerIsSupervisor ? TopicRules.EditScope(topic, round, today) : TopicEditScopes.None;
-        dto.CanDelete = viewerIsSupervisor && TopicRules.CanDelete(round);
+        dto.CanEdit = viewerIsSupervisor ? TopicRules.EditScope(round, today) : TopicEditScopes.None;
+        dto.CanDelete = viewerIsSupervisor && TopicRules.CanDelete(round, today);
         dto.OutlineApprovedAt = topic.OutlineApprovedAt is { } approved ? DateTime.SpecifyKind(approved, DateTimeKind.Utc) : null;
         dto.Group = topic.GroupId is { } groupId && groups?.GetValueOrDefault(groupId) is { } group
             ? Members(group.Members, group.RepresentativeId)
@@ -224,8 +224,11 @@ public sealed class CreateTopicHandler(IRoundRepository rounds, ITopicRepository
             CreatedAt = now
         };
         topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Status, TopicHistoryActions.LecturerSubmitted, now));
-        await topics.AddAsync(topic, cancellationToken);
-        await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, now, topics, cancellationToken);
+        // Đợt vừa được công bố (hoặc đóng) giữa lúc kiểm tra và lưu: không thêm đề tài (B01).
+        if (!await topics.AddAsync(topic, cancellationToken))
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedNoAddMessage);
+        if (!await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, now, today, topics, cancellationToken))
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, ReservationPlanner.CapacityChangedMessage);
 
         var saved = (await topics.GetByIdAsync(topic.Id, cancellationToken))!;
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
@@ -264,14 +267,8 @@ public sealed class UpdateTopicHandler(IRoundRepository rounds, ITopicRepository
 
         var title = TopicRules.Clean(request.Topic.Title);
         var field = TopicRules.Clean(request.Topic.Field);
-        switch (TopicRules.EditScope(topic, round, today))
-        {
-            case TopicEditScopes.None:
-                return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict,
-                    round.Status != RoundStatus.Running ? TopicRules.NotRunningMessage : TopicRules.HasGroupMessage);
-            case TopicEditScopes.Content when title != topic.Title || field != topic.Field:
-                return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedContentOnlyMessage);
-        }
+        if (TopicRules.EditBlocker(round, today) is { } blocker)
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, blocker);
 
         var plan = request.Topic.ReservedStudentIds is { } reserved
             ? await ReservationPlanner.PlanAsync(round, topic, reserved, today, topics, groups, cancellationToken)
@@ -294,9 +291,11 @@ public sealed class UpdateTopicHandler(IRoundRepository rounds, ITopicRepository
             topic.UpdatedAt = now;
             topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Content, "Sửa đề tài", now,
                 string.Join("; ", changes)));
-            await topics.SaveAsync(cancellationToken);
+            if (!await topics.SaveUnpublishedAsync(round.Id, cancellationToken))
+                return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedReadOnlyMessage);
         }
-        await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, clock.GetUtcNow().UtcDateTime, topics, cancellationToken);
+        if (!await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, clock.GetUtcNow().UtcDateTime, today, topics, cancellationToken))
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, ReservationPlanner.CapacityChangedMessage);
         var members = await groups.MembersOf([topic], cancellationToken);
         var dto = TopicMapping.ToDto(topic, round, today, viewerIsSupervisor: true, members);
         await ReservationPlanner.FillAsync([dto], round, today, withNames: true, topics, cancellationToken);
@@ -305,7 +304,7 @@ public sealed class UpdateTopicHandler(IRoundRepository rounds, ITopicRepository
     }
 }
 
-public sealed class DeleteTopicHandler(IRoundRepository rounds, ITopicRepository topics)
+public sealed class DeleteTopicHandler(IRoundRepository rounds, ITopicRepository topics, TimeProvider clock)
     : IRequestHandler<DeleteTopicCommand, TopicResult<bool>>
 {
     public async Task<TopicResult<bool>> Handle(DeleteTopicCommand request, CancellationToken cancellationToken)
@@ -316,25 +315,23 @@ public sealed class DeleteTopicHandler(IRoundRepository rounds, ITopicRepository
         if (topic.SupervisorId != request.LecturerId)
             return TopicResult<bool>.Fail(TopicResultStatus.Forbidden, TopicRules.NotSupervisorMessage);
         var round = (await rounds.GetByIdAsync(topic.RoundId, cancellationToken))!;
-        if (round.Status != RoundStatus.Running)
-            return TopicResult<bool>.Fail(TopicResultStatus.Conflict, TopicRules.NotRunningMessage);
-        if (!TopicRules.CanDelete(round))
-            return TopicResult<bool>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedNoDeleteMessage);
+        if (TopicRules.EditBlocker(round, RoundRules.TodayVietnam(clock)) is { } blocker)
+            return TopicResult<bool>.Fail(TopicResultStatus.Conflict, blocker);
 
         // Trước công bố sinh viên chưa thấy và chưa có nhóm nên xóa hẳn cùng lịch sử của đề tài (PDR-053).
         // Lời mời giữ chỗ đang chờ bị hủy theo (PDR-068) và sinh viên được báo.
         var pending = (await topics.ListReservationsAsync([topic.Id], cancellationToken))
             .Where(r => r.Status == ReservationStatus.Pending).ToList();
-        if (pending.Count > 0)
-            await topics.SaveReservationChangesAsync([], pending.Select(r => r.Id).ToList(), DateTime.UtcNow, [],
-                pending.Select(r => new Notification
-                {
-                    BatchId = topic.Id, RecipientUserId = r.StudentId, SenderUserId = request.LecturerId,
-                    Kind = NotificationKinds.Reservation, CreatedAt = DateTime.UtcNow,
-                    Text = $"Đề tài “{topic.Title}” đã bị xóa nên lời mời giữ chỗ của bạn bị hủy.", Href = "/sv/don-dang-ky"
-                }).ToList(), cancellationToken);
-        await topics.DeleteAsync(topic, cancellationToken);
-        return TopicResult<bool>.Ok(true, "Đã xóa đề tài");
+        var now = clock.GetUtcNow().UtcDateTime;
+        var notices = pending.Select(r => new Notification
+        {
+            BatchId = topic.Id, RecipientUserId = r.StudentId, SenderUserId = request.LecturerId,
+            Kind = NotificationKinds.Reservation, CreatedAt = now,
+            Text = $"Đề tài “{topic.Title}” đã bị xóa nên lời mời giữ chỗ của bạn bị hủy.", Href = "/sv/don-dang-ky"
+        }).ToList();
+        return await topics.DeleteAsync(topic, notices, cancellationToken)
+            ? TopicResult<bool>.Ok(true, "Đã xóa đề tài")
+            : TopicResult<bool>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedNoDeleteMessage);
     }
 }
 

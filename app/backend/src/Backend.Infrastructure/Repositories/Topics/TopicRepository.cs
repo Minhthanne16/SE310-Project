@@ -44,19 +44,39 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
             .Where(t => t.GroupId == groupId && t.Source == TopicSource.StudentProposal)
             .OrderByDescending(t => t.CreatedAt).ToListAsync(cancellationToken);
 
-    public async Task AddAsync(ThesisTopic topic, CancellationToken cancellationToken = default)
+    // Khóa dòng đợt (PostgreSQL) rồi đọc lại: thêm/sửa/xóa đề tài và công bố chạy lần lượt (PDR-048, B01).
+    private async Task<bool> RoundOpenForEditsAsync(Guid roundId, CancellationToken cancellationToken)
+    {
+        if (context.Database.IsNpgsql())
+            await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisRounds\" WHERE \"Id\" = {roundId} FOR UPDATE", cancellationToken);
+        return await context.ThesisRounds.AsNoTracking()
+            .AnyAsync(r => r.Id == roundId && r.Status == RoundStatus.Running && r.TopicsPublishedAt == null, cancellationToken);
+    }
+
+    // Khóa dòng đề tài (PostgreSQL) để các thay đổi giữ chỗ cùng đề tài chạy lần lượt (PDR-069, B04).
+    private async Task LockTopicAsync(Guid topicId, CancellationToken cancellationToken)
+    {
+        if (context.Database.IsNpgsql())
+            await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = {topicId} FOR UPDATE", cancellationToken);
+    }
+
+    public async Task<bool> AddAsync(ThesisTopic topic, CancellationToken cancellationToken = default)
     {
         // Số thứ tự = lớn nhất trong đợt + 1; hai GV gửi cùng lúc có thể lấy trùng số nên dựa vào
         // chỉ mục duy nhất (RoundId, Number) và thử lại với số mới.
         for (var attempt = 1; ; attempt++)
         {
+            // Hủy transaction (không commit) khi đợt đã đổi trạng thái; mỗi lần thử một transaction vì lỗi trùng số làm hỏng transaction cũ.
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+            if (!await RoundOpenForEditsAsync(topic.RoundId, cancellationToken)) return false;
             topic.Number = (await context.ThesisTopics.Where(t => t.RoundId == topic.RoundId)
                 .MaxAsync(t => (int?)t.Number, cancellationToken) ?? 0) + 1;
             context.ThesisTopics.Add(topic);
             try
             {
                 await context.SaveChangesAsync(cancellationToken);
-                return;
+                await transaction.CommitAsync(cancellationToken);
+                return true;
             }
             catch (DbUpdateException) when (attempt < MaxNumberAttempts)
             {
@@ -68,10 +88,27 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
 
     public Task SaveAsync(CancellationToken cancellationToken = default) => context.SaveChangesAsync(cancellationToken);
 
-    public async Task DeleteAsync(ThesisTopic topic, CancellationToken cancellationToken = default)
+    public async Task<bool> SaveUnpublishedAsync(Guid roundId, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (!await RoundOpenForEditsAsync(roundId, cancellationToken)) return false;
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(ThesisTopic topic, IReadOnlyCollection<Notification> notifications,
+        CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (!await RoundOpenForEditsAsync(topic.RoundId, cancellationToken)) return false;
+        await context.TopicReservations.Where(r => r.TopicId == topic.Id && r.Status == ReservationStatus.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Cancelled), cancellationToken);
+        context.Notifications.AddRange(notifications);
         context.ThesisTopics.Remove(topic);
         await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     public async Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field,
@@ -97,12 +134,15 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
     }
 
     public async Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
-        TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null)
+        TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null,
+        DateOnly? registrationToday = null)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var updated = await context.ThesisTopics
             .Where(t => t.Id == topicId && t.Source == TopicSource.StudentProposal && t.Status == TopicStatus.PendingApproval)
             .Where(t => expectedSupervisorId == null || t.SupervisorId == expectedSupervisorId)
+            .Where(t => registrationToday == null || !context.RoundMilestones.Any(m => m.RoundId == t.RoundId
+                && m.Key == MilestoneKey.TopicRegistration && m.EndDate < registrationToday))
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, nextStatus).SetProperty(t => t.UpdatedAt, now), cancellationToken);
         if (updated == 0) return false;
 
@@ -131,11 +171,22 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
     public Task<TopicReservation?> GetReservationAsync(Guid id, CancellationToken cancellationToken = default) =>
         context.TopicReservations.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
 
-    public async Task SaveReservationChangesAsync(IReadOnlyCollection<TopicReservation> added, IReadOnlyCollection<Guid> cancelIds,
+    public async Task<bool> SaveReservationChangesAsync(Guid topicId, int maxGroupSize, bool pendingExpired,
+        IReadOnlyCollection<TopicReservation> added, IReadOnlyCollection<Guid> cancelIds,
         DateTime now, IReadOnlyCollection<TopicHistoryEntry> history, IReadOnlyCollection<Notification> notifications,
         CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (added.Count > 0)
+        {
+            // Đọc lại sức chứa sau khi khóa đề tài: request thua thấy lời mời của request thắng (QA-09).
+            await LockTopicAsync(topicId, cancellationToken);
+            var groupId = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == topicId).Select(t => t.GroupId).SingleAsync(cancellationToken);
+            var members = groupId is { } g ? await context.GroupMembers.CountAsync(m => m.GroupId == g, cancellationToken) : 0;
+            var pending = pendingExpired ? 0 : await context.TopicReservations
+                .CountAsync(r => r.TopicId == topicId && r.Status == ReservationStatus.Pending && !cancelIds.Contains(r.Id), cancellationToken);
+            if (members + pending + added.Count > maxGroupSize) return false;
+        }
         if (cancelIds.Count > 0)
             await context.TopicReservations
                 .Where(r => cancelIds.Contains(r.Id) && r.Status == ReservationStatus.Pending)
@@ -146,6 +197,7 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         context.Notifications.AddRange(notifications);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     public async Task<bool> CloseReservationAsync(Guid id, ReservationStatus status, DateTime now,
@@ -166,6 +218,34 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<int> CloseRegistrationAsync(Guid roundId, DateTime now,
+        Func<Guid, TopicStatus, TopicStatus, TopicHistoryEntry> history, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var candidates = await context.ThesisTopics.AsNoTracking()
+            .Where(t => t.RoundId == roundId && (t.Status == TopicStatus.NotRegistered || t.Status == TopicStatus.Registered
+                || t.Status == TopicStatus.PendingApproval))
+            .Select(t => new { t.Id, t.Status }).ToListAsync(cancellationToken);
+        var changed = 0;
+        foreach (var candidate in candidates)
+        {
+            var next = candidate.Status switch
+            {
+                TopicStatus.NotRegistered => TopicStatus.NoGroup,
+                TopicStatus.Registered => TopicStatus.InProgress,
+                _ => TopicStatus.Cancelled
+            };
+            var updated = await context.ThesisTopics.Where(t => t.Id == candidate.Id && t.Status == candidate.Status)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, next).SetProperty(t => t.UpdatedAt, now), cancellationToken);
+            if (updated == 0) continue;
+            context.TopicHistoryEntries.Add(history(candidate.Id, candidate.Status, next));
+            changed++;
+        }
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return changed;
     }
 
     public async Task<IReadOnlyDictionary<Guid, DateTime>> GetSeenAsync(Guid userId, IReadOnlyCollection<Guid> topicIds,

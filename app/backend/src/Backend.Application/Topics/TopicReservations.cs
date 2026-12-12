@@ -126,10 +126,13 @@ internal static class ReservationPlanner
         return new ReservationPlan(null, null, add, cancel, warnings);
     }
 
-    public static async Task ApplyAsync(ReservationPlan plan, ThesisRound round, ThesisTopic topic, Guid lecturerId, DateTime now,
-        ITopicRepository topics, CancellationToken ct)
+    public const string CapacityChangedMessage = "Số chỗ của đề tài vừa thay đổi do yêu cầu khác. Tải lại rồi thử lại.";
+
+    // false = thua tranh chấp về sức chứa nên không lưu lời mời nào (QA-09).
+    public static async Task<bool> ApplyAsync(ReservationPlan plan, ThesisRound round, ThesisTopic topic, Guid lecturerId, DateTime now,
+        DateOnly today, ITopicRepository topics, CancellationToken ct)
     {
-        if (!plan.Changed) return;
+        if (!plan.Changed) return true;
         var names = await topics.GetUserNamesAsync(plan.Add.Concat(plan.Cancel.Select(c => c.StudentId)).Append(lecturerId).Distinct().ToList(), ct);
         var lecturer = names.GetValueOrDefault(lecturerId, "Giảng viên");
         var history = new List<TopicHistoryEntry>();
@@ -154,7 +157,8 @@ internal static class ReservationPlanner
         {
             TopicId = topic.Id, RoundId = round.Id, StudentId = id, CreatedById = lecturerId, CreatedAt = now
         }).ToList();
-        await topics.SaveReservationChangesAsync(added, plan.Cancel.Select(c => c.Id).ToList(), now, history, notifications, ct);
+        return await topics.SaveReservationChangesAsync(topic.Id, round.MaxGroupSize, ReservationRules.Expired(round, today), added,
+            plan.Cancel.Select(c => c.Id).ToList(), now, history, notifications, ct);
     }
 
     // Danh sách giữ chỗ và số chỗ cho DTO đề tài.
@@ -208,7 +212,7 @@ public sealed class TopicReservationHandler(
         if (fail is not null) return fail;
         var today = RoundRules.TodayVietnam(clock);
         if (reservation!.Status == ReservationStatus.Confirmed)
-            return TopicResult<List<MyReservationDto>>.Ok(await Mine(round!, request.StudentId, ct), "Bạn đã xác nhận giữ chỗ này.");
+            return await AlreadyConfirmed(round!, topic!, request.StudentId, ct);
         if (ReservationRules.Effective(reservation, round!, today) != ReservationStatus.Pending)
             return Fail(TopicResultStatus.Conflict, "Lời mời không còn chờ xác nhận.");
         if (!TopicRules.RegistrationOpen(round!, today))
@@ -236,11 +240,22 @@ public sealed class TopicReservationHandler(
             ReservationConfirmOutcome.Confirmed => TopicResult<List<MyReservationDto>>.Ok(await Mine(round, request.StudentId, ct),
                 "Đã xác nhận giữ chỗ. Bạn đã vào nhóm của đề tài."),
             ReservationConfirmOutcome.NotPending => (await topics.GetReservationAsync(reservation.Id, ct))?.Status == ReservationStatus.Confirmed
-                ? TopicResult<List<MyReservationDto>>.Ok(await Mine(round, request.StudentId, ct), "Bạn đã xác nhận giữ chỗ này.")
+                ? await AlreadyConfirmed(round, topic, request.StudentId, ct)
                 : Fail(TopicResultStatus.Conflict, "Lời mời không còn chờ xác nhận."),
             ReservationConfirmOutcome.StudentHasGroup => Fail(TopicResultStatus.Conflict, "Bạn đã có nhóm trong đợt nên không xác nhận được giữ chỗ."),
             _ => Fail(TopicResultStatus.Conflict, "Nhóm của đề tài đã đủ sinh viên.")
         };
+    }
+
+    // Xác nhận lặp chỉ thành công giả khi sinh viên vẫn ở nhóm đang giữ đề tài này; đã hủy ghi danh thì lịch sử xác nhận
+    // còn nhưng không còn chỗ (QA-14, PDR-047).
+    private async Task<TopicResult<List<MyReservationDto>>> AlreadyConfirmed(ThesisRound round, ThesisTopic topic, Guid studentId, CancellationToken ct)
+    {
+        var current = await topics.GetByIdAsync(topic.Id, ct);
+        var group = await groups.GetByStudentAsync(round.Id, studentId, ct);
+        if (current?.GroupId is null || group is null || current.GroupId != group.Id)
+            return Fail(TopicResultStatus.Conflict, "Nhóm đã hủy ghi danh đề tài này nên giữ chỗ không còn hiệu lực. Ghi danh lại ở trang đề tài nếu còn thời gian đăng ký.");
+        return TopicResult<List<MyReservationDto>>.Ok(await Mine(round, studentId, ct), "Bạn đã xác nhận giữ chỗ này.");
     }
 
     public async Task<TopicResult<List<MyReservationDto>>> Handle(DeclineReservationCommand request, CancellationToken ct)
@@ -313,6 +328,32 @@ public sealed class TopicReservationHandler(
 // Tác vụ nền P9c: ghi Expired cho lời mời quá hạn (cuối ngày kết thúc mốc đăng ký), ghi lịch sử tác nhân "Hệ thống"
 // và báo Giảng viên. Cập nhật có điều kiện Status = Pending nên chạy lặp/song song không nhân đôi thông báo.
 public sealed record ExpireReservationsCommand : IRequest<int>;
+
+// PDR-064: hết hạn đăng ký thì lưu trạng thái thật vào CSDL (không chỉ suy ra khi đọc), kèm lịch sử tác nhân Hệ thống.
+public sealed record CloseRegistrationsCommand : IRequest<int>;
+
+public sealed class CloseRegistrationsHandler(IRoundRepository rounds, ITopicRepository topics, TimeProvider clock)
+    : IRequestHandler<CloseRegistrationsCommand, int>
+{
+    public const string Reason = "Hết hạn đăng ký đề tài";
+
+    public async Task<int> Handle(CloseRegistrationsCommand request, CancellationToken ct)
+    {
+        var today = RoundRules.TodayVietnam(clock);
+        var due = (await rounds.ListAsync(RoundStatus.Running, program: null, normalizedSearch: null, ct))
+            .Where(r => TopicRules.RegistrationClosed(r, today)).ToList();
+        var now = clock.GetUtcNow().UtcDateTime;
+        var count = 0;
+        foreach (var round in due)
+            count += await topics.CloseRegistrationAsync(round.Id, now, (id, from, to) => new TopicHistoryEntry
+            {
+                TopicId = id, ActorUserId = null, Category = TopicHistoryCategories.Status, CreatedAt = now,
+                Action = to == TopicStatus.Cancelled ? "Hủy đề xuất" : "Hết hạn đăng ký",
+                Detail = $"{TopicRules.Label(from)} → {TopicRules.Label(to)}; lý do: {Reason}"
+            }, ct);
+        return count;
+    }
+}
 
 public sealed class ExpireReservationsHandler(IRoundRepository rounds, ITopicRepository topics, TimeProvider clock)
     : IRequestHandler<ExpireReservationsCommand, int>

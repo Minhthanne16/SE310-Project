@@ -5,6 +5,8 @@ namespace Backend.Domain.Interfaces;
 // Sinh viên đang thuộc một đợt Đang diễn ra khác (PDR-029).
 public sealed record RoundConflict(Guid UserId, string UserCode, string UserName, Guid RoundId, string RoundName);
 public sealed record OpenRoundOutcome(bool Opened, IReadOnlyList<RoundConflict> Conflicts);
+// Công bố danh sách đề tài: NotAvailable = đợt không còn Đang diễn ra hoặc đã công bố (kể cả vừa bị request khác công bố).
+public enum PublishTopicsOutcome { Published, NotAvailable, NoTopics }
 public sealed record FinishRoundOutcome(bool Finished, IReadOnlyList<string> PendingTopics);
 public sealed record AddParticipantsOutcome(IReadOnlyList<RoundParticipant> Added, IReadOnlyList<RoundConflict> Conflicts,
     IReadOnlySet<Guid> ExistingIds, bool Finished);
@@ -34,6 +36,8 @@ public interface IRoundRepository
     Task<OpenRoundOutcome> OpenAsync(ThesisRound round, DateTime now, Guid? actorId,
         Func<IReadOnlyList<RoundParticipant>, IReadOnlyList<Notification>> notifications,
         CancellationToken cancellationToken = default);
+    // Công bố trong một transaction: khóa đợt, kiểm lại trạng thái, ghi lịch sử mọi đề tài hiện có; chạy lặp không ghi trùng.
+    Task<PublishTopicsOutcome> PublishTopicsAsync(Guid roundId, Guid? actorId, DateTime now, CancellationToken cancellationToken = default);
     Task<FinishRoundOutcome> FinishAsync(Guid roundId, DateTime now, Guid? actorId,
         Func<ThesisRound, IReadOnlyList<string>> pendingTopics, CancellationToken cancellationToken = default);
     // Xóa đợt cùng mốc và người tham gia.
