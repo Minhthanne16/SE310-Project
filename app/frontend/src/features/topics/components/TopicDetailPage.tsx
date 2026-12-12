@@ -36,8 +36,8 @@ import {
 interface TopicDetailPageProps {
   topicId: string;
   topicService?: TopicService;
-  // Đề tài thật (cùng cờ với đợt thật): tab Báo cáo đọc và tải tệp qua
-  // /api/topics/{id}/submissions (PDR-056) thay cho dữ liệu mẫu.
+  // Tab Báo cáo đọc và tải tệp qua
+  // /api/topics/{id}/submissions (PDR-058). Chỉ test dùng kho mẫu mới truyền false.
   liveSubmissions?: boolean;
 }
 
@@ -178,7 +178,7 @@ function docStatus(
 export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
   topicId,
   topicService = defaultTopicService,
-  liveSubmissions = process.env.NEXT_PUBLIC_ROUNDS_API === 'true',
+  liveSubmissions = true,
 }) => {
   const [tabParam, setTabParam] = useUrlParam('tab');
   const tab: TopicTab = isTab(tabParam) ? tabParam : 'tong-quan';

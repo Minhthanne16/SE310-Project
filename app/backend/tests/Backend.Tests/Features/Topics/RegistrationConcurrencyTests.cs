@@ -30,6 +30,18 @@ public sealed class PostgresFactAttribute : FactAttribute
     }
 }
 
+// Cổng CI (D08): đã đòi PostgreSQL mà chưa cấu hình thì phải đỏ thay vì bỏ qua các test đồng thời.
+public sealed class PostgresGateTests
+{
+    [Fact]
+    public void PostgresIsConfiguredWhenTheRunRequiresIt()
+    {
+        if (Environment.GetEnvironmentVariable("QLKLTN_REQUIRE_POSTGRES") != "true") return;
+        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)),
+            $"QLKLTN_REQUIRE_POSTGRES=true nhưng thiếu {PostgresFactAttribute.Variable}.");
+    }
+}
+
 // P03-S02/P03-S03 — verification "test tích hợp đồng thời" (PDR-012, PDR-047, PDR-054): nhiều request thật song song
 // trên PostgreSQL, mỗi request một DbContext/kết nối riêng, áp dụng đúng migration của ứng dụng.
 public sealed class RegistrationConcurrencyTests : IAsyncLifetime

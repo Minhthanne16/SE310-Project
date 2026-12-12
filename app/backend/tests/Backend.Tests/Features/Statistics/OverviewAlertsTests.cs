@@ -127,6 +127,7 @@ public sealed class OverviewAlertsTests : IDisposable
         Assert.Equal($"/giao-vu/dot/{w.RoundId}?tab=de-tai&loc=lech-diem", deviation.Target);
         var students = Assert.Single(alerts, a => a.Kind == AttentionAlertKinds.StudentsWithoutGroup);
         Assert.Equal(AttentionAlertActions.RemindStudents, students.Action);
+        Assert.Equal($"/giao-vu/dot/{w.RoundId}?tab=sinh-vien&loc=chua-co-de-tai", students.Target);
         Assert.All(alerts.Where(a => a.Kind == AttentionAlertKinds.LecturerBelowMin),
             a => Assert.Equal(AttentionAlertActions.RemindLecturers, a.Action));
         Assert.DoesNotContain(alerts, a => a.Kind == AttentionAlertKinds.ReservationExpiring);

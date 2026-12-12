@@ -462,6 +462,68 @@ export interface OverviewFeedItem {
   target: string;
 }
 
+// Trang chủ Giảng viên (PDR-071): một danh sách gộp theo đợt đang diễn ra, mỗi dòng gắn nhãn vai trò.
+export type LecturerHomeRole = 'HD' | 'PB' | 'HĐ';
+
+export type LecturerHomeTaskKind =
+  | 'OutlinePending'
+  | 'ProposalPending'
+  | 'BelowMin'
+  | 'ScoreMissing'
+  | 'ScoreDeviation';
+
+export interface LecturerHomeRound {
+  roundId: string;
+  name: string;
+  program: string;
+  currentMilestoneKey: string | null;
+  roles: LecturerHomeRole[];
+  topicCount: number;
+  loadMin: number;
+  loadMax: number;
+}
+
+export interface LecturerHomeTask {
+  kind: LecturerHomeTaskKind;
+  roundId: string;
+  roundName: string;
+  role: LecturerHomeRole | null;
+  text: string;
+  // yyyy-MM-dd; null khi việc không có hạn riêng.
+  dueDate: string | null;
+  target: string;
+}
+
+export interface LecturerHomeChange {
+  roundId: string;
+  roundName: string;
+  topicId: string;
+  text: string;
+  // ISO UTC
+  at: string;
+  target: string;
+}
+
+export interface LecturerHomeCouncil {
+  councilId: string;
+  roundId: string;
+  roundName: string;
+  name: string;
+  myRole: 'chair' | 'secretary';
+  // yyyy-MM-dd
+  date: string;
+  room: string;
+  topicCount: number;
+  target: string;
+}
+
+export interface LecturerHome {
+  rounds: LecturerHomeRound[];
+  tasks: LecturerHomeTask[];
+  changes: LecturerHomeChange[];
+  councils: LecturerHomeCouncil[];
+}
+
 export interface OverviewStatistics {
   rounds: RoundOverview[];
   alerts: AttentionAlert[];

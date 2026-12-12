@@ -316,7 +316,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 Trang chủ Giáo vụ (thẻ đợt mở trang nào, các khối) đổi theo G8.5; mục đầu dưới đây làm theo G8.5.
 
 - [x] Trang chủ Giáo vụ: khối "Cần xử lý" gom bất thường mọi đợt (danh sách tạm, OQ-033), thẻ đợt có trạng thái và số liệu nhanh, mở đúng chỗ đã lọc đợt. Đã triển khai đủ ở P3 (2026-12-06, nhánh `phuc`): `GET /api/statistics/overview` trả dòng cho mọi đợt đang diễn ra, thẻ đợt có số thật (`TopicsScored`, `TopicsWithDeviation`), dòng mở `/giao-vu/dot/{id}` đúng tab đã lọc; bằng chứng `OverviewAlertsTests`, `OverviewStatisticsTests`, `TopicApiTests.StatisticsAndAllExportsRequireAcademicAffairsOverHttp` (401/403), `RoundHomePage.test.tsx`.
-- [ ] Trang chủ Giảng viên: đợt đang tham gia, việc cần làm có hạn, thay đổi mới nhất, lịch hội đồng, thông báo từ Giáo vụ; gộp một danh sách có nhãn vai trò.
+- [ ] Trang chủ Giảng viên: đợt đang tham gia, việc cần làm có hạn, thay đổi mới nhất, lịch hội đồng, thông báo từ Giáo vụ; gộp một danh sách có nhãn vai trò. *(12/12/2026, nhánh `feat/phan-4-hoan-thien`: đã làm bằng `GET /api/lecturer/home` và `LecturerHomeSections`, test backend/frontend đạt; giữ chưa tick vì chưa thử trên trình duyệt và "sắp hết hạn", "thay đổi mới nhất" mới là phương án tạm, OQ-033(d)/OQ-041(a).)*
 
 #### G8.5 — Thay đổi 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)): trang đợt là trung tâm, luồng Giảng viên và Giáo vụ
 

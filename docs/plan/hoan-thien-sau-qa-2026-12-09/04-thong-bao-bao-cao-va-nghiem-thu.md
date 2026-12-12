@@ -1,6 +1,6 @@
 # Phần 4/4 — Hoàn thiện thông báo, báo cáo, kiểm thử và nghiệm thu MVP
 
-**Ngày lập:** 09/12/2026. **Trạng thái:** kế hoạch, chưa có task được xác nhận hoàn thành.
+**Ngày lập:** 09/12/2026. **Trạng thái:** đang triển khai (cập nhật 10/12/2026).
 
 Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-08-thong-bao-bao-cao-va-hoan-thien.md), [MVP G8](../MVP-COMPLETION-PLAN.md), [plan PDR-079](../dot-gv-giao-vu-06-12.md), PDR-038/056/064/071/073–081, OQ-033/035/039–042. Tuân theo [quy ước phần 1](01-nen-tang-va-dot.md).
 
@@ -24,9 +24,11 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 
 **Acceptance criteria:**
 
-- [ ] Hai lô chồng lấn hoàn tất theo cách mỗi khóa/người nhận tối đa một thông báo; A không trùng và B vẫn nhận, không phụ thuộc người dùng tự bấm lại sau 409. Audit/dispatch/notification không lệch nhau khi retry.
-- [ ] Nhắc tự động chỉ đợt đang diễn ra, trong cửa sổ, bỏ tài khoản vô hiệu hóa, mỗi mốc/ngày kết thúc/người tối đa một lần; đổi hạn được nhắc cho hạn mới, đổi số ngày nhắc không tự gửi lặp. Nhiều worker/restart không làm mất người hợp lệ.
+- [x] Hai lô chồng lấn hoàn tất theo cách mỗi khóa/người nhận tối đa một thông báo; A không trùng và B vẫn nhận, không phụ thuộc người dùng tự bấm lại sau 409. Audit/dispatch/notification không lệch nhau khi retry.
+- [x] Nhắc tự động chỉ đợt đang diễn ra, trong cửa sổ, bỏ tài khoản vô hiệu hóa, mỗi mốc/ngày kết thúc/người tối đa một lần; đổi hạn được nhắc cho hạn mới, đổi số ngày nhắc không tự gửi lặp. Nhiều worker/restart không làm mất người hợp lệ.
 - [ ] Nhắc SV chưa có đề tài, GV HD dưới tối thiểu và nhắc lệch điểm theo đúng quyền/điều kiện đã chốt; ngày Việt Nam kiểm qua nửa đêm. Người nhận, late/supplemental deadline và nội dung còn tạm chỉ đóng khi OQ-039/040 có quyết định và test tương ứng.
+
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) `ReminderRepository.TrySendAsync` lưu cả lô, đụng trùng/deadlock thì lưu lại từng người. `ReminderWorkflowTests` (gồm `OverlappingBatchStillSendsToTheRecipientsNotYetReminded`, `DisabledAccountsAreNotReminded`, `ChangingTheReminderDaysDoesNotResendForTheSameDeadline`) và `ReminderConcurrencyTests` trên PostgreSQL 17 đạt. AC3 mở: chờ OQ-039/040.*
 
 **Kiểm chứng:** PostgreSQL barriers cho lô chồng lấn/nhiều worker; assert dispatch+notification+history, HTTP response counts và UI toast. **Phạm vi theo QA:** `ReminderRepository`, `ReminderRequests`, `MilestoneReminderJob`, reminder tests; không bắt mọi unique violation thành thành công.
 
@@ -38,9 +40,11 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 
 **Acceptance criteria:**
 
-- [ ] Có nhiều SV nhưng chỉ một Pending sắp hết hạn: click cảnh báo tới đúng đợt/tab và tập SV/lời mời cần xử lý, có trạng thái lọc dễ thấy và gỡ lọc được; không chỉ mở danh sách chung. Count và tập lọc dùng cùng điều kiện hiệu lực/ngưỡng đã chốt.
-- [ ] Dán URL/reload/back-forward vẫn giữ lọc; query không hợp lệ được xử lý theo contract; người không có quyền không đọc thêm dữ liệu nhờ URL. Các cảnh báo nộp trễ/lệch/chưa xác nhận còn hoạt động.
-- [ ] Tìm A rồi B, B trả trước A: chỉ B hiển thị; đổi đợt/tab hoặc unmount không cho response cũ ghi state hiện tại; lỗi có retry và không trình bày dữ liệu cũ như kết quả mới.
+- [x] Có nhiều SV nhưng chỉ một Pending sắp hết hạn: click cảnh báo tới đúng đợt/tab và tập SV/lời mời cần xử lý, có trạng thái lọc dễ thấy và gỡ lọc được; không chỉ mở danh sách chung. Count và tập lọc dùng cùng điều kiện hiệu lực/ngưỡng đã chốt.
+- [x] Dán URL/reload/back-forward vẫn giữ lọc; query không hợp lệ được xử lý theo contract; người không có quyền không đọc thêm dữ liệu nhờ URL. Các cảnh báo nộp trễ/lệch/chưa xác nhận còn hoạt động.
+- [x] Tìm A rồi B, B trả trước A: chỉ B hiển thị; đổi đợt/tab hoặc unmount không cho response cũ ghi state hiện tại; lỗi có retry và không trình bày dữ liệu cũ như kết quả mới.
+
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) Link cảnh báo mang `loc=chua-co-de-tai` / `loc=giu-cho`, tab Sinh viên lọc và có nút "Bỏ lọc"; tìm kiếm trang đợt GV bỏ response cũ và có "Thử lại" (`LecturerRoundPage.test.tsx`, 7/7). 11/12/2026: AC1, AC2 đã thử trên trình duyệt với API thật (3 sinh viên, 1 lời mời đang chờ): cảnh báo mở `?tab=sinh-vien&loc=giu-cho` chỉ còn sinh viên đó, reload/back/forward giữ lọc, "Bỏ lọc" và giá trị `loc` lạ hiện đủ 3, 390px không cuộn ngang; cảnh báo còn lại kiểm bằng `OverviewAlertsTests`, `RoundHomePage.test.tsx`; sửa ngày trong câu cảnh báo sang dd/mm/yyyy. Sau review PR #65: danh sách đề tài của đợt trả `reservations` (trước đó bộ lọc "giữ chỗ" ra trống với API thật), cảnh báo đếm theo sinh viên (`TopicReservationTests.StaffTopicListCarriesReservationsAndTheAlertCountsStudents`).*
 
 **Kiểm chứng:** `OverviewAlertsTests`, `RoundParticipantsTab`/home tests, `LecturerRoundPage` deferred promises và browser click alert→filter. **Phạm vi:** `OverviewRequests`, round student status contract, tab Sinh viên, lecturer round search, callers/services/types/tests.
 
@@ -53,8 +57,10 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 **Acceptance criteria:**
 
 - [ ] Với hai PDF cuối, một tệp đọc được và một tệp trả null hoặc ném lỗi đọc **riêng tệp**, gói còn chứa file tốt; theo phương án tạm hiện có, danh sách lỗi ghi mã/tên trong `tep/_khong-doc-duoc.txt`. Cách ghi cuối cùng phải được xác nhận OQ-041(d).
-- [ ] Request bị hủy không bị nuốt thành thành công; lỗi toàn hệ thống không bị trình bày là chỉ thiếu một file. Error contract và audit phản ánh đúng kết quả, không lộ path nội bộ/secret.
+- [x] Request bị hủy không bị nuốt thành thành công; lỗi toàn hệ thống không bị trình bày là chỉ thiếu một file. Error contract và audit phản ánh đúng kết quả, không lộ path nội bộ/secret.
 - [ ] ZIP/XLSX mở được, đường dẫn entry an toàn, không trùng/thoát thư mục do tên file; chỉ xuất bản cuối đúng quyền, không tự kèm đề cương/giữa kỳ hay thay đổi file học thuật gốc.
+
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) Một tệp lỗi đọc thì ghi vào `tep/_khong-doc-duoc.txt`; 3 lỗi liên tiếp hoặc không đọc được tệp nào thì trả 503 (`RoundExportTests`). Ngưỡng 3 là tạm. Hủy giữa chừng và lỗi kho lưu trữ đều không ghi nhật ký đã xuất; middleware trả 503 với câu chung, không lộ đường dẫn (`CancellingDuringPackagingIsNotReportedAsSuccess`, `StorageOutageFailsTheExport`); tên tệp không thoát khỏi thư mục đề tài (`FileNamesCannotEscapeTheTopicFolder`). Còn mở: OQ-041(d), mở ZIP/XLSX thật.*
 
 **Kiểm chứng:** `RoundExportTests` có null, exception riêng tệp, hủy và storage toàn cục; HTTP download có dữ liệu thật, giải nén và so bytes. **Phạm vi theo QA:** `RoundExport.WriteFiles`, storage adapter/exception mapping, export tests. Không tự đổi chính sách PO bằng xử lý exception.
 
@@ -68,7 +74,9 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 
 - [ ] Có đề tài cần xác nhận nhưng chưa đủ: yêu cầu chứa điểm/PDF trả 409 và count/mã đúng theo chính sách OQ-042 đã chốt; chỉ các mục không điểm vẫn 200, sheet Đề tài không rò cột/giá trị điểm. Có đủ xác nhận xuất đúng dữ liệu dù chưa công bố, theo PDR-079.
 - [ ] Kiểm riêng mọi trạng thái loại trừ, đợt không có đề tài có điểm, hủy xác nhận sau lần export, payload vượt giới hạn mã; popup/count/link lọc và backend khớp. Không tự đóng OQ-042 từ giả định loại trừ đang chạy.
-- [ ] Chỉ Giáo vụ xuất được; request thiếu/sai/trùng sections bị validation; chọn rỗng khóa nút, 409 giữ popup và hiện lý do mới. XLSX/ZIP đúng phần chọn, điểm dấu chấm/ngày Việt Nam, chuỗi `= + - @` sau whitespace vẫn là text và không chạy công thức.
+- [x] Chỉ Giáo vụ xuất được; request thiếu/sai/trùng sections bị validation; chọn rỗng khóa nút, 409 giữ popup và hiện lý do mới. XLSX/ZIP đúng phần chọn, điểm dấu chấm/ngày Việt Nam, chuỗi `= + - @` sau whitespace vẫn là text và không chạy công thức.
+
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) Thêm `UnconfirmingAfterAnExportBlocksAgainAndLongListsAreCapped`. AC3: `TopicApiTests` (400 sections sai/trùng, 404, 409), `AuthorizationMatrixTests` (401/403), `ExportDossierDialog.test.tsx` (khóa nút khi chọn rỗng, 409 giữ popup), `RoundExportTests` (đúng phần chọn, chuỗi công thức thành text). 11/12/2026: thử popup trên trình duyệt (chưa đề tài nào xác nhận: khóa Điểm chi tiết và PDF kèm lý do). Còn mở: OQ-042, mở file trong Excel, đổi dữ liệu giữa lúc mở popup và bấm xuất trên trình duyệt.*
 
 **Kiểm chứng:** HTTP 401/403/404/400/409/200 theo ca, mở file trong Excel/ứng dụng tương thích và so row-by-row với C10; browser đổi dữ liệu giữa mở popup và bấm xuất. **Phạm vi:** export rules/DTO/controller, `FailWithData` và frontend error parser, dossier service/dialog, tests. Xác minh các CSV cũ đã 404, không khôi phục vì plan cũ.
 
@@ -84,6 +92,8 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 - [ ] “Mới cập nhật”, huy hiệu Mới và side panel dùng sự kiện, cửa sổ lưu, dấu đã xem và quyền theo quyết định OQ-041; mở một nhóm không đánh seen cho nhóm/GV khác, reload/mở tab khác không mất sự kiện chưa xem do race. Không coi 7 ngày/10 dòng hay đánh seen khi mở panel là quy tắc đã duyệt khi chưa có xác nhận.
 - [ ] Giáo vụ gửi toàn đợt, GV chỉ gửi nhóm mình hướng dẫn trong đợt theo quyền; người ngoài không đọc/gửi/hide hộ qua API. Gửi lặp không trùng; ẩn “Tôi đã gửi” chỉ ẩn phía người gửi, người nhận vẫn đọc và trạng thái đọc/history giữ nguyên; tải thêm vẫn truy cập bài cũ.
 
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) 12/12/2026: Trang chủ GV theo G8.4 đã làm theo phương án tạm (không đặt ngưỡng "sắp hết hạn", hạn gần nhất lên trước; thay đổi trong 7 ngày): `GET /api/lecturer/home` (`LecturerHomeTests`, 5 test), `LecturerHomeSections.test.tsx`, `RoundHomePage.test.tsx`. Chưa thử trên trình duyệt; AC1 còn mở vì còn phần Giáo vụ/link cũ (OQ-041(g)), AC2, AC3 chưa kiểm cho phần mới.*
+
 **Kiểm chứng:** overview/notice/supervision workflow+HTTP, browser ba role, restart và thay đổi sự kiện trong lúc đánh seen. **Phạm vi:** overview/notification/supervision queries, home/round pages, notice panel, seen marker và tests; không thêm SV tự đóng revision request.
 
 ### D06 — Hoàn thiện xác nhận giữ chỗ qua email sau khi chốt
@@ -98,6 +108,8 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 - [ ] Token chỉ dùng một lần, hết hạn/đã dùng/bị hủy/sai SV bị chặn; retry không tạo thêm nhóm hay vượt sức chứa; decline/ghi danh nơi khác/expire làm link cũ không giữ quyền sai.
 - [ ] SMTP lỗi/gửi lại không lộ token và không báo thành công giả; từ email đi qua UI→API→DB có kết quả thống nhất với confirm trong ứng dụng và thông báo GV.
 
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) Chưa làm: chờ PO quyết định OQ-033(c).*
+
 **Kiểm chứng:** SMTP capture, HTTP/browser links và PostgreSQL cạnh tranh email-confirm/in-app-confirm. **Phạm vi:** invitation delivery/token lifecycle/controller/UI route theo contract được duyệt; không định nghĩa endpoint mới trước A02. Nếu PO đổi phạm vi, cập nhật PDR/MVP bằng văn bản; không tự bỏ email để tick G3.4.
 
 ### D07 — Rà quyền, dữ liệu nhạy cảm và tệp xuyên suốt
@@ -108,9 +120,11 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 
 **Acceptance criteria:**
 
-- [ ] Không đăng nhập/sai role/khác đợt/khác nhóm/ID bị đoán không đọc hoặc sửa dữ liệu trái quyền; 401/403/404 theo contract, không chỉ ẩn UI. Có ca SV cùng nhóm xem điểm của người khác và GV chỉ PB/HĐ truy dữ liệu ngoài nhiệm vụ.
+- [x] Không đăng nhập/sai role/khác đợt/khác nhóm/ID bị đoán không đọc hoặc sửa dữ liệu trái quyền; 401/403/404 theo contract, không chỉ ẩn UI. Có ca SV cùng nhóm xem điểm của người khác và GV chỉ PB/HĐ truy dữ liệu ngoài nhiệm vụ.
 - [ ] Cookie HttpOnly và cấu hình HTTPS/CORS/forwarded proxy/CSRF hoặc biện pháp tương ứng được kiểm theo mô hình triển khai; vô hiệu hóa/reset/đổi mật khẩu thu hồi phiên đúng. Log/CSV/XLSX/ZIP không lộ OTP/token/password/secret/PII ngoài quyền.
 - [ ] Upload/download/archive/public endpoints không tạo đường vượt backend storage; lỗi dependency không lộ nội bộ. Mỗi phát hiện mới có mức ảnh hưởng, tái hiện, task sửa/test hoặc quyết định xử lý trước khi đóng nghiệm thu liên quan.
+
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) `AuthorizationMatrixTests`: mọi endpoint trả 401 khi chưa đăng nhập (trừ 5 route auth) và 403 khi sai role. Truy cập ngang: `ObjectAccessTests` (3 test) — sinh viên ngoài đợt, sinh viên cùng đợt khác nhóm, GV ngoài đề tài, GV chỉ phản biện, GV chỉ ngồi hội đồng; sinh viên cùng nhóm xem điểm: `ScoreWorkflowTests.StudentsSeeOnlyTheirOwnScoresAndOnlyAfterPublish`; ẩn thông báo hộ: `NoticeWorkflowTests`. Còn mở: rà log/lộ dữ liệu, cấu hình khi triển khai.*
 
 **Kiểm chứng:** báo cáo review chuyên biệt có negative HTTP tests, capturing logger và kiểm cấu hình test giống cách deploy; không tấn công môi trường dùng chung. Không tuyên bố “an toàn production” khi thiếu chứng cứ vận hành.
 
@@ -122,9 +136,11 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 
 **Acceptance criteria:**
 
-- [ ] Job concurrency chủ đích chạy đủ 41 ca PostgreSQL đã có trong QA và các ca mới; báo tổng pass/fail/skip, không chỉ exit 0. Thiếu DB test phải làm gate này thất bại rõ, không âm thầm pass với skip.
-- [ ] Backend restore locked + Release build/test, frontend `npm ci` + typecheck/lint/test/format/build chạy từ checkout sạch; không tái dùng `node_modules` như lần QA. Lưu log/runtime/version và kết quả để tái chạy.
-- [ ] CI không dùng credential DB chung, dọn service test và không publish/deploy chỉ vì chạy kiểm tra; trigger publish hiện có được xác minh trên HEAD, không coi kết luận audit cũ là hiện trạng.
+- [x] Job concurrency chủ đích chạy đủ 41 ca PostgreSQL đã có trong QA và các ca mới; báo tổng pass/fail/skip, không chỉ exit 0. Thiếu DB test phải làm gate này thất bại rõ, không âm thầm pass với skip.
+- [x] Backend restore locked + Release build/test, frontend `npm ci` + typecheck/lint/test/format/build chạy từ checkout sạch; không tái dùng `node_modules` như lần QA. Lưu log/runtime/version và kết quả để tái chạy.
+- [x] CI không dùng credential DB chung, dọn service test và không publish/deploy chỉ vì chạy kiểm tra; trigger publish hiện có được xác minh trên HEAD, không coi kết luận audit cũ là hiện trạng.
+
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) `ci.yml` có service PostgreSQL 17, `QLKLTN_REQUIRE_POSTGRES` và lưu file trx; `PostgresGateTests` fail khi thiếu DB. [CI run 48497846973](https://github.com/Minhthanne16/SE310-Project/actions/runs/48497846973) tại `d0c98a4` đạt: backend 667/667, 0 skip (.NET 10, Release, trx lưu ở artifact `backend-test-results`); frontend `npm ci`, format, 711/711 test, audit mức high đạt. Ca thiếu DB test đã kiểm ở máy cục bộ (`PostgresGateTests` fail). `publish.yml` chỉ chạy trên `main` hoặc chạy tay.*
 
 **Kiểm chứng:** một pipeline sạch và ca cố ý không có DB test chứng minh gate không bỏ qua; không sửa/xóa test để giảm số lượng. **Phạm vi:** `.github/workflows/ci.yml`, test environment/fixture/runner config, lockfiles chỉ khi thực sự thay dependency.
 
@@ -136,9 +152,11 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 
 **Acceptance criteria:**
 
-- [ ] Có SQL, danh sách migration/index/constraint và phân tích phần mất dữ liệu; `RemoveProducts` chỉ loại bảng mẫu, xác minh dữ liệu Products cần giữ trước áp dụng thật. `Down` tạo bảng rỗng không được mô tả là khôi phục dữ liệu đã xóa.
+- [x] Có SQL, danh sách migration/index/constraint và phân tích phần mất dữ liệu; `RemoveProducts` chỉ loại bảng mẫu, xác minh dữ liệu Products cần giữ trước áp dụng thật. `Down` tạo bảng rỗng không được mô tả là khôi phục dữ liệu đã xóa.
 - [ ] Sau upgrade, user/đợt/nhóm/đề tài/bài nộp/phiếu/xác nhận/template version và assignment history vẫn đúng; so số lượng, khóa/tham chiếu và giá trị trọng yếu trước/sau; phiếu legacy giữ đúng điểm theo quyết định C03.
 - [ ] Script idempotent chạy lại trên DB test không hỏng; ứng dụng candidate đọc và thao tác được dữ liệu sau upgrade. Có phương án khôi phục được diễn tập trên bản test phù hợp với phần phá hủy, không mặc định chạy Down là đủ.
+
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) `MigrationUpgradeTests` nâng DB có dữ liệu từ `20261201141410_AddMilestoneReminders`: chỉ mất bảng `Products`, các bảng khác giữ nguyên nội dung. Script idempotent chạy 2 lần không lỗi. 11/12/2026: phân tích SQL và diễn tập `pg_dump` → nâng cấp → `pg_restore` ở [d09-nang-cap-schema.md](d09-nang-cap-schema.md); script idempotent chạy 2 lần; backend 672/679 trên PostgreSQL thật (7 ca fail do .NET 11 trên máy). Còn mở: AC2 (dữ liệu lịch sử gán mẫu, xác nhận kết quả), smoke ứng dụng sau nâng cấp.*
 
 **Kiểm chứng:** SQL review + upgrade cũ→candidate + ứng dụng smoke + artifact so sánh trước/sau và restore test. **Phạm vi:** migration SQL/EF snapshot, migration integration tests, runbook; không sửa migration đã áp dụng để che drift, không tự áp Neon/main.
 
@@ -154,6 +172,8 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 - [ ] Readiness phản ánh dependency thiết yếu theo hợp đồng vận hành; job đóng hạn/chốt bản/nhắc hạn có bằng chứng lần chạy/kết quả/lỗi/retry để phát hiện đình trệ, một đối tượng lỗi không vô hình chặn tất cả. Hướng dẫn cấu hình/restart có thể làm lại; lỗi API có thông tin truy vết phù hợp mà không lộ secret. Rủi ro RAM/N+1 được đo hoặc ghi backlog có phạm vi, không tự đặt SLA/tối ưu toàn hệ thống.
 - [ ] Desktop và mobile 390px có font/chữ Việt, không cuộn ngang cả trang, focus/keyboard/dialog/return-focus/ARIA/contrast đúng DESIGN; kiểm iOS thực hoặc ghi rõ chưa kiểm. CRUD chỉ xem trước/sửa sau, loading/error/empty/toast và vùng bấm ≥40px có bằng chứng; chạy kiểm tra màu/font/lưới ở DESIGN, OQ-035 phần active/loading/skeleton chỉ thay sau quyết định.
 
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) Tab báo cáo ở trang đề tài không còn rơi về dữ liệu demo khi thiếu `NEXT_PUBLIC_ROUNDS_API`. Còn mở: `/health` chưa kiểm dependency, bằng chứng chạy job, kiểm giao diện 390px/accessibility.*
+
 **Kiểm chứng:** browser screenshot/accessibility tree/computed styles, API smoke và network log không dùng demo; dừng dependency trong môi trường test, restart/job retry và kiểm dữ liệu. **Phạm vi:** entrypoints/config/services, health/jobs/error middleware/runbook, UI shared components trong phạm vi lỗi được xác minh.
 
 ### D11 — E2E ba vai trò và hồi quy release candidate
@@ -168,6 +188,8 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 - [ ] Các ngoại lệ/race/đường lỗi trong ma trận mục 3 có kết quả và artifact, bao gồm vấn đề 16 QA và trạng thái chờ quyết định còn lại; thao tác thất bại không mất dữ liệu hay sinh lịch sử/thông báo trùng.
 - [ ] Sau refresh/restart, nhóm/bài nộp/bản cuối/điểm/xác nhận/đã đọc và lịch sử còn đúng; full suite/build trên candidate không regression. Mỗi lỗi còn mở có tái hiện, mức ảnh hưởng và task, không chỉ ghi “E2E chưa đạt”.
 
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) Chưa chạy E2E UI→API→DB.*
+
 **Kiểm chứng:** báo cáo test tại commit cụ thể, browser trace/screenshot, HTTP/DB assertion, file xuất/email test; không chứa secret hay dữ liệu cá nhân thật.
 
 ### D12 — Đối chiếu checklist, tài liệu và phê duyệt nghiệm thu
@@ -181,6 +203,8 @@ Nguồn: [QA](../QA-2026-12-09.md) QA-03/06/15/16, §3–7; [Phase 08](../phase-
 - [ ] Mọi checkbox được tick có bằng chứng hiện hành; mỗi mục chưa đủ có thiếu gì/ai xử lý/phụ thuộc. G3.4/G8.5 hòa giải QA-09/03, các tick G7/G8 không thay cho CP; regression đã xác nhận được mở lại có lý do.
 - [ ] Không còn P1 chưa xử lý trong phạm vi nhận nghiệm thu; P2/P3 được sửa hoặc có quyết định chấp nhận rõ phạm vi/ảnh hưởng, không tự coi là được hoãn. Các quyết định OQ ảnh hưởng hành vi giao phải có văn bản/test hoặc phần đó vẫn chưa nghiệm thu; CP còn phê duyệt thì giữ mở.
 - [ ] Báo cáo cuối có HEAD/diff, số tick/tổng/mở từng phase và G0–G8 theo phương pháp thống nhất, thay đổi tick kèm evidence, test pass/fail/skip, bug/OQ và phần chưa kiểm. PO/tech/QA xác nhận các checkpoint đúng thẩm quyền; không gọi sẵn sàng production chỉ vì hoàn tất lập plan hoặc suite xanh.
+
+*(10/12/2026, nhánh `feat/phan-4-hoan-thien`) Backend 660 pass / 7 fail trên 667 ca (PostgreSQL bật); 7 ca fail cũng fail trên `origin/phuc` ở máy này (chỉ có .NET 11 runtime) và đều đạt trên CI với .NET 10. Frontend sau `npm ci`: typecheck, lint, format, build, audit đạt; 711/711 test đạt. Còn mở: các mục chưa tick ở trên.*
 
 **Kiểm chứng:** review hồ sơ bằng chứng và diff tài liệu; kiểm liên kết nội bộ/mã truy vết, re-count checklist. Các cổng phê duyệt trong MVP được xét riêng, không tính như chức năng đã làm.
 

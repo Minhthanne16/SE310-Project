@@ -153,7 +153,7 @@ public sealed class OverviewStatisticsTests : IDisposable
         var studentAlert = data.Alerts.FirstOrDefault(a => a.Kind == AttentionAlertKinds.StudentsWithoutGroup && a.RoundId == round2Id);
         Assert.NotNull(studentAlert);
         Assert.Equal(1, studentAlert.Count);
-        Assert.Equal($"/giao-vu/dot/{round2Id}?tab=sinh-vien", studentAlert.Target);
+        Assert.Equal($"/giao-vu/dot/{round2Id}?tab=sinh-vien&loc=chua-co-de-tai", studentAlert.Target);
 
         // - Mốc kế tiếp (Báo cáo giữa kỳ) chưa được đặt ngày vì mốc Đề cương kết thúc 20/10 (còn 5 ngày):
         var milestoneAlert = data.Alerts.FirstOrDefault(a => a.Kind == AttentionAlertKinds.MilestoneMissing && a.RoundId == round2Id);

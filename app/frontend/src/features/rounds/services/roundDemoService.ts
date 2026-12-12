@@ -28,6 +28,7 @@ import {
 import type {
   LecturerRolePreviewError,
   LecturerRolePreviewItem,
+  LecturerHome,
   OverviewStatistics,
   AttentionAlert,
   ParticipantCheck,
@@ -643,6 +644,11 @@ export function createRoundService(
       };
     },
 
+    // Kho trong bộ nhớ chỉ phục vụ test: không có việc, thay đổi hay lịch hội đồng.
+    async getLecturerHome(): Promise<LecturerHome> {
+      return { rounds: [], tasks: [], changes: [], councils: [] };
+    },
+
     async getOverview(): Promise<OverviewStatistics> {
       const list = rounds.map((r) => {
         const summary = r.topicSummary;
@@ -684,7 +690,7 @@ export function createRoundService(
               roundId: r.id,
               roundName: r.name,
               count: missingReg,
-              target: `/giao-vu/dot/${r.id}?tab=sinh-vien`,
+              target: `/giao-vu/dot/${r.id}?tab=sinh-vien&loc=chua-co-de-tai`,
               message: `${missingReg} sinh viên chưa có nhóm`,
             });
           }

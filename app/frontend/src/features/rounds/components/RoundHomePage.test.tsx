@@ -641,3 +641,45 @@ it('shows empty message in AttentionList when there are no alerts', async () => 
     within(attention).getByText('Không có việc cần xử lý.'),
   ).toBeInTheDocument();
 });
+
+it('shows the lecturer blocks from /api/lecturer/home and not the staff blocks', async () => {
+  const base = createRoundService({ today: '2026-10-26' });
+  const getLecturerHome = vi.fn().mockResolvedValue({
+    rounds: [],
+    tasks: [
+      {
+        kind: 'OutlinePending',
+        roundId: 'r1',
+        roundName: 'Đợt K1',
+        role: 'HD',
+        text: 'Duyệt đề cương DT-001',
+        dueDate: '2026-11-02',
+        target: '/gv/dang-huong-dan?dot=r1',
+      },
+    ],
+    changes: [],
+    councils: [],
+  });
+  resetNavigation('/gv');
+  render(
+    <SessionProvider
+      authService={{
+        ...fakeAuth(),
+        getCurrentUser: vi
+          .fn()
+          .mockResolvedValue({ ...me, id: 'lecturer-guid', role: 'Lecturer' }),
+      }}
+    >
+      <RoundHomePage roundService={{ ...base, getLecturerHome }} />
+    </SessionProvider>,
+  );
+
+  expect(
+    await screen.findByRole('link', { name: 'Duyệt đề cương DT-001' }),
+  ).toHaveAttribute('href', '/gv/dang-huong-dan?dot=r1');
+  expect(screen.getByText('Hạn 02/11/2026')).toBeInTheDocument();
+  expect(getLecturerHome).toHaveBeenCalledTimes(1);
+  expect(
+    screen.queryByRole('heading', { name: 'Cần xử lý' }),
+  ).not.toBeInTheDocument();
+});
