@@ -92,7 +92,7 @@ it('picks up to the group size, warns about other reservations and removes a pic
   );
   search('binh');
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Chọn Lê Thị Bình 22520002' }),
+    await screen.findByRole('button', { name: /^Chọn Lê Thị Bình 22520002/ }),
   );
   const picked = screen.getByRole('list', { name: 'Sinh viên đã chọn' });
   expect(picked).toHaveTextContent('đang được giữ chỗ ở đề tài khác');
@@ -118,4 +118,16 @@ it('keeps confirmed students without a remove button', () => {
   const picked = screen.getByRole('list', { name: 'Sinh viên đã chọn' });
   expect(picked).toHaveTextContent('đã xác nhận');
   expect(within(picked).queryByRole('button')).toBeNull();
+});
+
+// QA-05/07: lỗi tìm kiếm không để lại kết quả cũ có thể chọn.
+it('drops earlier suggestions when a later search fails', async () => {
+  const svc = service();
+  render(<Harness svc={svc} />);
+  search('an');
+  await screen.findByRole('button', { name: 'Chọn Nguyễn Văn An 22520001' });
+  vi.mocked(svc.list).mockRejectedValueOnce(new Error('Máy chủ lỗi'));
+  search('anh');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Máy chủ lỗi');
+  expect(screen.queryByRole('list', { name: 'Gợi ý sinh viên' })).toBeNull();
 });

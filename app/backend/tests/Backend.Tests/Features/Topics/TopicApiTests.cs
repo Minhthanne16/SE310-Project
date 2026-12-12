@@ -198,6 +198,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
             NewTopic(roundId, title: "Đề tài nhóm hai SV")))).GetProperty("data").GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/api/topics", lecturer,
             NewTopic(roundId, title: "Đề tài chưa đăng ký"))).StatusCode);
+        await _factory.EndSubmission(roundId);
         Assert.Equal(HttpStatusCode.OK,
             (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
@@ -264,6 +265,11 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(1, staffList.GetProperty("items").GetArrayLength());
         Assert.Equal(2, staffList.GetProperty("loads").GetArrayLength());
 
+        // Không công bố sớm: còn trong hạn GV gửi đề tài thì bị chặn (PDR-048).
+        var early = await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff);
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.Equal("Chỉ công bố danh sách đề tài sau khi hết hạn giảng viên gửi đề tài.", (await ReadJson(early)).GetProperty("message").GetString());
+        await _factory.EndSubmission(roundId);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
 
         var published = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/published?roundId={roundId}", student))).GetProperty("data");
@@ -273,14 +279,16 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
 
         var retitle = await Send(HttpMethod.Put, $"/api/topics/{id}", lecturer, NewTopic(roundId, title: "Tên khác"));
         Assert.Equal(HttpStatusCode.Conflict, retitle.StatusCode);
+        // Sau công bố GV chỉ xem: không sửa nội dung, tài khoản khác cũng không sửa hộ.
         var content = await Send(HttpMethod.Put, $"/api/topics/{id}", lecturer, NewTopic(roundId, description: "Mô tả mới"));
-        Assert.Equal(HttpStatusCode.OK, content.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, content.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Put, $"/api/topics/{id}", otherLecturer, NewTopic(roundId, description: "Sửa hộ"))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Delete, $"/api/topics/{id}", lecturer)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Post, "/api/topics", lecturer, NewTopic(roundId))).StatusCode);
 
         var staffDetail = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{id}", staff))).GetProperty("data");
         Assert.Equal(
-            ["Sửa đề tài", "Công bố danh sách đề tài", "Gửi đề tài"],
+            ["Công bố danh sách đề tài", "Gửi đề tài"],
             staffDetail.GetProperty("history").EnumerateArray().Select(h => h.GetProperty("action").GetString()));
         // Lịch sử công bố ghi đúng Giáo vụ đã công bố, không phải "Hệ thống".
         var publishEntry = staffDetail.GetProperty("history").EnumerateArray()
@@ -331,6 +339,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var roundId = await RunningRound(staff, [lecturer.Code], [rep.Code, partner.Code, other.Code]);
         var topicId = (await ReadJson(await Send(HttpMethod.Post, "/api/topics", lecturer, NewTopic(roundId))))
             .GetProperty("data").GetProperty("id").GetGuid();
+        await _factory.EndSubmission(roundId);
         await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff);
 
         var badMember = await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", rep, new { memberCodes = new[] { "khong-co" } });
@@ -421,10 +430,11 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var roundId = await RunningRound(staff, [lecturer.Code, otherLecturer.Code], [rep.Code, outsider.Code]);
         var topicId = (await ReadJson(await Send(HttpMethod.Post, "/api/topics", lecturer, NewTopic(roundId))))
             .GetProperty("data").GetProperty("id").GetGuid();
+        await _factory.EndSubmission(roundId);
         await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff);
         await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", rep, new { memberCodes = Array.Empty<string>() });
         var url = $"/api/topics/{topicId}/outline";
-        var pdf = System.Text.Encoding.UTF8.GetBytes("%PDF-1.7\nđề cương\n%%EOF");
+        var pdf = System.Text.Encoding.UTF8.GetBytes("%PDF-1.7\nđề cương\nstartxref\n0\n%%EOF");
 
         var empty = await ReadJson(await Send(HttpMethod.Get, url, rep));
         Assert.Equal("member", empty.GetProperty("data").GetProperty("viewerRole").GetString());
@@ -512,6 +522,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var outsider = await Login(UserRole.Student);
         var roundId = await RunningRound(staff, [lecturer.Code, otherLecturer.Code], [student.Code, outsider.Code]);
         var topicId = (await ReadJson(await Send(HttpMethod.Post, "/api/topics", lecturer, NewTopic(roundId)))).GetProperty("data").GetProperty("id").GetGuid();
+        await _factory.EndSubmission(roundId);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", student, new { memberCodes = Array.Empty<string>() })).StatusCode);
         var url = $"/api/topics/{topicId}/submissions";
@@ -660,6 +671,15 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
             using var db = new ApplicationDbContext(_options);
             db.Database.EnsureCreated();
         }
+
+        // Công bố danh sách đề tài chỉ sau hết hạn "GV gửi đề tài" (PDR-048): đóng mốc này sau khi GV đã gửi xong.
+        public Task EndSubmission(Guid roundId) => Db(async db =>
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+            var milestone = await db.RoundMilestones.SingleAsync(m => m.RoundId == roundId && m.Key == MilestoneKey.TopicSubmission);
+            milestone.EndDate = today.AddDays(-1);
+            await db.SaveChangesAsync();
+        });
 
         public async Task Db(Func<ApplicationDbContext, Task> action)
         {

@@ -180,7 +180,10 @@ public sealed class CreateProposalHandler(
         };
         proposal.History.Add(TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status,
             TopicHistoryActions.ProposalSubmitted, now, "Đề xuất đang chờ giảng viên hướng dẫn duyệt."));
-        var created = await groups.CreateProposalAsync(group, newGroup, proposal, cancellationToken);
+        var created = await groups.CreateProposalAsync(group, newGroup, proposal,
+            () => !TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock)), cancellationToken);
+        if (created == ProposalCreateOutcome.RegistrationClosed)
+            return Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage);
         if (created == ProposalCreateOutcome.MemberTaken)
             return Fail(TopicResultStatus.Conflict, "Bạn hoặc thành viên vừa vào một nhóm khác trong đợt. Tải lại trang rồi thử lại.");
         if (created != ProposalCreateOutcome.Created)
@@ -263,7 +266,8 @@ public sealed class CancelProposalHandler(
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status, "Hủy đề xuất", now,
             "Hủy cho cả nhóm; nhóm giữ nguyên thành viên và đại diện.");
-        if (!await topics.TransitionPendingProposalAsync(proposal.Id, null, TopicStatus.Cancelled, now, history, cancellationToken))
+        if (!await topics.TransitionPendingProposalAsync(proposal.Id, null, TopicStatus.Cancelled, now, history, cancellationToken,
+                registrationToday: () => RoundRules.TodayVietnam(clock)))
             return Fail(TopicResultStatus.Conflict, TopicRules.ProposalNotPendingMessage);
 
         proposal.Status = TopicStatus.Cancelled;
@@ -305,6 +309,9 @@ internal static class ProposalDecision
             return TopicResult<TopicDto>.Fail(TopicResultStatus.Forbidden, TopicRules.NotSupervisorMessage);
 
         var round = (await rounds.GetByIdAsync(proposal.RoundId, cancellationToken))!;
+        // PDR-064: hết hạn đăng ký thì không duyệt/từ chối nữa; đề xuất chờ được hệ thống tự hủy.
+        if (!TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock)))
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage);
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, lecturerId, TopicHistoryCategories.Status, action, now, detail);
         var memberMap = proposal.GroupId is { } groupId ? await groups.GetGroupsAsync([groupId], cancellationToken)
@@ -319,7 +326,8 @@ internal static class ProposalDecision
             Text = accepted ? $"Đề xuất “{proposal.Title}” đã được chấp nhận." : $"Đề xuất “{proposal.Title}” bị từ chối.",
             Href = "/sv/don-dang-ky", CreatedAt = now
         }).ToList();
-        if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken, notices))
+        if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken, notices,
+                () => RoundRules.TodayVietnam(clock)))
             return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, "Đề xuất đã thay đổi. Tải lại trang rồi thử lại.");
 
         proposal.Status = nextStatus;

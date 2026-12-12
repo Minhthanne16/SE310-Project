@@ -94,6 +94,7 @@ public sealed class SubmissionReviewWorkflowTests : IDisposable
             RoundId = round.Id, Title = "Đề tài thử nghiệm", Field = "CNPM", Description = "Mô tả"
         }))).Response.Data!.Id;
         _clock.Advance(TimeSpan.FromMinutes(1));
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(round.Id))).Status);
         _clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(students[0].Id, topicId, [students[1].Code]))).Status);

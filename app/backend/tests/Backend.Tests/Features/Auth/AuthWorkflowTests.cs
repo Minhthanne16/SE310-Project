@@ -530,4 +530,10 @@ internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
     public override DateTimeOffset GetUtcNow() => _now;
     public void Advance(TimeSpan by) => _now += by;
     public void Set(DateTimeOffset now) => _now = now;
+    // Công bố danh sách đề tài chỉ sau hết hạn "GV gửi đề tài" (PDR-048); các đợt mẫu có hạn này là 06/09/2026.
+    public void PassSubmissionDeadline()
+    {
+        var after = new DateTimeOffset(2026, 9, 7, 3, 0, 0, TimeSpan.Zero);
+        if (_now < after) _now = after;
+    }
 }

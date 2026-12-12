@@ -128,6 +128,7 @@ public sealed class ReviewerConcurrencyTests : IAsyncLifetime
         {
             RoundId = round.Id, Title = "Đề tài", Field = "CNPM", Description = "Mô tả"
         }))).Response.Data!.Id;
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(round.Id))).Status);
         Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(rep.Id, topicId, [partner.Code]))).Status);
         _clock.Set(DuringOutline);

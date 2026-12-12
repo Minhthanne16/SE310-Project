@@ -303,9 +303,9 @@ export interface StudentTopicService {
   get(id: string): Promise<TopicDetailDto>;
   // Nhóm, đề tài đang giữ và lịch sử ghi danh của sinh viên trong đợt.
   myRegistration(roundId: string): Promise<MyRegistration>;
-  // Người gọi là đại diện; memberCode là mã sinh viên thành viên thứ hai (rỗng nếu đăng ký một mình
-  // hoặc ghi danh lại bằng nhóm cũ).
-  register(topicId: string, memberCode: string): Promise<MyRegistration>;
+  // Người gọi là đại diện; memberCodes là mã các thành viên còn lại (rỗng nếu đăng ký một mình
+  // hoặc ghi danh lại bằng nhóm cũ); tối đa MaxGroupSize - 1 mã (PDR-069).
+  register(topicId: string, memberCodes: string[]): Promise<MyRegistration>;
   // Bất kỳ thành viên nào hủy cho cả nhóm (PDR-047).
   cancel(topicId: string): Promise<MyRegistration>;
 }
@@ -318,11 +318,11 @@ export function createStudentTopicService(): StudentTopicService {
     get: (id) => call<TopicDetailDto>(`/topics/${enc(id)}`),
     myRegistration: (roundId) =>
       call<MyRegistration>(`/topics/my-registration?roundId=${enc(roundId)}`),
-    register: (topicId, memberCode) =>
+    register: (topicId, memberCodes) =>
       registrationCall(
         `/topics/${enc(topicId)}/registration`,
         json('POST', {
-          memberCodes: memberCode.trim() ? [memberCode.trim()] : [],
+          memberCodes: memberCodes.map((c) => c.trim()).filter(Boolean),
         }),
       ),
     cancel: (topicId) =>

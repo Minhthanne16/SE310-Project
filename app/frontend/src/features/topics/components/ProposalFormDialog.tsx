@@ -14,6 +14,7 @@ interface ProposalFormDialogProps {
   proposal?: TopicDetailDto;
   supervisors: TopicPerson[];
   existingGroup: boolean;
+  maxGroupSize?: number;
   onClose: () => void;
   onSubmit: (input: ProposalInput | ProposalUpdateInput) => Promise<void>;
 }
@@ -24,7 +25,6 @@ type Values = {
   description: string;
   requirements: string;
   supervisorId: string;
-  memberCode: string;
 };
 
 type Field = keyof Values;
@@ -36,7 +36,6 @@ const initialValues = (proposal?: TopicDetailDto): Values => ({
   description: proposal?.description ?? '',
   requirements: proposal?.requirements ?? '',
   supervisorId: proposal?.supervisor.id ?? '',
-  memberCode: '',
 });
 
 const errorText = (error: unknown) =>
@@ -60,6 +59,7 @@ export const ProposalFormDialog: React.FC<ProposalFormDialogProps> = ({
   proposal,
   supervisors,
   existingGroup,
+  maxGroupSize = 2,
   onClose,
   onSubmit,
 }) => {
@@ -67,6 +67,7 @@ export const ProposalFormDialog: React.FC<ProposalFormDialogProps> = ({
   const [errors, setErrors] = useState<Errors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [memberCodes, setMemberCodes] = useState<string[]>([]);
   const dialogRef = useDialogFocus<HTMLDivElement>();
   const editing = !!proposal;
 
@@ -96,10 +97,9 @@ export const ProposalFormDialog: React.FC<ProposalFormDialogProps> = ({
           : {
               ...common,
               roundId,
-              memberCodes:
-                existingGroup || !values.memberCode.trim()
-                  ? []
-                  : [values.memberCode.trim()],
+              memberCodes: existingGroup
+                ? []
+                : memberCodes.map((c) => c.trim()).filter(Boolean),
             },
       );
     } catch (error: unknown) {
@@ -210,15 +210,26 @@ export const ProposalFormDialog: React.FC<ProposalFormDialogProps> = ({
           </div>
           {!editing && !existingGroup && (
             <div className="tpc-form-field">
-              <label htmlFor="proposal-member">
-                Mã số sinh viên thành viên thứ hai
-              </label>
-              <input
-                id="proposal-member"
-                value={values.memberCode}
-                disabled={saving}
-                onChange={(event) => set('memberCode', event.target.value)}
-              />
+              {Array.from({ length: Math.max(0, maxGroupSize - 1) }, (_, i) => (
+                <React.Fragment key={i}>
+                  <label htmlFor={`proposal-member-${i}`}>
+                    {`Mã số sinh viên thành viên thứ ${i === 0 ? 'hai' : i + 2}`}
+                  </label>
+                  <input
+                    id={`proposal-member-${i}`}
+                    value={memberCodes[i] ?? ''}
+                    disabled={saving}
+                    onChange={(event) => {
+                      setMemberCodes((cur) => {
+                        const next = [...cur];
+                        next[i] = event.target.value;
+                        return next;
+                      });
+                      setServerError(null);
+                    }}
+                  />
+                </React.Fragment>
+              ))}
               <p className="tpc-hint">
                 Để trống nếu làm một mình. Mã được kiểm tra khi gửi đề xuất.
               </p>

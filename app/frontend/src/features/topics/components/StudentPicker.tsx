@@ -53,8 +53,9 @@ export const StudentPicker: React.FC<StudentPickerProps> = ({
 
   useEffect(() => {
     const text = query.trim();
+    setResults(null); // kết quả của từ khóa/đợt cũ không được chọn tiếp
     if (!text) {
-      setResults(null);
+      setError(null);
       return;
     }
     let cancelled = false;
@@ -68,12 +69,14 @@ export const StudentPicker: React.FC<StudentPickerProps> = ({
           }
         })
         .catch((err: unknown) => {
-          if (!cancelled)
+          if (!cancelled) {
+            setResults(null);
             setError(
               err instanceof Error && err.message
                 ? err.message
                 : 'Không tìm được sinh viên.',
             );
+          }
         });
     }, 250);
     return () => {
@@ -162,7 +165,7 @@ export const StudentPicker: React.FC<StudentPickerProps> = ({
                   type="button"
                   className="tpc-suggest-item"
                   disabled={blocked || chosen || full || disabled}
-                  aria-label={`Chọn ${s.name} ${s.code}`}
+                  aria-label={`Chọn ${s.name} ${s.code}${s.state === 'Reserved' ? ', đang được giữ chỗ ở đề tài khác' : ''}`}
                   onClick={() => pick(s)}
                 >
                   <span>

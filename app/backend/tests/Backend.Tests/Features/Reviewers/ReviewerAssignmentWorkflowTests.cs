@@ -147,6 +147,7 @@ public sealed class ReviewerAssignmentWorkflowTests : IDisposable
             Assert.Equal(TopicResultStatus.Created, created.Status);
             ids.Add(created.Response.Data!.Id);
         }
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(w.RoundId))).Status);
         var students = new List<string>();
         await Db(async db => students = await db.RoundParticipants.Where(p => p.RoundId == w.RoundId && p.Kind == ParticipantKind.Student)

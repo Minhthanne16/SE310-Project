@@ -196,7 +196,7 @@ export interface TopicList {
 // --- Hợp đồng /api/topics (PDR-053) ---
 
 // all: sửa mọi trường; content: chỉ mô tả và yêu cầu (sau công bố); none.
-export type TopicEditScope = 'all' | 'content' | 'none';
+export type TopicEditScope = 'all' | 'none';
 
 export interface TopicDto {
   id: string;
