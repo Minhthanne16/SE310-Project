@@ -443,3 +443,47 @@ it('keeps focus in the approve dialog and returns it on cancel', async () => {
   fireEvent.click(cancel);
   expect(opener).toHaveFocus();
 });
+
+// B09: lỗi mạng khi nộp không làm mất tệp/ghi chú đã nhập và không báo thành công giả.
+it('keeps the chosen file and note when the upload fails and never shows success', async () => {
+  const svc = service(outline(), {
+    submit: vi.fn().mockRejectedValue(new Error('Mất kết nối.')),
+  });
+  render(<OutlineSection topicId="t1" service={svc} />);
+  const input = await screen.findByLabelText('Tệp PDF (tối đa 20 MB)');
+  fireEvent.change(input, { target: { files: [pdf()] } });
+  fireEvent.change(screen.getByLabelText('Ghi chú thay đổi (không bắt buộc)'), {
+    target: { value: 'Bản đầu' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Nộp đề cương' }));
+
+  expect(await screen.findByText('Mất kết nối.')).toBeInTheDocument();
+  expect(screen.queryByText('Đã nộp đề cương.')).not.toBeInTheDocument();
+  expect(
+    screen.getByLabelText('Ghi chú thay đổi (không bắt buộc)'),
+  ).toHaveValue('Bản đầu');
+  expect((input as HTMLInputElement).files).toHaveLength(1);
+});
+
+it('keeps the typed revision request when creating it fails', async () => {
+  const ready = outline({
+    viewerRole: 'supervisor',
+    canSubmit: false,
+    canReview: true,
+    submissions: [version(1)],
+    currentSubmissionId: 's1',
+  });
+  const svc = service(ready, {
+    createRequest: vi.fn().mockRejectedValue(new Error('Mất kết nối.')),
+  });
+  render(<OutlineSection topicId="t1" service={svc} />);
+  fireEvent.change(await screen.findByLabelText('Yêu cầu chỉnh sửa mới'), {
+    target: { value: 'Bổ sung phần phạm vi' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo yêu cầu' }));
+
+  expect(await screen.findByText('Mất kết nối.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Yêu cầu chỉnh sửa mới')).toHaveValue(
+    'Bổ sung phần phạm vi',
+  );
+});
