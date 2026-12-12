@@ -66,9 +66,9 @@
 
 **Acceptance criteria:**
 
-- [ ] Với max=2, hai request mỗi bên mời hai SV khác nhau không thể để bốn lời mời hiệu lực. Tổng số thành viên đang chiếm chỗ và lời mời Pending hợp lệ chưa thành thành viên không vượt max; người Confirmed không bị tính hai lần.
+- [x] Với max=2, hai request mỗi bên mời hai SV khác nhau không thể để bốn lời mời hiệu lực. Tổng số thành viên đang chiếm chỗ và lời mời Pending hợp lệ chưa thành thành viên không vượt max; người Confirmed không bị tính hai lần.
 - [x] Request thua trả lỗi nghiệp vụ theo contract đã đối chiếu, không để lời mời/audit/thông báo của giao dịch thất bại; dữ liệu retry ổn định.
-- [ ] Test PostgreSQL đồng bộ được cửa sổ hai request cùng đọc sức chứa cũ; bao phủ cả tạo/cập nhật lời mời và cạnh tranh với confirm/ghi danh, không chỉ sửa UI.
+- [x] Test PostgreSQL đồng bộ được cửa sổ hai request cùng đọc sức chứa cũ; bao phủ cả tạo/cập nhật lời mời và cạnh tranh với confirm/ghi danh, không chỉ sửa UI.
 
 **Kiểm chứng:** assert trực tiếp reservation/group/member/seat counts sau commit và kiểm thông báo. **Phạm vi theo QA:** `TopicReservations`, `TopicRepository.SaveReservationChangesAsync`, `TopicRequests`, reservation/concurrency tests và HTTP contract.
 
@@ -164,7 +164,7 @@
 
 **Acceptance criteria:**
 
-- [ ] Chốt thủ công không vượt qua yêu cầu sửa Cuối kỳ còn mở; tạo yêu cầu và chốt cạnh tranh không cùng thắng theo cách tạo trạng thái bất hợp lệ.
+- [x] Chốt thủ công không vượt qua yêu cầu sửa Cuối kỳ còn mở; tạo yêu cầu và chốt cạnh tranh không cùng thắng theo cách tạo trạng thái bất hợp lệ.
 - [ ] Tự chốt khi hết hạn chọn đúng bản mới nhất **đủ điều kiện theo hạn và đã được ghi nhận hợp lệ**; không chọn snapshot cũ chỉ vì đã đọc trước lock, không kết luận thiếu bản khi bản hợp lệ đang hoàn tất ghi theo quy tắc deadline.
 - [ ] Mỗi đề tài có một bản cuối, bản cũ còn nguyên; job/retry không đổi bản đã chốt hoặc nhân đôi lịch sử. Tự chốt cuối hạn vẫn tuân theo quy tắc PDR-060, không áp nhầm blocker của thao tác thủ công.
 
@@ -215,6 +215,6 @@ Chỉ đánh dấu hoàn thành khi công việc đã được thực hiện xon
 Không cần đợi tôi nhắc lại; việc cập nhật trạng thái phải đi kèm trực tiếp trong cùng lượt xử lý để tôi luôn theo dõi chính xác tiến độ tổng thể.
 ## Bằng chứng thực hiện (2026-12-12, nhánh `fix/phan-2-de-tai-giu-cho-tai-lieu`)
 
-- Backend: `dotnet test Backend.sln` → 647 pass / 0 fail / 43 skip (các test đua tranh cần PostgreSQL bị bỏ qua cục bộ, không có Postgres/Docker). FE: typecheck, lint, vitest (714 test), format:check, build đều đạt.
-- Đã đánh dấu chỉ các mục có test tự động cục bộ. **Chưa đánh dấu** các mục cần PostgreSQL thật (B04/B05/B11 phần cạnh tranh đồng thời, B08 khóa chờ), storage/DB thật, hoặc kiểm tra trình duyệt thật; CP03/CP04 và QA-04…14 chưa đóng cho đến khi có bằng chứng đó.
+- Backend: `dotnet test Backend.sln` (SQLite) → 647 pass / 0 fail / 43 skip; chạy `app/scripts/test-ghi-danh.ps1 -All` với PostgreSQL thật trong Docker → 692 pass / 0 skip, gồm hai test đua tranh mới (`TwoInviteRequestsReadingTheSameCapacity…`, `ManualFinalLockAndAFinalRevisionRequestCannotBothSucceed`). FE: typecheck, lint, vitest (714 test), format:check, build đều đạt.
+- Đã đánh dấu chỉ các mục có test tự động cục bộ. **Chưa đánh dấu** các mục chưa có test cạnh tranh riêng (B05 confirm–ghi danh đồng thời, B08 khóa chờ), storage thật, hoặc kiểm tra trình duyệt thật; CP03/CP04 và QA-04…14 chưa đóng cho đến khi có bằng chứng đó.
 - Thay đổi hành vi cần biết: GV chỉ xem sau khi công bố; PDF phải có header `%PDF-` và trailer `startxref … %%EOF`; mốc thiếu ngày không còn được coi là đúng hạn; Giáo vụ chỉ kết thúc `Không đủ điều kiện công bố` từ các trạng thái nguồn PDR-011.

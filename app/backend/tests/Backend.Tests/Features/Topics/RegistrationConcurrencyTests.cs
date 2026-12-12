@@ -394,6 +394,64 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
         await AssertInvariants(w.RoundId);
     }
 
+    // B04/QA-09: hai yêu cầu cùng đọc sức chứa cũ, mỗi bên mời hai SV khác nhau; chỉ một bên được thắng.
+    [PostgresFact]
+    public async Task TwoInviteRequestsReadingTheSameCapacityNeverLeaveFourPendingInvitations()
+    {
+        var w = await PublishedRound(students: 4, topics: 1);
+        var topicId = w.Topics[0];
+        var now = DateTime.UtcNow;
+        Func<Task<bool>> Invite(Person a, Person b) => async () =>
+        {
+            using var scope = Provider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<ITopicRepository>();
+            TopicReservation R(Person p) => new() { TopicId = topicId, RoundId = w.RoundId, StudentId = p.Id, CreatedById = w.LecturerId, CreatedAt = now };
+            return await repo.SaveReservationChangesAsync(topicId, 2, false, [R(a), R(b)], [], now, [], []);
+        };
+        var results = await Race(Invite(w.Students[0], w.Students[1]), Invite(w.Students[2], w.Students[3]));
+        Assert.Equal(1, results.Count(r => r));
+        Assert.Equal(2, await Query(db => db.TopicReservations.CountAsync(r => r.TopicId == topicId && r.Status == ReservationStatus.Pending)));
+    }
+
+    // B11/R05/R06: chốt bản cuối thủ công và tạo yêu cầu sửa cuối kỳ không được cùng thắng.
+    [PostgresFact]
+    public async Task ManualFinalLockAndAFinalRevisionRequestCannotBothSucceed()
+    {
+        var w = await PublishedRound(students: 1, topics: 6);
+        foreach (var topicId in w.Topics)
+        {
+            var versionId = Guid.NewGuid();
+            await Query(async db =>
+            {
+                db.TopicSubmissions.Add(new TopicSubmission { Id = versionId, TopicId = topicId, Kind = SubmissionKind.Thesis, VersionNo = 1,
+                    ObjectKey = $"k/{versionId}", FileName = "a.pdf", SizeBytes = 10, SubmittedById = w.Students[0].Id });
+                await db.SaveChangesAsync();
+                return 0;
+            });
+            var results = await Race(
+                async () =>
+                {
+                    using var scope = Provider.CreateScope();
+                    var repo = scope.ServiceProvider.GetRequiredService<ISubmissionRepository>();
+                    return await repo.LockThesisAsync(topicId, versionId, w.Students[0].Id, DateTime.UtcNow,
+                        new TopicHistoryEntry { TopicId = topicId, Action = "Chốt", CreatedAt = DateTime.UtcNow });
+                },
+                async () =>
+                {
+                    using var scope = Provider.CreateScope();
+                    var repo = scope.ServiceProvider.GetRequiredService<ISubmissionRepository>();
+                    return await repo.AddRequestAsync(
+                        new RevisionRequest { TopicId = topicId, Kind = SubmissionKind.Final, Content = "Sửa", CreatedById = w.LecturerId, RaisedOnSubmissionId = versionId, CreatedAt = DateTime.UtcNow },
+                        new TopicHistoryEntry { TopicId = topicId, Action = "Yêu cầu", CreatedAt = DateTime.UtcNow }, []);
+                });
+            var locked = await Query(db => db.ThesisTopics.AnyAsync(t => t.Id == topicId && t.FinalThesisSubmissionId != null));
+            var open = await Query(db => db.RevisionRequests.AnyAsync(r => r.TopicId == topicId && r.Kind == SubmissionKind.Final && r.ResolvedAt == null));
+            Assert.False(locked && open, "Bản cuối đã chốt nhưng vẫn còn yêu cầu sửa cuối kỳ mở.");
+            Assert.Equal(locked, results[0]);
+            Assert.Equal(open, results[1]);
+        }
+    }
+
     [PostgresFact]
     public async Task AcceptingAndCancellingAProposalAtTheSameTimeAppliesOneDecisionAndOneHistoryEntry()
     {
