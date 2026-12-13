@@ -1,6 +1,8 @@
 # Phần 1/4 — Chốt đầu vào, hoàn thiện nền tảng và đợt khóa luận
 
-**Ngày lập:** 09/12/2026. **Trạng thái:** kế hoạch đề xuất, chưa triển khai và chưa nghiệm thu.
+**Ngày lập:** 09/12/2026. **Trạng thái:** đang triển khai, chưa nghiệm thu toàn bộ A01–A12.
+
+**Kiểm chứng 13/12/2026:** xem [MINH-IMPLEMENTATION](../MINH-IMPLEMENTATION-2026-12-10.md) để đối chiếu mới nhất. Backend 686/686 pass trên PostgreSQL cô lập, frontend 727/727 pass và build 30 route; acceptance HTTP PostgreSQL/MinIO/Mailpit 6/6 nhóm pass. A12 import trùng alias/audit trước-sau, test đọc `.xlsx`, quyền tab Sinh viên cho HD/PB/HĐ đã sửa/test; các ô nghiệm thu gộp vẫn mở vì UI/API Excel thật, dashboard ba vai trò và quyết định mốc/trần nhóm chưa đủ bằng chứng.
 
 ## 1. Bộ tài liệu và cách sử dụng
 
@@ -213,6 +215,8 @@ Frontend từ `app/frontend/`: `npm ci` cho clean install; `npm run typecheck`, 
 **Loại/ưu tiên/owner:** hoàn thiện + tái kiểm rủi ro cũ, cao, BE + FE. **Ánh xạ:** P02-S01/S02, G2.1/G2.3; audit R19/R30/R42/R43/R44. **Phụ thuộc:** A09/A10; A02 cho MT04/05/06.
 
 **Đầu việc:** tách triển khai thành ba lát cắt nhỏ: vòng đời/sao chép/xóa; mốc/Gantt/gợi ý/hạn trễ; mặc định điểm và nhóm. Kiểm trạng thái gán mẫu khi xóa đợt Nháp; ca mốc trống được B09/C06 kiểm tại endpoint phụ thuộc.
+
+**Bằng chứng A11 12/12/2026 (`ffe5b99c` + working tree):** đã sửa R30 tại riêng `RoundRepository.DeleteAsync` và R19 tại `RoundConfigTab`; test đỏ→xanh xóa gán/đóng lịch sử xác thực, bảo toàn mẫu/đợt khác, gợi ý giữ độ dài khi qua năm/năm nhuận/mốc một ngày và đọc lại Gantt qua service test. Nhóm backend RoundWorkflow/EvaluationTemplateWorkflow/RoundMilestoneRule **59/59**, suite rounds frontend **213/213**; typecheck, lint, format:check đạt. Giữ ba AC bên dưới mở vì chưa đủ browser API thật/PostgreSQL xóa đợt/cạnh tranh và MT04: không tự diễn giải mốc 8/9 hoặc đổi độ dài mặc định tạm của OQ-033(a).
 
 **Acceptance criteria:**
 

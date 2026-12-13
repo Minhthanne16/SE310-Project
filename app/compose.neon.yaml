@@ -10,6 +10,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       FrontendOrigin: http://localhost:3000
+      ForwardedHeaders__TrustedProxies: 127.0.0.1
       InitializeDatabase: "false"
       SeedDevelopmentUsers: "false"
       Authentication__Jwt__SigningKey: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY (at least 32 bytes)}
@@ -23,6 +24,7 @@ services:
       Email__From: ${SMTP_FROM:-}
     ports:
       - "127.0.0.1:5290:8080"
+      - "127.0.0.1:3000:3000"
 
   web:
     build:
@@ -32,5 +34,12 @@ services:
         API_INTERNAL_URL: http://api:8080
     depends_on:
       - api
-    ports:
-      - "127.0.0.1:3000:3000"
+
+  ingress:
+    image: nginx:stable-alpine
+    network_mode: "service:api"
+    depends_on:
+      - api
+      - web
+    volumes:
+      - ./login-ingress.conf:/etc/nginx/conf.d/default.conf:ro

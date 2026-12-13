@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Backend.Application.Auth;
 
-public record LoginCommand(LoginDto Credentials) : IRequest<ApiResponse<AuthenticatedSession>>;
+public record LoginCommand(LoginDto Credentials, string Source = "unknown") : IRequest<ApiResponse<AuthenticatedSession>>;
 public record ChangeInitialPasswordCommand(Guid UserId, string? SecurityStamp, ChangeInitialPasswordDto Passwords) : IRequest<ApiResponse<AuthenticatedSession>>;
 public record ChangePasswordCommand(Guid UserId, string? SecurityStamp, ChangePasswordDto Passwords) : IRequest<ApiResponse<AuthenticatedSession>>;
 public record GetCurrentUserQuery(Guid UserId) : IRequest<ApiResponse<CurrentUserDto>>;
@@ -77,34 +77,58 @@ internal static class UserMapping
     };
 }
 
-public sealed class LoginHandler(IUserRepository users, IPasswordHasher hasher, IAccessTokenIssuer tokens, TimeProvider clock)
+public sealed class LoginHandler(
+    IUserRepository users,
+    IPasswordHasher hasher,
+    IAccessTokenIssuer tokens,
+    TimeProvider clock,
+    ILoginThrottle throttle)
     : IRequestHandler<LoginCommand, ApiResponse<AuthenticatedSession>>
 {
     // Thiết kế màn Đăng nhập: một dòng lỗi chung, không nói ô nào sai.
     public const string InvalidCredentialsMessage = "Email hoặc mật khẩu không đúng. Kiểm tra lại hoặc dùng Quên mật khẩu.";
+    // PDR-082 (A05): phản hồi trung tính khi vượt ngưỡng thử đăng nhập (429).
+    public const string TooManyAttemptsMessage = "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút.";
 
     // Hash giả theo từng loại hasher: hash của BCrypt không verify được bằng hasher khác.
     private static readonly ConcurrentDictionary<Type, string> s_dummyHashes = new();
 
     public async Task<ApiResponse<AuthenticatedSession>> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
-        var user = await users.GetByEmailAsync(User.NormalizeEmail(request.Credentials.Email), cancellationToken);
-        if (user is null)
+        var normalizedEmail = User.NormalizeEmail(request.Credentials.Email);
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (!throttle.TryBeginAttempt(normalizedEmail, request.Source, now, out var attemptId))
+            return ApiResponse<AuthenticatedSession>.Fail(TooManyAttemptsMessage);
+        bool? succeeded = null;
+        try
         {
-            // Vẫn băm để thời gian phản hồi không tiết lộ email có tồn tại hay không.
-            var dummyHash = s_dummyHashes.GetOrAdd(hasher.GetType(), _ => hasher.Hash(Guid.NewGuid().ToString()));
-            hasher.Verify(request.Credentials.Password, dummyHash);
-            return ApiResponse<AuthenticatedSession>.Fail(InvalidCredentialsMessage);
+            var user = await users.GetByEmailAsync(normalizedEmail, cancellationToken);
+            if (user is null)
+            {
+                // Vẫn băm để thời gian phản hồi không tiết lộ email có tồn tại hay không.
+                var dummyHash = s_dummyHashes.GetOrAdd(hasher.GetType(), _ => hasher.Hash(Guid.NewGuid().ToString()));
+                hasher.Verify(request.Credentials.Password, dummyHash);
+                succeeded = false;
+                return ApiResponse<AuthenticatedSession>.Fail(InvalidCredentialsMessage);
+            }
+
+            if (!hasher.Verify(request.Credentials.Password, user.PasswordHash) || !user.IsActive)
+            {
+                succeeded = false;
+                return ApiResponse<AuthenticatedSession>.Fail(InvalidCredentialsMessage);
+            }
+
+            user.LastLoginAt = now;
+            await users.UpdateAsync(user, cancellationToken);
+            var message = user.MustChangePassword ? "Cần đổi mật khẩu trước khi vào hệ thống" : "Đăng nhập thành công";
+            var response = ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), message);
+            succeeded = true;
+            return response;
         }
-
-        if (!hasher.Verify(request.Credentials.Password, user.PasswordHash) || !user.IsActive)
-            return ApiResponse<AuthenticatedSession>.Fail(InvalidCredentialsMessage);
-
-        user.LastLoginAt = clock.GetUtcNow().UtcDateTime;
-        await users.UpdateAsync(user, cancellationToken);
-
-        var message = user.MustChangePassword ? "Cần đổi mật khẩu trước khi vào hệ thống" : "Đăng nhập thành công";
-        return ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), message);
+        finally
+        {
+            throttle.CompleteAttempt(attemptId, succeeded);
+        }
     }
 }
 
@@ -167,8 +191,9 @@ public sealed class SendActivationCodeHandler(
         }
         catch (Exception ex)
         {
-            // Không ghi mã ra log. Hủy mã để người dùng có thể gửi lại ngay.
-            logger.LogError(ex, "Failed to send activation code to user {UserId}", sentUser.Id);
+            // SMTP exceptions (including inner exceptions) may contain the code or credentials.
+            logger.LogError("Failed to send activation code to user {UserId} ({ExceptionType}, SMTP status {SmtpStatus})",
+                sentUser.Id, ex.GetType().Name, (ex as System.Net.Mail.SmtpException)?.StatusCode);
             await users.WithLockedUserAsync(sentUser.Id, async current =>
             {
                 // A late delivery failure must not invalidate a replacement code.

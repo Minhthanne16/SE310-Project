@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Text.RegularExpressions;
 using Backend.Application;
 using Backend.Application.Auth;
@@ -9,6 +10,7 @@ using Backend.Domain.Interfaces;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Backend.Tests;
@@ -278,6 +280,60 @@ public sealed partial class PasswordResetTests
         var result = await Request(_active.Email);
         Assert.True(result.Success);
         Assert.Equal(PasswordResetPolicy.NeutralMessage, result.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SmtpFailureLogsNoResetTokenBodyOrNestedException(bool nested)
+    {
+        var email = new SecretLeakingEmailSender(nested);
+        var logger = new CapturingSecurityLogger<RequestPasswordResetHandler>();
+        var handler = new RequestPasswordResetHandler(_users, _resets, email, _clock, logger);
+
+        var result = await handler.Handle(new RequestPasswordResetCommand(_active.Email, Source, ResetPage), CancellationToken.None);
+        var log = await logger.Written.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(result.Success);
+        Assert.Equal(PasswordResetPolicy.NeutralMessage, result.Message);
+        Assert.Null(log.Exception);
+        Assert.Equal(LogLevel.Error, log.Level);
+        Assert.Contains(_active.Id.ToString(), log.Message);
+        Assert.Contains(nested ? nameof(InvalidOperationException) : nameof(SmtpException), log.Message);
+        if (!nested) Assert.Contains(nameof(SmtpStatusCode.GeneralFailure), log.Message);
+        var token = TokenInLink().Match(email.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        Assert.DoesNotContain(token, log.Message + log.Properties);
+        Assert.DoesNotContain(email.Body, log.Message + log.Properties);
+        Assert.DoesNotContain(SecretLeakingEmailSender.Secrets, log.Message + log.Properties);
+        Assert.DoesNotContain(token, result.Message);
+    }
+}
+
+internal sealed class SecretLeakingEmailSender(bool nested) : IEmailSender
+{
+    public const string Secrets = "Password=smtp-secret-canary;token=exception-token-canary";
+    public string Body { get; private set; } = string.Empty;
+
+    public Task SendAsync(string to, string subject, string text, CancellationToken cancellationToken = default)
+    {
+        Body = text;
+        var smtp = new SmtpException("SMTP delivery failed", new InvalidOperationException($"{Secrets}\n{text}"));
+        return Task.FromException(nested ? new InvalidOperationException($"Wrapper {Secrets}", smtp) : smtp);
+    }
+}
+
+internal sealed class CapturingSecurityLogger<T> : ILogger<T>
+{
+    public TaskCompletionSource<(LogLevel Level, string Message, Exception? Exception, string Properties)> Written { get; }
+        = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel logLevel) => true;
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        var properties = state is IEnumerable<KeyValuePair<string, object?>> values
+            ? string.Join(";", values.Select(pair => $"{pair.Key}={pair.Value}")) : string.Empty;
+        Written.TrySetResult((logLevel, formatter(state, exception), exception, properties));
     }
 }
 

@@ -1,5 +1,11 @@
 # Kế hoạch hoàn thiện QLKLTN
 
+**Đối chiếu hiện hành 12/12/2026 — A01–A03/A11/A12:** HEAD `ffe5b99c6f6f13c494293bdae27aba901bc38c19` + working tree có sẵn của các agent. [MINH-IMPLEMENTATION](MINH-IMPLEMENTATION-2026-12-10.md) ghi từng AC, diff baseline, chủ xử lý và OQ còn chờ. Phase00–08 **121/222, 101 mở** (15/24, 15/42, 9/25, 12/22, 14/23, 10/20, 14/21, 21/25, 11/20); không đổi tick phase/CP. So QA 108/196: thêm chính xác **26 ô** (P00-S04: 6; Phase01: 20 tiêu chí/gap tách riêng), không là 26 chức năng mới. MVP **44/81, 37 mở** sau mở lại G3.4/QA-09 (sức chứa chưa kiểm lại dưới khóa) và G8.5/QA-03 (link giữ chỗ không lọc); bốn phê duyệt vẫn mở, tổng **44/85**. QA sau hiệu chỉnh 43/81 khác thêm một tick đặc tả G0.1 ở HEAD. Bảng diff 26 ô và bằng chứng hai finding nằm trong MINH-IMPLEMENTATION; các số theo ngày bên dưới giữ nguyên lịch sử.
+
+Phiên chính báo full suite PostgreSQL container cô lập ban đầu **641/641 pass, 0 skip**; agent khác đang thêm test nên **lượt cuối còn chờ**. Browser do phiên chính nghiệm thu trên stack đang khởi động (BE55290, FE53000, MinIO59000, Mailpit58025). Lượt tài liệu này chỉ đọc code/tài liệu, không tự chạy runtime và không kết luận hạ tầng bị chặn. A11 R30/Gantt do McClintock sửa; A12 còn duplicate import/audit trước-sau/role×tab chưa đủ AC. PDR-082 chỉ chốt bốn nhánh, CP00/CP02 chưa đạt; phase01 do agent A06 cập nhật.
+
+**Bổ sung evidence cùng ngày:** parent đã chạy browser login/reload ba role (`me` 200), Giáo vụ tạo Nháp và auto9 từ 14/12/2026→lưu→reload giữ dữ liệu/Gantt không rỗng. Diff A11 đã có cleanup assignment và gợi ý giữ độ dài, chờ regression/lượt cuối; A11/A12 chưa đủ toàn AC. Câu hỏi xóa tài khoản có audit Created đang chờ trả lời, không tự coi đề xuất bỏ qua Created đã được duyệt. Chi tiết và giới hạn ở MINH-IMPLEMENTATION.
+
 Kế hoạch triển khai tổng hợp có thứ tự phụ thuộc, baseline hiện tại và cổng nghiệm thu MVP: [MVP-COMPLETION-PLAN.md](MVP-COMPLETION-PLAN.md). Các file phase bên dưới vẫn là checklist chi tiết theo từng luồng nghiệp vụ. Plan code cho agent theo từng đợt thay đổi: [khong-gian-de-tai.md](khong-gian-de-tai.md) (16/11), [giao-vu-23-11.md](giao-vu-23-11.md) (23/11, PDR-065–071, ưu tiên trang Giáo vụ).
 
 Plan code Trang đợt là trung tâm, luồng Giảng viên và Giáo vụ (06/12, PDR-079, OQ-041/042): [dot-gv-giao-vu-06-12.md](dot-gv-giao-vu-06-12.md).
@@ -22,7 +28,7 @@ Ký hiệu: `Pxx-Syy` là bước; `CPxx` là điểm kiểm tra cuối phase; `
 
 Đã cân nhắc các cách chia theo từng màn hình, theo từng vai trò, làm toàn bộ backend trước, làm phần dễ trước, và làm từng luồng hoàn chỉnh từ dữ liệu đến giao diện. Ba cách đầu dễ tạo màn hình/API rời rạc; cách “dễ trước” để lại các xung đột điểm số đến cuối. Lộ trình này chọn **chốt quy tắc có rủi ro cao trước, rồi làm từng luồng nghiệp vụ có thể nghiệm thu**. Những phần độc lập như xác thực đã có vẫn được kiểm chứng sớm. Mỗi Step là một nhóm việc có thể tách tiếp thành các thay đổi nhỏ khi triển khai; phase là mốc bàn giao sản phẩm, không phải một lần sửa code.
 
-**Giả định cần xác nhận khi triển khai:** có một Khoa và ba vai trò như PDR-001; backend hiện chưa có API đợt/đề tài/điểm (chỉ kiểm kê controller tại thời điểm lập plan); các kho demo frontend sẽ được thay bằng API thật. Nếu repo thay đổi, kiểm kê lại trước khi lấy một bước vào thực hiện. Báo cáo gốc không nằm trong `docs/`, nên các quyết định nghiệp vụ mới cần người phụ trách sản phẩm xác nhận.
+**Giả định lịch sử lúc lập plan, không dùng làm kiểm kê hiện hành:** backend khi đó chưa có API đợt/đề tài/điểm. Tại `ffe5b99` đã có các controller nghiệp vụ; kiểm kê lại contract/code và bằng chứng theo từng AC. Phạm vi một Khoa/ba vai trò theo PDR-001; quyết định nghiệp vụ mới vẫn cần người phụ trách sản phẩm xác nhận.
 
 ## Thứ tự phase
 
@@ -55,6 +61,6 @@ Các phase là **thứ tự phụ thuộc**, không phải cam kết lịch hay 
 ## Phạm vi không tự đưa vào kế hoạch
 
 - Không thay ba vai trò tài khoản bằng User/Admin/Operator hoặc thêm Trưởng khoa; xem PDR-001/002.
-- Không gỡ Products hay sửa `InitialCreate` khi chưa có quyết định mới; xem PDR-002.
+- Products đã gỡ bằng migration mới theo PDR-080; giữ lịch sử PDR-002, không sửa `InitialCreate` đã áp dụng. PDR-081/PR #66 tại HEAD thay redirect `/` bằng trang công khai; kiểm hồi quy archive và quyền theo quyết định đó.
 - Không coi route gợi ý, dữ liệu mẫu hoặc ngưỡng tạm trong `DESIGN/` là yêu cầu đã chốt; sao chép đợt theo PDR-034.
 - Không hứa SLA, dung lượng, định dạng tài liệu hoặc cách xử lý ngoại lệ mà nguồn chưa quyết định.

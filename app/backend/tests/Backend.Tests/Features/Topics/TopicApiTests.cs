@@ -100,6 +100,17 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var row = data.GetProperty("items")[0];
         Assert.Equal(student.Code, row.GetProperty("code").GetString());
         Assert.Equal("NoGroup", row.GetProperty("state").GetString());
+
+        foreach (var (reviewer, committee) in new[] { (true, false), (false, true) })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put,
+                $"/api/rounds/{roundId}/lecturers/{lecturer.Id}/roles", staff,
+                new { isSupervisor = false, isReviewer = reviewer, isCommittee = committee })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete,
+            $"/api/rounds/{roundId}/lecturers/{lecturer.Id}", staff)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
     }
 
     // PDR-079 (P6a): Xuất hồ sơ đợt chỉ Giáo vụ; điểm/PDF bị chặn 409 kèm dữ liệu khi chưa xác nhận hết.

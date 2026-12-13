@@ -4,7 +4,7 @@
 
 - Vận hành khóa luận trong **một Khoa** theo các đợt.
 - Đề tài do giảng viên công bố hoặc sinh viên đề xuất với một giảng viên hướng dẫn.
-- Nhóm đề tài có một hoặc hai sinh viên; đăng ký, tài liệu, điểm và kết quả phải truy vết được.
+- Nhóm đề tài có từ 1 đến số Sinh viên tối đa được cấu hình theo đợt (`maxGroupSize`, mặc định 2, số nguyên ≥1 theo [PDR-069](../decisions/PDR-069-so-sinh-vien-toi-da-moi-nhom.md)); đăng ký, tài liệu, điểm riêng từng Sinh viên và kết quả phải truy vết được. Trần 10 của bản triển khai chưa là giới hạn nghiệp vụ được chốt (MT06/R44 trong plan); không dùng giới hạn đó thay PDR-069.
 - Phân công phản biện, hội đồng, lịch bảo vệ, biểu mẫu chấm và công bố kết quả.
 - Quản lý thao tác của Sinh viên, Giảng viên và Giáo vụ; Giáo vụ thao tác thay mặt Khoa.
 

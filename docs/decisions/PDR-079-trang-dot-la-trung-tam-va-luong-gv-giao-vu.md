@@ -107,3 +107,7 @@ Như một lớp học: Giáo vụ quản lý các đợt khóa luận; Giảng 
 **Đã triển khai 2026-12-07 (P8, nhánh `phuc`):** trang "Đề tài đang hướng dẫn" `/gv/dang-huong-dan` và side panel; huy hiệu Mới đếm sự kiện nộp bản mới/nộp lại/gửi đề xuất của người khác sau lần xem cuối (bảng `TopicSeenMarkers`, migration `AddTopicSeenMarkers`); OQ-041(b) vẫn mở, đang dùng phương án tạm: theo đề tài và GVHD, đánh dấu khi mở side panel hoặc không gian đề tài. Sidebar Giảng viên theo canvas (hai nhóm), route cũ chuyển hướng (OQ-041(g) tạm).
 
 **Đã triển khai 2026-12-07 (P9, nhánh `phuc`):** form gửi đề tài có ô chọn Sinh viên (ba trạng thái, tối đa số SV mỗi nhóm, cảnh báo khi SV đang được giữ chỗ ở đề tài khác), tab Sinh viên hiện "Đang được giữ chỗ"; giữ chỗ theo PDR-068 (xem ghi chú ở PDR-068); dòng Cần xử lý "giữ chỗ sắp hết hạn" có dữ liệu thật.
+
+## Bổ sung quyền tab Sinh viên — 13/12/2026
+
+Người dùng xác nhận: Giảng viên tham gia đợt với bất kỳ vai trò Hướng dẫn, Phản biện hoặc Hội đồng đều được xem tab Sinh viên và danh sách trạng thái nhóm của Sinh viên trong đợt. `GET /api/rounds/{id}/students/status` áp dụng cùng quyền đọc này. Mã đề tài trong danh sách chỉ hiện cho nhóm do chính Giảng viên đó hướng dẫn; nhóm khác chỉ hiện trạng thái, không mở thêm quyền gửi đề tài, duyệt đề xuất hoặc giữ chỗ cho vai trò Phản biện/Hội đồng. Giảng viên không tham gia đợt vẫn nhận 404; tài khoản không phải Giảng viên nhận 403.

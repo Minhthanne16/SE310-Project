@@ -21,7 +21,7 @@ public record DeleteUserCommand(Guid ActorId, Guid UserId) : IRequest<UserComman
 public record ResetUserPasswordCommand(Guid ActorId, Guid UserId, string? NewPassword) : IRequest<UserCommandResult<UserDto>>;
 public record GetUserAuditQuery(Guid UserId) : IRequest<ApiResponse<IReadOnlyList<UserAuditEntryDto>>>;
 
-public enum UserCommandStatus { Ok, Created, NotFound, Duplicate, Rejected }
+public enum UserCommandStatus { Ok, Created, NotFound, Duplicate, Rejected, Conflict }
 
 // DuplicateField (userCode | email) có giá trị khi Status = Duplicate.
 public sealed record UserCommandResult<T>(UserCommandStatus Status, ApiResponse<T> Response, string? DuplicateField = null)
@@ -31,6 +31,7 @@ public sealed record UserCommandResult<T>(UserCommandStatus Status, ApiResponse<
     public static UserCommandResult<T> NotFound() => new(UserCommandStatus.NotFound, ApiResponse<T>.Fail("Không tìm thấy người dùng"));
     public static UserCommandResult<T> Rejected(string message, List<string>? errors = null) =>
         new(UserCommandStatus.Rejected, ApiResponse<T>.Fail(message, errors));
+    public static UserCommandResult<T> Conflict(string message) => new(UserCommandStatus.Conflict, ApiResponse<T>.Fail(message));
     public static UserCommandResult<T> Duplicate(string field) => new(UserCommandStatus.Duplicate,
         ApiResponse<T>.Fail(field == UserFields.UserCode ? "Mã người dùng đã tồn tại." : "Email đã được dùng cho tài khoản khác."),
         field);
@@ -374,7 +375,6 @@ public sealed class DeleteUserHandler(IUserRepository users, TimeProvider clock)
     : IRequestHandler<DeleteUserCommand, UserCommandResult<DeleteUserResultDto>>
 {
     public const string Deleted = "deleted";
-    public const string Disabled = "disabled";
 
     public Task<UserCommandResult<DeleteUserResultDto>> Handle(DeleteUserCommand request, CancellationToken cancellationToken) =>
         users.WithLockedUserAsync(request.UserId, async user =>
@@ -383,20 +383,12 @@ public sealed class DeleteUserHandler(IUserRepository users, TimeProvider clock)
         if (user.Id == request.ActorId)
             return UserCommandResult<DeleteUserResultDto>.Rejected("Không thể xóa chính tài khoản của bạn.");
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        // Đã có dữ liệu thì chỉ vô hiệu hóa, không xóa vật lý (BUSINESS_RULES).
+        // PDR-082: DELETE bị chặn không được tự đổi trạng thái hay thu hồi phiên.
         if (await users.HasDataAsync(user.Id, cancellationToken))
-        {
-            if (user.IsActive)
-            {
-                SetUserStatusHandler.SetActive(user, false, now);
-                await users.UpdateAsync(user, user.Audit(request.ActorId, UserAuditActions.Disabled, now,
-                    new { reason = "hasData" }), cancellationToken);
-            }
-            return UserCommandResult<DeleteUserResultDto>.Ok(new DeleteUserResultDto { Result = Disabled },
-                "Người dùng đã có dữ liệu nên được vô hiệu hóa");
-        }
+            return UserCommandResult<DeleteUserResultDto>.Conflict(
+                "Tài khoản đã có dữ liệu hoặc lịch sử audit nên không thể xóa. Hãy dùng Vô hiệu hóa.");
 
+        var now = clock.GetUtcNow().UtcDateTime;
         await users.DeleteAsync(user, user.Audit(request.ActorId, UserAuditActions.Deleted, now,
             new { role = user.Role.ToString() }), cancellationToken);
         return UserCommandResult<DeleteUserResultDto>.Ok(new DeleteUserResultDto { Result = Deleted }, "Đã xóa người dùng");

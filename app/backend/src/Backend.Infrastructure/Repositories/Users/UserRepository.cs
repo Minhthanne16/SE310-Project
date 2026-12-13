@@ -93,9 +93,30 @@ public class UserRepository : IUserRepository
         // Phiếu điểm (P07): người chấm và người nhập.
         var graders = await _context.ScoreSheets.Where(s => userIds.Contains(s.GraderId) || userIds.Contains(s.EnteredById))
             .Select(s => new[] { s.GraderId, s.EnteredById }).ToListAsync(cancellationToken);
+        // Giữ chỗ (PDR-068), bảng thông báo (P08) và lịch sử thao tác (PDR-082 / A06).
+        var reservations = await _context.TopicReservations.Where(r => userIds.Contains(r.StudentId) || userIds.Contains(r.CreatedById))
+            .Select(r => new[] { r.StudentId, r.CreatedById }).ToListAsync(cancellationToken);
+        var postSenders = await _context.NotificationPosts.Where(p => userIds.Contains(p.SenderId))
+            .Select(p => p.SenderId).Distinct().ToListAsync(cancellationToken);
+        var topicActors = await _context.TopicHistoryEntries.Where(h => h.ActorUserId != null && userIds.Contains(h.ActorUserId.Value))
+            .Select(h => h.ActorUserId!.Value).Distinct().ToListAsync(cancellationToken);
+        var roundAudits = await _context.RoundAuditEntries
+            .Where(a => (a.ActorUserId != null && userIds.Contains(a.ActorUserId.Value)) || (a.TargetUserId != null && userIds.Contains(a.TargetUserId.Value)))
+            .Select(a => new[] { a.ActorUserId, a.TargetUserId }).ToListAsync(cancellationToken);
+        // PDR-082: Created chỉ miễn cho tài khoản được tạo; actor vẫn đã có hoạt động quản trị.
+        var userAudits = await _context.UserAuditEntries
+            .Where(a => userIds.Contains(a.ActorUserId) || (a.Action != UserAuditActions.Created && userIds.Contains(a.TargetUserId)))
+            .Select(a => new { a.ActorUserId, a.TargetUserId, a.Action }).ToListAsync(cancellationToken);
+
         return recipients.Concat(senders).Concat(supervisors).Concat(members).Concat(submitters).Concat(reviewers)
             .Concat(chairs).Concat(secretaries).Concat(participants).Concat(representatives).Concat(revisionAuthors)
-            .Concat(graders.SelectMany(g => g).Where(userIds.Contains)).ToHashSet();
+            .Concat(graders.SelectMany(g => g).Where(userIds.Contains))
+            .Concat(reservations.SelectMany(r => r).Where(userIds.Contains))
+            .Concat(postSenders).Concat(topicActors)
+            .Concat(roundAudits.SelectMany(a => a).Where(id => id.HasValue && userIds.Contains(id.Value)).Select(id => id!.Value))
+            .Concat(userAudits.Select(a => a.ActorUserId).Where(userIds.Contains))
+            .Concat(userAudits.Where(a => a.Action != UserAuditActions.Created).Select(a => a.TargetUserId).Where(userIds.Contains))
+            .ToHashSet();
     }
 
     public async Task<IReadOnlySet<string>> GetExistingUserCodesAsync(IReadOnlyCollection<string> userCodes, CancellationToken cancellationToken = default)

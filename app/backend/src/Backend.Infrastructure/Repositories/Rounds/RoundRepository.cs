@@ -53,6 +53,14 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
             RoundId = roundId, ActorUserId = actorId, Action = action, TargetUserId = target, Details = details, CreatedAt = now
         });
 
+    private static string RoleChanges(bool oldSupervisor, bool oldReviewer, bool oldCommittee,
+        bool newSupervisor, bool newReviewer, bool newCommittee) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            before = new { isSupervisor = oldSupervisor, isReviewer = oldReviewer, isCommittee = oldCommittee },
+            after = new { isSupervisor = newSupervisor, isReviewer = newReviewer, isCommittee = newCommittee }
+        });
+
     public void AddNotifications(IEnumerable<Notification> notifications) => context.Notifications.AddRange(notifications);
 
     public void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details) =>
@@ -62,6 +70,24 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
     {
         Audit(roundId, actorId, "DossierExported", now, details: sections);
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> SaveDraftConfigAsync(ThesisRound round, Action<ThesisRound> apply,
+        Func<Task>? stageDefaults = null, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await LockParticipationAsync(cancellationToken);
+        var status = await context.ThesisRounds.AsNoTracking()
+            .Where(r => r.Id == round.Id)
+            .Select(r => (RoundStatus?)r.Status)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (status != RoundStatus.Draft) return false;
+
+        apply(round);
+        if (stageDefaults is not null) await stageDefaults();
+        await SaveAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     public async Task<OpenRoundOutcome> OpenAsync(ThesisRound round, DateTime now, Guid? actorId,
@@ -144,6 +170,15 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
 
     public async Task DeleteAsync(ThesisRound round, CancellationToken cancellationToken = default)
     {
+        var roundId = round.Id.ToString();
+        var assignments = await context.EvaluationTemplateAssignments
+            .Where(a => a.RoundId == roundId).ToListAsync(cancellationToken);
+        var history = await context.EvaluationTemplateAssignmentHistory
+            .Where(h => h.RoundId == roundId && h.EndedAt == null && !h.IsLegacyUncertain)
+            .ToListAsync(cancellationToken);
+        var now = DateTime.UtcNow;
+        foreach (var entry in history) entry.EndedAt = now;
+        context.EvaluationTemplateAssignments.RemoveRange(assignments);
         context.ThesisRounds.Remove(round);
         await context.SaveChangesAsync(cancellationToken);
     }
@@ -322,7 +357,7 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
         Apply(defaults);
     }
 
-    public async Task SaveProgramDefaultsAsync(ProgramRoundDefaults defaults, CancellationToken cancellationToken = default)
+    public async Task StageProgramGradingDefaultsAsync(ProgramRoundDefaults defaults, CancellationToken cancellationToken = default)
     {
         // Chỉ chép cấu hình điểm; số sinh viên mỗi nhóm có đường lưu riêng (PDR-077).
         void ApplyGrading(ProgramRoundDefaults target)
@@ -350,6 +385,11 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
         {
             ApplyGrading(existing);
         }
+    }
+
+    public async Task SaveProgramDefaultsAsync(ProgramRoundDefaults defaults, CancellationToken cancellationToken = default)
+    {
+        await StageProgramGradingDefaultsAsync(defaults, cancellationToken);
         await SaveAsync(cancellationToken);
     }
 
@@ -386,12 +426,14 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
         if (!isCommittee && blockers.CommitteeIds.Contains(userId))
             return "Giảng viên đang thuộc hội đồng bảo vệ trong đợt, không thể bỏ vai trò Hội đồng.";
 
+        var details = RoleChanges(participant.IsSupervisor, participant.IsReviewer, participant.IsCommittee,
+            isSupervisor, isReviewer, isCommittee);
         participant.IsSupervisor = isSupervisor;
         participant.IsReviewer = isReviewer;
         participant.IsCommittee = isCommittee;
         participant.UpdatedAt = now;
 
-        Audit(roundId, actorId, "LecturerRolesUpdated", now, userId);
+        Audit(roundId, actorId, "LecturerRolesUpdated", now, userId, details);
         await context.SaveChangesAsync(cancellationToken);
         return null;
     }
@@ -413,10 +455,13 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
             {
                 if (updateMap.TryGetValue(p.UserId, out var u))
                 {
+                    var details = RoleChanges(p.IsSupervisor, p.IsReviewer, p.IsCommittee,
+                        u.IsSupervisor, u.IsReviewer, u.IsCommittee);
                     p.IsSupervisor = u.IsSupervisor;
                     p.IsReviewer = u.IsReviewer;
                     p.IsCommittee = u.IsCommittee;
                     p.UpdatedAt = now;
+                    Audit(roundId, actorId, "LecturerRolesImported", now, p.UserId, details);
                 }
             }
         }
@@ -435,9 +480,11 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
                 UpdatedAt = now
             }).ToList();
             context.RoundParticipants.AddRange(newParticipants);
+            foreach (var a in adds)
+                Audit(roundId, actorId, "LecturerRolesImported", now, a.UserId,
+                    RoleChanges(false, false, false, a.IsSupervisor, a.IsReviewer, a.IsCommittee));
         }
 
-        Audit(roundId, actorId, "LecturerRolesImported", now);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
