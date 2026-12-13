@@ -26,6 +26,7 @@ Một danh sách gộp, không tách theo vai trò; mỗi dòng gắn nhãn vai 
 
 ## Trạng thái triển khai
 
+- **2026-12-12 (Trang chủ Giảng viên):** `GET /api/lecturer/home` gom đợt đang diễn ra mình tham gia (nhãn HD/PB/HĐ), việc cần làm, thay đổi mới nhất và lịch hội đồng; frontend `LecturerHomeSections`. Phương án tạm: không ngưỡng "sắp hết hạn", thay đổi trong 7 ngày (OQ-033(d), OQ-041(a)).
 - **2026-11-23:** Đã triển khai Trang chủ Giáo vụ trên nhánh `feat/giao-vu-23-11` (bước A8):
   - Backend: endpoint `GET /api/statistics/overview` trả về danh sách đợt `rounds[]` và các trường hợp bất thường cần xử lý `alerts[]` (`LecturerBelowMin`, `LecturerAboveMax`, `StudentsWithoutGroup`, `TopicsWithoutReviewer`, `TopicsWithoutCouncil`, `CouncilConflicts`, `MilestoneMissing`).
   - Frontend: `RoundHomePage` hiển thị khối `AttentionList` trên cùng gom các việc cần xử lý kèm nhãn loại, tên đợt, số lượng và nút "Xử lý" dẫn đúng link đã lọc đợt; thẻ đợt hiển thị số liệu nhanh (đề tài, SV có nhóm, đã phân công PB, đã có điểm, có lệch; hiện "—" khi chưa có điểm).

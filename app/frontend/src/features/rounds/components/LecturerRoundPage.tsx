@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Search } from 'lucide-react';
 import '@/features/rounds/rounds.css';
@@ -303,28 +303,30 @@ const StudentsTab: React.FC<{
   const [error, setError] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
 
-  const load = useCallback(async () => {
-    try {
-      setError(null);
-      setBoard(
-        await service.list(roundId, {
-          search: query,
-          limit: STUDENT_PAGE,
-          offset,
-        }),
-      );
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Không tải được sinh viên.',
-      );
-    }
-  }, [service, roundId, query, offset]);
+  const [reload, setReload] = useState(0);
 
+  // Phản hồi về muộn của lượt tìm cũ (hoặc đợt cũ, tab đã đóng) không được ghi đè (QA-06).
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    setError(null);
+    setBoard(null);
+    service
+      .list(roundId, { search: query, limit: STUDENT_PAGE, offset })
+      .then((result) => {
+        if (!cancelled) setBoard(result);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled)
+          setError(
+            err instanceof Error && err.message
+              ? err.message
+              : 'Không tải được sinh viên.',
+          );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [service, roundId, query, offset, reload]);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -356,9 +358,16 @@ const StudentsTab: React.FC<{
         </div>
       </div>
       {error ? (
-        <p role="alert" className="rnd-note rnd-note-bad">
-          {error}
-        </p>
+        <div role="alert" className="rnd-note rnd-note-bad">
+          <p>{error}</p>
+          <button
+            type="button"
+            className="app-button app-button-small"
+            onClick={() => setReload((n) => n + 1)}
+          >
+            Thử lại
+          </button>
+        </div>
       ) : board === null ? (
         <p role="status" className="app-muted">
           Đang tải sinh viên...

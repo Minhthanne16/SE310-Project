@@ -149,6 +149,8 @@ export interface Topic {
   thesisWaitingException?: boolean;
   // PDR-079: bản mới nhất của một chặng nộp trễ, GVHD chưa nhận xét (chỉ danh sách đề tài của đợt).
   lateUnreviewed?: boolean;
+  // Lời mời giữ chỗ còn hiệu lực hoặc đã xác nhận (PDR-068), cho bộ lọc loc=giu-cho.
+  reservations?: TopicReservation[];
   // Phiên bản cũ trước, mới sau.
   submissions: TopicSubmission[];
   scores: StudentScore[];

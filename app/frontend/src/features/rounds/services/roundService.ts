@@ -8,6 +8,7 @@ import type {
   MilestoneErrors,
   NotificationPage,
   NotificationQuery,
+  LecturerHome,
   OverviewStatistics,
   Participant,
   ParticipantCheck,
@@ -122,6 +123,8 @@ export interface RoundService {
   ): Promise<Round>;
   listNotifications(query: NotificationQuery): Promise<NotificationPage>;
   getOverview(): Promise<OverviewStatistics>;
+  // Trang chủ Giảng viên: việc cần làm, thay đổi mới nhất, lịch hội đồng của chính người đăng nhập.
+  getLecturerHome(): Promise<LecturerHome>;
   // Công bố danh sách đề tài của đợt cho sinh viên (tab Đề tài của chi tiết
   // đợt); không hoàn tác. Ném RoundRuleError khi đợt không Đang diễn ra, chưa
   // có đề tài, đã công bố hoặc đã hết hạn đăng ký (không phụ thuộc hạn GV gửi).

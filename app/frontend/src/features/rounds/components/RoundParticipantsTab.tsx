@@ -59,7 +59,27 @@ interface RoundParticipantsTabProps {
   roundService: RoundService;
   topicService?: TopicService;
   onChanged: (round: Round) => void;
+  // ?loc= của trang đợt, chỉ dùng cho tab Sinh viên; giá trị lạ thì bỏ qua.
+  loc?: string | null;
+  onClearLoc?: () => void;
 }
+
+// Lọc sẵn từ khối Cần xử lý (QA-03): cùng điều kiện với số đếm ở máy chủ.
+const STUDENT_PRESETS = {
+  'chua-co-de-tai': {
+    label: 'Chưa có nhóm',
+    match: (topics: Topic[], id: string) => !heldTopic(topics, id),
+  },
+  'giu-cho': {
+    label: 'Giữ chỗ chưa xác nhận',
+    match: (topics: Topic[], id: string) =>
+      topics.some((t) =>
+        t.reservations?.some(
+          (r) => r.studentId === id && r.status === 'Pending',
+        ),
+      ),
+  },
+};
 
 const NOTES: Record<ParticipantKind, string> = {
   lecturer:
@@ -82,6 +102,8 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
   roundService,
   topicService = defaultTopicService,
   onChanged,
+  loc,
+  onClearLoc,
 }) => {
   const isStudent = kind === 'student';
   const noun = isStudent ? studentNoun(round.program) : 'giảng viên';
@@ -269,6 +291,12 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
 
   const ids = isStudent ? round.studentIds : round.lecturerIds;
   const keyword = search.trim().toLowerCase();
+  const preset =
+    isStudent && (loc === 'chua-co-de-tai' || loc === 'giu-cho')
+      ? STUDENT_PRESETS[loc]
+      : null;
+  // Bộ lọc dựa trên đề tài: chưa tải xong (hoặc tải lỗi) thì chưa lọc được.
+  const presetPending = preset !== null && topics === null;
   const members = ids
     .map((id) => everyone.find((p) => p.id === id))
     .filter((p): p is Participant => !!p)
@@ -283,7 +311,8 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
         p.name.toLowerCase().includes(keyword) ||
         p.email.toLowerCase().includes(keyword) ||
         p.unit.toLowerCase().includes(keyword),
-    );
+    )
+    .filter((p) => !preset || !topics || preset.match(topics, p.id));
   // Cả sinh viên và giảng viên có dữ liệu nghiệp vụ đều bị khóa (PDR-030).
   const isLocked = (p: Participant) =>
     isStudent
@@ -372,6 +401,20 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
           />
         )}
         <InfoTip label="Giải thích danh sách ghi danh">{NOTES[kind]}</InfoTip>
+        {preset && !topicsFailed && (
+          <span className="rnd-actions">
+            <span className="app-chip app-chip-info">
+              Đang lọc: {preset.label}
+            </span>
+            <button
+              type="button"
+              className="app-button app-button-small"
+              onClick={onClearLoc}
+            >
+              Bỏ lọc
+            </button>
+          </span>
+        )}
         {isStudent && round.status === 'Đang diễn ra' && (
           <button
             type="button"
@@ -451,7 +494,7 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
             Thử lại
           </button>
         </section>
-      ) : people === null ? (
+      ) : people === null || (presetPending && !topicsFailed) ? (
         <p role="status" className="rnd-hint">
           Đang tải danh sách {noun}...
         </p>
@@ -467,9 +510,11 @@ export const RoundParticipantsTab: React.FC<RoundParticipantsTabProps> = ({
               ? readOnly
                 ? 'Đợt đã kết thúc nên không thêm được nữa.'
                 : `Bấm “${addLabel}” để chọn từ danh sách hoặc nhập mã.`
-              : roleFilter === 'all'
-                ? 'Thử đổi từ khóa tìm kiếm.'
-                : 'Thử đổi từ khóa tìm kiếm hoặc bộ lọc.'}
+              : preset
+                ? 'Thử đổi từ khóa tìm kiếm hoặc bỏ lọc.'
+                : roleFilter === 'all'
+                  ? 'Thử đổi từ khóa tìm kiếm.'
+                  : 'Thử đổi từ khóa tìm kiếm hoặc bộ lọc.'}
           </p>
         </section>
       ) : (

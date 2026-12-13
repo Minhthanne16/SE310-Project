@@ -12,6 +12,7 @@ import type {
   LecturerRolesImportResult,
   LecturerRolesPreviewResult,
   Milestone,
+  LecturerHome,
   OverviewStatistics,
   Participant,
   ParticipantCheck,
@@ -175,6 +176,7 @@ export function createApiRoundService(): RoundService {
     // Bảng thông báo của đợt (P08-S01): bài người xem nhận được và bài mình gửi chưa ẩn.
     listNotifications: (query) => noticeService.list(query),
     getOverview: () => call<OverviewStatistics>('/statistics/overview'),
+    getLecturerHome: () => call<LecturerHome>('/lecturer/home'),
     markTopicsPublished: (id) =>
       call<Round>(`/rounds/${enc(id)}/topics/publish`, json('POST')),
     remindUnassignedStudents: (id) =>

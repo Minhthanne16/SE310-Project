@@ -889,6 +889,15 @@ Theo [PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.m
 - Ghi chú triển khai (2026-12-06, P3): mỗi dòng Cần xử lý có chip loại, tên đợt, câu mô tả là liên kết tới trang đợt đã lọc, nút "Xử lý"; dòng Sinh viên chưa có nhóm có "Gửi nhắc SV", dòng GV dưới tối thiểu có "Nhắc GV" (PDR-077: thành công toast số người đã nhắc, bị từ chối toast lý do, dòng giữ nguyên, nút khóa khi đang gửi). Nộp trễ mở `?tab=de-tai&loc=nop-tre`, lệch điểm mở `?tab=de-tai&loc=lech-diem`; tab Đề tài hiện chip "Bộ lọc đang áp" kèm số và nút "Bỏ lọc". "Giữ chỗ sắp hết hạn" chưa có dữ liệu (P9c).
 - Ghi chú triển khai (2026-12-06, P4): khối "Mới cập nhật" dưới Cần xử lý: tiêu đề kèm câu giải thích như canvas, mỗi dòng là liên kết (chip loại, câu sự kiện, tên đợt, ngày giờ `dd/mm/yyyy HH:mm`), hiện 5 dòng đầu và nút "Xem thêm N cập nhật"/"Thu gọn"; rỗng thì một dòng "Không có cập nhật nào trong 7 ngày qua." Loại và thời hạn theo OQ-041(a) phương án tạm.
 
+### Trang chủ Giảng viên (`/gv`)
+
+- Bốn khối theo [PDR-071](../decisions/PDR-071-trang-chu-giao-vu-va-giang-vien.md), dữ liệu từ `GET /api/lecturer/home`, rồi bảng thông báo của từng đợt và thẻ đợt (mở `/gv/dot/{id}`):
+  - **Đợt đang tham gia:** chip vai trò HD, PB, HĐ theo cờ của đợt, số đề tài hướng dẫn so với mức tối thiểu/tối đa.
+  - **Việc cần làm:** đề cương chờ duyệt, đề xuất chờ trả lời, thiếu đề tài so với mức tối thiểu, phiếu chấm chưa nhập, điểm của mình bị lệch. Mỗi dòng có chip loại, chip vai trò, hạn `dd/mm/yyyy` (hoặc "Quá hạn", "Không có hạn") và nút "Xử lý". Hạn gần nhất lên trước, việc không có hạn xuống cuối.
+  - **Thay đổi mới nhất:** sự kiện của đề tài mình hướng dẫn chưa xem và việc mình vừa được phân công phản biện, trong 7 ngày, tối đa 10 dòng.
+  - **Lịch hội đồng sắp tới:** hội đồng mình là Chủ tịch hoặc Thư ký, từ hôm nay trở đi, kèm nút mở phiếu chấm.
+- Phương án tạm, chờ xác nhận: chưa có ngưỡng "sắp hết hạn" nên việc đang chờ nào cũng hiện kèm hạn của mốc, không lọc theo ngưỡng ([OQ-033](../OPEN_QUESTIONS.md) (d)); loại sự kiện và cửa sổ 7 ngày của "Thay đổi mới nhất" theo [OQ-041](../OPEN_QUESTIONS.md) (a). Việc xếp vào hội đồng chưa có mốc thời gian nên chưa vào "Thay đổi mới nhất".
+
 ### Trang đợt của Giáo vụ (`/giao-vu/dot/{id}`): tab Thông báo và Xuất hồ sơ đợt
 
 - **Tab Thông báo:** danh sách thông báo của đợt (tiêu đề, người gửi, ngày) và ô soạn (tiêu đề, nội dung). Gửi cho toàn bộ đợt (mọi Sinh viên và Giảng viên của đợt), không chọn nhóm hay cá nhân; nói rõ phạm vi và số người nhận ngay trên ô soạn. Thiếu tiêu đề hoặc nội dung báo tại ô; gửi xong toast. "Ẩn khỏi danh sách đã gửi của bạn" theo PDR-038.

@@ -54,7 +54,13 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                     await transaction.RollbackAsync(CancellationToken.None);
                     return ProposalCreateOutcome.RegistrationClosed;
                 }
-                if (newGroup) context.ThesisGroups.Add(group);
+                // Lượt trước đã nối đề tài với User đang được theo dõi; gắn lại cả đồ thị sẽ chèn trùng tài khoản.
+                proposal.Supervisor = null;
+                if (newGroup)
+                {
+                    foreach (var member in group.Members) member.Student = null;
+                    context.ThesisGroups.Add(group);
+                }
                 proposal.Number = (await context.ThesisTopics.Where(t => t.RoundId == proposal.RoundId)
                     .MaxAsync(t => (int?)t.Number, cancellationToken) ?? 0) + 1;
                 context.ThesisTopics.Add(proposal);

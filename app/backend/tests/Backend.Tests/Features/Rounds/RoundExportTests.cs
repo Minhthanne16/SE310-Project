@@ -271,6 +271,122 @@ public sealed class RoundExportTests : IDisposable
         Assert.Contains("DT-001\tmat.pdf", await reader.ReadToEndAsync());
     }
 
+    [Fact]
+    public async Task UnconfirmingAfterAnExportBlocksAgainAndLongListsAreCapped()
+    {
+        var w = await Read(ScoreWorkflowTests.SeedWorld);
+        var first = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 1, finalReport: false));
+        await SetStatus(first.Id, TopicStatus.Confirmed);
+        var ok = await Export(w, ExportSections.Scores);
+        Assert.Equal(RoundExportStatus.Ok, ok.Status);
+        await ok.Content!.DisposeAsync();
+
+        // Hủy xác nhận, thêm đủ đề tài để danh sách vượt giới hạn.
+        await SetStatus(first.Id, TopicStatus.Graded);
+        await Read(async db =>
+        {
+            var seed = await db.ThesisTopics.AsNoTracking().SingleAsync(t => t.Id == first.Id);
+            for (var i = 1; i <= ExportRules.MaxListed; i++)
+                db.ThesisTopics.Add(new ThesisTopic
+                {
+                    RoundId = seed.RoundId, Number = 100 + i, Title = $"Đề tài {i}", Field = "x", Description = "x",
+                    SupervisorId = seed.SupervisorId, Source = seed.Source, Status = TopicStatus.Graded
+                });
+            return await db.SaveChangesAsync();
+        });
+        var blocked = await Export(w, ExportSections.Scores);
+
+        Assert.Equal(RoundExportStatus.Blocked, blocked.Status);
+        Assert.Equal(ExportRules.MaxListed + 1, blocked.Blocked!.UnconfirmedCount);
+        Assert.Equal(ExportRules.MaxListed, blocked.Blocked.Topics.Count);
+    }
+
+    private async Task<(ScoreWorkflowTests.World World, List<string> Keys)> CompletedWithFinals(int count)
+    {
+        var w = await Read(ScoreWorkflowTests.SeedWorld);
+        var keys = new List<string>();
+        for (var i = 1; i <= count; i++)
+        {
+            var t = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 1, finalReport: false));
+            await SetStatus(t.Id, TopicStatus.Completed);
+            keys.Add(await FinalThesis(t, $"kl{i}.pdf"));
+        }
+        return (w, keys);
+    }
+
+    // QA-15: một tệp ném lỗi đọc thì gói vẫn có tệp tốt và ghi tên tệp lỗi.
+    [Fact]
+    public async Task OneUnreadableFileDoesNotFailTheArchive()
+    {
+        var (w, keys) = await CompletedWithFinals(2);
+        _storage.BrokenKeys.Add(keys[0]);
+
+        var result = await Export(w, ExportSections.Files);
+
+        Assert.Equal(RoundExportStatus.Ok, result.Status);
+        await using var content = result.Content!;
+        using var zip = new ZipArchive(content, ZipArchiveMode.Read);
+        Assert.Equal(["tep/DT-002/kl2.pdf", ExportRoundHandler.UnreadableList], zip.Entries.Select(e => e.FullName));
+        using var reader = new StreamReader(zip.GetEntry(ExportRoundHandler.UnreadableList)!.Open());
+        var text = await reader.ReadToEndAsync();
+        Assert.Contains("DT-001	kl1.pdf", text);
+        Assert.DoesNotContain("Read failed", text);
+    }
+
+    // Storage hỏng toàn bộ (kể cả giữa chừng) không được trình bày như thiếu vài tệp.
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(5, 1)]
+    public async Task StorageOutageFailsTheExport(int files, int readableFirst)
+    {
+        var (w, keys) = await CompletedWithFinals(files);
+        foreach (var key in keys.Skip(readableFirst)) _storage.BrokenKeys.Add(key);
+
+        await Assert.ThrowsAsync<StorageUnavailableException>(() => Export(w, ExportSections.Files));
+        Assert.Equal(0, await Read(db => db.RoundAuditEntries.CountAsync(a => a.Action == "DossierExported")));
+    }
+
+    // QA-15: yêu cầu bị hủy giữa chừng không được trả gói thiếu như thể đã xong, và không ghi nhật ký đã xuất.
+    [Fact]
+    public async Task CancellingDuringPackagingIsNotReportedAsSuccess()
+    {
+        var (w, _) = await CompletedWithFinals(2);
+        using var cancel = new CancellationTokenSource();
+        var reads = 0;
+        _storage.BeforeRead = () => { if (++reads == 2) cancel.Cancel(); };
+        using var scope = _provider.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => sender.Send(new ExportRoundQuery(w.RoundId, w.Staff, [ExportSections.Files]), cancel.Token));
+
+        Assert.Equal(0, await Read(db => db.RoundAuditEntries.CountAsync(a => a.Action == "DossierExported")));
+    }
+
+    // Tên tệp do người dùng đặt không được thoát khỏi thư mục của đề tài trong ZIP; nội dung giữ nguyên byte.
+    [Theory]
+    [InlineData("../../../evil.pdf")]
+    [InlineData("..\\..\\evil.pdf")]
+    [InlineData("/etc/evil.pdf")]
+    [InlineData("C:\\Windows\\evil.pdf")]
+    public async Task FileNamesCannotEscapeTheTopicFolder(string fileName)
+    {
+        var w = await Read(ScoreWorkflowTests.SeedWorld);
+        var t = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 1, finalReport: false));
+        await SetStatus(t.Id, TopicStatus.Completed);
+        await FinalThesis(t, fileName);
+
+        var result = await Export(w, ExportSections.Files);
+
+        await using var content = result.Content!;
+        using var zip = new ZipArchive(content, ZipArchiveMode.Read);
+        var entry = Assert.Single(zip.Entries);
+        Assert.Equal("tep/DT-001/evil.pdf", entry.FullName);
+        using var bytes = new MemoryStream();
+        await using (var stream = entry.Open()) await stream.CopyToAsync(bytes);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes($"%PDF {fileName}"), bytes.ToArray());
+    }
+
     // C10: cùng SV có cùng bốn điểm, Điểm KL và xếp loại theo cận của đợt ở kết quả, thống kê và Excel; nhóm 1/2/3 người.
     [Fact]
     public async Task ResultsStatisticsAndExcelAgreeRowByRow()

@@ -14,8 +14,26 @@ public sealed class ReminderRepository(ApplicationDbContext context) : IReminder
             .Select(d => d.RecipientUserId)
             .ToListAsync(cancellationToken);
 
-    public async Task<bool> TrySendAsync(IReadOnlyList<ReminderDispatch> dispatches, IReadOnlyList<Notification> notifications,
-        CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Guid>> TrySendAsync(IReadOnlyList<ReminderDispatch> dispatches,
+        IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default)
+    {
+        if (await TrySaveAsync(dispatches, notifications, cancellationToken))
+            return dispatches.Select(d => d.RecipientUserId).ToList();
+
+        // QA-16: lô trùng một phần với lượt khác (trùng khóa hoặc deadlock). Ghi từng người một: giao dịch một dòng
+        // không deadlock được, người đã được gửi bị bỏ qua, phần còn lại vẫn nhận.
+        var sent = new List<Guid>();
+        var byRecipient = notifications.ToLookup(n => n.RecipientUserId);
+        foreach (var dispatch in dispatches)
+            if (await TrySaveAsync([dispatch], byRecipient[dispatch.RecipientUserId].ToList(), cancellationToken))
+                sent.Add(dispatch.RecipientUserId);
+        return sent;
+    }
+
+    // false khi lô có người đã được gửi, hoặc cả lô bị database hủy do deadlock; lỗi khác ném ra.
+    // SaveChanges là một transaction nên khi thất bại không có dấu hay thông báo nào được ghi.
+    private async Task<bool> TrySaveAsync(IReadOnlyList<ReminderDispatch> dispatches,
+        IReadOnlyList<Notification> notifications, CancellationToken cancellationToken)
     {
         context.ReminderDispatches.AddRange(dispatches);
         context.Notifications.AddRange(notifications);
@@ -24,14 +42,13 @@ public sealed class ReminderRepository(ApplicationDbContext context) : IReminder
             await context.SaveChangesAsync(cancellationToken);
             return true;
         }
-        catch (DbUpdateException)
+        catch (Exception error) when (error is DbUpdateException || error.InnerException is DbUpdateException)
         {
-            // SaveChanges là một transaction nên không có thông báo nào được ghi.
             context.ChangeTracker.Clear();
-            var first = dispatches[0];
-            var recipients = dispatches.Select(d => d.RecipientUserId).ToList();
-            if (await context.ReminderDispatches.AsNoTracking().AnyAsync(d => d.RoundId == first.RoundId
-                    && d.Key == first.Key && d.DueDate == first.DueDate && recipients.Contains(d.RecipientUserId), cancellationToken))
+            if (dispatches.Count > 1) return false;
+            var one = dispatches[0];
+            if (await context.ReminderDispatches.AsNoTracking().AnyAsync(d => d.RoundId == one.RoundId && d.Key == one.Key
+                    && d.DueDate == one.DueDate && d.RecipientUserId == one.RecipientUserId, cancellationToken))
                 return false;
             throw;
         }
