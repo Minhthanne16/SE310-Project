@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Net;
+using System.Reflection;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Backend.Application;
@@ -162,7 +164,8 @@ public sealed class LoginThrottleTests : IDisposable
             user.IsActive = account != "inactive";
         }
 
-        using var arrived = new CountdownEvent(attempts);
+        var ceiling = sameEmail ? InMemoryLoginThrottle.MaxFailuresPerEmail : InMemoryLoginThrottle.MaxFailuresPerIp;
+        using var arrived = new CountdownEvent(ceiling);
         using var release = new ManualResetEventSlim();
         var hasher = new GatedPasswordHasher(arrived, release);
         var handler = new LoginHandler(users, hasher, new StubTokenIssuer(), _clock, new InMemoryLoginThrottle());
@@ -174,11 +177,11 @@ public sealed class LoginThrottleTests : IDisposable
             }, sameEmail ? $"10.0.0.{i}" : "10.0.0.1"), CancellationToken.None).GetAwaiter().GetResult(),
             CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
 
-        bool allArrived;
+        bool ceilingArrived;
         try
         {
-            // Hold every request after its initial throttle check, before any failure is recorded.
-            allArrived = arrived.Wait(TimeSpan.FromSeconds(10));
+            // Keep the permitted attempts in password verification; the others must be rejected meanwhile.
+            ceilingArrived = arrived.Wait(TimeSpan.FromSeconds(10));
         }
         finally
         {
@@ -186,11 +189,32 @@ public sealed class LoginThrottleTests : IDisposable
         }
         var results = await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.True(allArrived, "All concurrent attempts must reach password verification.");
+        Assert.True(ceilingArrived, "Permitted attempts must reach password verification.");
         Assert.All(results, result => Assert.False(result.Success));
-        var ceiling = sameEmail ? InMemoryLoginThrottle.MaxFailuresPerEmail : InMemoryLoginThrottle.MaxFailuresPerIp;
         Assert.Equal(ceiling, results.Count(result => result.Message == LoginHandler.InvalidCredentialsMessage));
         Assert.Equal(attempts - ceiling, results.Count(result => result.Message == LoginHandler.TooManyAttemptsMessage));
+    }
+
+    [Fact]
+    public async Task CorrectPasswordCannotBypassSlotsHeldByConcurrentFailures()
+    {
+        using var arrived = new CountdownEvent(InMemoryLoginThrottle.MaxFailuresPerEmail);
+        using var release = new ManualResetEventSlim();
+        var users = new InMemoryUserRepository();
+        users.Add("SV0", "user@qlkltn.local", "correct", UserRole.Student, mustChange: false);
+        var handler = new LoginHandler(users, new GatedPasswordHasher(arrived, release), new StubTokenIssuer(), _clock, new InMemoryLoginThrottle());
+        var failures = Enumerable.Range(0, InMemoryLoginThrottle.MaxFailuresPerEmail).Select(_ => Task.Factory.StartNew(
+            () => handler.Handle(new LoginCommand(new LoginDto { Email = "user@qlkltn.local", Password = "wrong" }, "10.0.0.1"),
+                CancellationToken.None).GetAwaiter().GetResult(), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
+        try
+        {
+            Assert.True(arrived.Wait(TimeSpan.FromSeconds(10)));
+            var correct = await handler.Handle(new LoginCommand(new LoginDto { Email = "user@qlkltn.local", Password = "correct" }, "10.0.0.2"), CancellationToken.None);
+            Assert.False(correct.Success);
+            Assert.Equal(LoginHandler.TooManyAttemptsMessage, correct.Message);
+        }
+        finally { release.Set(); }
+        await Task.WhenAll(failures).WaitAsync(TimeSpan.FromSeconds(10));
     }
 
     [Fact]
@@ -228,16 +252,39 @@ public sealed class LoginThrottleTests : IDisposable
         var now = _clock.GetUtcNow().UtcDateTime;
         var ceiling = blockEmail ? InMemoryLoginThrottle.MaxFailuresPerEmail : InMemoryLoginThrottle.MaxFailuresPerIp;
         for (var i = 0; i < ceiling; i++)
-            Assert.True(throttle.TryRecordFailure(blockEmail ? "blocked" : $"email{i}", "ip", now));
+            Assert.True(RecordFailure(throttle, blockEmail ? "blocked" : $"email{i}", "ip", now));
 
         for (var i = 0; i < 25; i++)
-            Assert.False(throttle.TryRecordFailure(blockEmail ? "blocked" : "other", blockEmail ? "other-ip" : "ip", now.AddMinutes(14)));
+            Assert.False(RecordFailure(throttle, blockEmail ? "blocked" : "other", blockEmail ? "other-ip" : "ip", now.AddMinutes(14)));
 
         var otherCeiling = blockEmail ? InMemoryLoginThrottle.MaxFailuresPerIp : InMemoryLoginThrottle.MaxFailuresPerEmail;
         for (var i = 0; i < otherCeiling; i++)
-            Assert.True(throttle.TryRecordFailure(blockEmail ? $"fresh{i}" : "other", blockEmail ? "other-ip" : $"fresh-ip{i}", now.AddMinutes(14)));
+            Assert.True(RecordFailure(throttle, blockEmail ? $"fresh{i}" : "other", blockEmail ? "other-ip" : $"fresh-ip{i}", now.AddMinutes(14)));
 
-        Assert.True(throttle.TryRecordFailure(blockEmail ? "blocked" : "email0", "ip", now + InMemoryLoginThrottle.Window));
+        Assert.True(RecordFailure(throttle, blockEmail ? "blocked" : "email0", "ip", now + InMemoryLoginThrottle.Window));
+    }
+
+    [Fact]
+    public void ExpiredEmailAndIpKeysAreRemovedIncludingKeysNeverQueriedAgain()
+    {
+        var throttle = new InMemoryLoginThrottle();
+        var now = _clock.GetUtcNow().UtcDateTime;
+        for (var i = 0; i < 63; i++)
+            Assert.True(RecordFailure(throttle, $"made-up-{i}@example.test", $"10.1.0.{i}", now));
+
+        Assert.True(RecordFailure(throttle, "new@example.test", "10.2.0.1", now + InMemoryLoginThrottle.Window));
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var emailKeys = (IDictionary)typeof(InMemoryLoginThrottle).GetField("_emailFailures", flags)!.GetValue(throttle)!;
+        var ipKeys = (IDictionary)typeof(InMemoryLoginThrottle).GetField("_ipFailures", flags)!.GetValue(throttle)!;
+        Assert.Single(emailKeys.Keys);
+        Assert.Single(ipKeys.Keys);
+    }
+
+    private static bool RecordFailure(InMemoryLoginThrottle throttle, string email, string ip, DateTime now)
+    {
+        if (!throttle.TryBeginAttempt(email, ip, now, out var id)) return false;
+        throttle.CompleteAttempt(id, false);
+        return true;
     }
 
     private sealed class GatedPasswordHasher(CountdownEvent arrived, ManualResetEventSlim release) : IPasswordHasher

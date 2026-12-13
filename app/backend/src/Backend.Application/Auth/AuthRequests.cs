@@ -97,31 +97,38 @@ public sealed class LoginHandler(
     {
         var normalizedEmail = User.NormalizeEmail(request.Credentials.Email);
         var now = clock.GetUtcNow().UtcDateTime;
-        if (throttle.IsBlocked(normalizedEmail, request.Source, now))
+        if (!throttle.TryBeginAttempt(normalizedEmail, request.Source, now, out var attemptId))
             return ApiResponse<AuthenticatedSession>.Fail(TooManyAttemptsMessage);
-
-        var user = await users.GetByEmailAsync(normalizedEmail, cancellationToken);
-        if (user is null)
+        bool? succeeded = null;
+        try
         {
-            // Vẫn băm để thời gian phản hồi không tiết lộ email có tồn tại hay không.
-            var dummyHash = s_dummyHashes.GetOrAdd(hasher.GetType(), _ => hasher.Hash(Guid.NewGuid().ToString()));
-            hasher.Verify(request.Credentials.Password, dummyHash);
-            return ApiResponse<AuthenticatedSession>.Fail(throttle.TryRecordFailure(normalizedEmail, request.Source, now)
-                ? InvalidCredentialsMessage : TooManyAttemptsMessage);
-        }
+            var user = await users.GetByEmailAsync(normalizedEmail, cancellationToken);
+            if (user is null)
+            {
+                // Vẫn băm để thời gian phản hồi không tiết lộ email có tồn tại hay không.
+                var dummyHash = s_dummyHashes.GetOrAdd(hasher.GetType(), _ => hasher.Hash(Guid.NewGuid().ToString()));
+                hasher.Verify(request.Credentials.Password, dummyHash);
+                succeeded = false;
+                return ApiResponse<AuthenticatedSession>.Fail(InvalidCredentialsMessage);
+            }
 
-        if (!hasher.Verify(request.Credentials.Password, user.PasswordHash) || !user.IsActive)
+            if (!hasher.Verify(request.Credentials.Password, user.PasswordHash) || !user.IsActive)
+            {
+                succeeded = false;
+                return ApiResponse<AuthenticatedSession>.Fail(InvalidCredentialsMessage);
+            }
+
+            user.LastLoginAt = now;
+            await users.UpdateAsync(user, cancellationToken);
+            var message = user.MustChangePassword ? "Cần đổi mật khẩu trước khi vào hệ thống" : "Đăng nhập thành công";
+            var response = ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), message);
+            succeeded = true;
+            return response;
+        }
+        finally
         {
-            return ApiResponse<AuthenticatedSession>.Fail(throttle.TryRecordFailure(normalizedEmail, request.Source, now)
-                ? InvalidCredentialsMessage : TooManyAttemptsMessage);
+            throttle.CompleteAttempt(attemptId, succeeded);
         }
-
-        throttle.ResetEmail(normalizedEmail);
-        user.LastLoginAt = now;
-        await users.UpdateAsync(user, cancellationToken);
-
-        var message = user.MustChangePassword ? "Cần đổi mật khẩu trước khi vào hệ thống" : "Đăng nhập thành công";
-        return ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), message);
     }
 }
 

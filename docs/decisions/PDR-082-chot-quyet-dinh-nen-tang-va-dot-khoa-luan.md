@@ -16,6 +16,7 @@
      - Tối đa **5 lần đăng nhập thất bại trong 15 phút theo email** (tính cả email không tồn tại).
      - Tối đa **20 lần đăng nhập thất bại trong 15 phút theo IP nguồn**.
    - Vượt ngưỡng trả HTTP **429 Too Many Requests** kèm `ApiResponse` thông báo trung tính (không làm lộ email có tài khoản hay không).
+   - Khi kiểm mật khẩu, lượt thử giữ suất theo cả email và IP trước khi xử lý; lượt đăng nhập thành công trả suất và xóa thất bại cũ của email. Compose chuyển `/api/*` qua ingress ghi đè `X-Forwarded-For` trước khi API đọc IP nguồn, không tin header do trình duyệt tự gửi.
 
 3. **Sao chép cấu hình đợt (A11, mở rộng PDR-034):**
    - Khi Giáo vụ sao chép đợt nguồn để tạo đợt `Nháp` mới: sao chép **khung 9 mốc**, cờ **"Cho nộp trễ"** từng mốc, **cấu hình điểm** (4 hệ số, ngưỡng lệch điểm, 4 cận xếp loại) và **số sinh viên tối đa mỗi nhóm (`maxGroupSize`)** từ đợt nguồn.

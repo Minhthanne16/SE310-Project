@@ -29,7 +29,7 @@ Ba endpoint đều `[AllowAnonymous]`, lỗi dùng `ApiResponse`.
 - **Lựa chọn triển khai:**
   - Token nằm sau `#` để không gửi lên máy chủ, không vào log truy cập hay `Referer`; trang đọc xong thì xóa khỏi thanh địa chỉ và đặt `referrer: no-referrer`.
   - Thư được gửi không chờ (fire-and-forget) để thời gian phản hồi không tiết lộ email có tài khoản. Lỗi SMTP chỉ ghi log, không ghi token.
-  - **Nguồn** là IP kết nối tới API. API chỉ đọc `X-Forwarded-For` từ proxy khai trong `ForwardedHeaders__TrustedProxies` (danh sách IP hoặc CIDR, cách nhau dấu phẩy); mặc định để trống, không tin proxy nào. Next.js dev server giữ nguyên `X-Forwarded-For` do trình duyệt gửi nên **không** được khai là proxy tin cậy. Hệ quả khi chạy local hoặc Compose: mọi người dùng đi qua cùng proxy Next.js nên dùng chung giới hạn 20 yêu cầu/giờ. Khi triển khai thật cần một reverse proxy ghi đè `X-Forwarded-For`, rồi khai IP của nó ở biến trên.
+  - **Nguồn** là IP kết nối tới API. API chỉ đọc `X-Forwarded-For` từ proxy khai trong `ForwardedHeaders__TrustedProxies` (danh sách IP hoặc CIDR, cách nhau dấu phẩy); mặc định để trống, không tin proxy nào. Next.js dev server giữ nguyên `X-Forwarded-For` do trình duyệt gửi nên **không** được khai là proxy tin cậy. Compose dùng Nginx ở cổng 3000, ghi đè header từ IP kết nối trước khi chuyển `/api/*` trực tiếp đến API; Nginx chia sẻ network namespace với API nên API chỉ tin `127.0.0.1`. Khi chạy Next.js dev server riêng, yêu cầu qua Next vẫn cùng nguồn IP ở API; triển khai thật cần một reverse proxy ghi đè `X-Forwarded-For` và chỉ khai đúng IP proxy đó.
 
 ### Lịch sử tài khoản
 

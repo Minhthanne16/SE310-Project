@@ -34,6 +34,8 @@ Trên PostgreSQL/MinIO/Mailpit cô lập, full backend **686/686 pass, 0 skip** 
 - [ ] PDR-055: tạo GV/Giáo vụ phải có mật khẩu và dùng ngay; SV dùng MSSV, bắt buộc OTP, từ chối trường/cột password do Giáo vụ cung cấp; kiểm tra Excel .xlsx → CSV cùng preview/commit, giới hạn 2 MB/2000 dòng và không trả mật khẩu trong báo cáo/audit; test UI→API thật.
 - [ ] R32 (P2 theo audit 29/11): phiên bị thu hồi sau xác thực JWT phải trả 401 ở gửi OTP, đổi mật khẩu lần đầu và đổi mật khẩu thường; test HTTP tạo race xác định, không thay thông tin đăng nhập và không phát thêm OTP; kiểm tra UI về đăng nhập.
 - [ ] R11 (P1): xác minh rate limit đăng nhập ở ingress/app, gồm email không tồn tại; bổ sung biện pháp và test khi chưa đáp ứng.
+
+**Bổ sung review PR #69 ngày 13/12:** thay lượt kiểm tra/ghi rời bằng giữ suất nguyên tử trước khi kiểm mật khẩu; thêm test đồng thời và dọn khóa email/IP hết hạn. Compose local/Neon thêm Nginx ghi đè `X-Forwarded-For`, API chỉ tin loopback của ingress. `LoginThrottleTests` 15/15 pass; full backend 685 pass, 59 PostgreSQL skip; `docker compose config --quiet` đạt cho cả hai Compose và `nginx -t` đạt. R11 giữ mở đến khi có HTTP qua Compose xác nhận IP thật, header giả bị bỏ qua, 429 theo hai ngưỡng; chưa có bằng chứng browser.
 - [ ] PostgreSQL HTTP: nhập lại cùng file, commit đồng thời và commit/create trùng email/mã; xác nhận rollback, 409 khi xung đột và audit nguyên tử, không có tài khoản trùng.
 
 **Dependencies:** PDR-001–004 đã chốt; không phụ thuộc OQ nghiệp vụ đợt.

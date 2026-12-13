@@ -110,6 +110,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 #### G1.1 — Hoàn tất và kiểm chứng auth/CSV hiện hữu
 
 - [ ] Kiểm thử ba role, cookie HttpOnly, security stamp, OTP, resend, lockout và import CSV transaction/line errors.
+  *(Review PR #69 ngày 13/12: login giữ suất thử theo email/IP nguyên tử, test `LoginThrottleTests` 15/15 và backend 685 pass/59 PostgreSQL skip; Compose ingress đã qua `config --quiet`/`nginx -t`. Chưa kiểm HTTP/Compose với IP thật và UI ba vai trò, nên giữ mở.)*
 - [ ] Đối chiếu service/type/frontend với endpoint thực tế; xóa nhãn hoặc luồng nào chỉ giả lập.
 
 **Nghiệm thu:** Tài khoản ở từng trạng thái chỉ có đúng quyền đã nêu trong PDR-002/003/004; nhập lại/tranh chấp email không tạo dữ liệu trùng.
