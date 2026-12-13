@@ -151,6 +151,10 @@ internal static class TopicMapping
     public static bool IsCommitteeOf(ThesisRound round, Guid userId) =>
         round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Lecturer && p.IsCommittee);
 
+    // Lý do repository từ chối ghi sau khi đã khóa đợt: hết hạn GV gửi, hoặc đợt vừa công bố/đóng.
+    public static string WriteBlocked(ThesisRound round, TimeProvider clock, string publishedMessage) =>
+        TopicRules.SubmissionClosed(round, RoundRules.TodayVietnam(clock)) ? TopicRules.SubmissionClosedMessage : publishedMessage;
+
     public static bool IsStudentOf(ThesisRound round, Guid userId) =>
         round.Participants.Any(p => p.UserId == userId && p.Kind == ParticipantKind.Student);
 }
@@ -224,11 +228,14 @@ public sealed class CreateTopicHandler(IRoundRepository rounds, ITopicRepository
             CreatedAt = now
         };
         topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Status, TopicHistoryActions.LecturerSubmitted, now));
-        // Đợt vừa được công bố (hoặc đóng) giữa lúc kiểm tra và lưu: không thêm đề tài (B01).
-        if (!await topics.AddAsync(topic, cancellationToken))
-            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedNoAddMessage);
-        if (!await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, now, today, topics, cancellationToken))
-            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, ReservationPlanner.CapacityChangedMessage);
+        // Đợt vừa được công bố (hoặc đóng, hết hạn gửi) giữa lúc kiểm tra và lưu: không thêm đề tài (B01).
+        var capacityLost = false;
+        if (!await topics.AddAsync(topic, () => RoundRules.TodayVietnam(clock), async () =>
+                !(capacityLost = !await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, now, today, topics, cancellationToken)),
+                cancellationToken))
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, capacityLost
+                ? ReservationPlanner.CapacityChangedMessage
+                : TopicMapping.WriteBlocked(round, clock, TopicRules.PublishedNoAddMessage));
 
         var saved = (await topics.GetByIdAsync(topic.Id, cancellationToken))!;
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
@@ -285,17 +292,24 @@ public sealed class UpdateTopicHandler(IRoundRepository rounds, ITopicRepository
             .Where(c => c.Before != c.After)
             .Select(c => $"{c.Label}: {c.Before ?? "(trống)"} → {c.After ?? "(trống)"}")
             .ToList();
-        if (changes.Count > 0)
+        if (changes.Count > 0 || plan.Changed)
         {
             var now = clock.GetUtcNow().UtcDateTime;
-            topic.UpdatedAt = now;
-            topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Content, "Sửa đề tài", now,
-                string.Join("; ", changes)));
-            if (!await topics.SaveUnpublishedAsync(round.Id, cancellationToken))
-                return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedReadOnlyMessage);
+            if (changes.Count > 0)
+            {
+                topic.UpdatedAt = now;
+                topic.History.Add(TopicMapping.History(topic, request.LecturerId, TopicHistoryCategories.Content, "Sửa đề tài", now,
+                    string.Join("; ", changes)));
+            }
+            // Nội dung và lời mời cùng một transaction: trả 409 thì không còn thay đổi nào được lưu.
+            var capacityLost = false;
+            if (!await topics.SaveUnpublishedAsync(round.Id, () => RoundRules.TodayVietnam(clock), async () =>
+                    !(capacityLost = !await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, now, today, topics, cancellationToken)),
+                    cancellationToken))
+                return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, capacityLost
+                    ? ReservationPlanner.CapacityChangedMessage
+                    : TopicMapping.WriteBlocked(round, clock, TopicRules.PublishedReadOnlyMessage));
         }
-        if (!await ReservationPlanner.ApplyAsync(plan, round, topic, request.LecturerId, clock.GetUtcNow().UtcDateTime, today, topics, cancellationToken))
-            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, ReservationPlanner.CapacityChangedMessage);
         var members = await groups.MembersOf([topic], cancellationToken);
         var dto = TopicMapping.ToDto(topic, round, today, viewerIsSupervisor: true, members);
         await ReservationPlanner.FillAsync([dto], round, today, withNames: true, topics, cancellationToken);
@@ -329,9 +343,10 @@ public sealed class DeleteTopicHandler(IRoundRepository rounds, ITopicRepository
             Kind = NotificationKinds.Reservation, CreatedAt = now,
             Text = $"Đề tài “{topic.Title}” đã bị xóa nên lời mời giữ chỗ của bạn bị hủy.", Href = "/sv/don-dang-ky"
         }).ToList();
-        return await topics.DeleteAsync(topic, notices, cancellationToken)
+        return await topics.DeleteAsync(topic, () => RoundRules.TodayVietnam(clock), notices, cancellationToken)
             ? TopicResult<bool>.Ok(true, "Đã xóa đề tài")
-            : TopicResult<bool>.Fail(TopicResultStatus.Conflict, TopicRules.PublishedNoDeleteMessage);
+            : TopicResult<bool>.Fail(TopicResultStatus.Conflict,
+                TopicMapping.WriteBlocked(round, clock, TopicRules.PublishedNoDeleteMessage));
     }
 }
 

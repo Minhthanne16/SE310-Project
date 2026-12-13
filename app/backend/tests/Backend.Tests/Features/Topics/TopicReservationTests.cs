@@ -343,6 +343,23 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.StudentId == s[0])));
     }
 
+    // Ghi danh thường vào chính đề tài được mời: không ghi/báo là "vào nhóm ở đề tài khác".
+    [Fact]
+    public async Task RegisteringTheInvitedTopicItselfIsNotReportedAsAnotherTopic()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[0], x.Id, null))).Status);
+
+        Assert.Equal(ReservationStatus.Superseded, (await Reservations(x.Id)).Single().Status);
+        var entry = await Read(db => db.TopicHistoryEntries.SingleAsync(h => h.TopicId == x.Id && h.Action == "Giữ chỗ được thay thế"));
+        Assert.DoesNotContain("đề tài khác", entry.Detail);
+        Assert.Empty(await Read(db => db.Notifications.Where(n => n.RecipientUserId == w.A && n.Text.Contains("đề tài khác")).ToListAsync()));
+    }
+
     // B05: ghi danh thất bại (rollback) không được giải phóng nhầm lời mời của SV.
     [Fact]
     public async Task AFailedRegistrationDoesNotReleaseTheStudentsInvitation()

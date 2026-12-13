@@ -13,14 +13,14 @@ public interface ITopicRepository
     Task<ThesisTopic?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     // Gán Number tiếp theo của đợt rồi lưu; thử lại khi request khác vừa lấy cùng số. false khi đợt vừa được công bố
     // hoặc không còn Đang diễn ra (khóa đợt rồi kiểm lại, nên không chen vào sau công bố).
-    Task<bool> AddAsync(ThesisTopic topic, CancellationToken cancellationToken = default);
+    Task<bool> AddAsync(ThesisTopic topic, Func<DateOnly> today, Func<Task<bool>> andThen, CancellationToken cancellationToken = default);
     Task SaveAsync(CancellationToken cancellationToken = default);
     // Lưu sửa đề tài đã nạp như SaveAsync nhưng chỉ khi đợt vẫn chưa công bố và còn Đang diễn ra; false = không lưu.
-    Task<bool> SaveUnpublishedAsync(Guid roundId, CancellationToken cancellationToken = default);
+    Task<bool> SaveUnpublishedAsync(Guid roundId, Func<DateOnly> today, Func<Task<bool>> andThen, CancellationToken cancellationToken = default);
     // Đọc lại đề tài đang theo dõi sau một câu UPDATE trực tiếp.
     Task ReloadAsync(ThesisTopic topic, CancellationToken cancellationToken = default);
     // Xóa đề tài trước công bố cùng việc hủy lời mời đang chờ và báo sinh viên, một transaction; false khi đợt đã công bố.
-    Task<bool> DeleteAsync(ThesisTopic topic, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(ThesisTopic topic, Func<DateOnly> today, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
     // Các cập nhật đề xuất đều có điều kiện PendingApproval để chặn đua với duyệt/từ chối/hủy.
     Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field, string description,
         string? requirements, DateTime now, TopicHistoryEntry history, CancellationToken cancellationToken = default);

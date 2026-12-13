@@ -128,7 +128,7 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
         return new Person(id, code);
     }
 
-    private async Task<World> PublishedRound(int students, int topics, int reservedFirst = 0)
+    private async Task<World> PublishedRound(int students, int topics, int reservedFirst = 0, bool publish = true)
     {
         var s = Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
         var lecturer = await Seed(UserRole.Lecturer, $"GV{s}");
@@ -146,6 +146,7 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
                 RoundId = round.Id, Title = $"Đề tài {i}", Field = "CNPM", Description = "Mô tả",
                 ReservedStudentIds = i <= reservedFirst ? [people[i - 1].Id] : null
             }))).Response.Data!.Id);
+        if (!publish) return new World(round.Id, lecturer.Id, people.ToArray(), ids.ToArray());
         _clock.Advance(TimeSpan.FromMinutes(1));
         _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(round.Id))).Status);
@@ -410,12 +411,14 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
 
     // B04/QA-09: hai yêu cầu cùng đọc sức chứa cũ, mỗi bên mời hai SV khác nhau; chỉ một bên được thắng.
     // Giữ khóa dòng đề tài bằng một kết nối riêng để một request phải chờ khóa; trả về hàm nhả khóa.
-    private async Task<Func<Task>> HoldTopicLock(Guid topicId)
+    private Task<Func<Task>> HoldTopicLock(Guid topicId) => HoldRowLock("ThesisTopics", topicId);
+
+    private async Task<Func<Task>> HoldRowLock(string table, Guid id)
     {
         var connection = new NpgsqlConnection(_testConnection);
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
-        await using (var command = new NpgsqlCommand($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = '{topicId}' FOR UPDATE", connection, transaction))
+        await using (var command = new NpgsqlCommand($"SELECT 1 FROM \"{table}\" WHERE \"Id\" = '{id}' FOR UPDATE", connection, transaction))
             await command.ExecuteNonQueryAsync();
         return async () =>
         {
@@ -425,21 +428,23 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
     }
 
     // Chờ đến khi có một phiên khác đang bị chặn bởi khóa (request đã đọc hạn rồi dừng ở khóa).
-    private async Task WaitUntilSomeoneWaitsOnALock()
+    private async Task WaitUntilSomeoneWaitsOnALock(int sessions = 1)
     {
         for (var i = 0; i < 100; i++)
         {
             var waiting = await Query(async db => (await db.Database.SqlQueryRaw<int>(
                 "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ToListAsync()).Single());
-            if (waiting > 0) return;
+            if (waiting >= sessions) return;
             await Task.Delay(50);
         }
         Assert.Fail("Không có request nào đang chờ khóa.");
     }
 
-    private async Task PassRegistrationEnd(Guid roundId)
+    private Task PassRegistrationEnd(Guid roundId) => PassMilestoneEnd(roundId, MilestoneKey.TopicRegistration);
+
+    private async Task PassMilestoneEnd(Guid roundId, MilestoneKey key)
     {
-        var end = await Query(db => db.RoundMilestones.Where(m => m.RoundId == roundId && m.Key == MilestoneKey.TopicRegistration)
+        var end = await Query(db => db.RoundMilestones.Where(m => m.RoundId == roundId && m.Key == key)
             .Select(m => m.EndDate).SingleAsync());
         _clock.Set(new DateTimeOffset(end!.Value.AddDays(1).ToDateTime(new TimeOnly(0, 30)), TimeSpan.FromHours(7)));
     }
@@ -476,6 +481,59 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
         Assert.Equal(TopicResultStatus.Conflict, (await pending).Status);
         Assert.Equal(TopicStatus.PendingApproval, await Query(db => db.ThesisTopics.Where(t => t.Id == proposal.Id).Select(t => t.Status).SingleAsync()));
         Assert.Equal(0, await Query(db => db.TopicRegistrations.CountAsync()));
+    }
+
+    private static TopicInputDto Edit(Guid roundId, string title, params Guid[] invited) => new()
+    {
+        RoundId = roundId, Title = title, Field = "CNPM", Description = "Mô tả", ReservedStudentIds = [.. invited]
+    };
+
+    // Sửa cả nội dung lẫn lời mời: request thua vì hết chỗ trả 409 thì tên đề tài và lịch sử sửa cũng không được lưu.
+    [PostgresFact]
+    public async Task AnEditLosingTheSeatRaceLeavesNoContentOrHistoryBehind()
+    {
+        var w = await PublishedRound(students: 4, topics: 1, publish: false);
+        var (topicId, s) = (w.Topics[0], w.Students);
+        var release = await HoldRowLock("ThesisTopics", topicId);
+        var first = Send(new UpdateTopicCommand(w.LecturerId, topicId, Edit(w.RoundId, "Tên A", s[0].Id, s[1].Id)));
+        var second = Send(new UpdateTopicCommand(w.LecturerId, topicId, Edit(w.RoundId, "Tên B", s[2].Id, s[3].Id)));
+        await WaitUntilSomeoneWaitsOnALock(2); // cả hai đã đọc sức chứa còn trống
+        await release();
+        var results = await Task.WhenAll(first, second);
+
+        var winner = Assert.Single(results, r => r.Status == TopicResultStatus.Ok).Response.Data!;
+        Assert.Single(results, r => r.Status == TopicResultStatus.Conflict);
+        Assert.Equal(winner.Title, await Query(db => db.ThesisTopics.Where(t => t.Id == topicId).Select(t => t.Title).SingleAsync()));
+        Assert.Equal(1, await Query(db => db.TopicHistoryEntries.CountAsync(h => h.TopicId == topicId && h.Action == "Sửa đề tài")));
+        Assert.Equal(2, await Query(db => db.TopicReservations.CountAsync(r => r.TopicId == topicId)));
+    }
+
+    // PDR-048: request đọc hạn lúc còn mở rồi chờ khóa đợt qua hạn GV gửi thì không thêm/sửa/xóa được.
+    [PostgresFact]
+    public async Task TopicWritesWaitingOnTheRoundLockNeverCommitAfterTheSubmissionDeadline()
+    {
+        var w = await PublishedRound(students: 1, topics: 1, publish: false);
+        var topicId = w.Topics[0];
+        var release = await HoldRowLock("ThesisRounds", w.RoundId);
+        var create = Send(new CreateTopicCommand(w.LecturerId, Edit(w.RoundId, "Đề tài muộn")));
+        var update = Send(new UpdateTopicCommand(w.LecturerId, topicId, Edit(w.RoundId, "Tên muộn", w.Students[0].Id)));
+        var delete = Send(new DeleteTopicCommand(w.LecturerId, topicId));
+        await WaitUntilSomeoneWaitsOnALock(3);
+        await PassMilestoneEnd(w.RoundId, MilestoneKey.TopicSubmission);
+        await release();
+
+        foreach (var (status, message) in new[]
+                 {
+                     ((await create).Status, (await create).Response.Message),
+                     ((await update).Status, (await update).Response.Message),
+                     ((await delete).Status, (await delete).Response.Message)
+                 })
+        {
+            Assert.Equal(TopicResultStatus.Conflict, status);
+            Assert.Equal(TopicRules.SubmissionClosedMessage, message);
+        }
+        Assert.Equal("Đề tài 1", await Query(db => db.ThesisTopics.Where(t => t.RoundId == w.RoundId).Select(t => t.Title).SingleAsync()));
+        Assert.Equal(0, await Query(db => db.TopicReservations.CountAsync()));
     }
 
     // B05: xác nhận giữ chỗ ở X cạnh tranh ghi danh Y của cùng SV: chỉ một bên thắng, SV chỉ ở một nhóm, không treo.

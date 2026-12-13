@@ -138,7 +138,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
             }
 
             if (newGroup)
-                await SupersedeInvitesAsync(group.RoundId, group.Members.Select(m => m.StudentId).ToList(), null, registration.CreatedAt, cancellationToken);
+                await SupersedeInvitesAsync(group.RoundId, group.Members.Select(m => m.StudentId).ToList(), null, registration.CreatedAt, cancellationToken, topicId);
             context.TopicRegistrations.Add(registration);
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
@@ -284,7 +284,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 return JoinGroupOutcome.NoSeat;
             }
             context.GroupMembers.AddRange(studentIds.Select(id => new GroupMember { GroupId = groupId, RoundId = roundId, StudentId = id, CreatedAt = now }));
-            await SupersedeInvitesAsync(roundId, studentIds, null, now, cancellationToken);
+            await SupersedeInvitesAsync(roundId, studentIds, null, now, cancellationToken, topicId);
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
             await context.SaveChangesAsync(cancellationToken);
@@ -334,8 +334,9 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
 
     // QA-10: sinh viên vừa vào nhóm (ghi danh thường, đề xuất, vào nhóm, xác nhận giữ chỗ) thì lời mời chờ ở đề tài khác
     // không còn xác nhận được nên chuyển Superseded để trả chỗ, ghi lịch sử (Hệ thống) và báo GV. Gọi trong transaction của việc vào nhóm.
+    // Lời mời ở chính đề tài vừa vào (joinedTopicId) cũng hết chờ, nhưng không báo GV là "đề tài khác".
     private async Task SupersedeInvitesAsync(Guid roundId, IReadOnlyCollection<Guid> studentIds, Guid? exceptReservationId, DateTime now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Guid? joinedTopicId = null)
     {
         var invites = await context.TopicReservations.AsNoTracking()
             .Where(r => r.RoundId == roundId && studentIds.Contains(r.StudentId) && r.Status == ReservationStatus.Pending && r.Id != exceptReservationId)
@@ -346,6 +347,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Superseded).SetProperty(r => r.RespondedAt, now),
                     cancellationToken);
             if (updated == 0) continue;
+            var sameTopic = invite.TopicId == joinedTopicId;
             var topic = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == invite.TopicId)
                 .Select(t => new { t.SupervisorId, t.Code, t.Title }).SingleAsync(cancellationToken);
             var student = await context.Users.AsNoTracking().Where(u => u.Id == invite.StudentId)
@@ -353,8 +355,10 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
             context.TopicHistoryEntries.Add(new TopicHistoryEntry
             {
                 TopicId = invite.TopicId, ActorUserId = null, Category = TopicHistoryCategories.Group, CreatedAt = now,
-                Action = "Giữ chỗ được thay thế", Detail = $"{student} đã vào nhóm ở đề tài khác; chỗ đã trả lại."
+                Action = "Giữ chỗ được thay thế",
+                Detail = sameTopic ? $"{student} đã vào nhóm của đề tài này bằng ghi danh." : $"{student} đã vào nhóm ở đề tài khác; chỗ đã trả lại."
             });
+            if (sameTopic) continue;
             context.Notifications.Add(new Notification
             {
                 BatchId = Guid.NewGuid(), RecipientUserId = topic.SupervisorId, Kind = NotificationKinds.Reservation, CreatedAt = now,

@@ -45,12 +45,16 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
             .OrderByDescending(t => t.CreatedAt).ToListAsync(cancellationToken);
 
     // Khóa dòng đợt (PostgreSQL) rồi đọc lại: thêm/sửa/xóa đề tài và công bố chạy lần lượt (PDR-048, B01).
-    private async Task<bool> RoundOpenForEditsAsync(Guid roundId, CancellationToken cancellationToken)
+    // Ngày đọc sau khi có khóa: request chờ khóa qua nửa đêm không được vượt hạn GV gửi.
+    private async Task<bool> RoundOpenForEditsAsync(Guid roundId, Func<DateOnly> today, CancellationToken cancellationToken)
     {
         if (context.Database.IsNpgsql())
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisRounds\" WHERE \"Id\" = {roundId} FOR UPDATE", cancellationToken);
+        var date = today();
         return await context.ThesisRounds.AsNoTracking()
-            .AnyAsync(r => r.Id == roundId && r.Status == RoundStatus.Running && r.TopicsPublishedAt == null, cancellationToken);
+            .AnyAsync(r => r.Id == roundId && r.Status == RoundStatus.Running && r.TopicsPublishedAt == null
+                && !context.RoundMilestones.Any(m => m.RoundId == roundId && m.Key == MilestoneKey.TopicSubmission && m.EndDate < date),
+                cancellationToken);
     }
 
     // Khóa dòng đề tài (PostgreSQL) để các thay đổi giữ chỗ cùng đề tài chạy lần lượt (PDR-069, B04).
@@ -60,7 +64,8 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = {topicId} FOR UPDATE", cancellationToken);
     }
 
-    public async Task<bool> AddAsync(ThesisTopic topic, CancellationToken cancellationToken = default)
+    public async Task<bool> AddAsync(ThesisTopic topic, Func<DateOnly> today, Func<Task<bool>> andThen,
+        CancellationToken cancellationToken = default)
     {
         // Số thứ tự = lớn nhất trong đợt + 1; hai GV gửi cùng lúc có thể lấy trùng số nên dựa vào
         // chỉ mục duy nhất (RoundId, Number) và thử lại với số mới.
@@ -68,40 +73,44 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         {
             // Hủy transaction (không commit) khi đợt đã đổi trạng thái; mỗi lần thử một transaction vì lỗi trùng số làm hỏng transaction cũ.
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-            if (!await RoundOpenForEditsAsync(topic.RoundId, cancellationToken)) return false;
+            if (!await RoundOpenForEditsAsync(topic.RoundId, today, cancellationToken)) return false;
             topic.Number = (await context.ThesisTopics.Where(t => t.RoundId == topic.RoundId)
                 .MaxAsync(t => (int?)t.Number, cancellationToken) ?? 0) + 1;
             context.ThesisTopics.Add(topic);
             try
             {
                 await context.SaveChangesAsync(cancellationToken);
-                await transaction.CommitAsync(cancellationToken);
-                return true;
             }
             catch (DbUpdateException) when (attempt < MaxNumberAttempts)
             {
                 context.Entry(topic).State = EntityState.Detached;
                 foreach (var entry in topic.History) context.Entry(entry).State = EntityState.Detached;
+                continue;
             }
+            if (!await andThen()) return false;
+            await transaction.CommitAsync(cancellationToken);
+            return true;
         }
     }
 
     public Task SaveAsync(CancellationToken cancellationToken = default) => context.SaveChangesAsync(cancellationToken);
 
-    public async Task<bool> SaveUnpublishedAsync(Guid roundId, CancellationToken cancellationToken = default)
+    public async Task<bool> SaveUnpublishedAsync(Guid roundId, Func<DateOnly> today, Func<Task<bool>> andThen,
+        CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        if (!await RoundOpenForEditsAsync(roundId, cancellationToken)) return false;
+        if (!await RoundOpenForEditsAsync(roundId, today, cancellationToken)) return false;
         await context.SaveChangesAsync(cancellationToken);
+        if (!await andThen()) return false;
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
 
-    public async Task<bool> DeleteAsync(ThesisTopic topic, IReadOnlyCollection<Notification> notifications,
+    public async Task<bool> DeleteAsync(ThesisTopic topic, Func<DateOnly> today, IReadOnlyCollection<Notification> notifications,
         CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        if (!await RoundOpenForEditsAsync(topic.RoundId, cancellationToken)) return false;
+        if (!await RoundOpenForEditsAsync(topic.RoundId, today, cancellationToken)) return false;
         await context.TopicReservations.Where(r => r.TopicId == topic.Id && r.Status == ReservationStatus.Pending)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Cancelled), cancellationToken);
         context.Notifications.AddRange(notifications);
@@ -179,7 +188,9 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         DateTime now, IReadOnlyCollection<TopicHistoryEntry> history, IReadOnlyCollection<Notification> notifications,
         CancellationToken cancellationToken = default)
     {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        // Dùng chung transaction của AddAsync/SaveUnpublishedAsync nếu có: lưu đề tài và lời mời cùng thành hoặc cùng bại.
+        await using var transaction = context.Database.CurrentTransaction is null
+            ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
         if (added.Count > 0)
         {
             // Đọc lại sức chứa sau khi khóa đề tài: request thua thấy lời mời của request thắng (QA-09).
@@ -199,7 +210,7 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         context.TopicHistoryEntries.AddRange(history);
         context.Notifications.AddRange(notifications);
         await context.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return true;
     }
 
