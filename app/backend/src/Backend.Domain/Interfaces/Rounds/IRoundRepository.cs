@@ -28,6 +28,10 @@ public interface IRoundRepository
     Task AddAsync(ThesisRound round, CancellationToken cancellationToken = default);
     // Lưu thay đổi của đợt đã nạp bằng GetByIdAsync (một lần lưu). Ném DuplicateRoundNameException khi trùng tên.
     Task SaveAsync(CancellationToken cancellationToken = default);
+    // Lưu thay đổi cấu hình của đợt Nháp (thông tin/maxGroupSize/điểm + mặc định chương trình)
+    // trong cùng transaction với khóa chung của OpenAsync; trả false nếu đợt không còn Nháp.
+    Task<bool> SaveDraftConfigAsync(ThesisRound round, Action<ThesisRound> apply,
+        Func<Task>? stageDefaults = null, CancellationToken cancellationToken = default);
     // Thêm thông báo để ghi cùng lần SaveAsync kế tiếp.
     void AddNotifications(IEnumerable<Notification> notifications);
     void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details);
@@ -59,6 +63,8 @@ public interface IRoundRepository
     Task<ProgramRoundDefaults?> GetProgramDefaultsAsync(string program, CancellationToken cancellationToken = default);
     // Chỉ đánh dấu thay đổi (lưu cùng SaveAsync): số sinh viên tối đa mặc định, giữ nguyên cấu hình điểm.
     Task StageProgramGroupSizeAsync(string program, int maxGroupSize, Guid? actorId, DateTime now, CancellationToken cancellationToken = default);
+    // Chỉ đánh dấu thay đổi (lưu cùng SaveAsync): cấu hình điểm mặc định, giữ nguyên số SV tối đa đang có.
+    Task StageProgramGradingDefaultsAsync(ProgramRoundDefaults defaults, CancellationToken cancellationToken = default);
     // Lưu mặc định cấu hình điểm; không đổi số sinh viên tối đa mặc định đang có.
     Task SaveProgramDefaultsAsync(ProgramRoundDefaults defaults, CancellationToken cancellationToken = default);
 

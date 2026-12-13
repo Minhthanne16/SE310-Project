@@ -81,6 +81,8 @@ services:
       Email__LocalDomainHost: mailpit
       Email__LocalDomainPort: "1025"
       FrontendOrigin: http://localhost:3000
+      # Nginx chia sẻ network namespace của API, ghi đè X-Forwarded-For trước khi chuyển /api.
+      ForwardedHeaders__TrustedProxies: 127.0.0.1
       InitializeDatabase: "true"
       SeedDevelopmentUsers: "true"
     depends_on:
@@ -96,6 +98,7 @@ services:
       - data_protection_keys:/home/app/.aspnet/DataProtection-Keys
     ports:
       - "127.0.0.1:5290:8080"
+      - "127.0.0.1:3000:3000"
 
   web:
     build:
@@ -105,8 +108,15 @@ services:
         API_INTERNAL_URL: http://api:8080
     depends_on:
       - api
-    ports:
-      - "127.0.0.1:3000:3000"
+
+  ingress:
+    image: nginx:stable-alpine
+    network_mode: "service:api"
+    depends_on:
+      - api
+      - web
+    volumes:
+      - ./login-ingress.conf:/etc/nginx/conf.d/default.conf:ro
 
 volumes:
   postgres_data:

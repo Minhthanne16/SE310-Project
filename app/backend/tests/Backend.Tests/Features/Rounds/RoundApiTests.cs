@@ -44,6 +44,63 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         Assert.Equal(write, create.StatusCode);
     }
 
+    [Theory]
+    [InlineData(0, 1, 2, 2, true)]
+    [InlineData(100, 100, 100, 100, true)]
+    [InlineData(1.5, 1.5, 2.5, 2.5, false)]
+    [InlineData(-1, 1, 2, 2, false)]
+    [InlineData(0, 0, 0, 0, false)]
+    [InlineData(101, 1, 2, 2, false)]
+    [InlineData(1, -1, 2, 2, false)]
+    [InlineData(1, 1, 2.5, 2, false)]
+    [InlineData(1, 1, 2, 101, false)]
+    [InlineData(999999999999, 1, 2, 2, false)]
+    [MemberData(nameof(ExtremeGradingWeights))]
+    public async Task GradingWeightsFollowIntegerDomainThroughHttp(
+        decimal chair, decimal secretary, decimal supervisor, decimal reviewer, bool valid)
+    {
+        var cookie = await LoginAs(UserRole.AcademicAffairs);
+        const string program = "Văn bằng 1";
+        var created = await Send(HttpMethod.Post, "/api/rounds", cookie,
+            new { name = $"Đợt A09 {Guid.NewGuid():N}", program, periodLabel = "K2026" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var original = (await ReadJson(created)).GetProperty("data");
+        var id = original.GetProperty("id").GetGuid();
+        var defaultsPath = $"/api/rounds/defaults/{Uri.EscapeDataString(program)}";
+        var defaultsBefore = (await ReadJson(await Send(HttpMethod.Get, defaultsPath, cookie))).GetProperty("data").GetRawText();
+
+        var response = await Send(HttpMethod.Put, $"/api/rounds/{id}/grading", cookie, new
+        {
+            weightChair = chair, weightSecretary = secretary, weightSupervisor = supervisor, weightReviewer = reviewer,
+            deviationThreshold = 1.5m, saveAsProgramDefault = !valid
+        });
+        Assert.Equal(valid ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await ReadJson(response);
+        Assert.Equal(valid, body.GetProperty("success").GetBoolean());
+        var persisted = (await ReadJson(await Send(HttpMethod.Get, $"/api/rounds/{id}", cookie))).GetProperty("data").GetProperty("grading");
+        if (valid)
+        {
+            Assert.Equal((chair, secretary, supervisor, reviewer),
+                (persisted.GetProperty("weightChair").GetDecimal(), persisted.GetProperty("weightSecretary").GetDecimal(),
+                 persisted.GetProperty("weightSupervisor").GetDecimal(), persisted.GetProperty("weightReviewer").GetDecimal()));
+        }
+        else
+        {
+            Assert.NotEmpty(body.GetProperty("errors").EnumerateArray());
+        }
+        var expectedGrading = valid ? body.GetProperty("data").GetProperty("grading") : original.GetProperty("grading");
+        foreach (var field in expectedGrading.EnumerateObject())
+            Assert.Equal(field.Value.GetDecimal(), persisted.GetProperty(field.Name).GetDecimal());
+        Assert.Equal(defaultsBefore,
+            (await ReadJson(await Send(HttpMethod.Get, defaultsPath, cookie))).GetProperty("data").GetRawText());
+    }
+
+    public static TheoryData<decimal, decimal, decimal, decimal, bool> ExtremeGradingWeights => new()
+    {
+        { decimal.MaxValue, decimal.MaxValue, decimal.MaxValue, decimal.MaxValue, false },
+        { decimal.MinValue, decimal.MinValue, decimal.MinValue, decimal.MinValue, false }
+    };
+
     [Fact]
     public async Task LecturerLoadIsSavedPerDraftRoundAndValidated()
     {

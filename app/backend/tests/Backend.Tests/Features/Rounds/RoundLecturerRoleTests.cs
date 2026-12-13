@@ -112,10 +112,10 @@ public sealed class RoundLecturerRoleTests : IDisposable
     [Fact]
     public async Task UpdateLecturerRoles_Success()
     {
-        var (round, l1, _) = await SeedRoundWithLecturersAsync();
+        var (round, l1, actor) = await SeedRoundWithLecturersAsync();
 
         var res = await Send(new UpdateLecturerRolesCommand(
-            round.Id, l1.Id, IsSupervisor: true, IsReviewer: true, IsCommittee: true));
+            round.Id, l1.Id, IsSupervisor: true, IsReviewer: true, IsCommittee: true, ActorId: actor.Id));
 
         Assert.Equal(RoundResultStatus.Ok, res.Status);
         Assert.True(res.Response.Success);
@@ -123,6 +123,14 @@ public sealed class RoundLecturerRoleTests : IDisposable
         Assert.True(role.IsSupervisor);
         Assert.True(role.IsReviewer);
         Assert.True(role.IsCommittee);
+        using var scope = _provider.CreateScope();
+        var audit = Assert.Single(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
+            .RoundAuditEntries.Where(a => a.Action == "LecturerRolesUpdated"));
+        Assert.Equal(l1.Id, audit.TargetUserId);
+        Assert.Equal(actor.Id, audit.ActorUserId);
+        using var details = System.Text.Json.JsonDocument.Parse(audit.Details!);
+        Assert.False(details.RootElement.GetProperty("before").GetProperty("isReviewer").GetBoolean());
+        Assert.True(details.RootElement.GetProperty("after").GetProperty("isReviewer").GetBoolean());
     }
 
     [Fact]
@@ -268,10 +276,42 @@ public sealed class RoundLecturerRoleTests : IDisposable
         Assert.True(validL3.IsCommittee);
 
         // Import
-        var importRes = await Send(new ImportLecturerRolesCommand(round.Id, rows));
+        var importRes = await Send(new ImportLecturerRolesCommand(round.Id, rows, l2.Id));
         Assert.Equal(RoundResultStatus.Ok, importRes.Status);
         Assert.Equal(1, importRes.Response.Data!.UpdatedCount);
         Assert.Equal(1, importRes.Response.Data.AddedCount);
         Assert.Equal(3, importRes.Response.Data.Roles.Count);
+        using var auditScope = _provider.CreateScope();
+        var audits = auditScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().RoundAuditEntries
+            .Where(a => a.Action == "LecturerRolesImported").ToList();
+        Assert.Equal(2, audits.Count);
+        Assert.Equal(new[] { l1.Id, l3.Id }.Order(), audits.Select(a => a.TargetUserId!.Value).Order());
+        Assert.All(audits, audit => Assert.NotNull(audit.Details));
+        Assert.All(audits, audit => Assert.Equal(l2.Id, audit.ActorUserId));
+        using var updatedDetails = System.Text.Json.JsonDocument.Parse(audits.Single(a => a.TargetUserId == l1.Id).Details!);
+        Assert.False(updatedDetails.RootElement.GetProperty("before").GetProperty("isReviewer").GetBoolean());
+        Assert.True(updatedDetails.RootElement.GetProperty("after").GetProperty("isReviewer").GetBoolean());
+        using var addedDetails = System.Text.Json.JsonDocument.Parse(audits.Single(a => a.TargetUserId == l3.Id).Details!);
+        Assert.False(addedDetails.RootElement.GetProperty("before").GetProperty("isReviewer").GetBoolean());
+        Assert.True(addedDetails.RootElement.GetProperty("after").GetProperty("isReviewer").GetBoolean());
+    }
+
+    [Fact]
+    public async Task DuplicateLecturerByCodeAndEmailIsReportedPerRowAndCannotReachBatchSave()
+    {
+        var (round, lecturer, _) = await SeedRoundWithLecturersAsync();
+        var rows = new[]
+        {
+            new LecturerRoleImportRowDto { Code = lecturer.UserCode, IsSupervisor = true },
+            new LecturerRoleImportRowDto { Code = lecturer.Email, IsReviewer = true }
+        };
+
+        var preview = await Send(new PreviewLecturerRolesCommand(round.Id, rows));
+        Assert.Single(preview.Response.Data!.Valid);
+        Assert.Contains(preview.Response.Data.Errors, e => e.Code == lecturer.Email && e.Reason.Contains("trùng"));
+
+        var imported = await Send(new ImportLecturerRolesCommand(round.Id, rows));
+        Assert.Equal(RoundResultStatus.Ok, imported.Status);
+        Assert.Equal(1, imported.Response.Data!.UpdatedCount);
     }
 }

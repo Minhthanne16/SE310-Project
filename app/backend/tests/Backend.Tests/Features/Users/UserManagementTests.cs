@@ -230,22 +230,43 @@ public sealed class UserManagementTests
     }
 
     [Fact]
-    public async Task DeleteRemovesAnAccountWithoutDataButOnlyDisablesOneWithData()
+    public async Task DeleteRemovesAnAccountWithoutReferencesAndKeepsItsDeletionAudit()
     {
         var free = (await Create(NewStudent())).Response.Data!;
-        var used = (await Create(NewStudent("22520002", "binh@truong.edu.vn"))).Response.Data!;
-        _users.WithRelatedData.Add(used.Id);
 
         var deleted = await _sender.Send(new DeleteUserCommand(_staff.Id, free.Id));
-        var disabled = await _sender.Send(new DeleteUserCommand(_staff.Id, used.Id));
 
+        Assert.Equal(UserCommandStatus.Ok, deleted.Status);
         Assert.Equal(DeleteUserHandler.Deleted, deleted.Response.Data!.Result);
         Assert.DoesNotContain(_users.All(), u => u.Id == free.Id);
-        Assert.Equal(DeleteUserHandler.Disabled, disabled.Response.Data!.Result);
-        Assert.False(_users.All().Single(u => u.Id == used.Id).IsActive);
-        Assert.True((await _sender.Send(new ListUsersQuery())).Data!.Single(u => u.Id == used.Id).HasData);
-        // Lịch sử xóa còn lại sau khi tài khoản đã mất.
-        Assert.Contains(_users.Audits, a => a.TargetUserId == free.Id && a.Action == UserAuditActions.Deleted);
+        var audit = Assert.Single(_users.Audits, a => a.Action == UserAuditActions.Deleted);
+        Assert.Equal((free.Id, _staff.Id, UserAuditActions.Deleted), (audit.TargetUserId, audit.ActorUserId, audit.Action));
+        Assert.Equal(UserCommandStatus.NotFound,
+            (await _sender.Send(new DeleteUserCommand(_staff.Id, free.Id))).Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteRejectsReferencedAccountsWithoutChangingStatusSessionsOrAudit(bool active)
+    {
+        var user = _users.Add("22520002", "binh@truong.edu.vn", "password1", UserRole.Student, mustChange: false);
+        user.IsActive = active;
+        _users.WithRelatedData.Add(user.Id);
+        var stamp = user.SecurityStamp;
+        var updatedAt = user.UpdatedAt;
+
+        var result = await _sender.Send(new DeleteUserCommand(_staff.Id, user.Id));
+
+        Assert.False(result.Response.Success);
+        Assert.Equal(UserCommandStatus.Conflict, result.Status);
+        Assert.Null(result.Response.Data);
+        Assert.Contains("Vô hiệu hóa", result.Response.Message);
+        Assert.Same(user, _users.All().Single(u => u.Id == user.Id));
+        Assert.Equal(active, user.IsActive);
+        Assert.Equal(stamp, user.SecurityStamp);
+        Assert.Equal(updatedAt, user.UpdatedAt);
+        Assert.Empty(_users.Audits);
     }
 
     [Fact]

@@ -321,14 +321,16 @@ public sealed class UpdateRoundGradingValidator : AbstractValidator<UpdateRoundG
         RuleFor(x => x.Input).NotNull();
         When(x => x.Input is not null, () =>
         {
-            RuleFor(x => x.Input.WeightChair).GreaterThan(0).WithMessage("Hệ số Chủ tịch phải lớn hơn 0.")
-                .LessThanOrEqualTo(10).WithMessage("Hệ số Chủ tịch tối đa là 10.");
-            RuleFor(x => x.Input.WeightSecretary).GreaterThan(0).WithMessage("Hệ số Thư ký phải lớn hơn 0.")
-                .LessThanOrEqualTo(10).WithMessage("Hệ số Thư ký tối đa là 10.");
-            RuleFor(x => x.Input.WeightSupervisor).GreaterThan(0).WithMessage("Hệ số Hướng dẫn phải lớn hơn 0.")
-                .LessThanOrEqualTo(10).WithMessage("Hệ số Hướng dẫn tối đa là 10.");
-            RuleFor(x => x.Input.WeightReviewer).GreaterThan(0).WithMessage("Hệ số Phản biện phải lớn hơn 0.")
-                .LessThanOrEqualTo(10).WithMessage("Hệ số Phản biện tối đa là 10.");
+            RuleFor(x => x.Input.WeightChair).Must(BeWeight).WithMessage("Hệ số Chủ tịch phải là số nguyên từ 0 đến 100.");
+            RuleFor(x => x.Input.WeightSecretary).Must(BeWeight).WithMessage("Hệ số Thư ký phải là số nguyên từ 0 đến 100.");
+            RuleFor(x => x.Input.WeightSupervisor).Must(BeWeight).WithMessage("Hệ số Hướng dẫn phải là số nguyên từ 0 đến 100.");
+            RuleFor(x => x.Input.WeightReviewer).Must(BeWeight).WithMessage("Hệ số Phản biện phải là số nguyên từ 0 đến 100.");
+            RuleFor(x => x.Input)
+                .Must(i => i.WeightChair + i.WeightSecretary + i.WeightSupervisor + i.WeightReviewer > 0)
+                .WithMessage("Tổng bốn hệ số điểm phải lớn hơn 0.")
+                .OverridePropertyName("weights")
+                .When(x => BeWeight(x.Input.WeightChair) && BeWeight(x.Input.WeightSecretary)
+                    && BeWeight(x.Input.WeightSupervisor) && BeWeight(x.Input.WeightReviewer));
             RuleFor(x => x.Input.DeviationThreshold).GreaterThan(0).WithMessage("Ngưỡng lệch điểm phải lớn hơn 0.")
                 .LessThanOrEqualTo(10).WithMessage("Ngưỡng lệch điểm tối đa là 10.");
             RuleFor(x => x.Input.ExcellentMin).Must(BeGradeBound).WithMessage("Cận Xuất sắc phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
@@ -337,6 +339,9 @@ public sealed class UpdateRoundGradingValidator : AbstractValidator<UpdateRoundG
             RuleFor(x => x.Input.AverageMin).Must(BeGradeBound).WithMessage("Cận Trung bình phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
         });
     }
+
+    private static bool BeWeight(decimal weight) =>
+        weight >= 0 && weight <= 100 && decimal.Truncate(weight) == weight;
 
     private static bool BeGradeBound(decimal? bound) =>
         bound is not { } value || (value >= 0 && value <= 10 && decimal.Round(value, 2) == value);

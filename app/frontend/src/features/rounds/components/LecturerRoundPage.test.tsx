@@ -196,19 +196,20 @@ it('opens on the tab named in the URL and shows the lecturer notice composer', a
   ).toBeInTheDocument();
 });
 
-it('explains why a lecturer without the supervisor role cannot see students', async () => {
-  setUrl('/gv/dot/r-vb1-hk1?tab=sinh-vien');
-  await renderPage('r-vb1-hk1', {
-    isSupervisor: false,
-    isReviewer: true,
-    isCommittee: true,
-  });
-  expect(
-    await screen.findByText(
-      'Chỉ giảng viên hướng dẫn của đợt xem được danh sách sinh viên.',
-    ),
-  ).toBeInTheDocument();
-});
+it.each([
+  { isSupervisor: false, isReviewer: true, isCommittee: false },
+  { isSupervisor: false, isReviewer: false, isCommittee: true },
+])(
+  'shows students to a reviewer or committee member in the round',
+  async (roles) => {
+    setUrl('/gv/dot/r-vb1-hk1?tab=sinh-vien');
+    const { students } = await renderPage('r-vb1-hk1', roles);
+    expect(
+      await screen.findByRole('table', { name: 'Sinh viên của đợt' }),
+    ).toBeInTheDocument();
+    expect(students.list).toHaveBeenCalled();
+  },
+);
 
 it('shows not found for a round the lecturer does not join', async () => {
   await renderPage('khong-co');

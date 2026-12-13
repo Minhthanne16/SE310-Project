@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using Backend.Application;
 using Backend.Application.Auth;
 using Backend.Application.Common.Email;
@@ -7,6 +8,7 @@ using Backend.Domain.Interfaces;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Backend.Tests;
@@ -144,6 +146,35 @@ public sealed class AuthWorkflowTests
 
         Assert.Equal(SendActivationCodeStatus.DeliveryFailed, failed.Status);
         Assert.Equal(SendActivationCodeStatus.Sent, retry.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SmtpFailureLogsNoActivationCodeBodyOrNestedException(bool nested)
+    {
+        var user = NewStudentWithInitialPassword();
+        var email = new SecretLeakingEmailSender(nested);
+        var logger = new CapturingSecurityLogger<SendActivationCodeHandler>();
+        var handler = new SendActivationCodeHandler(_users, new FakePasswordHasher(), new FixedCodeGenerator(Code), email, _clock, logger);
+
+        var result = await handler.Handle(new SendActivationCodeCommand(user.Id, user.SecurityStamp), CancellationToken.None);
+        var log = await logger.Written.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(SendActivationCodeStatus.DeliveryFailed, result.Status);
+        Assert.False(result.Response.Success);
+        Assert.Null(user.ActivationCodeHash);
+        Assert.Null(user.ActivationCodeSentAt);
+        Assert.Null(log.Exception);
+        Assert.Equal(LogLevel.Error, log.Level);
+        Assert.Contains(user.Id.ToString(), log.Message);
+        Assert.Contains(nested ? nameof(InvalidOperationException) : nameof(SmtpException), log.Message);
+        if (!nested) Assert.Contains(nameof(SmtpStatusCode.GeneralFailure), log.Message);
+        Assert.Contains(Code, email.Body);
+        Assert.DoesNotContain(Code, log.Message + log.Properties);
+        Assert.DoesNotContain(email.Body, log.Message + log.Properties);
+        Assert.DoesNotContain(SecretLeakingEmailSender.Secrets, log.Message + log.Properties);
+        Assert.DoesNotContain(Code, result.Response.Message);
     }
 
     [Fact]
@@ -441,7 +472,8 @@ internal sealed class InMemoryUserRepository : IUserRepository
 
     public Task<IReadOnlySet<Guid>> GetUserIdsWithRelatedDataAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
     {
-        lock (_users) return Task.FromResult<IReadOnlySet<Guid>>(userIds.Where(WithRelatedData.Contains).ToHashSet());
+        lock (_users) return Task.FromResult<IReadOnlySet<Guid>>(userIds.Where(id => WithRelatedData.Contains(id)
+            || Audits.Any(a => a.ActorUserId == id || (a.TargetUserId == id && a.Action != UserAuditActions.Created))).ToHashSet());
     }
 
     public Task AddAsync(User user, UserAuditEntry audit, CancellationToken cancellationToken = default)

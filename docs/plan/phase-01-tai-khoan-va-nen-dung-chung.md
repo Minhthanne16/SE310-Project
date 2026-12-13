@@ -1,5 +1,9 @@
 # Phase 01 — Tài khoản và nền dùng chung
 
+## Bằng chứng bổ sung 13/12/2026
+
+Trên PostgreSQL/MinIO/Mailpit cô lập, full backend **686/686 pass, 0 skip** và `tests/acceptance/profile-reset.mjs` **6/6 nhóm pass**: hồ sơ lưu/đọc lại, ảnh PNG dưới/đúng 2 MiB, ảnh giả/quá ngưỡng không thay ảnh cũ, kiểm quyền đọc ảnh, upload đồng thời, SMTP thật, cooldown/token reset 30 phút một lần và thu hồi phiên cũ. `ProfileConcurrencyTests` kiểm tra khóa user/cleanup; `UserManagementTests`/`UserManagementApiTests` kiểm tra xóa tài khoản trắng theo PDR-082 (`Created` target được bỏ qua, audit khác chặn). Frontend **727/727 test** (`--maxWorkers=4`), typecheck/lint/format/build 30 route pass. Giữ các ô nghiệm thu UI nhập Excel, ảnh ở ba vai trò, quyền tài khoản và CP01 mở vì chưa có bằng chứng luồng hoàn chỉnh; không suy từ suite tổng.
+
 ## Mục tiêu
 
 **Tiến độ rà soát 02/12/2026:** 15/42 checkbox (27 mở), CP01 0/3. Các tick mới là tiêu chí kiểm thử độc lập có bằng chứng; các luồng tích hợp vẫn mở.
@@ -30,6 +34,8 @@
 - [ ] PDR-055: tạo GV/Giáo vụ phải có mật khẩu và dùng ngay; SV dùng MSSV, bắt buộc OTP, từ chối trường/cột password do Giáo vụ cung cấp; kiểm tra Excel .xlsx → CSV cùng preview/commit, giới hạn 2 MB/2000 dòng và không trả mật khẩu trong báo cáo/audit; test UI→API thật.
 - [ ] R32 (P2 theo audit 29/11): phiên bị thu hồi sau xác thực JWT phải trả 401 ở gửi OTP, đổi mật khẩu lần đầu và đổi mật khẩu thường; test HTTP tạo race xác định, không thay thông tin đăng nhập và không phát thêm OTP; kiểm tra UI về đăng nhập.
 - [ ] R11 (P1): xác minh rate limit đăng nhập ở ingress/app, gồm email không tồn tại; bổ sung biện pháp và test khi chưa đáp ứng.
+
+**Bổ sung review PR #69 ngày 13/12:** thay lượt kiểm tra/ghi rời bằng giữ suất nguyên tử trước khi kiểm mật khẩu; thêm test đồng thời và dọn khóa email/IP hết hạn. Compose local/Neon thêm Nginx ghi đè `X-Forwarded-For`, API chỉ tin loopback của ingress. `LoginThrottleTests` 15/15 pass; full backend 685 pass, 59 PostgreSQL skip; `docker compose config --quiet` đạt cho cả hai Compose và `nginx -t` đạt. R11 giữ mở đến khi có HTTP qua Compose xác nhận IP thật, header giả bị bỏ qua, 429 theo hai ngưỡng; chưa có bằng chứng browser.
 - [ ] PostgreSQL HTTP: nhập lại cùng file, commit đồng thời và commit/create trùng email/mã; xác nhận rollback, 409 khi xung đột và audit nguyên tử, không có tài khoản trùng.
 
 **Dependencies:** PDR-001–004 đã chốt; không phụ thuộc OQ nghiệp vụ đợt.

@@ -59,7 +59,7 @@ public class ResetUserPasswordDto
 
 public class DeleteUserResultDto
 {
-    // deleted | disabled
+    // deleted; referenced accounts return 409 without changing status (PDR-082).
     public string Result { get; set; } = string.Empty;
 }
 

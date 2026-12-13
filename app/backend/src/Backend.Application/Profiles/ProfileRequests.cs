@@ -147,32 +147,45 @@ public sealed class UploadMyAvatarHandler(IUserRepository users, IAvatarStorage 
 {
     public async Task<ProfileCommandResult> Handle(UploadMyAvatarCommand request, CancellationToken cancellationToken)
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
-        if (user is not { IsActive: true }) return ProfileCommandResult.AccountUnavailable();
-        if (request.Content.Length > AvatarPolicy.MaxBytes) return ProfileCommandResult.Rejected(AvatarPolicy.TooLargeMessage);
-        if (AvatarPolicy.Detect(request.Content) is not { } format) return ProfileCommandResult.Rejected(AvatarPolicy.InvalidFormatMessage);
-
-        var previousKey = user.AvatarObjectKey;
-        var newKey = AvatarPolicy.NewObjectKey(user.Id, format);
-        // Lưu tệp trước: nếu storage lỗi thì database và ảnh cũ chưa bị đụng tới.
-        await storage.SaveAsync(newKey, request.Content, format.ContentType, cancellationToken);
-
-        var now = clock.GetUtcNow().UtcDateTime;
-        user.AvatarObjectKey = newKey;
-        user.UpdatedAt = now;
+        string? previousKey = null;
+        string? newKey = null;
+        ProfileCommandResult result;
         try
         {
-            await users.UpdateAsync(user, user.Audit(user.Id, UserAuditActions.Updated, now, new { avatar = "uploaded" }), cancellationToken);
+            result = await users.WithLockedUserAsync(request.UserId, async user =>
+            {
+                if (user is not { IsActive: true }) return ProfileCommandResult.AccountUnavailable();
+                if (request.Content.Length > AvatarPolicy.MaxBytes) return ProfileCommandResult.Rejected(AvatarPolicy.TooLargeMessage);
+                if (AvatarPolicy.Detect(request.Content) is not { } format) return ProfileCommandResult.Rejected(AvatarPolicy.InvalidFormatMessage);
+
+                previousKey = user.AvatarObjectKey;
+                newKey = AvatarPolicy.NewObjectKey(user.Id, format);
+                await storage.SaveAsync(newKey, request.Content, format.ContentType, cancellationToken);
+
+                var now = clock.GetUtcNow().UtcDateTime;
+                user.AvatarObjectKey = newKey;
+                user.UpdatedAt = now;
+                try
+                {
+                    await users.UpdateAsync(user, user.Audit(user.Id, UserAuditActions.Updated, now, new { avatar = "uploaded" }), cancellationToken);
+                }
+                catch
+                {
+                    user.AvatarObjectKey = previousKey;
+                    throw;
+                }
+                return ProfileCommandResult.Ok(user.ToProfileDto(), "Đã cập nhật ảnh đại diện");
+            }, cancellationToken);
         }
         catch
         {
-            user.AvatarObjectKey = previousKey;
-            await AvatarCleanup.TryDeleteAsync(storage, newKey, logger);
+            if (newKey is not null) await AvatarCleanup.TryDeleteAsync(storage, newKey, logger);
             throw;
         }
 
+        // Chỉ xóa ảnh cũ sau khi transaction đã commit, kể cả khi lỗi xảy ra ở bước commit.
         if (previousKey is not null) await AvatarCleanup.TryDeleteAsync(storage, previousKey, logger);
-        return ProfileCommandResult.Ok(user.ToProfileDto(), "Đã cập nhật ảnh đại diện");
+        return result;
     }
 }
 
@@ -181,16 +194,21 @@ public sealed class RemoveMyAvatarHandler(IUserRepository users, IAvatarStorage 
 {
     public async Task<ProfileCommandResult> Handle(RemoveMyAvatarCommand request, CancellationToken cancellationToken)
     {
-        var user = await users.GetByIdAsync(request.UserId, cancellationToken);
-        if (user is not { IsActive: true }) return ProfileCommandResult.AccountUnavailable();
-        if (user.AvatarObjectKey is not { } key) return ProfileCommandResult.Ok(user.ToProfileDto(), "Chưa có ảnh đại diện");
+        string? key = null;
+        var result = await users.WithLockedUserAsync(request.UserId, async user =>
+        {
+            if (user is not { IsActive: true }) return ProfileCommandResult.AccountUnavailable();
+            if (user.AvatarObjectKey is null) return ProfileCommandResult.Ok(user.ToProfileDto(), "Chưa có ảnh đại diện");
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        user.AvatarObjectKey = null;
-        user.UpdatedAt = now;
-        await users.UpdateAsync(user, user.Audit(user.Id, UserAuditActions.Updated, now, new { avatar = "removed" }), cancellationToken);
-        await AvatarCleanup.TryDeleteAsync(storage, key, logger);
-        return ProfileCommandResult.Ok(user.ToProfileDto(), "Đã gỡ ảnh đại diện");
+            key = user.AvatarObjectKey;
+            var now = clock.GetUtcNow().UtcDateTime;
+            user.AvatarObjectKey = null;
+            user.UpdatedAt = now;
+            await users.UpdateAsync(user, user.Audit(user.Id, UserAuditActions.Updated, now, new { avatar = "removed" }), cancellationToken);
+            return ProfileCommandResult.Ok(user.ToProfileDto(), "Đã gỡ ảnh đại diện");
+        }, cancellationToken);
+        if (key is not null) await AvatarCleanup.TryDeleteAsync(storage, key, logger);
+        return result;
     }
 }
 

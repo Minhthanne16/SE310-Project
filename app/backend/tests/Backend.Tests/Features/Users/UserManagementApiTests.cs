@@ -19,6 +19,8 @@ public sealed class UserManagementApiTests : IClassFixture<AuthApiTests.AuthApiF
     public async Task UserManagementRequiresSignInAndTheAcademicAffairsRole()
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().GetAsync("/api/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await Client().DeleteAsync($"/api/users/{Guid.NewGuid()}")).StatusCode);
 
         foreach (var role in new[] { UserRole.Student, UserRole.Lecturer })
         {
@@ -27,11 +29,13 @@ public sealed class UserManagementApiTests : IClassFixture<AuthApiTests.AuthApiF
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
             Assert.False((await ReadJson(response)).GetProperty("success").GetBoolean());
             Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Post, "/api/users", cookie, NewUser())).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await Send(HttpMethod.Delete, $"/api/users/{Guid.NewGuid()}", cookie)).StatusCode);
         }
     }
 
     [Fact]
-    public async Task StaffManagesAnAccountFromCreationToDeletion()
+    public async Task StaffManagesAnAccountFromCreationToReactivation()
     {
         var cookie = await StaffCookie();
         var body = NewUser();
@@ -67,10 +71,25 @@ public sealed class UserManagementApiTests : IClassFixture<AuthApiTests.AuthApiF
         var reactivated = await Send(HttpMethod.Patch, $"/api/users/{id}/status", cookie, new { isActive = true });
         Assert.True((await ReadJson(reactivated)).GetProperty("data").GetProperty("isActive").GetBoolean());
 
+    }
+
+    [Fact]
+    public async Task DeleteOfAnAccountWithoutReferencesReturns200AndRetainsItsAudit()
+    {
+        var cookie = await StaffCookie();
+        // PDR-082: Created target audit is exempt; other target audits are covered by PostgreSQL tests.
+        var email = _factory.AddUser(UserRole.Student, "matkhau123", mustChange: false);
+        var id = _factory.Users.Find(email).Id;
+        var targetCookie = await LoginCookie(email, "matkhau123");
+
         var deleted = await Send(HttpMethod.Delete, $"/api/users/{id}", cookie);
         Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
         Assert.Equal("deleted", (await ReadJson(deleted)).GetProperty("data").GetProperty("result").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Delete, $"/api/users/{id}", cookie)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, "/api/auth/me", targetCookie)).StatusCode);
+        var audit = (await ReadJson(await Send(HttpMethod.Get, $"/api/users/{id}/audit", cookie)))
+            .GetProperty("data").EnumerateArray().Single();
+        Assert.Equal("Deleted", audit.GetProperty("action").GetString());
     }
 
     [Fact]
@@ -114,6 +133,36 @@ public sealed class UserManagementApiTests : IClassFixture<AuthApiTests.AuthApiF
         Assert.Equal(HttpStatusCode.BadRequest,
             (await Send(HttpMethod.Patch, $"/api/users/{id}/status", cookie, new { isActive = false })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, "/api/users", cookie)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteWithReferencesReturns409AndPreservesTheAccountAndItsSession(bool active)
+    {
+        var staff = await StaffCookie();
+        var email = _factory.AddUser(UserRole.Lecturer, "matkhau123", mustChange: false);
+        var target = _factory.Users.Find(email);
+        var targetCookie = await LoginCookie(email, "matkhau123");
+        target.IsActive = active;
+        _factory.Users.Repository.WithRelatedData.Add(target.Id);
+        var stamp = target.SecurityStamp;
+        var updatedAt = target.UpdatedAt;
+        var audits = _factory.Users.Repository.Audits.ToArray();
+
+        var response = await Send(HttpMethod.Delete, $"/api/users/{target.Id}", staff);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var json = await ReadJson(response);
+        Assert.False(json.GetProperty("success").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("data").ValueKind);
+        Assert.Contains("Vô hiệu hóa", json.GetProperty("message").GetString());
+        Assert.Equal(active, _factory.Users.Find(email).IsActive);
+        Assert.Equal(stamp, target.SecurityStamp);
+        Assert.Equal(updatedAt, target.UpdatedAt);
+        Assert.Equal(audits, _factory.Users.Repository.Audits);
+        Assert.Equal(active ? HttpStatusCode.OK : HttpStatusCode.Unauthorized,
+            (await Send(HttpMethod.Get, "/api/auth/me", targetCookie)).StatusCode);
     }
 
     [Fact]

@@ -412,7 +412,7 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task ParticipantOnlyAccountIsDisabledInsteadOfDeleted()
+    public async Task ParticipantOnlyAccountRejectsDeletionWithoutDisablingOrWritingAudit()
     {
         var id = await SeedUser();
         await using var db = new ApplicationDbContext(_options);
@@ -421,12 +421,69 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
         db.RoundParticipants.Add(new RoundParticipant { RoundId = round.Id, UserId = id, Kind = ParticipantKind.Student });
         await db.SaveChangesAsync();
         var repo = new UserRepository(db);
+        var before = await db.Users.AsNoTracking().SingleAsync();
         Assert.Contains(id, await repo.GetUserIdsWithRelatedDataAsync([id]));
         var result = await new DeleteUserHandler(repo, _clock).Handle(new(Guid.NewGuid(), id), default);
-        Assert.Equal(DeleteUserHandler.Disabled, result.Response.Data!.Result);
-        Assert.False((await db.Users.SingleAsync()).IsActive);
+        Assert.Equal(UserCommandStatus.Conflict, result.Status);
+        Assert.False(result.Response.Success);
+        Assert.Null(result.Response.Data);
+        var saved = await db.Users.AsNoTracking().SingleAsync();
+        Assert.Equal(before.IsActive, saved.IsActive);
+        Assert.Equal(before.SecurityStamp, saved.SecurityStamp);
+        Assert.Equal(before.UpdatedAt, saved.UpdatedAt);
         Assert.Single(await db.RoundParticipants.ToListAsync());
-        Assert.Equal(UserAuditActions.Disabled, (await db.UserAuditEntries.SingleAsync()).Action);
+        Assert.Empty(await db.UserAuditEntries.ToListAsync());
+    }
+
+    [PostgresFact]
+    public async Task CreatedAuditAllowsTargetDeletionButProtectsItsActor()
+    {
+        var id = await SeedUser();
+        var actor = Guid.NewGuid();
+        var unrelated = Guid.NewGuid();
+        await using var db = new ApplicationDbContext(_options);
+        db.UserAuditEntries.Add(new UserAuditEntry
+        {
+            TargetUserId = id, TargetUserCode = "22520001", ActorUserId = actor, Action = UserAuditActions.Created
+        });
+        await db.SaveChangesAsync();
+        var repo = new UserRepository(db);
+
+        var referenced = await repo.GetUserIdsWithRelatedDataAsync([id, actor, unrelated]);
+        Assert.Equal([actor], referenced);
+        var result = await new DeleteUserHandler(repo, _clock).Handle(new(actor, id), default);
+        Assert.Equal(UserCommandStatus.Ok, result.Status);
+        Assert.Empty(await db.Users.ToListAsync());
+        Assert.Equal(2, await db.UserAuditEntries.CountAsync());
+    }
+
+    [PostgresFact]
+    public async Task NonCreatedTargetAuditPreventsDeletionWithoutChangingAccountOrHistory()
+    {
+        var id = await SeedUser();
+        var actor = Guid.NewGuid();
+        var unrelated = Guid.NewGuid();
+        await using var db = new ApplicationDbContext(_options);
+        var before = await db.Users.AsNoTracking().SingleAsync();
+        var audit = new UserAuditEntry
+        {
+            TargetUserId = id, TargetUserCode = before.UserCode, ActorUserId = actor, Action = UserAuditActions.Updated
+        };
+        db.UserAuditEntries.Add(audit);
+        await db.SaveChangesAsync();
+        var repo = new UserRepository(db);
+
+        var referenced = await repo.GetUserIdsWithRelatedDataAsync([id, actor, unrelated]);
+        Assert.Contains(id, referenced);
+        Assert.Contains(actor, referenced);
+        Assert.DoesNotContain(unrelated, referenced);
+        var result = await new DeleteUserHandler(repo, _clock).Handle(new(actor, id), default);
+        Assert.Equal(UserCommandStatus.Conflict, result.Status);
+        var saved = await db.Users.AsNoTracking().SingleAsync();
+        Assert.Equal(before.IsActive, saved.IsActive);
+        Assert.Equal(before.SecurityStamp, saved.SecurityStamp);
+        Assert.Equal(before.UpdatedAt, saved.UpdatedAt);
+        Assert.Equal(audit.Id, (await db.UserAuditEntries.SingleAsync()).Id);
     }
 
     [PostgresFact]

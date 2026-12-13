@@ -72,7 +72,7 @@ public sealed class RoundsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<RoundDto>>> Finish(Guid id, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new FinishRoundCommand(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
 
-    // Tab Sinh viên ở trang đợt của Giảng viên (PDR-079, P7): chỉ Giảng viên hướng dẫn của đợt (G2: tạm).
+    // Tab Sinh viên ở trang đợt của Giảng viên (PDR-079): HD/PB/HĐ của đợt đều được xem.
     [HttpGet("{id:guid}/students/status")]
     [Authorize(Roles = AppRoles.Lecturer)]
     public async Task<IActionResult> StudentStatus(Guid id, [FromQuery] string? search, [FromQuery] int? limit,
