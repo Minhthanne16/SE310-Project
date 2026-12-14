@@ -34,5 +34,6 @@ public enum ReservationConfirmOutcome
     // Sinh viên đã ở một nhóm khác trong đợt.
     StudentHasGroup,
     // Nhóm của đề tài đã đủ số Sinh viên.
-    NoSeat
+    NoSeat,
+    RegistrationClosed
 }

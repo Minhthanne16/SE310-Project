@@ -42,13 +42,18 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     }
 
     public async Task<ProposalCreateOutcome> CreateProposalAsync(ThesisGroup group, bool newGroup, ThesisTopic proposal,
-        CancellationToken cancellationToken = default)
+        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default)
     {
         for (var attempt = 1; attempt <= 3; attempt++)
         {
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             try
             {
+                if (registrationClosed?.Invoke() == true)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    return ProposalCreateOutcome.RegistrationClosed;
+                }
                 // Lượt trước đã nối đề tài với User đang được theo dõi; gắn lại cả đồ thị sẽ chèn trùng tài khoản.
                 proposal.Supervisor = null;
                 if (newGroup)
@@ -64,8 +69,10 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                     context.Entry(supervisor).State = EntityState.Unchanged;
                 await context.SaveChangesAsync(cancellationToken);
                 if (newGroup)
-                    await CloseJoinedStudentsReservationsAsync(proposal.RoundId, group.Members.Select(m => m.StudentId).ToList(), null,
-                        proposal.CreatedAt, cancellationToken);
+                {
+                    await SupersedeInvitesAsync(proposal.RoundId, group.Members.Select(m => m.StudentId).ToList(), null, proposal.CreatedAt, cancellationToken);
+                    await context.SaveChangesAsync(cancellationToken);
+                }
                 await transaction.CommitAsync(cancellationToken);
                 return ProposalCreateOutcome.Created;
             }
@@ -99,11 +106,18 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     }
 
     public async Task<RegisterOutcome> RegisterAsync(ThesisGroup group, bool newGroup, Guid topicId, TopicRegistration registration,
-        TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
+        TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, Func<bool>? registrationClosed = null,
+        CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
+            await LockTopicAsync(topicId, cancellationToken);
+            if (registrationClosed?.Invoke() == true)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return RegisterOutcome.RegistrationClosed;
+            }
             if (newGroup)
             {
                 // Chỉ mục duy nhất (RoundId, StudentId) của GroupMembers chặn sinh viên vào hai nhóm.
@@ -126,12 +140,12 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 return RegisterOutcome.TopicTaken;
             }
 
+            if (newGroup)
+                await SupersedeInvitesAsync(group.RoundId, group.Members.Select(m => m.StudentId).ToList(), null, registration.CreatedAt, cancellationToken, topicId);
             context.TopicRegistrations.Add(registration);
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
             await context.SaveChangesAsync(cancellationToken);
-            await CloseJoinedStudentsReservationsAsync(group.RoundId, group.Members.Select(m => m.StudentId).ToList(), topicId,
-                registration.CreatedAt, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return RegisterOutcome.Registered;
         }
@@ -164,31 +178,19 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = {topicId} FOR UPDATE", cancellationToken);
     }
 
-    // QA-10: sinh viên vừa có tư cách thành viên nhóm thì mọi lời mời còn chờ của họ trong đợt phải đóng trong cùng giao dịch,
-    // nếu không chỗ vẫn bị trừ cho một lời mời không còn xác nhận được. Lời mời của chính đề tài vừa vào là đã được đáp ứng
-    // (Confirmed); lời mời ở đề tài khác bị thay thế (Superseded).
-    private async Task CloseJoinedStudentsReservationsAsync(Guid roundId, IReadOnlyCollection<Guid> studentIds, Guid? joinedTopicId,
-        DateTime now, CancellationToken cancellationToken)
-    {
-        if (studentIds.Count == 0) return;
-        if (joinedTopicId is { } topicId)
-            await context.TopicReservations
-                .Where(r => r.RoundId == roundId && studentIds.Contains(r.StudentId) && r.Status == ReservationStatus.Pending && r.TopicId == topicId)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Confirmed).SetProperty(r => r.RespondedAt, now),
-                    cancellationToken);
-        await context.TopicReservations
-            .Where(r => r.RoundId == roundId && studentIds.Contains(r.StudentId) && r.Status == ReservationStatus.Pending)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Superseded).SetProperty(r => r.RespondedAt, now),
-                cancellationToken);
-    }
-
     public async Task<ReservationConfirmOutcome> ConfirmReservationAsync(TopicReservation reservation, int maxGroupSize, DateTime now,
-        TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
+        TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, Func<bool>? registrationClosed = null,
+        CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         try
         {
             await LockTopicAsync(reservation.TopicId, cancellationToken);
+            if (registrationClosed?.Invoke() == true)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return ReservationConfirmOutcome.RegistrationClosed;
+            }
             var confirmed = await context.TopicReservations
                 .Where(r => r.Id == reservation.Id && r.StudentId == reservation.StudentId && r.Status == ReservationStatus.Pending)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Confirmed).SetProperty(r => r.RespondedAt, now),
@@ -237,11 +239,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 });
             }
 
-            await context.TopicReservations
-                .Where(r => r.RoundId == reservation.RoundId && r.StudentId == reservation.StudentId && r.Id != reservation.Id
-                    && r.Status == ReservationStatus.Pending)
-                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Superseded).SetProperty(r => r.RespondedAt, now),
-                    cancellationToken);
+            await SupersedeInvitesAsync(reservation.RoundId, [reservation.StudentId], reservation.Id, now, cancellationToken);
             context.TopicHistoryEntries.Add(history);
             context.Notifications.AddRange(notifications);
             await context.SaveChangesAsync(cancellationToken);
@@ -263,13 +261,14 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     }
 
     public async Task<bool> CancelAsync(Guid topicId, Guid groupId, Guid actorId, DateTime now, TopicHistoryEntry history,
-        CancellationToken cancellationToken = default)
+        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Khóa hàng trước rồi đọc đề cương ở câu lệnh mới để thấy bản nộp vừa commit.
-        var held = await context.ThesisTopics.Where(t => t.Id == topicId && t.GroupId == groupId)
+        var held = await context.ThesisTopics.Where(t => t.Id == topicId && t.GroupId == groupId && t.Status == TopicStatus.Registered)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, now), cancellationToken);
-        if (held == 0 || await context.TopicSubmissions.AnyAsync(s => s.TopicId == topicId && s.Kind == SubmissionKind.Outline, cancellationToken))
+        // Đọc hạn sau khi có khóa dòng: request chờ khóa qua nửa đêm không được hủy sau hạn.
+        if (held == 0 || registrationClosed?.Invoke() == true || await context.TopicSubmissions.AnyAsync(s => s.TopicId == topicId && s.Kind == SubmissionKind.Outline, cancellationToken))
             return false;
         var released = await context.ThesisTopics
             .Where(t => t.Id == topicId && t.GroupId == groupId)
@@ -294,6 +293,42 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    // QA-10: sinh viên vừa vào nhóm (ghi danh thường, đề xuất, vào nhóm, xác nhận giữ chỗ) thì lời mời chờ ở đề tài khác
+    // không còn xác nhận được nên chuyển Superseded để trả chỗ, ghi lịch sử (Hệ thống) và báo GV. Gọi trong transaction của việc vào nhóm.
+    // Lời mời ở chính đề tài vừa vào (joinedTopicId) cũng hết chờ, nhưng không báo GV là "đề tài khác".
+    private async Task SupersedeInvitesAsync(Guid roundId, IReadOnlyCollection<Guid> studentIds, Guid? exceptReservationId, DateTime now,
+        CancellationToken cancellationToken, Guid? joinedTopicId = null)
+    {
+        var invites = await context.TopicReservations.AsNoTracking()
+            .Where(r => r.RoundId == roundId && studentIds.Contains(r.StudentId) && r.Status == ReservationStatus.Pending && r.Id != exceptReservationId)
+            .ToListAsync(cancellationToken);
+        foreach (var invite in invites)
+        {
+            var updated = await context.TopicReservations.Where(r => r.Id == invite.Id && r.Status == ReservationStatus.Pending)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Superseded).SetProperty(r => r.RespondedAt, now),
+                    cancellationToken);
+            if (updated == 0) continue;
+            var sameTopic = invite.TopicId == joinedTopicId;
+            var topic = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == invite.TopicId)
+                .Select(t => new { t.SupervisorId, t.Code, t.Title }).SingleAsync(cancellationToken);
+            var student = await context.Users.AsNoTracking().Where(u => u.Id == invite.StudentId)
+                .Select(u => u.FullName).SingleAsync(cancellationToken);
+            context.TopicHistoryEntries.Add(new TopicHistoryEntry
+            {
+                TopicId = invite.TopicId, ActorUserId = null, Category = TopicHistoryCategories.Group, CreatedAt = now,
+                Action = "Giữ chỗ được thay thế",
+                Detail = sameTopic ? $"{student} đã vào nhóm của đề tài này bằng ghi danh." : $"{student} đã vào nhóm ở đề tài khác; chỗ đã trả lại."
+            });
+            if (sameTopic) continue;
+            context.Notifications.Add(new Notification
+            {
+                BatchId = Guid.NewGuid(), RecipientUserId = topic.SupervisorId, Kind = NotificationKinds.Reservation, CreatedAt = now,
+                Text = $"{student} đã vào nhóm ở đề tài khác nên lời mời giữ chỗ ở đề tài {topic.Code} “{topic.Title}” hết hiệu lực; chỗ đã trả lại.",
+                Href = $"/gv/dot/{roundId}"
+            });
+        }
     }
 
     private void Reset() => context.ChangeTracker.Clear();

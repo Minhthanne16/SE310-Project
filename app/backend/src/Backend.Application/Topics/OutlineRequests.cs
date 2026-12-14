@@ -42,9 +42,8 @@ public static class OutlineRules
 
     public static string OpenRequestsMessage(int count) => $"Còn {count} yêu cầu chỉnh sửa chưa hoàn tất.";
 
-    // PDR-039: kiểm tra nội dung tệp (chữ ký %PDF-), không tin phần mở rộng hay Content-Type.
-    public static bool IsPdf(byte[] content) =>
-        content.Length >= 5 && content[0] == '%' && content[1] == 'P' && content[2] == 'D' && content[3] == 'F' && content[4] == '-';
+    // PDR-039: kiểm tra nội dung tệp, không tin phần mở rộng hay Content-Type; dùng chung với báo cáo (R13).
+    public static bool IsPdf(byte[] content) => Submissions.SubmissionPolicy.IsPdf(content);
 
     public static string? FileError(byte[] content)
     {
@@ -72,7 +71,10 @@ public static class OutlineRules
     public static string? WindowBlocker(ThesisRound round, DateOnly today)
     {
         var milestone = Milestone(round);
-        if (Submissions.SubmissionRules.Window(milestone, today) != Submissions.SubmissionWindow.Closed) return null;
+        var window = Submissions.SubmissionRules.Window(milestone, today);
+        if (window == Submissions.SubmissionWindow.NotConfigured)
+            return "Mốc đề cương của đợt chưa có đủ ngày bắt đầu và kết thúc nên chưa nộp được. Báo Giáo vụ cấu hình mốc.";
+        if (window != Submissions.SubmissionWindow.Closed) return null;
         return Submissions.SubmissionRules.LateDeadline(milestone) is { } late
             ? $"Đã hết hạn nộp trễ đề cương ({late:dd/MM/yyyy})."
             : $"Đã hết hạn nộp đề cương ({milestone?.EndDate:dd/MM/yyyy}).";

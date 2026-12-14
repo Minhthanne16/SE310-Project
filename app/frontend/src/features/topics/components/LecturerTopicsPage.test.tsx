@@ -125,7 +125,7 @@ it('lists my topics with the submission phase and adds a topic after checking re
   expect(service.listMine).toHaveBeenCalledTimes(2);
 });
 
-it('after publishing locks adding and deleting and only lets the content change', async () => {
+it('after publishing locks adding, editing and deleting (PDR-048/053)', async () => {
   const service = fakeService({
     listRounds: vi
       .fn()
@@ -140,7 +140,7 @@ it('after publishing locks adding and deleting and only lets the content change'
           submitBlockedReason:
             'Danh sách đề tài đã công bố nên không thêm đề tài mới.',
         },
-        [topic({ canEdit: 'content', canDelete: false })],
+        [topic({ canEdit: 'none', canDelete: false })],
       ),
     ),
   });
@@ -154,25 +154,9 @@ it('after publishing locks adding and deleting and only lets the content change'
   expect(
     screen.queryByRole('button', { name: 'Xóa Hệ thống gợi ý khóa học' }),
   ).not.toBeInTheDocument();
-
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Sửa Hệ thống gợi ý khóa học' }),
-  );
-  const dialog = screen.getByRole('dialog');
   expect(
-    within(dialog).getByLabelText('Tên đề tài', { exact: false }),
-  ).toBeDisabled();
-  expect(
-    within(dialog).getByLabelText('Lĩnh vực', { exact: false }),
-  ).toBeDisabled();
-  type('Mô tả', 'Mô tả mới');
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Lưu thay đổi' }));
-
-  expect(await screen.findByText('Đã lưu đề tài.')).toBeInTheDocument();
-  expect(service.update).toHaveBeenCalledWith(
-    't1',
-    expect.objectContaining({ description: 'Mô tả mới' }),
-  );
+    screen.queryByRole('button', { name: 'Sửa Hệ thống gợi ý khóa học' }),
+  ).not.toBeInTheDocument();
 });
 
 it('hides edit for a topic that already has a group', async () => {

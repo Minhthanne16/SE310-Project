@@ -600,8 +600,8 @@ export function createRoundService(
     },
 
     // POST /api/rounds/{id}/topics/publish → RoundDto; 404 không có đợt; 409
-    // khi không Đang diễn ra, đã công bố, hoặc đã hết hạn đăng ký. Không bị
-    // chặn bởi hạn "GV gửi đề tài". Backend thật chưa có bảng đề tài nên chưa
+    // khi không Đang diễn ra, đã công bố, chưa hết hạn "GV gửi đề tài", hoặc đã
+    // hết hạn đăng ký. Backend thật chưa có bảng đề tài nên chưa
     // kiểm tra "ít nhất 1 đề tài"; kho demo kiểm tra theo topicSummary.
     async markTopicsPublished(id) {
       const round = find(id);

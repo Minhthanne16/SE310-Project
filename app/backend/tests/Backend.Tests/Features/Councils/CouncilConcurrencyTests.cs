@@ -135,6 +135,7 @@ public sealed class CouncilConcurrencyTests : IAsyncLifetime
             {
                 RoundId = round.Id, Title = $"Đề tài {i}", Field = "CNPM", Description = "Mô tả"
             }))).Response.Data!.Id);
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(round.Id))).Status);
         for (var i = 0; i < 2; i++)
             Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(students[i * 2].Id, topics[i], [students[i * 2 + 1].Code]))).Status);

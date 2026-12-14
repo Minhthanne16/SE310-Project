@@ -210,6 +210,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 **Checkpoint G3:** Nhóm 1 SV và 2 SV hoàn thành đầy đủ ghi danh hoặc đề xuất trên UI/API thật, gồm ca cạnh tranh.
 
 #### G3.4 — Giữ chỗ Sinh viên khi Giảng viên gửi đề tài (PDR-068)
+> **Cập nhật 2026-12-12 (phần 2/4, PR #67):** QA-09/10/13/14 đã có regression (kể cả đua tranh trên PostgreSQL). G3.4 chưa đóng toàn bộ: email xác nhận chờ OQ-033(c).
 
 **Mở lại 12/12 theo QA-09 (B04):** planner `Backend.Application/Topics/TopicReservations.cs` kiểm sức chứa trước transaction; `TopicRepository.SaveReservationChangesAsync` chỉ BeginTransaction rồi cancel/add/save, không khóa đề tài/đọc lại sức chứa lúc ghi. Vì vậy ô đầu không đủ bất biến concurrent maxGroupSize, dù UI nhập/lookup đã có. Đây là xác nhận gap bằng code, **chưa tái hiện runtime race** trong lượt này. Cần B04 bổ sung kiểm nguyên tử và PostgreSQL barrier test max=2, hai request thêm các SV khác nhau, assert tổng Pending+membership không vượt max. Giữ nội dung triển khai cũ bên dưới làm bằng chứng phần đã có, không là kết luận AC hoàn tất.
 

@@ -149,13 +149,15 @@ public sealed class RegisterTopicHandler(
         }).ToList();
         var registration = new TopicRegistration { TopicId = topic.Id, GroupId = group.Id, RegisteredById = me, CreatedAt = now };
 
-        var outcome = await groups.RegisterAsync(group, newGroup, topic.Id, registration, history, notifications, cancellationToken);
+        var outcome = await groups.RegisterAsync(group, newGroup, topic.Id, registration, history, notifications,
+            () => !TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock)), cancellationToken);
         return outcome switch
         {
             RegisterOutcome.Registered => TopicResult<MyRegistrationDto>.Ok(
                 await RegistrationMapping.BuildAsync(groups, topics, outlines, round, me, today, cancellationToken), "Đã ghi danh đề tài"),
             RegisterOutcome.TopicTaken => Fail(TopicResultStatus.Conflict, TopicRules.TopicTakenMessage),
             RegisterOutcome.GroupHasTopic => Fail(TopicResultStatus.Conflict, TopicRules.GroupHasTopicMessage),
+            RegisterOutcome.RegistrationClosed => Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage),
             _ => Fail(TopicResultStatus.Conflict, "Bạn hoặc thành viên vừa vào một nhóm khác trong đợt. Tải lại trang rồi thử lại.")
         };
     }
@@ -190,8 +192,9 @@ public sealed class CancelRegistrationHandler(
 
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(topic, me, TopicHistoryCategories.Group, TopicHistoryActions.RegistrationCancelled, now, "Hủy cho cả nhóm; nhóm giữ nguyên thành viên.");
-        if (!await groups.CancelAsync(topic.Id, group.Id, me, now, history, cancellationToken))
-            return Fail(TopicResultStatus.Conflict, await outlines.HasOutlineAsync(topic.Id, cancellationToken)
+        bool Closed() => !TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock));
+        if (!await groups.CancelAsync(topic.Id, group.Id, me, now, history, Closed, cancellationToken))
+            return Fail(TopicResultStatus.Conflict, Closed() ? TopicRules.RegistrationClosedMessage : await outlines.HasOutlineAsync(topic.Id, cancellationToken)
                 ? TopicRules.OutlineSubmittedMessage : TopicRules.NotRegisteredMessage);
         return TopicResult<MyRegistrationDto>.Ok(
             await RegistrationMapping.BuildAsync(groups, topics, outlines, round, me, today, cancellationToken), "Đã hủy ghi danh cho cả nhóm");

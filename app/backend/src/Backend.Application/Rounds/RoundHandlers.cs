@@ -536,22 +536,34 @@ public sealed class PublishRoundTopicsHandler(IRoundRepository repository, TimeP
         if (round.TopicsPublishedAt is not null)
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.AlreadyPublishedMessage);
 
-        // Công bố không bị chặn bởi hạn "GV gửi đề tài", nhưng phải còn thời gian cho sinh viên đăng ký:
+        // PDR-048: chỉ công bố thủ công sau hết hạn "GV gửi đề tài" (không công bố sớm) và trước khi hết hạn đăng ký:
         // đăng ký tự đóng cuối ngày kết thúc mốc "Công bố đề tài · SV đăng ký".
-        var registrationEnd = round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.TopicRegistration)?.EndDate;
-        if (registrationEnd is { } end && end < RoundRules.TodayVietnam(clock))
-            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.RegistrationEndedMessage(end));
+        string? blocked = null;
+        bool InWindow(ThesisRound current)
+        {
+            var today = RoundRules.TodayVietnam(clock);
+            var registrationEnd = TopicRules.MilestoneEnd(current, MilestoneKey.TopicRegistration);
+            blocked = TopicRules.MilestoneEnd(current, MilestoneKey.TopicSubmission) is not null && !TopicRules.SubmissionClosed(current, today)
+                ? TopicRules.SubmissionNotClosedMessage
+                : registrationEnd is { } end && end < today ? RoundRules.RegistrationEndedMessage(end) : null;
+            return blocked is null;
+        }
+        if (!InWindow(round))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, blocked!);
 
-        if (round.Topics.Count == 0)
-            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, TopicRules.NoTopicsToPublishMessage);
-
-        // Đề tài GV gửi đã ở Chưa đăng ký nên sinh viên ghi danh được ngay; chỉ ghi lịch sử công bố.
+        // Đề tài GV gửi đã ở Chưa đăng ký nên sinh viên ghi danh được ngay; chỉ ghi lịch sử công bố (một transaction, chạy lặp không ghi trùng).
         var now = clock.GetUtcNow().UtcDateTime;
+        switch (await repository.PublishTopicsAsync(round.Id, request.ActorId, now, InWindow, cancellationToken))
+        {
+            case PublishTopicsOutcome.NoTopics:
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, TopicRules.NoTopicsToPublishMessage);
+            case PublishTopicsOutcome.NotAvailable:
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.AlreadyPublishedMessage);
+            case PublishTopicsOutcome.OutsideWindow:
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, blocked!);
+        }
         round.TopicsPublishedAt = now;
         round.UpdatedAt = now;
-        foreach (var topic in round.Topics)
-            topic.History.Add(TopicMapping.History(topic, request.ActorId, TopicHistoryCategories.Status, "Công bố danh sách đề tài", now));
-        await repository.SaveAsync(cancellationToken);
         return RoundResult<RoundDto>.Ok(RoundMapping.ToDto(round, RoundRules.TodayVietnam(clock)), "Đã công bố danh sách đề tài");
     }
 }

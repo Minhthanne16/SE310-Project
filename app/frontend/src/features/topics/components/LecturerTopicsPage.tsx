@@ -104,7 +104,6 @@ function LoadNote({ data }: { data: LecturerTopicList }) {
 
 interface TopicFormProps {
   topic: TopicDto | null;
-  contentOnly: boolean;
   onCancel: () => void;
   onSubmit: (input: TopicInput) => Promise<void>;
   // Có đợt và đang trong mốc gửi đề tài thì hiện ô chọn Sinh viên giữ chỗ (PDR-068, P9d).
@@ -115,7 +114,6 @@ type TextKey = Exclude<keyof TopicInput, 'reservedStudentIds'>;
 
 const TopicForm: React.FC<TopicFormProps> = ({
   topic,
-  contentOnly,
   onCancel,
   onSubmit,
   reservation = null,
@@ -222,23 +220,14 @@ const TopicForm: React.FC<TopicFormProps> = ({
         <h2 id="topic-form-title">
           {topic ? `Sửa đề tài ${topic.code}` : 'Thêm đề tài'}
         </h2>
-        {contentOnly && (
-          <p className="tpc-dialog-warn">
-            Danh sách đã công bố nên chỉ sửa được mô tả và yêu cầu; tên đề tài
-            và lĩnh vực bị khóa.
-          </p>
-        )}
         {serverError && (
           <p className="tpc-dialog-err" role="alert">
             {serverError}
           </p>
         )}
         <form className="tpc-form" onSubmit={submit} noValidate>
-          {field('title', 'Tên đề tài', {
-            required: true,
-            locked: contentOnly,
-          })}
-          {field('field', 'Lĩnh vực', { required: true, locked: contentOnly })}
+          {field('title', 'Tên đề tài', { required: true })}
+          {field('field', 'Lĩnh vực', { required: true })}
           <datalist id="topic-field-options">
             {FIELD_SUGGESTIONS.map((f) => (
               <option key={f} value={f} />
@@ -589,7 +578,6 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
       {dialog?.kind === 'create' && (
         <TopicForm
           topic={null}
-          contentOnly={false}
           onCancel={() => setDialog(null)}
           reservation={reservationFor(null)}
           onSubmit={async (input) => {
@@ -602,7 +590,6 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
       {dialog?.kind === 'edit' && (
         <TopicForm
           topic={dialog.topic}
-          contentOnly={dialog.topic.canEdit === 'content'}
           onCancel={() => setDialog(null)}
           reservation={reservationFor(dialog.topic)}
           onSubmit={async (input) => {

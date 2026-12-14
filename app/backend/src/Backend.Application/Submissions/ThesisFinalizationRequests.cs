@@ -104,15 +104,19 @@ public sealed class ThesisFinalizationHandler(IRoundRepository rounds, ITopicRep
         var count = 0;
         foreach (var topicId in await submissions.GetExpiredThesisTopicsAsync(Today, ct))
         {
-            var versions = await submissions.ListReportsAsync(topicId, ct);
-            var latest = versions.Where(s => s.Kind == SubmissionKind.Thesis).MaxBy(s => s.VersionNo);
-            if (latest is null) continue;
-            var topic = await topics.GetByIdAsync(topicId, ct);
-            if (topic is null) continue;
-            var now = Now;
-            var history = TopicMapping.History(topic, null, TopicHistoryCategories.Submission,
-                "Hệ thống chốt bản khóa luận cuối", now, $"Bản {latest.VersionNo} · {latest.FileName}");
-            if (await submissions.LockThesisAsync(topicId, latest.Id, null, now, history, ct)) count++;
+            // Có thể đọc phải bản cũ nếu nhóm vừa nộp thêm: đọc lại bản mới nhất, tối đa 3 lần.
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var versions = await submissions.ListReportsAsync(topicId, ct);
+                var latest = versions.Where(s => s.Kind == SubmissionKind.Thesis).MaxBy(s => s.VersionNo);
+                if (latest is null) break;
+                var topic = await topics.GetByIdAsync(topicId, ct);
+                if (topic is null || topic.FinalThesisSubmissionId is not null) break;
+                var now = Now;
+                var history = TopicMapping.History(topic, null, TopicHistoryCategories.Submission,
+                    "Hệ thống chốt bản khóa luận cuối", now, $"Bản {latest.VersionNo} · {latest.FileName}");
+                if (await submissions.LockThesisAsync(topicId, latest.Id, null, now, history, ct)) { count++; break; }
+            }
         }
         return count;
     }

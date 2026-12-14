@@ -25,7 +25,7 @@ public interface ISubmissionRepository
     // Danh sách liên kết giữa bài nộp báo cáo và yêu cầu chỉnh sửa của đề tài.
     Task<IReadOnlyList<RevisionRequestLink>> ListLinksAsync(Guid topicId, CancellationToken cancellationToken = default);
     Task<RevisionRequest?> GetRequestAsync(Guid requestId, CancellationToken cancellationToken = default);
-    Task AddRequestAsync(RevisionRequest request, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
+    Task<bool> AddRequestAsync(RevisionRequest request, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
     Task<bool> ResolveRequestAsync(Guid requestId, Guid actorId, DateTime now, TopicHistoryEntry history, CancellationToken cancellationToken = default);
     Task SaveCommentAsync(Guid submissionId, string? comment, Guid actorId, DateTime now, TopicHistoryEntry history,
         IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);

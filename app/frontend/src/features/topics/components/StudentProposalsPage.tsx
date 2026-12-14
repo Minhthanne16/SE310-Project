@@ -379,6 +379,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
           roundId={round.id}
           supervisors={supervisors}
           existingGroup={!!data.group}
+          maxGroupSize={round.maxGroupSize}
           onClose={() => setDialog(null)}
           onSubmit={async (input) => {
             await service.create(input as ProposalInput);

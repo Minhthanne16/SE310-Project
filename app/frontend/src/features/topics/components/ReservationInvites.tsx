@@ -55,16 +55,20 @@ export const ReservationInvites: React.FC<ReservationInvitesProps> = ({
 }) => {
   const [items, setItems] = useState<MyReservation[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
+  // Lỗi tải không được xóa lời mời đang có: giữ danh sách cũ và cho tải lại (QA-04).
   const load = useCallback(async () => {
     try {
       setItems(await service.listMine(roundId));
+      setLoadError(false);
     } catch {
-      setItems([]);
+      setLoadError(true);
     }
   }, [service, roundId]);
 
   useEffect(() => {
+    setItems(null); // đổi đợt: bỏ lời mời của đợt cũ
     void load();
   }, [load]);
 
@@ -91,6 +95,23 @@ export const ReservationInvites: React.FC<ReservationInvitesProps> = ({
     }
   };
 
+  if (!items && !loadError) {
+    return (
+      <p className="app-muted" role="status">
+        Đang tải lời mời giữ chỗ...
+      </p>
+    );
+  }
+  if (!items && loadError) {
+    return (
+      <section className="app-card tpc-invites" role="alert">
+        <p>Không tải được lời mời giữ chỗ.</p>
+        <button type="button" className="tpc-btn" onClick={() => void load()}>
+          Thử lại
+        </button>
+      </section>
+    );
+  }
   if (!items || items.length === 0) return null;
   return (
     <section
@@ -98,6 +119,14 @@ export const ReservationInvites: React.FC<ReservationInvitesProps> = ({
       aria-labelledby="sv-invites-title"
     >
       <h2 id="sv-invites-title">Lời mời giữ chỗ</h2>
+      {loadError && (
+        <p role="alert">
+          Không cập nhật được danh sách.{' '}
+          <button type="button" className="tpc-btn" onClick={() => void load()}>
+            Thử lại
+          </button>
+        </p>
+      )}
       <ul>
         {items.map((r) => (
           <li key={r.id} className="tpc-invite">

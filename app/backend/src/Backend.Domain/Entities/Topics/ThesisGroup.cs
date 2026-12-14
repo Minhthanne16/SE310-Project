@@ -41,12 +41,15 @@ public enum RegisterOutcome
     // Sinh viên vừa vào nhóm khác trong đợt.
     MemberTaken,
     // Nhóm vừa ghi danh đề tài khác.
-    GroupHasTopic
+    GroupHasTopic,
+    // Hết hạn đăng ký trong lúc chờ khóa.
+    RegistrationClosed
 }
 
 public enum ProposalCreateOutcome
 {
     Created,
     MemberTaken,
-    GroupHasTopic
+    GroupHasTopic,
+    RegistrationClosed
 }

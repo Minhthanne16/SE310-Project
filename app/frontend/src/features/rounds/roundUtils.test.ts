@@ -190,8 +190,11 @@ describe('registration window', () => {
 
 describe('publishBlocker', () => {
   const ths = round('r-ths-1-2026');
-  it('does not depend on the lecturer submission deadline', () => {
-    expect(publishBlocker(ths, '2026-08-05')).toBeNull(); // GV còn gửi
+  it('waits for the lecturer submission deadline', () => {
+    expect(publishBlocker(ths, '2026-08-14')).toBe(
+      'Chỉ công bố danh sách đề tài sau khi hết hạn giảng viên gửi đề tài.',
+    );
+    expect(publishBlocker(ths, '2026-08-15')).toBeNull();
     expect(publishBlocker(ths, '2026-08-28')).toBeNull();
   });
 
