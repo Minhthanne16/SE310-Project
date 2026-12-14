@@ -1,5 +1,7 @@
 # PDR-048: Công bố đề tài ở Chi tiết đợt
 
+> **Cập nhật 2026-12-15 theo [PDR-085](PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Ngoại lệ lỡ cửa sổ công bố cho phép Giáo vụ gia hạn đăng ký có lý do và lịch sử.
+
 ## Trạng thái
 
 Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-11-03; cập nhật điều kiện công bố và khóa thao tác theo quyết định ngày 2026-11-18 (OQ-025(c)). Phần xuất danh sách (mục 1, mục 9) bị thay bởi [PDR-079](PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md) ngày 2026-12-06, xem cuối file.

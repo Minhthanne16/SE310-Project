@@ -73,6 +73,13 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                     await SupersedeInvitesAsync(proposal.RoundId, group.Members.Select(m => m.StudentId).ToList(), null, proposal.CreatedAt, cancellationToken);
                     await context.SaveChangesAsync(cancellationToken);
                 }
+                // Giải phóng lời mời có thể chờ khóa đến sau khi cửa sổ đăng ký đóng.
+                if (registrationClosed?.Invoke() == true)
+                {
+                    await transaction.RollbackAsync(CancellationToken.None);
+                    Reset();
+                    return ProposalCreateOutcome.RegistrationClosed;
+                }
                 await transaction.CommitAsync(cancellationToken);
                 return ProposalCreateOutcome.Created;
             }
@@ -139,6 +146,11 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 Reset();
                 return RegisterOutcome.TopicTaken;
             }
+
+            // Lời mời Confirmed sót từ lần hủy cũ không được xác nhận lại khi đề tài nhận nhóm mới.
+            await context.TopicReservations.Where(r => r.TopicId == topicId && r.Status == ReservationStatus.Confirmed)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Cancelled)
+                    .SetProperty(r => r.RespondedAt, registration.CreatedAt), cancellationToken);
 
             if (newGroup)
                 await SupersedeInvitesAsync(group.RoundId, group.Members.Select(m => m.StudentId).ToList(), null, registration.CreatedAt, cancellationToken, topicId);

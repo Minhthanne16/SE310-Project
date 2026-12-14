@@ -94,11 +94,11 @@
 
 **Loại/ưu tiên/owner:** hai bug P2 cùng vòng đời, BE + FE nếu response đổi. **Ánh xạ:** P03-S02/G3.4; PDR-047/068. **Phụ thuộc:** B04/B05.
 
-**Đầu việc:** chia hai regression/PR con: B06a kiểm nhóm có giữ chỗ hiệu lực để cho join; B06b hòa giải Confirmed khi hủy ghi danh. Không dùng `reservations.Count > 0` như bằng chứng luôn cho nhập nhóm; không trả confirm thành công chỉ từ trạng thái lịch sử.
+**Đầu việc:** chia hai regression/PR con: B06a kiểm lời mời còn hiệu lực để quyết định cho ghi danh; B06b xử lý Confirmed đã mất hiệu lực sau khi hủy ghi danh. Không dùng `reservations.Count > 0` như bằng chứng luôn cho nhập nhóm; không trả confirm thành công chỉ từ trạng thái lịch sử.
 
 **Acceptance criteria:**
 
-- [x] B06a: đề tài chỉ có lời mời Declined/Expired/Cancelled, sau đó B ghi danh bình thường, không tự cho C nhập nhóm B chỉ vì có lịch sử lời mời; nhóm có ít nhất một xác nhận còn hiệu lực vẫn cho nhập chỗ trống đúng PDR-068/max.
+- [x] B06a: đề tài chưa có nhóm, chỉ còn lời mời từ chối, hết hạn, đã hủy hoặc xác nhận cũ mất hiệu lực thì nhận ghi danh bình thường. Đề tài đã có nhóm chỉ nhận thêm sinh viên được mời qua thao tác xác nhận lời mời, trong giới hạn nhóm theo PDR-068 cập nhật 12/12.
 - [x] B06b: xác nhận → hủy ghi danh hợp lệ → gọi confirm cũ không trả thành công giả rằng SV đang thuộc đề tài. Hủy giữ nhóm/đại diện theo PDR-047; lịch sử xác nhận cũ vẫn truy vết được.
 - [x] Confirm lặp khi membership/đề tài còn hiệu lực vẫn idempotent; request sai SV/khác đợt/hết hạn bị từ chối theo contract. Không có đường retry hồi sinh ghi danh đã hủy.
 
@@ -226,3 +226,10 @@ Không cần đợi tôi nhắc lại; việc cập nhật trạng thái phải 
 - **Chưa đánh dấu:** CP03 (cần luồng 1/2/3 SV trên giao diện thật, chỉ có tài khoản mẫu một SV), dòng QA-04…14 (cần cập nhật thêm phần G2/G7/G8 và kiểm tra trình duyệt), vì chưa có bằng chứng.
 - Thay đổi hành vi cần biết: GV chỉ xem sau khi công bố; PDF phải có header `%PDF-` và trailer `startxref … %%EOF`; mốc thiếu ngày không còn được coi là đúng hạn; `Không đủ điều kiện công bố` chỉ từ các trạng thái nguồn PDR-011. Xóa đợt không xóa object trong MinIO (object mồ côi còn lại, chưa có cơ chế dọn).
 - **Sửa theo review PR #67 (2026-12-13):** (1) sửa/tạo đề tài lưu nội dung và lời mời trong cùng transaction, 409 không để lại thay đổi (B04); (2) thêm/sửa/xóa đề tài kiểm lại hạn GV gửi sau khi khóa đợt (B01); (3) ghi danh vào chính đề tài được mời không còn báo "đề tài khác" (B05; lời mời chuyển `Superseded`, không gửi thông báo cho GV). `dotnet test Backend.sln` với PostgreSQL tạm: 728 pass / 0 fail / 0 skip; 3 test hồi quy mới đỏ trên mã cũ.
+
+## QA 2026-12-14 tại `bd66fb4` và bản sửa local
+
+- **B02:** `AProposalWaitingOnAnInvitationRollsBackAfterTheDeadline` và `EditingAProposalWaitingOnTheLockDoesNotSaveAfterTheDeadline` thất bại trước sửa, sau sửa đạt. Đề xuất quá hạn không lưu nhóm, nội dung hay thay đổi lời mời.
+- **B06:** `LegacyConfirmedInvitationWithoutGroupDoesNotBlockRegistration` kiểm cả người từng được mời và sinh viên khác. Hai trường hợp đều ghi danh được, API danh sách/chi tiết báo đúng và lời mời cũ không xác nhận lại được.
+- **B08:** `ClosingRegistrationRechecksTheDeadlineAfterAnExtensionCommits`, `ExpiringAnInvitationRechecksTheDeadlineAfterAnExtensionCommits` và `DecliningAnInvitationWaitingOnTheLockDoesNotSaveAfterTheDeadline` tái hiện việc cập nhật sai trước sửa và đạt sau sửa. Không có chuyển trạng thái hoặc lịch sử sai khi dời mốc trong lúc job chờ.
+- **Kết quả:** backend Release trên PostgreSQL 17 cô lập 801/801, 0 skip; frontend 752/752, typecheck, lint và Prettier đạt. CP03, G3.4 và nghiệm thu trình duyệt vẫn mở.

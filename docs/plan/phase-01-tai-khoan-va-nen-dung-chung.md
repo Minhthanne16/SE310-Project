@@ -14,6 +14,8 @@ Trên PostgreSQL/MinIO/Mailpit cô lập, full backend **686/686 pass, 0 skip** 
 
 ## Step P01-S01 — Kiểm chứng đăng nhập, kích hoạt và nhập Excel/CSV đã có
 
+**Cập nhật 2026-12-14:** [PDR-083](../decisions/PDR-083-mat-khau-truong-cap-va-doi-mat-khau-tu-nguyen.md) thay quy tắc lần đăng nhập đầu. Các bằng chứng đã ghi bên dưới phản ánh luồng cũ. Nghiệm thu luồng mới cần chứng minh Sinh viên vào thẳng bằng mật khẩu trường cấp, đổi tự nguyện cần OTP qua Gmail, và Giảng viên kích hoạt bằng lần đăng nhập thành công đầu tiên. Phần triển khai còn mở.
+
 **Tham chiếu:** [PDR-001](../decisions/PDR-001-vai-tro-va-quy-trinh-co-kiem-soat.md), [PDR-002](../decisions/PDR-002-xac-thuc-va-lo-trinh-ma-nguon.md), [PDR-003](../decisions/PDR-003-otp-kich-hoat-qua-email.md), [PDR-004](../decisions/PDR-004-nhap-tai-khoan-csv.md).
 
 **Công việc:**

@@ -28,6 +28,8 @@ Giáo vụ cấu hình mẫu điểm có hiệu lực và phân công phản bi�
 
 ## Step P05-S02 — Phân công phản biện
 
+**Quyết định 2026-12-15 theo [PDR-085](../decisions/PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Còn triển khai chuẩn bị phân công trước khi có lịch và chặn SV thấy GVPB trước khi Giáo vụ công bố. GV được phân công thấy thông tin của mình từ khi lưu.
+
 **Đối chiếu phụ thuộc A11/R30 ngày 12/12/2026 (HEAD `ffe5b99c` + working tree):** xóa đợt Nháp nay gỡ gán mẫu hiện hành, đóng lịch sử xác thực còn mở và giữ mẫu/khóa phiên bản/lịch sử cũ, không tác động đợt khác. Bằng chứng đỏ→xanh: `RoundWorkflowTests.DeletingDraftRemovesAssignmentsAndClosesKnownHistoryWithoutDeletingTemplates`; nhóm test RoundWorkflow/EvaluationTemplateWorkflow/RoundMilestoneRule đạt **59/59** (SQLite). Không sửa cấu hình điểm hay repository mẫu; chưa kiểm cạnh tranh PostgreSQL hoặc giải quyết legacy. Không thay tick P05-S01/CP05; Phase 05 **10/20, còn 10**.
 
 **Tham chiếu:** [ROLES](../product/ROLES.md), [WORKFLOWS — Phân công](../requirements/WORKFLOWS.md), [DESIGN — Giảng viên phản biện](../DESIGN/03-dac-ta-man-hinh.md#giảng-viên-phản-biện), [PDR-021](../decisions/PDR-021-phan-cong-phan-bien-sau-duyet-de-cuong.md), [PDR-022](../decisions/PDR-022-dieu-kien-nhap-diem-phan-bien.md), [PDR-023](../decisions/PDR-023-khoa-thay-giang-vien-phan-bien-sau-phieu.md), R05.

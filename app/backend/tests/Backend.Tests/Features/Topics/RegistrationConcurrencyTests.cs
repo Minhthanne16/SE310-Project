@@ -455,6 +455,132 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task AProposalWaitingOnAnInvitationRollsBackAfterTheDeadline()
+    {
+        var w = await PublishedRound(students: 1, topics: 1, reservedFirst: 1);
+        var inviteId = await Query(db => db.TopicReservations.Select(r => r.Id).SingleAsync());
+        var release = await HoldRowLock("TopicReservations", inviteId);
+        var pending = Send(new CreateProposalCommand(w.Students[0].Id, new ProposalInputDto
+        {
+            RoundId = w.RoundId, SupervisorId = w.LecturerId, Title = "Proposal", Field = "CNPM", Description = "Description"
+        }));
+
+        try
+        {
+            await WaitUntilSomeoneWaitsOnALock();
+            await PassRegistrationEnd(w.RoundId);
+        }
+        finally
+        {
+            await release();
+        }
+
+        var result = await pending;
+        Assert.Equal((TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage), (result.Status, result.Response.Message));
+        Assert.False(await Query(db => db.ThesisGroups.AnyAsync()));
+        Assert.False(await Query(db => db.ThesisTopics.AnyAsync(t => t.Source == TopicSource.StudentProposal)));
+        Assert.Equal(ReservationStatus.Pending, await Query(db => db.TopicReservations.Select(r => r.Status).SingleAsync()));
+        Assert.False(await Query(db => db.TopicHistoryEntries.AnyAsync(h => h.Action == "Giữ chỗ được thay thế")));
+    }
+
+    [PostgresFact]
+    public async Task ClosingRegistrationRechecksTheDeadlineAfterAnExtensionCommits()
+    {
+        var w = await PublishedRound(students: 1, topics: 1);
+        await PassRegistrationEnd(w.RoundId);
+        using var scope = Provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisRounds\" WHERE \"Id\" = {w.RoundId} FOR UPDATE");
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = {w.Topics[0]} FOR UPDATE");
+        var pending = Send(new CloseRegistrationsCommand());
+
+        await WaitUntilSomeoneWaitsOnALock();
+        var today = RoundRules.TodayVietnam(_clock);
+        await db.RoundMilestones.Where(m => m.RoundId == w.RoundId && m.Key == MilestoneKey.TopicRegistration)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.EndDate, today));
+        await transaction.CommitAsync();
+
+        Assert.Equal(0, await pending);
+        Assert.Equal(TopicStatus.NotRegistered, await Query(ctx => ctx.ThesisTopics.Select(t => t.Status).SingleAsync()));
+        Assert.False(await Query(ctx => ctx.TopicHistoryEntries.AnyAsync(h => h.Action == "Hết hạn đăng ký")));
+    }
+
+    [PostgresFact]
+    public async Task ExpiringAnInvitationRechecksTheDeadlineAfterAnExtensionCommits()
+    {
+        var w = await PublishedRound(students: 1, topics: 1, reservedFirst: 1);
+        await PassRegistrationEnd(w.RoundId);
+        using var scope = Provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisRounds\" WHERE \"Id\" = {w.RoundId} FOR UPDATE");
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"TopicReservations\" WHERE \"TopicId\" = {w.Topics[0]} FOR UPDATE");
+        var pending = Send(new ExpireReservationsCommand());
+
+        await WaitUntilSomeoneWaitsOnALock();
+        var today = RoundRules.TodayVietnam(_clock);
+        await db.RoundMilestones.Where(m => m.RoundId == w.RoundId && m.Key == MilestoneKey.TopicRegistration)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.EndDate, today));
+        await transaction.CommitAsync();
+
+        Assert.Equal(0, await pending);
+        Assert.Equal(ReservationStatus.Pending, await Query(ctx => ctx.TopicReservations.Select(r => r.Status).SingleAsync()));
+        Assert.False(await Query(ctx => ctx.TopicHistoryEntries.AnyAsync(h => h.Action == ReservationRules.Expire)));
+    }
+
+    [PostgresFact]
+    public async Task EditingAProposalWaitingOnTheLockDoesNotSaveAfterTheDeadline()
+    {
+        var w = await PublishedRound(students: 1, topics: 1);
+        var proposal = (await Send(new CreateProposalCommand(w.Students[0].Id, new ProposalInputDto
+        {
+            RoundId = w.RoundId, SupervisorId = w.LecturerId, Title = "Original", Field = "CNPM", Description = "Description"
+        }))).Response.Data!;
+        var release = await HoldTopicLock(proposal.Id);
+        var pending = Send(new UpdateProposalCommand(w.Students[0].Id, proposal.Id, new ProposalUpdateDto
+        {
+            SupervisorId = w.LecturerId, Title = "Changed", Field = "CNPM", Description = "Description"
+        }));
+
+        try
+        {
+            await WaitUntilSomeoneWaitsOnALock();
+            await PassRegistrationEnd(w.RoundId);
+        }
+        finally
+        {
+            await release();
+        }
+
+        var result = await pending;
+        Assert.Equal((TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage), (result.Status, result.Response.Message));
+        Assert.Equal("Original", await Query(db => db.ThesisTopics.Where(t => t.Id == proposal.Id).Select(t => t.Title).SingleAsync()));
+    }
+
+    [PostgresFact]
+    public async Task DecliningAnInvitationWaitingOnTheLockDoesNotSaveAfterTheDeadline()
+    {
+        var w = await PublishedRound(students: 1, topics: 1, reservedFirst: 1);
+        var inviteId = await Query(db => db.TopicReservations.Select(r => r.Id).SingleAsync());
+        var release = await HoldRowLock("TopicReservations", inviteId);
+        var pending = Send(new DeclineReservationCommand(w.Students[0].Id, inviteId));
+
+        try
+        {
+            await WaitUntilSomeoneWaitsOnALock();
+            await PassRegistrationEnd(w.RoundId);
+        }
+        finally
+        {
+            await release();
+        }
+
+        Assert.Equal(TopicResultStatus.Conflict, (await pending).Status);
+        Assert.Equal(ReservationStatus.Pending, await Query(db => db.TopicReservations.Select(r => r.Status).SingleAsync()));
+    }
+
+    [PostgresFact]
     public async Task ACancellationWaitingOnTheLockNeverCommitsAfterTheDeadline()
     {
         var w = await PublishedRound(students: 1, topics: 1);

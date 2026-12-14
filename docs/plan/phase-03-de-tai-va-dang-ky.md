@@ -1,11 +1,17 @@
 # Phase 03 — Đề tài, ghi danh và đề xuất
 
 ## Mục tiêu
+
+**Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Trần mới là 2 sinh viên. Tiêu chí max=3 trong ghi chú lịch sử thay bằng ca từ chối nhóm 3 sinh viên ở luồng mới. CP03 vẫn cần nghiệm thu browser nhóm 1 và 2 người.
+
+> **Rà soát 2026-12-14 trên `bd66fb4`:** xác nhận cũ của đề tài đã trả nhóm không còn giữ chỗ. Tạo và sửa đề xuất, từ chối lời mời kiểm lại hạn sau khi chờ ghi. Hai tác vụ hết hạn đọc lại mốc đăng ký dưới khóa trước khi ghi trạng thái và lịch sử. Xem [bằng chứng B02/B06/B08](hoan-thien-sau-qa-2026-12-09/02-de-tai-giu-cho-va-tai-lieu.md). CP03 vẫn cần kiểm thử trình duyệt với nhóm 3 sinh viên.
 > **Cập nhật 2026-12-12 (phần 2/4, PR #67):** Khóa gửi/sửa/công bố đề tài theo cửa sổ (GV chỉ xem sau công bố), sức chứa giữ chỗ, giải phóng lời mời, confirm sau hủy và job tự đóng đăng ký đã có test (SQLite và PostgreSQL thật). CP03 chưa đóng: còn thiếu kiểm tra trình duyệt cho max=3.
 
 Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa của đợt (PDR-069), ghi danh, giữ chỗ (PDR-068) hoặc đề xuất; bảo đảm một đề tài không bị hai nhóm nhận và toàn bộ lịch sử được giữ.
 
 ## Step P03-S01 — Đề tài của giảng viên và công bố danh sách
+
+**Quyết định 2026-12-15 theo [PDR-085](../decisions/PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Còn triển khai gia hạn ngày kết thúc đăng ký khi lỡ công bố, kèm lý do và lịch sử, giữ quy tắc không thu hồi công bố.
 
 **Tham chiếu:** [BUSINESS_RULES — Đợt, đề tài và nhóm](../requirements/BUSINESS_RULES.md), [DESIGN — GV Đề tài/Giáo vụ Đề tài](../DESIGN/03-dac-ta-man-hinh.md).
 
@@ -57,11 +63,11 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 
 **Công việc:**
 - [x] Giữ PDR-012: chỉ hủy khi Chờ GV duyệt, lưu đề xuất `Đã hủy` trong lịch sử và ẩn khỏi danh sách chờ; giữ nguyên nhóm, cho đề xuất lại bằng nhóm đó ngay khi đợt còn mở và không có đơn khác đang hoạt động.
-- [ ] Triển khai tạo/sửa/hủy theo quyết định; chỉ GVHD được nêu trong đề xuất chấp nhận/từ chối, từ chối bắt buộc lý do. *(Audit 29/11: TopicProposalRequests chưa kiểm tra hạn quyết định; cần test race sau khi khóa. )*
+- [ ] Triển khai tạo/sửa/hủy theo quyết định; chỉ GVHD được nêu trong đề xuất chấp nhận/từ chối, từ chối bắt buộc lý do. *(Cập nhật 14/12: backend đã có ca chờ khóa cho tạo/sửa đề xuất và duyệt. Còn kiểm xuyên suốt luồng SV/GV trên trình duyệt.)*
 - [x] Thêm màn GV xử lý và SV theo dõi; ghi lịch sử người/thời điểm/lý do.
 
 **Acceptance criteria:**
-- [ ] Đề xuất được chấp nhận chuyển `Đã đăng ký` đúng một lần; từ chối giữ lý do và lịch sử; người khác không duyệt được. *(Audit 29/11: Full PostgreSQL 492/492 sau build tuần tự đã đạt, gồm ProposalConcurrencyTests; còn R04 về hạn quyết định và recheck thời hạn sau lock, cần regression riêng.)*
+- [x] Đề xuất được chấp nhận chuyển `Đã đăng ký` đúng một lần; từ chối giữ lý do và lịch sử; người khác không duyệt được. *(QA 14/12: `TopicWorkflowTests.AProposalIsAcceptedExactlyOnceAndItsHistoryIsVisibleToAcademicAffairs`, `OnlyTheNamedSupervisorAcceptsOrRejectsAndRejectionKeepsItsReason`, `ProposalConcurrencyTests` và `RegistrationConcurrencyTests.AnAcceptWaitingOnTheLockNeverCommitsAfterTheDeadline` đều đạt trong 801/801 test backend Release, 0 skip.)*
 - [x] Hủy khi còn chờ được lưu `Đã hủy` với người/thời điểm; hủy sau khi GV xử lý hoặc hủy lặp bị từ chối; đề xuất lại dùng cùng nhóm/thành viên/đại diện, không sinh nhóm thứ hai.
 
 **Verification:** Test chuỗi tạo → sửa → chấp nhận/từ chối/hủy, quyền sai, xử lý đồng thời và lịch sử GV/Giáo vụ.

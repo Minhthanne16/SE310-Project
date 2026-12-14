@@ -591,8 +591,10 @@ public sealed class TopicReservationTests : IDisposable
     }
 
     // Dữ liệu cũ: lời mời còn Confirmed dù nhóm đã hủy ghi danh vẫn không được báo "đã xác nhận".
-    [Fact]
-    public async Task LegacyConfirmedInvitationWithoutGroupIsNotReportedAsConfirmed()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task LegacyConfirmedInvitationWithoutGroupDoesNotBlockRegistration(int registeringStudent)
     {
         var (w, s) = await Setup();
         var x = (await Create(w, w.A, s[0])).Response.Data!;
@@ -605,6 +607,11 @@ public sealed class TopicReservationTests : IDisposable
             return await db.SaveChangesAsync();
         });
 
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
+        Assert.False((await Send(new GetTopicQuery(x.Id, s[1], ViewerRole.Student))).Response.Data!.Reserved);
+        Assert.False((await Send(new ListPublishedTopicsQuery(s[1], w.RoundId))).Response.Data!.Items.Single(i => i.Id == x.Id).Reserved);
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[registeringStudent], x.Id, null))).Status);
+        Assert.Equal(ReservationStatus.Cancelled, (await Reservations(x.Id)).Single().Status);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
     }
 

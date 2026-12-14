@@ -4,6 +4,8 @@
 
 Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-11-23. Thay quy tắc "một nhóm có một hoặc hai Sinh viên" trong BUSINESS_RULES, [PDR-047](PDR-047-huy-ghi-danh-de-tai-cong-bo.md), [PDR-054](PDR-054-ghi-danh-nhom-de-tai-cong-bo.md).
 
+> **Cập nhật 2026-12-15:** [PDR-084](PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md) chốt trần MVP là 2. Áp dụng giá trị cấu hình 1–2; trong kiểm thử luồng mới, yêu cầu vượt 2 phải bị từ chối. Bằng chứng triển khai bên dưới là lịch sử.
+
 ## Quyết định
 
 1. Giáo vụ đặt **số Sinh viên tối đa** mỗi nhóm cho đợt (số nguyên ≥ 1, mặc định 2). Tối thiểu luôn là 1 vì đề tài cần ít nhất một Sinh viên mới thực hiện được; không cấu hình tối thiểu.

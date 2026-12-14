@@ -232,8 +232,9 @@ public sealed class UpdateProposalHandler(
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Content, "Sửa đề xuất", now, detail);
         if (!await topics.UpdatePendingProposalAsync(proposal.Id, request.Proposal.SupervisorId, title, field, description, requirements,
-            now, history, cancellationToken))
-            return Fail(TopicResultStatus.Conflict, TopicRules.ProposalNotPendingMessage);
+            now, history, () => RoundRules.TodayVietnam(clock), cancellationToken))
+            return Fail(TopicResultStatus.Conflict, TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock))
+                ? TopicRules.ProposalNotPendingMessage : TopicRules.RegistrationClosedMessage);
 
         proposal.SupervisorId = request.Proposal.SupervisorId;
         proposal.Title = title;

@@ -55,9 +55,9 @@ public static class ReservationRules
     public static bool ActivePending(TopicReservation r, ThesisRound round, DateOnly today) =>
         Effective(r, round, today) == ReservationStatus.Pending;
 
-    // QA-13: đề tài còn lời mời chờ xác nhận chưa hết hạn hoặc đã xác nhận thì tạm không nhận ghi danh từ sinh viên.
-    public static bool HoldsTopic(IEnumerable<TopicReservation> reservations, ThesisRound round, DateOnly today) =>
-        reservations.Any(r => r.Status == ReservationStatus.Confirmed || ActivePending(r, round, today));
+    // Xác nhận từ dữ liệu cũ chỉ giữ chỗ nếu đề tài vẫn có nhóm.
+    public static bool HoldsTopic(IEnumerable<TopicReservation> reservations, bool hasGroup, ThesisRound round, DateOnly today) =>
+        reservations.Any(r => ActivePending(r, round, today) || (hasGroup && r.Status == ReservationStatus.Confirmed));
 
     // Số chỗ (PDR-068 mục 5): đã có trong nhóm + đang giữ chỗ chờ xác nhận; còn trống = tối đa − hai số đó.
     public static (int Reserved, int Open) Seats(ThesisRound round, int members, IEnumerable<TopicReservation> reservations, DateOnly today)
@@ -182,7 +182,7 @@ internal static class ReservationPlanner
             var list = all[dto.Id].ToList();
             var members = memberCounts?.GetValueOrDefault(dto.Id) ?? dto.Group.Count;
             (dto.ReservedCount, dto.OpenSeats) = ReservationRules.Seats(round, members, list, today);
-            dto.Reserved = ReservationRules.HoldsTopic(list, round, today);
+            dto.Reserved = ReservationRules.HoldsTopic(list, members > 0, round, today);
             if (withNames)
                 dto.Reservations = list
                     .Where(r => r.Status is ReservationStatus.Pending or ReservationStatus.Confirmed)
@@ -285,7 +285,8 @@ public sealed class TopicReservationHandler(
             Text = $"{me} đã từ chối giữ chỗ ở đề tài {topic.Code} “{topic.Title}”; chỗ đã trả lại.",
             Href = RoundMapping.LecturerRoundHref(round!.Id)
         };
-        if (!await topics.CloseReservationAsync(reservation.Id, ReservationStatus.Declined, now, [history], [notice], ct)
+        if (!await topics.CloseReservationAsync(reservation.Id, reservation.RoundId, ReservationStatus.Declined, now, [history], [notice],
+                () => RoundRules.TodayVietnam(clock), ct)
             && (await topics.GetReservationAsync(reservation.Id, ct))?.Status != ReservationStatus.Declined)
             return Fail(TopicResultStatus.Conflict, "Lời mời không còn chờ xác nhận.");
         return TopicResult<List<MyReservationDto>>.Ok(await Mine(round, request.StudentId, ct), "Đã từ chối giữ chỗ; chỗ đã trả lại.");
@@ -352,7 +353,7 @@ public sealed class CloseRegistrationsHandler(IRoundRepository rounds, ITopicRep
         var now = clock.GetUtcNow().UtcDateTime;
         var count = 0;
         foreach (var round in due)
-            count += await topics.CloseRegistrationAsync(round.Id, now, (id, from, to) => new TopicHistoryEntry
+            count += await topics.CloseRegistrationAsync(round.Id, now, today, (id, from, to) => new TopicHistoryEntry
             {
                 TopicId = id, ActorUserId = null, Category = TopicHistoryCategories.Status, CreatedAt = now,
                 Action = to == TopicStatus.Cancelled ? "Hủy đề xuất" : "Hết hạn đăng ký",
@@ -386,7 +387,8 @@ public sealed class ExpireReservationsHandler(IRoundRepository rounds, ITopicRep
                 Text = $"{name} chưa xác nhận giữ chỗ ở đề tài {topic.Code} “{topic.Title}” khi hết thời gian đăng ký; chỗ đã trả lại.",
                 Href = RoundMapping.LecturerRoundHref(r.RoundId)
             };
-            if (await topics.CloseReservationAsync(r.Id, ReservationStatus.Expired, now, [history], [notice], ct)) count++;
+            if (await topics.CloseReservationAsync(r.Id, r.RoundId, ReservationStatus.Expired, now, [history], [notice],
+                    () => RoundRules.TodayVietnam(clock), ct)) count++;
         }
         return count;
     }

@@ -1,5 +1,7 @@
 # PDR-004: Giáo vụ tạo tài khoản hàng loạt từ tệp CSV
 
+> **Cập nhật 2026-12-14:** Quy tắc mật khẩu ban đầu của Sinh viên đã được thay thế theo [PDR-083](PDR-083-mat-khau-truong-cap-va-doi-mat-khau-tu-nguyen.md).
+
 ## Trạng thái
 
 Đã chấp nhận. Bổ sung 2026-11-07: cột/trường mật khẩu cho giảng viên, giáo vụ và nhập bằng tệp Excel ([PDR-055](PDR-055-mat-khau-giang-vien-giao-vu-va-nhap-excel.md)).

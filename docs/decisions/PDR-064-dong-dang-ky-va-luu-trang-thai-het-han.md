@@ -1,5 +1,7 @@
 # PDR-064: Đóng đăng ký, hủy đề xuất chờ và lưu trạng thái khi hết hạn
 
+> **Cập nhật 2026-12-15 theo [PDR-085](PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Đã chốt hướng xử lý khi lỡ công bố: Giáo vụ gia hạn ngày kết thúc đăng ký có lý do và lịch sử rồi công bố trong cửa sổ mới.
+
 ## Trạng thái
 
 Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-11-18; đóng OQ-028, OQ-029 và OQ-030. Bổ sung [PDR-012](PDR-012-huy-de-xuat-dang-cho-giang-vien.md), [PDR-048](PDR-048-cong-bo-de-tai-o-chi-tiet-dot.md), [PDR-049](PDR-049-vong-doi-ket-qua-theo-nhom-de-tai.md) và thay quy tắc tương ứng trong [PDR-053](PDR-053-de-tai-giang-vien-va-cong-bo-danh-sach.md).

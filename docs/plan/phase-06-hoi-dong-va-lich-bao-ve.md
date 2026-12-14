@@ -27,6 +27,10 @@ Tạo hội đồng chủ tịch/thư ký, xếp đề tài vào lịch khả th
 
 ## Step P06-S02 — Lịch và kiểm tra xung đột
 
+**Quyết định 2026-12-15 theo [PDR-085](../decisions/PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Còn triển khai hội đồng Nháp cho phép thiếu lịch, công bố chỉ khi đủ điều kiện, xóa Nháp khi chưa có ngày bắt đầu mốc Lịch bảo vệ hoặc trước ngày bắt đầu đã cấu hình, và lưu lịch sử/thông báo theo quyền.
+
+**Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Còn triển khai công bố từng lượt và giữ Nháp lượt thiếu báo cáo cuối kỳ hợp lệ ở mọi thời điểm. Kiểm tra backend, lý do theo từng lượt cho Giáo vụ, quyền xem và chấm, công bố lại sau khi nhóm đã nộp và hội đồng có cả lượt đủ lẫn thiếu điều kiện.
+
 **Tham chiếu:** [WORKFLOWS — Phân công và bảo vệ](../requirements/WORKFLOWS.md), [DESIGN — Hội đồng](../DESIGN/03-dac-ta-man-hinh.md#hội-đồng-bảo-vệ), [PDR-014](../decisions/PDR-014-chan-trung-phong-bao-ve.md), [PDR-015](../decisions/PDR-015-chan-trung-lich-giang-vien-hoi-dong.md), [PDR-016](../decisions/PDR-016-mot-luot-bao-ve-co-hieu-luc-moi-de-tai.md), [PDR-017](../decisions/PDR-017-thoi-gian-tung-luot-bao-ve.md), [PDR-018](../decisions/PDR-018-sua-lich-da-cong-bo-va-dinh-chinh.md), [PDR-019](../decisions/PDR-019-huy-lich-bao-ve-da-cong-bo.md), R06/R13.
 
 **Công việc:**

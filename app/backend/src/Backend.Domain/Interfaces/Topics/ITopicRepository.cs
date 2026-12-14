@@ -23,7 +23,7 @@ public interface ITopicRepository
     Task<bool> DeleteAsync(ThesisTopic topic, Func<DateOnly> today, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
     // Các cập nhật đề xuất đều có điều kiện PendingApproval để chặn đua với duyệt/từ chối/hủy.
     Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field, string description,
-        string? requirements, DateTime now, TopicHistoryEntry history, CancellationToken cancellationToken = default);
+        string? requirements, DateTime now, TopicHistoryEntry history, Func<DateOnly> registrationToday, CancellationToken cancellationToken = default);
     // registrationToday (ngày giờ Việt Nam lúc ghi): khi có, chỉ chuyển nếu mốc đăng ký chưa kết thúc, đọc lại ngay trong câu lệnh
     // cập nhật nên yêu cầu đọc trước hạn rồi chờ khóa vẫn bị chặn sau hạn (PDR-064, B02).
     Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
@@ -46,12 +46,12 @@ public interface ITopicRepository
         IReadOnlyCollection<Guid> cancelIds, DateTime now, IReadOnlyCollection<TopicHistoryEntry> history,
         IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
     // Chuyển Pending sang trạng thái mới có điều kiện; false khi lời mời không còn chờ. Kèm lịch sử và thông báo.
-    Task<bool> CloseReservationAsync(Guid id, ReservationStatus status, DateTime now, IReadOnlyCollection<TopicHistoryEntry> history,
-        IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
+    Task<bool> CloseReservationAsync(Guid id, Guid roundId, ReservationStatus status, DateTime now, IReadOnlyCollection<TopicHistoryEntry> history,
+        IReadOnlyCollection<Notification> notifications, Func<DateOnly> registrationToday, CancellationToken cancellationToken = default);
     // Hết hạn đăng ký (PDR-064): trong một transaction chuyển Chưa đăng ký → Không có nhóm, Đã đăng ký → Đang thực hiện,
     // Chờ GV duyệt → Đã hủy; mỗi dòng cập nhật có điều kiện trạng thái cũ nên chạy lặp/song song không ghi trùng.
     // history tạo mục lịch sử (tác nhân Hệ thống) cho từng chuyển trạng thái; trả số đề tài đã chuyển.
-    Task<int> CloseRegistrationAsync(Guid roundId, DateTime now, Func<Guid, TopicStatus, TopicStatus, TopicHistoryEntry> history,
+    Task<int> CloseRegistrationAsync(Guid roundId, DateTime now, DateOnly today, Func<Guid, TopicStatus, TopicStatus, TopicHistoryEntry> history,
         CancellationToken cancellationToken = default);
     // Lần xem cuối của người dùng với các đề tài (huy hiệu "Mới", PDR-079).
     Task<IReadOnlyDictionary<Guid, DateTime>> GetSeenAsync(Guid userId, IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);

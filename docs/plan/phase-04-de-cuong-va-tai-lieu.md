@@ -1,6 +1,8 @@
 # Phase 04 — Đề cương, bài nộp và bản khóa luận cuối
 
 ## Mục tiêu
+
+**Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Kiểm tra luồng nộp PDF Báo cáo cuối kỳ của đúng đề tài để cấp điều kiện công bố lịch. Luồng hạn riêng cho báo cáo cuối kỳ còn mở theo câu 20. Hạn riêng của bản khóa luận theo PDR-011 áp dụng cho loại bài nộp khác.
 > **Cập nhật 2026-12-12 (phần 2/4, PR #67):** PDF phải có header `%PDF-` và trailer `startxref … %%EOF` (dùng chung đề cương/báo cáo), mốc thiếu ngày không còn là OnTime, chốt bản cuối loại trừ với yêu cầu sửa cuối kỳ, Không đủ điều kiện công bố chỉ từ trạng thái nguồn PDR-011. CP04 chưa đóng: thiếu bằng chứng storage thật.
 
 Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cương; bản khóa luận cuối được chốt theo quy tắc đã quyết định.
