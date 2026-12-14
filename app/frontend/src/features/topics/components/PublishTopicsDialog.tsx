@@ -6,8 +6,6 @@ import {
   formatDate,
   registrationDaysLeft,
   registrationEnd,
-  submissionClosed,
-  submissionEnd,
 } from '@/features/rounds/roundUtils';
 import type { Round } from '@/types/round';
 
@@ -25,9 +23,8 @@ interface PublishTopicsDialogProps {
   onGoToConfig: () => void;
 }
 
-// Hộp "Đóng và công bố danh sách đề tài?" ở tab Đề tài của chi tiết đợt. Công
-// bố không bị chặn bởi hạn "GV gửi đề tài" (chỉ cảnh báo khi công bố sớm) nhưng
-// bị chặn khi hạn sinh viên đăng ký đã qua.
+// Hộp "Đóng và công bố danh sách đề tài?" ở tab Đề tài của chi tiết đợt. Chỉ
+// mở được sau hạn "GV gửi đề tài" (PDR-048); bị chặn khi hạn đăng ký đã qua.
 export const PublishTopicsDialog: React.FC<PublishTopicsDialogProps> = ({
   round,
   today,
@@ -42,7 +39,6 @@ export const PublishTopicsDialog: React.FC<PublishTopicsDialogProps> = ({
   const daysLeft = registrationDaysLeft(round, today);
   const regEnd = formatDate(registrationEnd(round));
   const blocked = daysLeft === 0;
-  const early = !submissionClosed(round, today);
 
   return (
     <RoundModal
@@ -71,13 +67,6 @@ export const PublishTopicsDialog: React.FC<PublishTopicsDialogProps> = ({
           <b>Hạn sinh viên đăng ký đã qua</b> (23:59 ngày {regEnd}), công bố bây
           giờ sinh viên không còn ngày nào để đăng ký. Lùi ngày kết thúc mốc
           “Công bố đề tài · SV đăng ký” ở tab Cấu hình trước.
-        </p>
-      )}
-      {early && (
-        <p className="rnd-note rnd-note-warn">
-          Chưa hết hạn giảng viên gửi đề tài (23:59 ngày{' '}
-          {formatDate(submissionEnd(round))}). Công bố bây giờ thì giảng viên
-          không gửi thêm được. Vẫn công bố được; hãy kiểm tra đã đủ đề tài.
         </p>
       )}
       {belowMin > 0 && (

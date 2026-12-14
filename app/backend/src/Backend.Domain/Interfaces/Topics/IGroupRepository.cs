@@ -36,5 +36,5 @@ public interface IGroupRepository
         CancellationToken cancellationToken = default);
     // Trả đề tài về Chưa đăng ký nếu vẫn thuộc nhóm; false khi đã được hủy trước đó (hủy lặp).
     Task<bool> CancelAsync(Guid topicId, Guid groupId, Guid actorId, DateTime now, TopicHistoryEntry history,
-        CancellationToken cancellationToken = default);
+        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default);
 }

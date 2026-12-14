@@ -309,13 +309,14 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     }
 
     public async Task<bool> CancelAsync(Guid topicId, Guid groupId, Guid actorId, DateTime now, TopicHistoryEntry history,
-        CancellationToken cancellationToken = default)
+        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Khóa hàng trước rồi đọc đề cương ở câu lệnh mới để thấy bản nộp vừa commit.
-        var held = await context.ThesisTopics.Where(t => t.Id == topicId && t.GroupId == groupId)
+        var held = await context.ThesisTopics.Where(t => t.Id == topicId && t.GroupId == groupId && t.Status == TopicStatus.Registered)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, now), cancellationToken);
-        if (held == 0 || await context.TopicSubmissions.AnyAsync(s => s.TopicId == topicId && s.Kind == SubmissionKind.Outline, cancellationToken))
+        // Đọc hạn sau khi có khóa dòng: request chờ khóa qua nửa đêm không được hủy sau hạn.
+        if (held == 0 || registrationClosed?.Invoke() == true || await context.TopicSubmissions.AnyAsync(s => s.TopicId == topicId && s.Kind == SubmissionKind.Outline, cancellationToken))
             return false;
         var released = await context.ThesisTopics
             .Where(t => t.Id == topicId && t.GroupId == groupId)

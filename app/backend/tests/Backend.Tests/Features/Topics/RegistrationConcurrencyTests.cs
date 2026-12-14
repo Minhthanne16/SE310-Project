@@ -449,6 +449,53 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
         _clock.Set(new DateTimeOffset(end!.Value.AddDays(1).ToDateTime(new TimeOnly(0, 30)), TimeSpan.FromHours(7)));
     }
 
+    [PostgresFact]
+    public async Task ACancellationWaitingOnTheLockNeverCommitsAfterTheDeadline()
+    {
+        var w = await PublishedRound(students: 1, topics: 1);
+        await Register(w.Students[0], w.Topics[0])();
+        var release = await HoldTopicLock(w.Topics[0]);
+        var pending = Cancel(w.Students[0], w.Topics[0])();
+        await WaitUntilSomeoneWaitsOnALock();
+        await PassRegistrationEnd(w.RoundId);
+        await release();
+
+        var result = await pending;
+        Assert.Equal(TopicResultStatus.Conflict, result.Status);
+        Assert.Equal(TopicRules.RegistrationClosedMessage, result.Response.Message);
+        Assert.Null((await Query(db => db.TopicRegistrations.SingleAsync())).CancelledAt);
+    }
+
+    [PostgresFact]
+    public async Task APublicationWaitingOnTheLockNeverCommitsAfterTheRegistrationDeadline()
+    {
+        var w = await PublishedRound(students: 1, topics: 1, publish: false);
+        _clock.PassSubmissionDeadline();
+        var release = await HoldRowLock("ThesisRounds", w.RoundId);
+        var pending = Send(new PublishRoundTopicsCommand(w.RoundId));
+        await WaitUntilSomeoneWaitsOnALock();
+        await PassRegistrationEnd(w.RoundId);
+        await release();
+
+        Assert.Equal(RoundResultStatus.Conflict, (await pending).Status);
+        Assert.Null(await Query(db => db.ThesisRounds.Where(r => r.Id == w.RoundId).Select(r => r.TopicsPublishedAt).SingleAsync()));
+    }
+
+    [PostgresFact]
+    public async Task TheSameInvitationSavedTwiceAtOnceIsStoredOnce()
+    {
+        var w = await PublishedRound(students: 1, topics: 1);
+        Func<Task<bool>> invite = async () =>
+        {
+            using var scope = Provider.CreateScope();
+            var repo = scope.ServiceProvider.GetRequiredService<ITopicRepository>();
+            var row = new TopicReservation { TopicId = w.Topics[0], RoundId = w.RoundId, StudentId = w.Students[0].Id, CreatedById = w.LecturerId, CreatedAt = DateTime.UtcNow };
+            return await repo.SaveReservationChangesAsync(w.Topics[0], 2, false, [row], [], DateTime.UtcNow, [], []);
+        };
+        Assert.Single(await Race(invite, invite), r => r);
+        Assert.Equal(1, await Query(db => db.TopicReservations.CountAsync()));
+    }
+
     // B02/B08: request ghi danh đọc hạn lúc còn mở rồi chờ khóa; khi có khóa thì hạn đã hết → không tạo nhóm/ghi danh.
     [PostgresFact]
     public async Task ARegistrationWaitingOnTheLockNeverCommitsAfterTheDeadline()

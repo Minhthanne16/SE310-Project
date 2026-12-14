@@ -236,8 +236,9 @@ public sealed class CancelRegistrationHandler(
 
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(topic, me, TopicHistoryCategories.Group, TopicHistoryActions.RegistrationCancelled, now, "Hủy cho cả nhóm; nhóm giữ nguyên thành viên.");
-        if (!await groups.CancelAsync(topic.Id, group.Id, me, now, history, cancellationToken))
-            return Fail(TopicResultStatus.Conflict, await outlines.HasOutlineAsync(topic.Id, cancellationToken)
+        bool Closed() => !TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock));
+        if (!await groups.CancelAsync(topic.Id, group.Id, me, now, history, Closed, cancellationToken))
+            return Fail(TopicResultStatus.Conflict, Closed() ? TopicRules.RegistrationClosedMessage : await outlines.HasOutlineAsync(topic.Id, cancellationToken)
                 ? TopicRules.OutlineSubmittedMessage : TopicRules.NotRegisteredMessage);
         return TopicResult<MyRegistrationDto>.Ok(
             await RegistrationMapping.BuildAsync(groups, topics, outlines, round, me, today, cancellationToken), "Đã hủy ghi danh cho cả nhóm");

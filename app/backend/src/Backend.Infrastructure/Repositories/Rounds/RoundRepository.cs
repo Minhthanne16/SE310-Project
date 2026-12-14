@@ -112,12 +112,15 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
         return new(true, []);
     }
 
-    public async Task<PublishTopicsOutcome> PublishTopicsAsync(Guid roundId, Guid? actorId, DateTime now, CancellationToken cancellationToken = default)
+    public async Task<PublishTopicsOutcome> PublishTopicsAsync(Guid roundId, Guid? actorId, DateTime now, Func<ThesisRound, bool> inWindow, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Cùng khóa dòng đợt với thêm/sửa/xóa đề tài (TopicRepository): đề tài vừa gửi xong được tính và ghi lịch sử công bố.
         if (context.Database.IsNpgsql())
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisRounds\" WHERE \"Id\" = {roundId} FOR UPDATE", cancellationToken);
+        // Kiểm cửa sổ công bố trên dữ liệu đọc sau khi có khóa: request chờ khóa có thể đã qua hạn.
+        if (!inWindow(await WithChildren().AsNoTracking().SingleAsync(r => r.Id == roundId, cancellationToken)))
+            return PublishTopicsOutcome.OutsideWindow;
         var topicIds = await context.ThesisTopics.AsNoTracking().Where(t => t.RoundId == roundId).Select(t => t.Id).ToListAsync(cancellationToken);
         if (topicIds.Count == 0) return PublishTopicsOutcome.NoTopics;
         var changed = await context.ThesisRounds.Where(r => r.Id == roundId && r.Status == RoundStatus.Running && r.TopicsPublishedAt == null)

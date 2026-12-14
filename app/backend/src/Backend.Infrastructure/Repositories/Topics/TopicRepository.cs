@@ -195,6 +195,12 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         {
             // Đọc lại sức chứa sau khi khóa đề tài: request thua thấy lời mời của request thắng (QA-09).
             await LockTopicAsync(topicId, cancellationToken);
+            // Cùng lời mời gửi hai lần: request sau thấy lời mời đã lưu thì không chèn trùng; gửi lại là thành công.
+            var invited = added.Select(a => a.StudentId).ToList();
+            if (await context.TopicReservations.AnyAsync(r => r.TopicId == topicId && invited.Contains(r.StudentId)
+                    && (r.Status == ReservationStatus.Pending || r.Status == ReservationStatus.Confirmed)
+                    && !cancelIds.Contains(r.Id), cancellationToken))
+                return false;
             var groupId = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == topicId).Select(t => t.GroupId).SingleAsync(cancellationToken);
             var members = groupId is { } g ? await context.GroupMembers.CountAsync(m => m.GroupId == g, cancellationToken) : 0;
             var pending = pendingExpired ? 0 : await context.TopicReservations

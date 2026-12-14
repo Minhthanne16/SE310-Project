@@ -272,14 +272,17 @@ export const ROUND_NOT_RUNNING_PUBLISH_MESSAGE =
 export const ROUND_ALREADY_PUBLISHED_MESSAGE =
   'Danh sách đề tài của đợt đã được công bố.';
 export const ROUND_NO_TOPICS_PUBLISH_MESSAGE = 'Chưa có đề tài để công bố.';
+export const SUBMISSION_NOT_CLOSED_MESSAGE =
+  'Chỉ công bố danh sách đề tài sau khi hết hạn giảng viên gửi đề tài.';
 
-// Điều kiện công bố danh sách đề tài (tab Đề tài của chi tiết đợt). Không bị
-// chặn bởi hạn "GV gửi đề tài": công bố sớm chỉ cảnh báo. Lý do chặn là null
-// khi công bố được.
+// Điều kiện công bố danh sách đề tài (tab Đề tài của chi tiết đợt): chỉ sau
+// khi hết hạn "GV gửi đề tài" (PDR-048). Lý do chặn là null khi công bố được.
 export function publishBlocker(round: Round, today: string): string | null {
   if (round.topicsPublishedAt !== null) return ROUND_ALREADY_PUBLISHED_MESSAGE;
   if (round.status !== 'Đang diễn ra') return ROUND_NOT_RUNNING_PUBLISH_MESSAGE;
   if (round.topicSummary.total === 0) return ROUND_NO_TOPICS_PUBLISH_MESSAGE;
+  if (submissionEnd(round) !== '' && !submissionClosed(round, today))
+    return SUBMISSION_NOT_CLOSED_MESSAGE;
   if (registrationClosed(round, today))
     return registrationEndedMessage(registrationEnd(round));
   return null;

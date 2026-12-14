@@ -387,10 +387,11 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
   const belowMin = Object.values(loads).filter(
     (l) => l.level === 'below',
   ).length;
-  // Công bố bị chặn vì chưa có đề tài hoặc đợt không Đang diễn ra: nút tắt.
+  // Chưa có đề tài hoặc giảng viên còn gửi đề tài (PDR-048): nút tắt.
   // Hết hạn đăng ký thì nút vẫn mở để hộp thoại giải thích và dẫn tới Cấu hình.
   const noTopics = all.length === 0;
-  const publishDisabled = published || noTopics;
+  const sending = !submissionClosed(round, today);
+  const publishDisabled = published || noTopics || sending;
   const subEnd = formatDate(submissionEnd(round));
   const regEnd = formatDate(registrationEnd(round));
 
@@ -434,7 +435,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
       strip = {
         tone: 'grey',
         head: 'Giảng viên đang gửi đề tài',
-        text: `đến 23:59 ngày ${subEnd}. Giáo vụ tự kiểm tra danh sách; có thể đóng và công bố sớm khi đã đủ đề tài.`,
+        text: `đến 23:59 ngày ${subEnd}. Giáo vụ tự kiểm tra danh sách; đóng và công bố được sau khi hết hạn gửi.`,
       };
     }
   }

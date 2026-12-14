@@ -538,21 +538,29 @@ public sealed class PublishRoundTopicsHandler(IRoundRepository repository, TimeP
 
         // PDR-048: chỉ công bố thủ công sau hết hạn "GV gửi đề tài" (không công bố sớm) và trước khi hết hạn đăng ký:
         // đăng ký tự đóng cuối ngày kết thúc mốc "Công bố đề tài · SV đăng ký".
-        var today = RoundRules.TodayVietnam(clock);
-        if (TopicRules.MilestoneEnd(round, MilestoneKey.TopicSubmission) is not null && !TopicRules.SubmissionClosed(round, today))
-            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, TopicRules.SubmissionNotClosedMessage);
-        var registrationEnd = round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.TopicRegistration)?.EndDate;
-        if (registrationEnd is { } end && end < today)
-            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.RegistrationEndedMessage(end));
+        string? blocked = null;
+        bool InWindow(ThesisRound current)
+        {
+            var today = RoundRules.TodayVietnam(clock);
+            var registrationEnd = TopicRules.MilestoneEnd(current, MilestoneKey.TopicRegistration);
+            blocked = TopicRules.MilestoneEnd(current, MilestoneKey.TopicSubmission) is not null && !TopicRules.SubmissionClosed(current, today)
+                ? TopicRules.SubmissionNotClosedMessage
+                : registrationEnd is { } end && end < today ? RoundRules.RegistrationEndedMessage(end) : null;
+            return blocked is null;
+        }
+        if (!InWindow(round))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, blocked!);
 
         // Đề tài GV gửi đã ở Chưa đăng ký nên sinh viên ghi danh được ngay; chỉ ghi lịch sử công bố (một transaction, chạy lặp không ghi trùng).
         var now = clock.GetUtcNow().UtcDateTime;
-        switch (await repository.PublishTopicsAsync(round.Id, request.ActorId, now, cancellationToken))
+        switch (await repository.PublishTopicsAsync(round.Id, request.ActorId, now, InWindow, cancellationToken))
         {
             case PublishTopicsOutcome.NoTopics:
                 return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, TopicRules.NoTopicsToPublishMessage);
             case PublishTopicsOutcome.NotAvailable:
                 return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.AlreadyPublishedMessage);
+            case PublishTopicsOutcome.OutsideWindow:
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, blocked!);
         }
         round.TopicsPublishedAt = now;
         round.UpdatedAt = now;
