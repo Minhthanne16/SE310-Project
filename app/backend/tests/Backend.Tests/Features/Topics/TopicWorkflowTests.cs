@@ -164,6 +164,7 @@ public sealed class TopicWorkflowTests : IDisposable
     // Đồng hồ chạy thêm một phút để lịch sử công bố đứng sau lịch sử gửi.
     private Task<RoundResult<RoundDto>> Publish(World w)
     {
+        _clock.PassSubmissionDeadline();
         _clock.Advance(TimeSpan.FromMinutes(1));
         return Send(new PublishRoundTopicsCommand(w.RoundId));
     }
@@ -225,9 +226,24 @@ public sealed class TopicWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.Conflict, early.Status);
         Assert.Equal("Chưa đến thời gian gửi đề tài (từ 01/09/2026).", early.Response.Message);
 
-        // Hết hạn gửi nhưng chưa công bố: vẫn thêm/sửa/xóa tự do (DESIGN · Đề tài của tôi).
-        _clock.Set(new DateTimeOffset(2026, 9, 7, 3, 0, 0, TimeSpan.Zero));
-        Assert.Equal(TopicResultStatus.Created, (await Send(new CreateTopicCommand(w.Lecturer, Input(w.RoundId)))).Status);
+        // Hạn gửi hết 23:59 ngày 06/09 giờ Việt Nam (PDR-048): đúng biên vẫn gửi được, sang 00:00 ngày 07/09 khóa cả
+        // thêm/sửa/xóa dù Giáo vụ chưa công bố.
+        _clock.Set(new DateTimeOffset(2026, 9, 6, 16, 59, 0, TimeSpan.Zero));
+        var topic = await Submit(w);
+        Assert.Equal("all", (await Send(new ListMyTopicsQuery(w.Lecturer, w.RoundId))).Response.Data!.Items[0].CanEdit);
+        _clock.Set(new DateTimeOffset(2026, 9, 6, 17, 0, 0, TimeSpan.Zero));
+        var mine = (await Send(new ListMyTopicsQuery(w.Lecturer, w.RoundId))).Response.Data!;
+        Assert.False(mine.Round.CanSubmit);
+        Assert.Equal(TopicRules.SubmissionClosedMessage, mine.Round.SubmitBlockedReason);
+        Assert.Equal("none", mine.Items[0].CanEdit);
+        Assert.False(mine.Items[0].CanDelete);
+        var late = await Send(new CreateTopicCommand(w.Lecturer, Input(w.RoundId, "Đề tài muộn")));
+        Assert.Equal((TopicResultStatus.Conflict, TopicRules.SubmissionClosedMessage), (late.Status, late.Response.Message));
+        var edit = await Send(new UpdateTopicCommand(w.Lecturer, topic.Id, Edit(topic, i => i.Description = "Sửa muộn")));
+        Assert.Equal((TopicResultStatus.Conflict, TopicRules.SubmissionClosedMessage), (edit.Status, edit.Response.Message));
+        var delete = await Send(new DeleteTopicCommand(w.Lecturer, topic.Id));
+        Assert.Equal((TopicResultStatus.Conflict, TopicRules.SubmissionClosedMessage), (delete.Status, delete.Response.Message));
+        Assert.Single((await Send(new ListMyTopicsQuery(w.Lecturer, w.RoundId))).Response.Data!.Items);
 
         await Send(new FinishRoundCommand(w.RoundId));
         // Đợt còn đề tài chưa kết thúc nên không kết thúc được (PDR-031).
@@ -285,6 +301,7 @@ public sealed class TopicWorkflowTests : IDisposable
         var empty = await Publish(w);
         Assert.Equal(RoundResultStatus.Conflict, empty.Status);
         Assert.Equal("Đợt chưa có đề tài nào để công bố.", empty.Response.Message);
+        _clock.Set(DuringSubmission);
 
         var topic = await Submit(w);
         Assert.Equal(RoundResultStatus.Ok, (await Publish(w)).Status);
@@ -295,7 +312,7 @@ public sealed class TopicWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task AfterPublishingOnlyDescriptionAndRequirementsOfTopicsWithoutAGroupChange()
+    public async Task AfterPublishingTheSupervisorOnlyViewsEveryTopic()
     {
         var w = await OpenRound();
         var topic = await Submit(w);
@@ -303,7 +320,7 @@ public sealed class TopicWorkflowTests : IDisposable
 
         var mine = (await Send(new ListMyTopicsQuery(w.Lecturer, w.RoundId))).Response.Data!;
         Assert.False(mine.Round.CanSubmit);
-        Assert.Equal("content", mine.Items[0].CanEdit);
+        Assert.Equal("none", mine.Items[0].CanEdit);
         Assert.False(mine.Items[0].CanDelete);
 
         var add = await Send(new CreateTopicCommand(w.Lecturer, Input(w.RoundId, "Đề tài muộn")));
@@ -313,21 +330,15 @@ public sealed class TopicWorkflowTests : IDisposable
         var delete = await Send(new DeleteTopicCommand(w.Lecturer, topic.Id));
         Assert.Equal(TopicResultStatus.Conflict, delete.Status);
 
-        foreach (var change in new Action<TopicInputDto>[] { i => i.Title = "Đổi tên", i => i.Field = "Mạng máy tính" })
+        // Sau công bố GV chỉ xem (PDR-048/053): không sửa tên, lĩnh vực, mô tả hay yêu cầu.
+        foreach (var change in new Action<TopicInputDto>[]
+                 { i => i.Title = "Đổi tên", i => i.Field = "Mạng máy tính", i => i.Description = "Mô tả mới", i => i.Requirements = null })
         {
             var locked = await Send(new UpdateTopicCommand(w.Lecturer, topic.Id, Edit(topic, change)));
-            Assert.Equal(TopicResultStatus.Conflict, locked.Status);
-            Assert.Equal("Sau khi công bố chỉ sửa được mô tả và yêu cầu của đề tài.", locked.Response.Message);
+            Assert.Equal((TopicResultStatus.Conflict, TopicRules.PublishedReadOnlyMessage), (locked.Status, locked.Response.Message));
         }
-
-        var content = await Send(new UpdateTopicCommand(w.Lecturer, topic.Id, Edit(topic, i =>
-        {
-            i.Description = "Mô tả mới";
-            i.Requirements = null;
-        })));
-        Assert.Equal(TopicResultStatus.Ok, content.Status);
-        Assert.Equal("Mô tả mới", content.Response.Data!.Description);
-        Assert.Null(content.Response.Data.Requirements);
+        var other = await Send(new UpdateTopicCommand(w.OtherLecturer, topic.Id, Edit(topic, i => i.Description = "Sửa hộ")));
+        Assert.Equal(TopicResultStatus.Forbidden, other.Status);
     }
 
     [Fact]
@@ -340,7 +351,7 @@ public sealed class TopicWorkflowTests : IDisposable
 
         var edit = await Send(new UpdateTopicCommand(w.Lecturer, topic.Id, Edit(topic, i => i.Description = "Đổi")));
         Assert.Equal(TopicResultStatus.Conflict, edit.Status);
-        Assert.Equal("Đề tài đã có nhóm nên không sửa được.", edit.Response.Message);
+        Assert.Equal(TopicRules.PublishedReadOnlyMessage, edit.Response.Message);
         var mine = (await Send(new ListMyTopicsQuery(w.Lecturer, w.RoundId))).Response.Data!;
         Assert.Equal("none", mine.Items[0].CanEdit);
     }

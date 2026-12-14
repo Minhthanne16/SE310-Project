@@ -271,7 +271,7 @@ it('follows the PDR-054 registration contract', async () => {
   expect(sent(fetchMock).url).toBe('/api/topics/my-registration?roundId=r%201');
 
   fetchMock = ok(mine);
-  await service.register('t1', '  22520002 ');
+  await service.register('t1', ['  22520002 ']);
   expect(sent(fetchMock)).toEqual({
     url: '/api/topics/t1/registration',
     method: 'POST',
@@ -280,7 +280,7 @@ it('follows the PDR-054 registration contract', async () => {
 
   // Đăng ký một mình hoặc ghi danh lại bằng nhóm cũ: không gửi mã nào.
   fetchMock = ok(mine);
-  await service.register('t1', '   ');
+  await service.register('t1', ['   ']);
   expect(sent(fetchMock).body).toEqual({ memberCodes: [] });
 
   fetchMock = ok(mine);
@@ -301,7 +301,7 @@ it('splits registration errors into member and rule errors', async () => {
     stubFetch(status, { success: false, message, data: null });
 
   fail(400, 'Mã sinh viên 999 không tồn tại hoặc không thuộc đợt.');
-  const member = await service.register('t1', '999').catch((e: unknown) => e);
+  const member = await service.register('t1', ['999']).catch((e: unknown) => e);
   expect(member).toBeInstanceOf(RegistrationError);
   expect(member).toMatchObject({
     kind: 'member',
@@ -312,14 +312,14 @@ it('splits registration errors into member and rule errors', async () => {
     409,
     'Đề tài vừa có nhóm khác nhận. Tải lại danh sách và chọn đề tài khác.',
   );
-  await expect(service.register('t1', '')).rejects.toMatchObject({
+  await expect(service.register('t1', [])).rejects.toMatchObject({
     kind: 'rule',
     message:
       'Đề tài vừa có nhóm khác nhận. Tải lại danh sách và chọn đề tài khác.',
   });
 
   fail(403, 'Chỉ đại diện nhóm được ghi danh cho nhóm.');
-  await expect(service.register('t1', '')).rejects.toMatchObject({
+  await expect(service.register('t1', [])).rejects.toMatchObject({
     kind: 'rule',
   });
 

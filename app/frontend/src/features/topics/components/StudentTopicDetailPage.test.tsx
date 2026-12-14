@@ -151,7 +151,7 @@ it('shows the topic and lets a student without a group register as representativ
   );
 
   await waitFor(() =>
-    expect(service.register).toHaveBeenCalledWith('t1', '22520002'),
+    expect(service.register).toHaveBeenCalledWith('t1', ['22520002']),
   );
   expect(await screen.findByText('Đã ghi danh đề tài.')).toBeInTheDocument();
   expect(
@@ -176,7 +176,7 @@ it('registers alone without sending a member code', async () => {
     within(dialog).getByRole('button', { name: 'Xác nhận ghi danh' }),
   );
 
-  await waitFor(() => expect(service.register).toHaveBeenCalledWith('t1', ''));
+  await waitFor(() => expect(service.register).toHaveBeenCalledWith('t1', []));
 });
 
 it('shows an invalid member code under the field and keeps the form', async () => {
@@ -330,7 +330,7 @@ it('lets the representative register again with the same group and members', asy
     await screen.findByRole('button', { name: 'Xác nhận ghi danh' }),
   );
 
-  await waitFor(() => expect(service.register).toHaveBeenCalledWith('t1', ''));
+  await waitFor(() => expect(service.register).toHaveBeenCalledWith('t1', []));
 });
 
 it('points a group that already holds another topic to it', async () => {
@@ -431,3 +431,46 @@ it('shows not found for a topic the student cannot see', async () => {
     await screen.findByRole('heading', { name: 'Không tìm thấy đề tài' }),
   ).toBeInTheDocument();
 });
+
+// PDR-069: số ô MSSV theo MaxGroupSize của đợt, không cố định một thành viên.
+it.each([
+  [1, 0],
+  [2, 1],
+  [3, 2],
+])(
+  'offers MaxGroupSize %i - 1 member inputs and sends every code',
+  async (max, inputs) => {
+    const service = fakeService({
+      myRegistration: vi
+        .fn()
+        .mockResolvedValue(
+          mine({ round: { ...roundInfo, maxGroupSize: max } }),
+        ),
+    });
+    renderPage(service);
+    await screen.findByRole('heading', { name: 'Hệ thống gợi ý khóa học' });
+    expect(screen.queryAllByLabelText(/^MSSV thành viên thứ/)).toHaveLength(
+      inputs,
+    );
+    if (inputs < 2) return;
+    fireEvent.change(screen.getByLabelText(/thứ hai/), {
+      target: { value: '22520002' },
+    });
+    fireEvent.change(screen.getByLabelText(/thứ 3/), {
+      target: { value: '22520003' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi danh' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Xác nhận ghi danh',
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Xác nhận ghi danh' }),
+    );
+    await waitFor(() =>
+      expect(service.register).toHaveBeenCalledWith('t1', [
+        '22520002',
+        '22520003',
+      ]),
+    );
+  },
+);

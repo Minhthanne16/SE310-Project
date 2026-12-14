@@ -497,13 +497,18 @@ describe('participants by email', () => {
 });
 
 describe('publishing the topic list', () => {
-  it('publishes a running round once, ignoring the lecturer submission deadline', async () => {
-    // 10/08: GV còn gửi đề tài (đến 14/08) nhưng vẫn công bố được.
-    const s = createRoundService({ today: '2026-08-10' });
+  it('publishes a running round once, after the lecturer submission deadline', async () => {
+    // GV gửi đề tài đến hết 14/08.
+    await expect(
+      createRoundService({ today: '2026-08-14' }).markTopicsPublished(
+        'r-ths-1-2026',
+      ),
+    ).rejects.toThrow('sau khi hết hạn giảng viên gửi đề tài');
+    const s = createRoundService({ today: '2026-08-15' });
     const before = await s.get('r-ths-1-2026');
     expect(before.topicsPublishedAt).toBeNull();
     const after = await s.markTopicsPublished('r-ths-1-2026');
-    expect(after.topicsPublishedAt).toBe('2026-08-10T08:00:00.000Z');
+    expect(after.topicsPublishedAt).toBe('2026-08-15T08:00:00.000Z');
     // Không đổi số đề tài chờ kết quả: đó là việc khác với công bố danh sách.
     expect(after.topicSummary.pendingResultCount).toBe(
       before.topicSummary.pendingResultCount,

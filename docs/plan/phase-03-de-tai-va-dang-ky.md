@@ -1,6 +1,7 @@
 # Phase 03 — Đề tài, ghi danh và đề xuất
 
 ## Mục tiêu
+> **Cập nhật 2026-12-12 (phần 2/4, PR #67):** Khóa gửi/sửa/công bố đề tài theo cửa sổ (GV chỉ xem sau công bố), sức chứa giữ chỗ, giải phóng lời mời, confirm sau hủy và job tự đóng đăng ký đã có test (SQLite và PostgreSQL thật). CP03 chưa đóng: còn thiếu kiểm tra trình duyệt cho max=3.
 
 Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa của đợt (PDR-069), ghi danh, giữ chỗ (PDR-068) hoặc đề xuất; bảo đảm một đề tài không bị hai nhóm nhận và toàn bộ lịch sử được giữ.
 

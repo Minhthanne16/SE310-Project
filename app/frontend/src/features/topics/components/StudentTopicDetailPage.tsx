@@ -85,7 +85,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
   service = defaultService,
 }) => {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
-  const [memberCode, setMemberCode] = useState('');
+  const [memberCodes, setMemberCodes] = useState<string[]>([]);
   const [memberError, setMemberError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'register' | 'cancel' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,7 +119,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
       const next = await run();
       const fresh = await service.get(topicId);
       setDialog(null);
-      setMemberCode('');
+      setMemberCodes([]);
       toast.success(success);
       setState({ kind: 'ready', topic: fresh, mine: next });
     } catch (err: unknown) {
@@ -179,6 +179,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
 
   const { topic, mine } = state;
   const group = mine.group;
+  const maxSize = mine.round.maxGroupSize ?? 2; // PDR-069
   const ownTopic = mine.topic?.id === topic.id;
   const otherTopic = mine.topic && !ownTopic ? mine.topic : null;
   const available = topic.status === 'Chưa đăng ký';
@@ -292,9 +293,9 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
       <section className="tpc-reg-card" aria-labelledby="reg-title">
         <h2 id="reg-title">Ghi danh</h2>
         <p>
-          Bạn sẽ là đại diện nhóm. Nhóm có 1–2 sinh viên; nhập MSSV nếu đăng ký
-          cùng một bạn trong đợt. Thành viên thứ hai vào nhóm ngay và nhận thông
-          báo.
+          Bạn sẽ là đại diện nhóm. Nhóm có 1–{maxSize} sinh viên; nhập MSSV nếu
+          đăng ký cùng bạn trong đợt. Thành viên được nhập vào nhóm ngay và nhận
+          thông báo.
         </p>
         <form
           className="tpc-reg-form"
@@ -304,23 +305,31 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
             setDialog('register');
           }}
         >
-          <label className="rnd-label" htmlFor="reg-member">
-            MSSV thành viên thứ hai (không bắt buộc)
-          </label>
-          <input
-            id="reg-member"
-            className="rnd-input"
-            value={memberCode}
-            maxLength={100}
-            autoComplete="off"
-            placeholder="Ví dụ 22520002"
-            aria-invalid={memberError ? 'true' : undefined}
-            aria-describedby={memberError ? 'reg-member-error' : undefined}
-            onChange={(e) => {
-              setMemberCode(e.target.value);
-              setMemberError(null);
-            }}
-          />
+          {Array.from({ length: maxSize - 1 }, (_, i) => (
+            <React.Fragment key={i}>
+              <label className="rnd-label" htmlFor={`reg-member-${i}`}>
+                {`MSSV thành viên thứ ${i === 0 ? 'hai' : i + 2} (không bắt buộc)`}
+              </label>
+              <input
+                id={`reg-member-${i}`}
+                className="rnd-input"
+                value={memberCodes[i] ?? ''}
+                maxLength={100}
+                autoComplete="off"
+                placeholder="Ví dụ 22520002"
+                aria-invalid={memberError ? 'true' : undefined}
+                aria-describedby={memberError ? 'reg-member-error' : undefined}
+                onChange={(e) => {
+                  setMemberCodes((cur) => {
+                    const next = [...cur];
+                    next[i] = e.target.value;
+                    return next;
+                  });
+                  setMemberError(null);
+                }}
+              />
+            </React.Fragment>
+          ))}
           {memberError && (
             <p id="reg-member-error" className="rnd-field-err">
               {memberError}
@@ -336,7 +345,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
     );
   };
 
-  const partnerCode = memberCode.trim();
+  const partnerCodes = memberCodes.map((c) => c.trim()).filter(Boolean);
 
   return (
     <div className="tpc-page">
@@ -392,8 +401,10 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
                 <strong>Bạn</strong>
                 <span className="tpc-rep">Đại diện</span>
               </li>
-              {partnerCode ? (
-                <li>{`MSSV ${partnerCode} (thành viên)`}</li>
+              {partnerCodes.length > 0 ? (
+                partnerCodes.map((code) => (
+                  <li key={code}>{`MSSV ${code} (thành viên)`}</li>
+                ))
               ) : (
                 <li className="tpc-sub">Đăng ký một mình (nhóm 1 sinh viên)</li>
               )}
@@ -420,7 +431,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
               aria-busy={busy}
               onClick={() =>
                 void act(
-                  () => service.register(topic.id, group ? '' : partnerCode),
+                  () => service.register(topic.id, group ? [] : partnerCodes),
                   'Đã ghi danh đề tài.',
                 )
               }

@@ -19,7 +19,9 @@ public static class TopicRules
     public const string NotRunningMessage = "Chỉ gửi và sửa đề tài khi đợt đang diễn ra.";
     public const string PublishedNoAddMessage = "Danh sách đề tài đã công bố nên không thêm đề tài mới.";
     public const string PublishedNoDeleteMessage = "Danh sách đề tài đã công bố nên không xóa được đề tài.";
-    public const string PublishedContentOnlyMessage = "Sau khi công bố chỉ sửa được mô tả và yêu cầu của đề tài.";
+    public const string PublishedReadOnlyMessage = "Danh sách đề tài đã công bố nên giảng viên chỉ xem, không sửa được đề tài.";
+    public const string SubmissionClosedMessage = "Đã hết hạn gửi đề tài của đợt nên không thêm, sửa hoặc xóa được đề tài.";
+    public const string SubmissionNotClosedMessage = "Chỉ công bố danh sách đề tài sau khi hết hạn giảng viên gửi đề tài.";
     public const string HasGroupMessage = "Đề tài đã có nhóm nên không sửa được.";
     public const string NotPublishedMessage = "Giáo vụ chưa công bố danh sách đề tài của đợt.";
     public const string OutlineSubmittedMessage = "Nhóm đã nộp đề cương nên không hủy ghi danh được.";
@@ -62,6 +64,10 @@ public static class TopicRules
     // Đăng ký tự đóng cuối ngày kết thúc mốc "Công bố đề tài · SV đăng ký" (giờ Việt Nam).
     public static bool RegistrationClosed(ThesisRound round, DateOnly today) =>
         round.TopicsPublishedAt is not null && MilestoneEnd(round, MilestoneKey.TopicRegistration) is { } end && today > end;
+
+    // Hết 23:59 ngày kết thúc mốc "GV gửi đề tài" (giờ Việt Nam) thì khóa thêm/sửa/xóa kể cả khi chưa công bố (PDR-048).
+    public static bool SubmissionClosed(ThesisRound round, DateOnly today) =>
+        MilestoneEnd(round, MilestoneKey.TopicSubmission) is { } end && today > end;
 
     // Ghi danh mở từ khi Giáo vụ công bố tới hết ngày kết thúc mốc đăng ký (PDR-048).
     public static bool RegistrationOpen(ThesisRound round, DateOnly today) =>
@@ -106,18 +112,22 @@ public static class TopicRules
         if (round.TopicsPublishedAt is not null) return PublishedNoAddMessage;
         if (MilestoneStart(round, MilestoneKey.TopicSubmission) is { } start && today < start)
             return $"Chưa đến thời gian gửi đề tài (từ {start:dd/MM/yyyy}).";
+        if (SubmissionClosed(round, today)) return SubmissionClosedMessage;
         return null;
     }
 
-    // Phạm vi sửa của GVHD: trước công bố mọi trường; sau công bố chỉ mô tả và yêu cầu khi chưa có nhóm.
-    public static string EditScope(ThesisTopic topic, ThesisRound round, DateOnly today)
-    {
-        if (round.Status != RoundStatus.Running) return TopicEditScopes.None;
-        if (round.TopicsPublishedAt is null) return TopicEditScopes.All;
-        return Effective(topic, round, today) == TopicStatus.NotRegistered ? TopicEditScopes.Content : TopicEditScopes.None;
-    }
+    // Phạm vi sửa của GVHD: chỉ trước công bố và trong hạn gửi đề tài (PDR-048/053); sau công bố chỉ xem.
+    public static string EditScope(ThesisRound round, DateOnly today) =>
+        round.Status == RoundStatus.Running && round.TopicsPublishedAt is null && !SubmissionClosed(round, today)
+            ? TopicEditScopes.All : TopicEditScopes.None;
 
-    public static bool CanDelete(ThesisRound round) => round.Status == RoundStatus.Running && round.TopicsPublishedAt is null;
+    // Lý do GVHD không sửa/xóa được đề tài; null = được.
+    public static string? EditBlocker(ThesisRound round, DateOnly today) =>
+        round.Status != RoundStatus.Running ? NotRunningMessage
+        : round.TopicsPublishedAt is not null ? PublishedReadOnlyMessage
+        : SubmissionClosed(round, today) ? SubmissionClosedMessage : null;
+
+    public static bool CanDelete(ThesisRound round, DateOnly today) => EditBlocker(round, today) is null;
 
     public static TopicRoundDto RoundInfo(ThesisRound round, DateOnly today, bool forLecturer) => new()
     {
