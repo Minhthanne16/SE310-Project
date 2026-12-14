@@ -194,6 +194,29 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.GroupId == t.GroupId)));
     }
 
+    // Bộ lọc loc=giu-cho của Giáo vụ đọc reservations từ danh sách đề tài của đợt; cảnh báo đếm sinh viên, không đếm lời mời.
+    [Fact]
+    public async Task StaffTopicListCarriesReservationsAndTheAlertCountsStudents()
+    {
+        var (w, s) = await Setup();
+        var first = (await Create(w, w.A, s[0])).Response.Data!;
+        var second = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 15);
+
+        var items = (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!.Items;
+        foreach (var id in new[] { first.Id, second.Id })
+        {
+            var reservation = Assert.Single(items.Single(i => i.Id == id).Reservations!);
+            Assert.Equal((s[0], "Pending"), (reservation.StudentId, reservation.Status));
+        }
+
+        var overview = (await Send(new Backend.Application.Statistics.GetOverviewStatisticsQuery())).Response.Data!;
+        var alert = Assert.Single(overview.Alerts, a => a.RoundId == w.RoundId
+            && a.Kind == Backend.Application.Statistics.AttentionAlertKinds.ReservationExpiring);
+        Assert.Equal(1, alert.Count);
+    }
+
     [Fact]
     public async Task ReservedSeatsBlockOtherGroupsUntilTheyExpire()
     {
@@ -218,6 +241,8 @@ public sealed class TopicReservationTests : IDisposable
         var alert = Assert.Single(overview.Alerts, a => a.RoundId == w.RoundId
             && a.Kind == Backend.Application.Statistics.AttentionAlertKinds.ReservationExpiring);
         Assert.Equal(1, alert.Count);
+        Assert.Equal($"/giao-vu/dot/{w.RoundId}?tab=sinh-vien&loc=giu-cho", alert.Target);
+        Assert.Matches(@"hạn \d{2}/\d{2}/\d{4}$", alert.Message);
 
         // Ngày 16/09 vẫn xác nhận được (đến 23:59); 17/09 thì hết hạn: xác nhận 409, job ghi Expired một lần.
         Today(9, 17);
@@ -301,9 +326,13 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(TopicRules.TopicReservedMessage, byInvited.Response.Message);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[1], x.Id, null))).Status);
         Assert.Equal(0, await Read(db => db.GroupMembers.CountAsync(m => m.RoundId == w.RoundId)));
+        // Sinh viên thấy đề tài đang giữ chỗ để giao diện khóa nút ghi danh (danh sách công bố và chi tiết).
+        Assert.True((await Send(new GetTopicQuery(x.Id, s[1], ViewerRole.Student))).Response.Data!.Reserved);
+        Assert.True((await Send(new ListPublishedTopicsQuery(s[1], w.RoundId))).Response.Data!.Items.Single(i => i.Id == x.Id).Reserved);
 
         var invite = (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single();
         Assert.Equal(TopicResultStatus.Ok, (await Send(new DeclineReservationCommand(s[0], invite.Id))).Status);
+        Assert.False((await Send(new GetTopicQuery(x.Id, s[1], ViewerRole.Student))).Response.Data!.Reserved);
         Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[1], x.Id, null))).Status);
     }
 

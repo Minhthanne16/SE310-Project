@@ -341,20 +341,33 @@ public sealed class UpdateRoundHandler(IRoundRepository repository, TimeProvider
         if (await repository.NameExistsAsync(normalized, round.Id, cancellationToken))
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.DuplicateNameMessage);
 
-        round.Name = name;
-        round.NormalizedName = normalized;
-        round.Program = request.Round.Program.Trim();
-        round.PeriodLabel = RoundRules.NormalizeText(request.Round.PeriodLabel);
-        round.LecturerLoadMin = request.Round.LecturerLoadMin ?? round.LecturerLoadMin;
-        round.LecturerLoadMax = request.Round.LecturerLoadMax ?? round.LecturerLoadMax;
-        round.MaxGroupSize = request.Round.MaxGroupSize ?? round.MaxGroupSize;
-        round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
-        if (request.Round.SaveGroupSizeAsProgramDefault)
-            await repository.StageProgramGroupSizeAsync(round.Program, round.MaxGroupSize, request.ActorId,
-                clock.GetUtcNow().UtcDateTime, cancellationToken);
+        var program = request.Round.Program.Trim();
+        var periodLabel = RoundRules.NormalizeText(request.Round.PeriodLabel);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var nextMaxGroupSize = request.Round.MaxGroupSize ?? round.MaxGroupSize;
+        var maxGroupSizeChanged = request.Round.MaxGroupSize is { } reqMax && reqMax != round.MaxGroupSize;
         try
         {
-            await repository.SaveAsync(cancellationToken);
+            var saved = await repository.SaveDraftConfigAsync(
+                round,
+                target =>
+                {
+                    target.Name = name;
+                    target.NormalizedName = normalized;
+                    target.Program = program;
+                    target.PeriodLabel = periodLabel;
+                    target.LecturerLoadMin = request.Round.LecturerLoadMin ?? target.LecturerLoadMin;
+                    target.LecturerLoadMax = request.Round.LecturerLoadMax ?? target.LecturerLoadMax;
+                    target.MaxGroupSize = nextMaxGroupSize;
+                    target.UpdatedAt = now;
+                },
+                request.Round.SaveGroupSizeAsProgramDefault
+                    ? () => repository.StageProgramGroupSizeAsync(program, nextMaxGroupSize, request.ActorId, now, cancellationToken)
+                    : null,
+                cancellationToken);
+            if (!saved)
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict,
+                    maxGroupSizeChanged ? "Đợt đã mở, không sửa số sinh viên tối đa." : RoundRules.NotDraftInfoMessage);
         }
         catch (DuplicateRoundNameException)
         {
@@ -783,38 +796,43 @@ public sealed class UpdateRoundGradingHandler(IRoundRepository repository, TimeP
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, orderMessage, [orderMessage]);
         }
 
-        round.GradingConfig.ExcellentMin = excellentMin;
-        round.GradingConfig.GoodMin = goodMin;
-        round.GradingConfig.FairMin = fairMin;
-        round.GradingConfig.AverageMin = averageMin;
-        round.GradingConfig.WeightChair = input.WeightChair;
-        round.GradingConfig.WeightSecretary = input.WeightSecretary;
-        round.GradingConfig.WeightSupervisor = input.WeightSupervisor;
-        round.GradingConfig.WeightReviewer = input.WeightReviewer;
-        round.GradingConfig.DeviationThreshold = input.DeviationThreshold;
-        round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
-
-        if (input.SaveAsProgramDefault)
-        {
-            // OQ-033(e): Giáo vụ lưu làm mặc định chương trình
-            await repository.SaveProgramDefaultsAsync(new ProgramRoundDefaults
+        var now = clock.GetUtcNow().UtcDateTime;
+        var saved = await repository.SaveDraftConfigAsync(
+            round,
+            target =>
             {
-                Program = round.Program,
-                WeightChair = input.WeightChair,
-                WeightSecretary = input.WeightSecretary,
-                WeightSupervisor = input.WeightSupervisor,
-                WeightReviewer = input.WeightReviewer,
-                DeviationThreshold = input.DeviationThreshold,
-                ExcellentMin = excellentMin,
-                GoodMin = goodMin,
-                FairMin = fairMin,
-                AverageMin = averageMin,
-                UpdatedAt = clock.GetUtcNow().UtcDateTime,
-                UpdatedById = request.ActorId
-            }, cancellationToken);
-        }
+                target.GradingConfig.ExcellentMin = excellentMin;
+                target.GradingConfig.GoodMin = goodMin;
+                target.GradingConfig.FairMin = fairMin;
+                target.GradingConfig.AverageMin = averageMin;
+                target.GradingConfig.WeightChair = input.WeightChair;
+                target.GradingConfig.WeightSecretary = input.WeightSecretary;
+                target.GradingConfig.WeightSupervisor = input.WeightSupervisor;
+                target.GradingConfig.WeightReviewer = input.WeightReviewer;
+                target.GradingConfig.DeviationThreshold = input.DeviationThreshold;
+                target.UpdatedAt = now;
+            },
+            input.SaveAsProgramDefault
+                ? () => repository.StageProgramGradingDefaultsAsync(new ProgramRoundDefaults
+                {
+                    Program = round.Program,
+                    WeightChair = input.WeightChair,
+                    WeightSecretary = input.WeightSecretary,
+                    WeightSupervisor = input.WeightSupervisor,
+                    WeightReviewer = input.WeightReviewer,
+                    DeviationThreshold = input.DeviationThreshold,
+                    ExcellentMin = excellentMin,
+                    GoodMin = goodMin,
+                    FairMin = fairMin,
+                    AverageMin = averageMin,
+                    UpdatedAt = now,
+                    UpdatedById = request.ActorId
+                }, cancellationToken)
+                : null,
+            cancellationToken);
 
-        await repository.SaveAsync(cancellationToken);
+        if (!saved)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, "Đợt đã mở nên không sửa cấu hình điểm được nữa.");
         return RoundResult<RoundDto>.Ok(RoundMapping.ToDto(round, RoundRules.TodayVietnam(clock)), "Đã lưu cấu hình điểm");
     }
 }
@@ -898,6 +916,7 @@ public sealed class PreviewLecturerRolesHandler(IRoundRepository repository)
 
         var valid = new List<LecturerRolePreviewItemDto>();
         var errors = new List<LecturerRolePreviewErrorDto>();
+        var seenUsers = new HashSet<Guid>();
 
         foreach (var row in request.Rows)
         {
@@ -935,6 +954,12 @@ public sealed class PreviewLecturerRolesHandler(IRoundRepository repository)
                     errors.Add(new LecturerRolePreviewErrorDto { Code = cleanCode, Reason = "Đang trong hội đồng, không thể bỏ vai trò Hội đồng." });
                     continue;
                 }
+            }
+
+            if (!seenUsers.Add(user.Id))
+            {
+                errors.Add(new LecturerRolePreviewErrorDto { Code = cleanCode, Reason = "Giảng viên trùng trong tệp." });
+                continue;
             }
 
             valid.Add(new LecturerRolePreviewItemDto

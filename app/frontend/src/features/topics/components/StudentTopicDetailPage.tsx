@@ -182,6 +182,8 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
   const ownTopic = mine.topic?.id === topic.id;
   const otherTopic = mine.topic && !ownTopic ? mine.topic : null;
   const available = topic.status === 'Chưa đăng ký';
+  // QA-13: còn lời mời giữ chỗ hiệu lực thì máy chủ trả 409 khi ghi danh, nên khóa thao tác.
+  const reserved = available && !ownTopic && topic.reserved === true;
   const isRepresentative = group?.representativeId === viewerId;
   const representative = group?.members.find(
     (m) => m.id === group.representativeId,
@@ -247,6 +249,26 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
           <h2 id="reg-title">Đề tài đã có nhóm</h2>
           <p>Đề tài này đã có nhóm nhận. Hãy chọn đề tài khác còn trống.</p>
           <div className="tpc-actions">
+            <Link href={LIST_HREF} className="rnd-btn">
+              Về danh sách đề tài
+            </Link>
+          </div>
+        </section>
+      );
+    if (reserved)
+      return (
+        <section className="tpc-reg-card" aria-labelledby="reg-title">
+          <h2 id="reg-title">Đề tài đang được giữ chỗ</h2>
+          <p className="tpc-note">
+            <Info size={16} aria-hidden="true" />
+            Giảng viên đã mời sinh viên giữ chỗ ở đề tài này nên tạm không nhận
+            ghi danh. Nếu bạn là người được mời, hãy xác nhận lời mời ở trang
+            Đơn đăng ký.
+          </p>
+          <div className="tpc-actions">
+            <Link href="/sv/don-dang-ky" className="rnd-btn">
+              Xem lời mời giữ chỗ
+            </Link>
             <Link href={LIST_HREF} className="rnd-btn">
               Về danh sách đề tài
             </Link>
@@ -352,9 +374,14 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
           <h1>{topic.title}</h1>
           <p>{`${topic.code} · ${topic.field} · GV hướng dẫn ${topic.supervisor.name}`}</p>
         </div>
-        <TopicStatusChip
-          status={ownTopic && mine.topic ? mine.topic.status : topic.status}
-        />
+        <div className="tpc-meta">
+          <TopicStatusChip
+            status={ownTopic && mine.topic ? mine.topic.status : topic.status}
+          />
+          {reserved && (
+            <span className="tpc-chip tpc-chip-pending">Đang giữ chỗ</span>
+          )}
+        </div>
       </div>
 
       <div className="tpc-reg-grid">

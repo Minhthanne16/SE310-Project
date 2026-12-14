@@ -118,7 +118,7 @@ public sealed class SendDueMilestoneRemindersHandler(IRoundRepository rounds, IR
 
         var batch = Guid.NewGuid();
         var text = $"[Nhắc hạn] “{RoundRules.Name(milestone.Key)}” của đợt “{round.Name}” hết hạn lúc 23:59 ngày {end:dd'/'MM'/'yyyy}.";
-        var saved = await reminders.TrySendAsync(
+        var sent = await reminders.TrySendAsync(
             recipients.Select(p => new ReminderDispatch
             {
                 RoundId = round.Id, Key = key, DueDate = end, RecipientUserId = p.UserId, CreatedAt = now
@@ -128,7 +128,7 @@ public sealed class SendDueMilestoneRemindersHandler(IRoundRepository rounds, IR
                 BatchId = batch, RecipientUserId = p.UserId, Kind = NotificationKinds.Deadline,
                 Text = text, Href = ReminderRules.Href(p.Kind, round.Id), CreatedAt = now
             }).ToList(), cancellationToken);
-        return saved ? recipients.Count : 0;
+        return sent.Count;
     }
 }
 
@@ -179,7 +179,7 @@ public sealed class ManualReminderHandlers(IRoundRepository rounds, IReminderRep
         if (recipients.Count == 0) return Fail(RoundResultStatus.Conflict, ReminderRules.AlreadyRemindedMessage);
 
         var batch = Guid.NewGuid();
-        var saved = await reminders.TrySendAsync(
+        var sent = await reminders.TrySendAsync(
             recipients.Select(id => new ReminderDispatch
             {
                 RoundId = round.Id, Key = key, DueDate = today, RecipientUserId = id, CreatedAt = now
@@ -189,10 +189,10 @@ public sealed class ManualReminderHandlers(IRoundRepository rounds, IReminderRep
                 BatchId = batch, RecipientUserId = id, SenderUserId = actorId, Kind = NotificationKinds.Deadline,
                 Text = text(id), Href = ReminderRules.Href(kind, round.Id), CreatedAt = now
             }).ToList(), ct);
-        if (!saved) return Fail(RoundResultStatus.Conflict, ReminderRules.AlreadyRemindedMessage);
+        if (sent.Count == 0) return Fail(RoundResultStatus.Conflict, ReminderRules.AlreadyRemindedMessage);
         return RoundResult<ReminderResultDto>.Ok(
-            new ReminderResultDto { Sent = recipients.Count, AlreadyRemindedToday = targets.Count - recipients.Count },
-            $"Đã gửi nhắc cho {recipients.Count} {noun}.");
+            new ReminderResultDto { Sent = sent.Count, AlreadyRemindedToday = targets.Count - sent.Count },
+            $"Đã gửi nhắc cho {sent.Count} {noun}.");
     }
 
     private static RoundResult<ReminderResultDto> Fail(RoundResultStatus status, string message) =>

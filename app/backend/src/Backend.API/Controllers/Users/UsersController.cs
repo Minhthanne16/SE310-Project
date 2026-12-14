@@ -31,7 +31,7 @@ public sealed class UsersController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<UserDto>>> SetStatus(Guid id, UserStatusDto dto, CancellationToken cancellationToken) =>
         ToActionResult(await sender.Send(new SetUserStatusCommand(CurrentUserId, id, dto.IsActive), cancellationToken));
 
-    // Chưa có dữ liệu thì xóa hẳn, có dữ liệu thì vô hiệu hóa; Result cho biết đã làm gì.
+    // PDR-082: có tham chiếu trả 409; vô hiệu hóa phải dùng PATCH status riêng.
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ApiResponse<DeleteUserResultDto>>> Delete(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await sender.Send(new DeleteUserCommand(CurrentUserId, id), cancellationToken));
@@ -74,6 +74,7 @@ public sealed class UsersController(ISender sender) : ControllerBase
         UserCommandStatus.Ok => Ok(result.Response),
         UserCommandStatus.Created => StatusCode(StatusCodes.Status201Created, result.Response),
         UserCommandStatus.NotFound => NotFound(result.Response),
+        UserCommandStatus.Conflict => Conflict(result.Response),
         // Data cho form biết ô bị trùng (userCode | email).
         UserCommandStatus.Duplicate => Conflict(new ApiResponse<DuplicateUserFieldDto>
         {

@@ -97,23 +97,26 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
   const [confirmingDefault, setConfirmingDefault] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Validate
+  const parseWeightInput = (raw: string) =>
+    raw.trim() === '' ? NaN : Number(raw);
+
+  // Validate theo PDR-065/082: 4 hệ số nguyên từ 0 đến 100, tổng > 0.
   const isValidWeight = (w: number) =>
-    Number.isInteger(w) && w >= 0 && w <= 999;
+    Number.isInteger(w) && w >= 0 && w <= 100;
   const isValidThreshold = (t: number) => !isNaN(t) && t > 0 && t <= 10;
-  const weightSum =
-    weightChair + weightSecretary + weightSupervisor + weightReviewer;
   const draftBounds = parseBounds(bounds);
   const boundErrors = gradeBoundErrors(draftBounds);
   const boundsValid = Object.keys(boundErrors).length === 0;
-  const formValid =
-    boundsValid &&
+  const weightSum =
+    weightChair + weightSecretary + weightSupervisor + weightReviewer;
+  const weightsValid =
     isValidWeight(weightChair) &&
     isValidWeight(weightSecretary) &&
     isValidWeight(weightSupervisor) &&
     isValidWeight(weightReviewer) &&
-    weightSum > 0 &&
-    isValidThreshold(deviationThreshold);
+    weightSum > 0;
+  const formValid =
+    boundsValid && weightsValid && isValidThreshold(deviationThreshold);
 
   // Example calculation
   const sampleScores = {
@@ -122,12 +125,22 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
     supervisor: 9.0,
     reviewer: 6.0,
   };
-  const exampleScore = calculateWeightedScore(sampleScores, {
-    weightChair: isValidWeight(weightChair) ? weightChair : 1,
-    weightSecretary: isValidWeight(weightSecretary) ? weightSecretary : 1,
-    weightSupervisor: isValidWeight(weightSupervisor) ? weightSupervisor : 2,
-    weightReviewer: isValidWeight(weightReviewer) ? weightReviewer : 2,
-  });
+  const exampleScore = calculateWeightedScore(
+    sampleScores,
+    weightsValid
+      ? {
+          weightChair,
+          weightSecretary,
+          weightSupervisor,
+          weightReviewer,
+        }
+      : {
+          weightChair: 1,
+          weightSecretary: 1,
+          weightSupervisor: 2,
+          weightReviewer: 2,
+        },
+  );
   const savedBounds = storedBounds(round.grading);
   const exampleGrade = classifyScore(
     exampleScore,
@@ -270,7 +283,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
           <h3 id="weights-heading">Hệ số điểm</h3>
           <InfoTip label="Giải thích hệ số tính điểm">
             Điểm tổng kết khóa luận được tính bằng trung bình có trọng số của 4
-            điểm thành phần. Mỗi hệ số là số nguyên không âm, tổng bốn hệ số
+            điểm thành phần. Mỗi hệ số là số nguyên từ 0 đến 100 và tổng 4 hệ số
             phải lớn hơn 0.
           </InfoTip>
         </div>
@@ -282,11 +295,11 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
               id="w-chair"
               type="number"
               min="0"
-              max="999"
+              max="100"
               step="1"
               disabled={!edit.editing || saving}
-              value={weightChair}
-              onChange={(e) => setWeightChair(parseFloat(e.target.value))}
+              value={Number.isNaN(weightChair) ? '' : weightChair}
+              onChange={(e) => setWeightChair(parseWeightInput(e.target.value))}
             />
           </div>
           <div className="rnd-field">
@@ -295,11 +308,13 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
               id="w-sec"
               type="number"
               min="0"
-              max="999"
+              max="100"
               step="1"
               disabled={!edit.editing || saving}
-              value={weightSecretary}
-              onChange={(e) => setWeightSecretary(parseFloat(e.target.value))}
+              value={Number.isNaN(weightSecretary) ? '' : weightSecretary}
+              onChange={(e) =>
+                setWeightSecretary(parseWeightInput(e.target.value))
+              }
             />
           </div>
           <div className="rnd-field">
@@ -308,11 +323,13 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
               id="w-sup"
               type="number"
               min="0"
-              max="999"
+              max="100"
               step="1"
               disabled={!edit.editing || saving}
-              value={weightSupervisor}
-              onChange={(e) => setWeightSupervisor(parseFloat(e.target.value))}
+              value={Number.isNaN(weightSupervisor) ? '' : weightSupervisor}
+              onChange={(e) =>
+                setWeightSupervisor(parseWeightInput(e.target.value))
+              }
             />
           </div>
           <div className="rnd-field">
@@ -321,19 +338,21 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
               id="w-rev"
               type="number"
               min="0"
-              max="999"
+              max="100"
               step="1"
               disabled={!edit.editing || saving}
-              value={weightReviewer}
-              onChange={(e) => setWeightReviewer(parseFloat(e.target.value))}
+              value={Number.isNaN(weightReviewer) ? '' : weightReviewer}
+              onChange={(e) =>
+                setWeightReviewer(parseWeightInput(e.target.value))
+              }
             />
           </div>
         </div>
         <p className="rnd-formula">
           <b>
-            {weightSum > 0
+            {weightsValid
               ? `Điểm khóa luận = (${weightChair} × CT + ${weightSecretary} × TK + ${weightSupervisor} × HD + ${weightReviewer} × PB) / ${weightSum}`
-              : 'Tổng hệ số phải lớn hơn 0.'}
+              : 'Mỗi hệ số phải là số nguyên từ 0 đến 100 và tổng bốn hệ số phải lớn hơn 0.'}
           </b>
         </p>
       </div>

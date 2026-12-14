@@ -125,7 +125,7 @@ public sealed class RegisterTopicHandler(
         // Đề tài còn lời mời giữ chỗ hiệu lực thì tạm không nhận ghi danh từ sinh viên (kể cả người được mời):
         // người được mời dùng xác nhận lời mời. Lời mời đã từ chối/hết hạn/hủy/thay thế thì không còn giữ đề tài.
         var reservations = await topics.ListReservationsAsync([topic.Id], cancellationToken);
-        if (reservations.Any(r => r.Status == ReservationStatus.Confirmed || ReservationRules.ActivePending(r, round, today)))
+        if (ReservationRules.HoldsTopic(reservations, round, today))
             return Fail(TopicResultStatus.Conflict, TopicRules.TopicReservedMessage);
 
         var names = await topics.GetUserNamesAsync(group.Members.Select(m => m.StudentId).ToList(), cancellationToken);

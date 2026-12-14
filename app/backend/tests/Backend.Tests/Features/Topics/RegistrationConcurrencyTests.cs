@@ -30,6 +30,18 @@ public sealed class PostgresFactAttribute : FactAttribute
     }
 }
 
+// Cổng CI (D08): đã đòi PostgreSQL mà chưa cấu hình thì phải đỏ thay vì bỏ qua các test đồng thời.
+public sealed class PostgresGateTests
+{
+    [Fact]
+    public void PostgresIsConfiguredWhenTheRunRequiresIt()
+    {
+        if (Environment.GetEnvironmentVariable("QLKLTN_REQUIRE_POSTGRES") != "true") return;
+        Assert.False(string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresFactAttribute.Variable)),
+            $"QLKLTN_REQUIRE_POSTGRES=true nhưng thiếu {PostgresFactAttribute.Variable}.");
+    }
+}
+
 // P03-S02/P03-S03 — verification "test tích hợp đồng thời" (PDR-012, PDR-047, PDR-054): nhiều request thật song song
 // trên PostgreSQL, mỗi request một DbContext/kết nối riêng, áp dụng đúng migration của ứng dụng.
 public sealed class RegistrationConcurrencyTests : IAsyncLifetime
@@ -342,14 +354,19 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task TwoMembersCancellingAtOnceTakeEffectOnce()
+    public async Task RepresentativeCancellingSeveralTimesAtOnceTakesEffectOnce()
     {
         var w = await PublishedRound(students: 2, topics: 1);
         var (rep, partner) = (w.Students[0], w.Students[1]);
         var group = (await Register(rep, w.Topics[0], partner.Code)()).Response.Data!.Group!;
         _clock.Advance(TimeSpan.FromMinutes(1));
 
-        var results = await Race(Cancel(rep, w.Topics[0]), Cancel(partner, w.Topics[0]), Cancel(partner, w.Topics[0]));
+        // PDR-047 (sửa 2026-12-12): chỉ đại diện được hủy; thành viên thường bị chặn và không đổi gì.
+        var denied = await Cancel(partner, w.Topics[0])();
+        Assert.Equal(TopicResultStatus.Forbidden, denied.Status);
+        Assert.Equal(TopicRules.OnlyRepresentativeCancelMessage, denied.Response.Message);
+
+        var results = await Race(Cancel(rep, w.Topics[0]), Cancel(rep, w.Topics[0]), Cancel(rep, w.Topics[0]));
 
         Assert.Single(results, r => r.Status == TopicResultStatus.Ok);
         Assert.All(results.Where(r => r.Status != TopicResultStatus.Ok), r =>
@@ -385,7 +402,7 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
         await Register(rep, w.Topics[0], partner.Code)();
         _clock.Advance(TimeSpan.FromMinutes(1));
 
-        var results = await Race(Cancel(partner, w.Topics[0]), Register(other, w.Topics[0]));
+        var results = await Race(Cancel(rep, w.Topics[0]), Register(other, w.Topics[0]));
 
         Assert.Equal(TopicResultStatus.Ok, results[0].Status);
         // Ghi danh của nhóm khác thắng hoặc thua tùy thứ tự, nhưng bất biến luôn giữ.

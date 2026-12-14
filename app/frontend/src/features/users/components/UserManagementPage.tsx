@@ -223,17 +223,16 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
     runDialogAction(async () => {
       if (isSelf(user))
         throw new Error('Không thể xóa chính tài khoản của bạn.');
-      const result = await userService.remove(user.id);
-      if (result === 'deleted') {
-        setUsers((list) => list.filter((u) => u.id !== user.id));
-        notify({ text: `Đã xóa tài khoản ${user.userCode}.` });
-      } else {
-        setUsers((list) =>
-          list.map((u) => (u.id === user.id ? { ...u, isActive: false } : u)),
-        );
+      if (user.hasData) {
+        const updated = await userService.setActive(user.id, false);
+        setUsers((list) => list.map((u) => (u.id === user.id ? updated : u)));
         notify({
           text: `Đã vô hiệu hóa tài khoản ${user.userCode}. Dữ liệu liên quan vẫn được giữ.`,
         });
+      } else {
+        await userService.remove(user.id);
+        setUsers((list) => list.filter((u) => u.id !== user.id));
+        notify({ text: `Đã xóa tài khoản ${user.userCode}.` });
       }
       setDialog(null);
       setDrawer(null);

@@ -96,3 +96,5 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 - [ ] Ba vai trò thực hiện được phần việc của mình trong một đợt trọn vẹn.
 - [ ] Không còn màn nghiệp vụ nghiệm thu chỉ dùng dữ liệu giả, stub hoặc trạng thái “Đang xây dựng”.
 - [ ] Các câu hỏi mở ảnh hưởng sản phẩm đã có quyết định và test; giới hạn còn lại được ghi rõ, không trình bày như đã hoàn thành.
+
+**Ghi chú 10/12/2026** (nhánh `feat/phan-4-hoan-thien`): đã sửa QA-03/06/15/16, thêm test quyền, migration và PostgreSQL trong CI. Không tick thêm mục nào của Phase 08; CP08 chưa đạt. Bằng chứng và phần còn mở ở [kế hoạch phần 4](hoan-thien-sau-qa-2026-12-09/04-thong-bao-bao-cao-va-nghiem-thu.md).

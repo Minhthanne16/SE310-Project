@@ -2,6 +2,10 @@
 
 ## Mục tiêu
 
+**Đối chiếu A01–A03 ngày 12/12/2026 tại `ffe5b99` + working tree có sẵn:** giữ **15/24, 9 mở; CP00 1/3**. Không tick/bỏ tick trong lượt đọc tài liệu/code này. [MINH-IMPLEMENTATION](MINH-IMPLEMENTATION-2026-12-10.md) ghi baseline, từng AC, quyết định và owner còn chờ. [PDR-082](../decisions/PDR-082-chot-quyet-dinh-nen-tang-va-dot-khoa-luan.md) chốt miền hệ số 0..100, throttle login, copy cấu hình điểm/nhóm và tài khoản trắng/thu hồi phiên; không đóng toàn OQ-025/033 hoặc CP00.
+
+**Bổ sung A02/A03 ngày 12/12:** người dùng xác nhận xóa tài khoản bỏ qua riêng audit `Created`, mọi audit liên quan khác ở vai trò target/actor vẫn chặn; Darwin triển khai và đồng bộ PDR-082, không còn chờ quyết định này. Đã đồng bộ SCOPE theo nhóm động PDR-069, WORKFLOWS copy theo PDR-082, README bỏ mô tả Products/seed mẫu đã gỡ và ma trận tham chiếu PDR-076–082. Đây là phần tài liệu đã làm; không tick AC đồng bộ toàn bộ REPORT_SPEC/DESIGN hoặc phê duyệt CP00 vì các nguồn/nhánh OQ khác còn mở.
+
 **Tiến độ rà soát 02/12/2026:** 15/24 checkbox (9 mở), CP00 1/3. Các tick mới thuộc đặc tả và truy vết nghiệp vụ; nghiệm thu vẫn mở.
 
 Biến câu hỏi mở và các điểm bất nhất trong [REVIEW.md](REVIEW.md) thành quyết định có thể kiểm thử. Phase này không tự chọn kết quả thay người có thẩm quyền nghiệp vụ.
@@ -74,6 +78,8 @@ Biến câu hỏi mở và các điểm bất nhất trong [REVIEW.md](REVIEW.md
 - [ ] Ma trận, yêu cầu và checklist dẫn đúng quyết định hiện hành; mọi xung đột chưa được giải quyết có mã OQ, tác động và bước phụ thuộc. Có phê duyệt của chủ nghiệp vụ đối với nội dung cần quyết định.
 
 **Verification:** Review chéo tài liệu, kiểm tra ca giấy và gắn kết quả kiểm chứng API/DB khi các phase thực thi hoàn thành.
+
+**Đối chiếu 12/12 cho S04:** phần copy grading/maxGroupSize đã có PDR-082, không tiếp tục hỏi lại như một quyết định chưa chốt. Còn OQ-033(a) về độ dài mốc và MT05 về ngoại lệ mốc 8/9; MT06/R44 về trần nhóm 10 (không được PDR-082 chốt); OQ-033(e/f) về quyền defaults/vai trò sau mở; MT13 về quyền tab SV cho GV chỉ PB/HĐ. Chủ quyết định PO/BA + Tech lead; A11/A12 nhận ca nghiệm thu P02-S01–S03. OQ-034(a/b/c) còn quyền CT, quyền nhận xét/điểm và thang mẫu legacy cho C03/C07/C09/D09; OQ-033(c), OQ-039–042 còn cho D01/D03–D07. OQ-007 vẫn hậu MVP. P00-S03/S04 chưa đủ AC vì chưa đồng bộ toàn bộ SCOPE/WORKFLOWS/REPORT_SPEC/DESIGN/ma trận và chưa có phê duyệt đầy đủ; không biến code tạm thành quyết định.
 
 **Dependencies:** P00-S01–S03, G0.1; OQ-020/025/033/034.
 

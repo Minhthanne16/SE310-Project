@@ -205,8 +205,38 @@ it('deletes a user without data after confirmation', async () => {
   );
 });
 
-it('disables a user with data, then reactivates them', async () => {
-  await renderPage();
+it('keeps an account active when a new reference makes deletion return 409', async () => {
+  const service = createFakeUserService();
+  const message = 'Tài khoản đã có dữ liệu. Hãy dùng Vô hiệu hóa.';
+  const remove = vi.fn().mockRejectedValue(new ApiError(message, 409));
+  const setActive = vi.spyOn(service, 'setActive');
+  await renderPage({ ...service, remove });
+  edit('Đỗ Thu Trang');
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+  const confirm = screen.getByRole('alertdialog', {
+    name: 'Xóa tài khoản?',
+  });
+  fireEvent.click(
+    within(confirm).getByRole('button', { name: 'Xóa tài khoản' }),
+  );
+  expect(await within(confirm).findByRole('alert')).toHaveTextContent(message);
+  expect(screen.getByText('Đỗ Thu Trang')).toBeInTheDocument();
+  expect(remove).toHaveBeenCalledTimes(1);
+  expect(setActive).not.toHaveBeenCalled();
+  expect(
+    (await service.list()).find((u) => u.fullName === 'Đỗ Thu Trang'),
+  ).toMatchObject({ isActive: true });
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Hủy' }));
+  expect(
+    screen.queryByRole('button', { name: 'Kích hoạt lại' }),
+  ).not.toBeInTheDocument();
+});
+
+it('disables a referenced account through status without sending DELETE', async () => {
+  const service = await renderPage();
+  const setActive = vi.spyOn(service, 'setActive');
+  const remove = vi.spyOn(service, 'remove');
   edit('Nguyễn Văn An');
   fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
   const confirm = screen.getByRole('alertdialog', {
@@ -216,13 +246,21 @@ it('disables a user with data, then reactivates them', async () => {
   await waitFor(() =>
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
   );
-  expect(screen.getByText('Nguyễn Văn An')).toBeInTheDocument();
+  expect(setActive).toHaveBeenCalledWith(expect.any(String), false);
+  expect(remove).not.toHaveBeenCalled();
+  expect(
+    (await service.list()).find((u) => u.fullName === 'Nguyễn Văn An'),
+  ).toMatchObject({ isActive: false });
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Đã vô hiệu hóa tài khoản 22520001',
   );
+});
 
-  edit('Nguyễn Văn An');
-  expect(screen.getByRole('note')).toHaveTextContent('đã bị vô hiệu hóa');
+it('reactivates a disabled account through the status endpoint', async () => {
+  const service = await renderPage();
+  const setActive = vi.spyOn(service, 'setActive');
+  const remove = vi.spyOn(service, 'remove');
+  edit('Hoàng Gia Huy');
   fireEvent.click(screen.getByRole('button', { name: 'Kích hoạt lại' }));
   fireEvent.click(
     within(screen.getByRole('alertdialog')).getByRole('button', {
@@ -232,9 +270,11 @@ it('disables a user with data, then reactivates them', async () => {
   await waitFor(() =>
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
   );
+  expect(setActive).toHaveBeenCalledWith(expect.any(String), true);
+  expect(remove).not.toHaveBeenCalled();
   expect(
-    screen.queryByRole('button', { name: 'Kích hoạt lại' }),
-  ).not.toBeInTheDocument();
+    (await service.list()).find((u) => u.fullName === 'Hoàng Gia Huy'),
+  ).toMatchObject({ isActive: true });
 });
 
 it('resets a password to the user code without typing anything', async () => {

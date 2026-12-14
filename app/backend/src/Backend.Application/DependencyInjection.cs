@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IActivationCodeGenerator, RandomActivationCodeGenerator>();
+        services.TryAddSingleton<ILoginThrottle, InMemoryLoginThrottle>();
         return services;
     }
 }

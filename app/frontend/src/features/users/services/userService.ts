@@ -31,8 +31,8 @@ export interface UserService {
   create(input: UserInput): Promise<ManagedUser>;
   update(id: string, input: UserInput): Promise<ManagedUser>;
   setActive(id: string, active: boolean): Promise<ManagedUser>;
-  // Chưa có dữ liệu thì xóa, có dữ liệu thì vô hiệu hóa.
-  remove(id: string): Promise<'deleted' | 'disabled'>;
+  // PDR-082: tham chiếu trả ApiError 409, không tự vô hiệu hóa; dùng setActive riêng.
+  remove(id: string): Promise<'deleted'>;
   // newPassword bỏ trống nghĩa là đặt về mã người dùng.
   resetPassword(id: string, newPassword?: string): Promise<void>;
   // Lịch sử thao tác trên tài khoản, mới nhất trước.
@@ -125,9 +125,9 @@ export function createUserService(): UserService {
       );
     },
 
-    // DELETE /api/users/{id} → { result }; máy chủ quyết định theo dữ liệu phát sinh.
+    // DELETE /api/users/{id} → { result: 'deleted' }; có tham chiếu trả 409, giữ nguyên ApiError.
     async remove(id) {
-      const { result } = await apiRequest<{ result: 'deleted' | 'disabled' }>(
+      const { result } = await apiRequest<{ result: 'deleted' }>(
         `/users/${encodeURIComponent(id)}`,
         { method: 'DELETE' },
       );

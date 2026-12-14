@@ -14,6 +14,9 @@ import {
   roundSpan,
   validateMilestones,
   formatDate,
+  addDays,
+  daysBetween,
+  isIsoDate,
 } from '@/features/rounds/roundUtils';
 import {
   autofillMilestones,
@@ -619,7 +622,21 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                                     type="button"
                                     className="app-button app-button-small rnd-btn-suggest"
                                     onClick={() =>
-                                      patch(m.key, { startDate: suggested })
+                                      patch(m.key, {
+                                        startDate: suggested,
+                                        endDate:
+                                          isIsoDate(m.startDate) &&
+                                          isIsoDate(m.endDate) &&
+                                          m.startDate <= m.endDate
+                                            ? addDays(
+                                                suggested,
+                                                daysBetween(
+                                                  m.startDate,
+                                                  m.endDate,
+                                                ),
+                                              )
+                                            : m.endDate,
+                                      })
                                     }
                                   >
                                     Dùng ngày gợi ý ({formatDate(suggested)})

@@ -49,10 +49,19 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             try
             {
-                if (newGroup) context.ThesisGroups.Add(group);
+                // Lượt trước đã nối đề tài với User đang được theo dõi; gắn lại cả đồ thị sẽ chèn trùng tài khoản.
+                proposal.Supervisor = null;
+                if (newGroup)
+                {
+                    foreach (var member in group.Members) member.Student = null;
+                    context.ThesisGroups.Add(group);
+                }
                 proposal.Number = (await context.ThesisTopics.Where(t => t.RoundId == proposal.RoundId)
                     .MaxAsync(t => (int?)t.Number, cancellationToken) ?? 0) + 1;
                 context.ThesisTopics.Add(proposal);
+                // EF graph fixup can attach the existing supervisor as Added when resubmitting into a detached group.
+                if (proposal.Supervisor is { } supervisor && context.Entry(supervisor).State == EntityState.Added)
+                    context.Entry(supervisor).State = EntityState.Unchanged;
                 await context.SaveChangesAsync(cancellationToken);
                 if (newGroup)
                     await CloseJoinedStudentsReservationsAsync(proposal.RoundId, group.Members.Select(m => m.StudentId).ToList(), null,

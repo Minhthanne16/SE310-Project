@@ -95,6 +95,8 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
     thesisVersionCount: dto.thesisVersionCount,
     thesisWaitingException: dto.thesisWaitingException,
     lateUnreviewed: dto.lateUnreviewed ?? false,
+    reservations: dto.reservations ?? [],
+    reserved: dto.reserved ?? false,
     submissions:
       'submissions' in dto
         ? dto.submissions.map((s) => ({

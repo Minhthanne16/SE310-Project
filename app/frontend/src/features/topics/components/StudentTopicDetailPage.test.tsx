@@ -255,6 +255,25 @@ it('hides registration when another group holds the topic', async () => {
   ).not.toBeInTheDocument();
 });
 
+it('locks registration while a reservation invitation still holds the topic (QA-13)', async () => {
+  const service = fakeService({
+    get: vi.fn().mockResolvedValue(topic({ reserved: true })),
+  });
+  renderPage(service);
+
+  expect(
+    await screen.findByRole('heading', { name: 'Đề tài đang được giữ chỗ' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Đang giữ chỗ')).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Ghi danh' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('link', { name: 'Xem lời mời giữ chỗ' }),
+  ).toHaveAttribute('href', '/sv/don-dang-ky');
+  expect(service.register).not.toHaveBeenCalled();
+});
+
 it('lets the representative cancel for the whole group after confirming', async () => {
   const cancelled = mine({
     group: group(),

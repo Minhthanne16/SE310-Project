@@ -355,10 +355,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
             .ToLookup(s => s.TopicId);
         var councils = await topics.GetActiveCouncilNamesAsync(visible.Select(t => t.Id).ToList(), cancellationToken);
         var sheets = (await scores.ListByTopicsAsync(visible.Select(t => t.Id).ToList(), cancellationToken)).ToLookup(s => s.TopicId);
-        return TopicResult<RoundTopicsDto>.Ok(new RoundTopicsDto
-        {
-            Round = TopicRules.RoundInfo(round, today, forLecturer: false),
-            Items = visible.Select(t =>
+        var items = visible.Select(t =>
             {
                 var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today,
                     versions[t.Id].Where(s => s.Kind == SubmissionKind.Thesis));
@@ -366,7 +363,13 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
                 dto.Scores = Backend.Application.Scores.ScoreMapping.Rows(dto.Group, sheets[t.Id].ToList(), round.GradingConfig);
                 dto.Council = councils.GetValueOrDefault(t.Id);
                 return dto;
-            }).ToList(),
+            }).ToList();
+        // Tab Sinh viên lọc loc=giu-cho theo danh sách này.
+        await ReservationPlanner.FillAsync(items, round, today, withNames: true, topics, cancellationToken);
+        return TopicResult<RoundTopicsDto>.Ok(new RoundTopicsDto
+        {
+            Round = TopicRules.RoundInfo(round, today, forLecturer: false),
+            Items = items,
             Loads = RoundMapping.LecturerIdsForSupervisor(round).Select(id => TopicRules.Load(id, all, round)).ToList()
         });
     }
@@ -446,6 +449,13 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
             Status = RoundRules.Label(round.Status)
         };
         detail.Supervisor.Email = string.IsNullOrWhiteSpace(topic.Supervisor?.Email) ? null : topic.Supervisor.Email;
+        // QA-13: sinh viên cần biết đề tài đang được giữ chỗ để khóa nút ghi danh (máy chủ trả 409).
+        if (request.Role == ViewerRole.Student && topic.Source == TopicSource.Lecturer)
+            await ReservationPlanner.FillAsync(new TopicDto[] { detail }, round, today, withNames: false, topics, cancellationToken,
+                new Dictionary<Guid, int>
+                {
+                    [topic.Id] = topic.GroupId is { } g && members.TryGetValue(g, out var held) ? held.Members.Count : 0
+                });
         if (topic.GroupId is { } groupId && members.TryGetValue(groupId, out var group))
         {
             var studentEmails = group.Members.ToDictionary(

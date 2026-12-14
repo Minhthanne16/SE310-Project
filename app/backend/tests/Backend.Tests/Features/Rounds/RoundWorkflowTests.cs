@@ -241,6 +241,51 @@ public sealed class RoundWorkflowTests : IDisposable
     }
 
     [Fact]
+    public async Task DeletingDraftRemovesAssignmentsAndClosesKnownHistoryWithoutDeletingTemplates()
+    {
+        var draft = await Create("Draft to delete");
+        var other = await Create("Other draft");
+        var oldEnd = DateTime.UtcNow.AddDays(-1);
+        using (var seed = _provider.CreateScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var template = new EvaluationTemplate { Name = "Shared", NormalizedName = "SHARED", IsVersionLocked = true };
+            db.EvaluationTemplates.Add(template);
+            foreach (var role in Enum.GetValues<GradingRole>())
+            {
+                db.EvaluationTemplateAssignments.Add(new() { RoundId = draft.Id.ToString(), Role = role, TemplateId = template.Id });
+                db.EvaluationTemplateAssignmentHistory.Add(new() { RoundId = draft.Id.ToString(), Role = role, TemplateId = template.Id });
+            }
+            db.EvaluationTemplateAssignments.Add(new() { RoundId = other.Id.ToString(), Role = GradingRole.Supervisor, TemplateId = template.Id });
+            db.EvaluationTemplateAssignmentHistory.AddRange(
+                new() { RoundId = other.Id.ToString(), Role = GradingRole.Supervisor, TemplateId = template.Id },
+                new() { RoundId = draft.Id.ToString(), Role = GradingRole.Supervisor, TemplateId = template.Id, EndedAt = oldEnd },
+                new() { RoundId = draft.Id.ToString(), Role = GradingRole.Supervisor, TemplateId = template.Id, IsLegacyUncertain = true });
+            await db.SaveChangesAsync();
+        }
+
+        var before = DateTime.UtcNow;
+        var result = await Send(new DeleteRoundCommand(draft.Id));
+        var after = DateTime.UtcNow;
+
+        Assert.Equal(RoundResultStatus.Ok, result.Status);
+        using var check = _provider.CreateScope();
+        var stored = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.False(await stored.ThesisRounds.AnyAsync(r => r.Id == draft.Id));
+        Assert.Equal(other.Id.ToString(), (await stored.EvaluationTemplateAssignments.SingleAsync()).RoundId);
+        var history = await stored.EvaluationTemplateAssignmentHistory.ToListAsync();
+        Assert.Equal(6, history.Count);
+        var ended = history.Where(h => h.RoundId == draft.Id.ToString() && !h.IsLegacyUncertain && h.EndedAt != oldEnd).ToList();
+        Assert.Equal(3, ended.Count);
+        Assert.All(ended, h => Assert.InRange(h.EndedAt!.Value, before, after));
+        Assert.Single(ended.Select(h => h.EndedAt).Distinct());
+        Assert.Contains(history, h => h.EndedAt == oldEnd);
+        Assert.Null(history.Single(h => h.IsLegacyUncertain).EndedAt);
+        Assert.Null(history.Single(h => h.RoundId == other.Id.ToString()).EndedAt);
+        Assert.True((await stored.EvaluationTemplates.SingleAsync()).IsVersionLocked);
+    }
+
+    [Fact]
     public async Task UpdatesInfoOnlyInDraft()
     {
         var a = await Create("Đợt A");

@@ -125,17 +125,33 @@ public sealed class RoundStudentBoardTests : IDisposable
     }
 
     [Fact]
-    public async Task OnlySupervisorsOfTheRoundMayLook()
+    public async Task ReviewersAndCommitteeMembersCanSeeStudentsButUnassignedLecturersCannot()
     {
         var (w, _, _, _) = await Setup();
         await Read(async db =>
         {
-            (await db.RoundParticipants.SingleAsync(p => p.RoundId == w.RoundId && p.UserId == w.C)).IsSupervisor = false;
+            var reviewer = await db.RoundParticipants.SingleAsync(p => p.RoundId == w.RoundId && p.UserId == w.C);
+            reviewer.IsSupervisor = false;
+            reviewer.IsReviewer = true;
+            var committee = await db.RoundParticipants.SingleAsync(p => p.RoundId == w.RoundId && p.UserId == w.D);
+            committee.IsSupervisor = false;
+            committee.IsCommittee = true;
+            var unassigned = await db.RoundParticipants.SingleAsync(p => p.RoundId == w.RoundId && p.UserId == w.E);
+            unassigned.IsSupervisor = false;
+            unassigned.IsReviewer = false;
+            unassigned.IsCommittee = false;
             return await db.SaveChangesAsync();
         });
         var outsider = await Read(db => RoundWorkflowTests.SeedUser(db, UserRole.Lecturer, $"GVX{Guid.NewGuid():N}"[..12]));
 
-        Assert.Equal(TopicResultStatus.Forbidden, (await Board(w.RoundId, w.C)).Status);
+        foreach (var lecturer in new[] { w.C, w.D })
+        {
+            var board = await Board(w.RoundId, lecturer);
+            Assert.Equal(TopicResultStatus.Ok, board.Status);
+            Assert.Equal(4, board.Response.Data!.Total);
+            Assert.All(board.Response.Data.Items, item => Assert.Null(item.TopicCode));
+        }
+        Assert.Equal(TopicResultStatus.Forbidden, (await Board(w.RoundId, w.E)).Status);
         Assert.Equal(TopicResultStatus.NotFound, (await Board(w.RoundId, outsider)).Status);
         Assert.Equal(TopicResultStatus.NotFound, (await Board(Guid.NewGuid(), w.A)).Status);
     }

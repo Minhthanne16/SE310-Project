@@ -218,7 +218,11 @@ describe('RoundEvaluationTab (PDR-065, PDR-070)', () => {
       target: { value: '0' },
     });
     expect(saveBtn()).toBeDisabled();
-    expect(screen.getByText('Tổng hệ số phải lớn hơn 0.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Mỗi hệ số phải là số nguyên từ 0 đến 100 và tổng bốn hệ số phải lớn hơn 0.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('edits grade bounds, classifies the example with them and sends them on save', async () => {
