@@ -10,6 +10,8 @@ Full backend **686/686 pass trên PostgreSQL cô lập, 0 skip**; frontend **727
 
 ## Mục tiêu
 
+**Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Cấu hình tối đa theo đợt và mặc định theo chương trình phải nằm trong 1–2. Còn kiểm dữ liệu cũ, giao diện, API sửa cấu hình và đường sao chép đợt.
+
 **Đối chiếu 12/12/2026, HEAD `ffe5b99` + local đang sửa:** **9/25, 16 mở; CP02 0/3**. Không tick/bỏ tick phase này. A09/A10 do agent khác bổ sung test, R30/Gantt do McClintock sửa; ghi nhận dưới đây là đọc code trước bàn giao, không là kết quả test bản sửa. Phiên chính báo suite PostgreSQL cô lập ban đầu **641/641 pass, 0 skip**; lượt chạy cuối và browser đang chờ phiên chính. Docker đang lên stack mới, không có kết luận bị chặn hạ tầng. Chi tiết AC/owner/OQ ở [MINH-IMPLEMENTATION](MINH-IMPLEMENTATION-2026-12-10.md).
 
 **Targeted evidence tiếp theo từ phiên chính:** A09 guard đầu vào decimal lớn để validation trả 400 thay overflow/500, **67 pass**; A10 PostgreSQL **5 pass**, đã có deterministic cấu hình commit trước mở với defaults và hai phía thứ tự tranh chấp. Không cộng các số targeted vào 641; đây không phải lượt full rerun. Gibbs đang sửa A12 duplicate alias và audit target/before/after, chưa bàn giao test; Kant đang làm browser nhập người dùng. Các AC gộp/OQ/CP02 giữ mở. Nguồn test và giới hạn được ghi trong MINH-IMPLEMENTATION.
@@ -42,6 +44,8 @@ Giáo vụ vận hành một đợt có mốc và người tham gia; SV/GV chỉ
 **Dependencies:** `CP00` cho R07; `CP01` cho tài khoản.
 
 ## Step P02-S02 — Cấu hình chín mốc và chính sách thời gian
+
+**Quyết định 2026-12-15 theo [PDR-085](../decisions/PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Kiểm mặc định chín mốc khi tạo và hai điều kiện riêng của mốc 8/9 khi lưu.
 
 **Đối chiếu A11 ngày 12/12/2026 (HEAD `ffe5b99c` + working tree):** R30 đã sửa trong riêng `RoundRepository.DeleteAsync`: một lần SaveChanges xóa đợt/gán mẫu hiện hành và đóng các khoảng lịch sử xác thực còn mở; giữ mẫu, khóa phiên bản, lịch sử đã đóng/legacy không chắc chắn và gán của đợt khác. Test đỏ→xanh `RoundWorkflowTests.DeletingDraftRemovesAssignmentsAndClosesKnownHistoryWithoutDeletingTemplates`; nhóm RoundWorkflow/EvaluationTemplateWorkflow/RoundMilestoneRule đạt **59/59** trên SQLite. R19 đã sửa tại nút gợi ý của `RoundConfigTab`: dời cả ngày đầu/cuối cùng khoảng lệch, giữ độ dài hợp lệ; `RoundConfigTab.test.tsx` kiểm cuối năm, năm nhuận và mốc một ngày, lưu qua service test rồi đọc lại/vẽ Gantt; suite rounds frontend **213/213**. Không đổi quy tắc mốc 8/9: PDR-067 mục 1–2 và MT04 còn mâu thuẫn. Chưa kiểm PostgreSQL xóa đợt/cạnh tranh hoặc browser API thật trong lát cắt này; không tick thêm P02-S01/S02, CP02 hay G2 chỉ từ bằng chứng này. Số hiện hành Phase 02 **9/25, còn 16**.
 

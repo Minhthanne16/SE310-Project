@@ -1,5 +1,7 @@
 # PDR-002: Xác thực tài khoản, phân quyền theo vai trò và lộ trình mã nguồn
 
+> **Cập nhật 2026-12-14:** Quy tắc đăng nhập đầu và đổi mật khẩu tự nguyện của Sinh viên và Giảng viên đã cập nhật theo [PDR-083](PDR-083-mat-khau-truong-cap-va-doi-mat-khau-tu-nguyen.md).
+
 ## Trạng thái
 
 Đã chấp nhận

@@ -2,6 +2,10 @@
 
 **Trạng thái:** Đang triển khai; chưa đạt nghiệm thu MVP
 
+**Quyết định MVP 2026-12-15 về lịch và mốc:** [PDR-085](../decisions/PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md) chốt câu 11, 16–19. Theo dõi gia hạn đăng ký do lỡ công bố và kiểm tra mốc ở G2/G3; quyền xem phân công, lịch Nháp, điều kiện công bố và xóa Nháp ở G5/G6. Chưa cập nhật bằng chứng nghiệm thu.
+
+**Quyết định MVP 2026-12-15:** [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md) giữ thông báo tối đa 4.000 ký tự và trang `/` công khai có nút Đăng nhập, chốt trần nhóm 2 sinh viên và yêu cầu chỉ công bố từng lượt bảo vệ khi có báo cáo cuối kỳ hợp lệ. Hạn nộp dùng để phát cảnh báo quá hạn. G2/G3 và G4/G6/G8 theo dõi triển khai tương ứng. Các bằng chứng và số đếm theo ngày bên dưới là lịch sử.
+
 **Kiểm chứng PR #69 sau gộp main `31268f4`, 13/12/2026:** Backend build Release đạt; **742/742 test pass, 0 skip** trên PostgreSQL cô lập sau khi sửa test repository theo interface mới. Frontend CI trước bản sửa đã pass; diff hiện tại chỉ sửa test C#. Phase 00–08: **135/222, còn 87**; backlog G0–G8: **50/81, còn 31** (G0 2/6, G1 3/9, G2 5/10, G3 4/10, G4 2/6, G5 4/4, G6 3/4, G7 6/6, G8 21/26); cộng bốn ô phê duyệt là **50/85**. Không tick thêm trong lượt sửa CI; nghiệm thu MVP và CP02 vẫn mở.
 
 **Ảnh chụp trước khi merge main 13/12/2026:** HEAD `ffe5b99` + working tree chưa commit; backend **686/686 pass, 0 skip** trên PostgreSQL cô lập, frontend **727/727 pass** với `--maxWorkers=4`, typecheck/lint/format/build 30 route pass. HTTP acceptance PostgreSQL + MinIO + Mailpit `tests/acceptance/profile-reset.mjs` **6/6 nhóm pass**. A12 đã sửa import trùng mã/email và audit vai trò có target/cờ trước-sau (`RoundLecturerRoleTests` 7/7 pass); test frontend đọc `.xlsx` thực rồi preview/import cùng dữ liệu; ca gửi lại đề xuất vào nhóm cũ từng lỗi trùng `PK_Users` đã sửa và full suite pass. Quyết định mới 13/12: HD/PB/HĐ trong đợt đều xem tab Sinh viên và trạng thái nhóm; handler/UI và test targeted đã cập nhật theo PDR-079. Đếm trực tiếp checkbox hiện hành G0–G8: **41/82, còn 41** (G0 2/6, G1 3/9, G2 4/10, G3 4/10, G4 2/6, G5 1/4, G6 1/4, G7 6/6, G8 18/27); cộng bốn ô phê duyệt là 41/86. Số 44/81 trong ảnh chụp 12/12 bên dưới đếm sai G8, không dùng làm số hiện hành. Chưa tick thêm backlog/checkpoint vì các mục liên quan còn nghiệm thu UI Excel/API thật, dashboard ba vai trò, copy/xóa/mở/kết thúc đợt và quyết định OQ-033(a)/MT06. Các đoạn ngày 12/12 bên dưới giữ làm lịch sử.
@@ -202,7 +206,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G3.3 — Đề xuất đề tài và quyết định GVHD
 
-- [ ] Tạo/sửa/hủy đề xuất chờ, duyệt/từ chối bắt buộc lý do và lịch sử. *(Audit 29/11: Quyết định đề xuất chưa kiểm tra hạn. )*
+- [ ] Tạo/sửa/hủy đề xuất chờ, duyệt/từ chối có lịch sử và từ chối cần lý do. *(Cập nhật 14/12: backend đã kiểm lại hạn sau khi chờ khóa. Còn kiểm xuyên suốt luồng SV/GV trên trình duyệt.)*
 - [x] Áp dụng PDR-012: chỉ hủy khi chờ GV, đề xuất lại dùng nguyên nhóm và không tạo nhóm thứ hai.
 
 *(Đối chiếu 2026-11-15: `TopicProposalRequests`, API đề xuất, màn `/sv/don-dang-ky` và `/gv/de-xuat`; `TopicWorkflowTests`, `RegistrationConcurrencyTests` và test giao diện. PostgreSQL concurrency test cần chạy lại trên DB test khi nghiệm thu E2E.)*
@@ -210,6 +214,8 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 **Checkpoint G3:** Nhóm 1 SV và 2 SV hoàn thành đầy đủ ghi danh hoặc đề xuất trên UI/API thật, gồm ca cạnh tranh.
 
 #### G3.4 — Giữ chỗ Sinh viên khi Giảng viên gửi đề tài (PDR-068)
+
+**Đối chiếu 14/12:** lời mời xác nhận cũ của đề tài không còn nhóm không chặn ghi danh và không sống lại khi đề tài được ghi danh lần nữa. Chuyển Expired kiểm lại hạn trong transaction. G3.4 vẫn mở do OQ-033(c) và nghiệm thu trình duyệt.
 > **Cập nhật 2026-12-12 (phần 2/4, PR #67):** QA-09/10/13/14 đã có regression (kể cả đua tranh trên PostgreSQL). G3.4 chưa đóng toàn bộ: email xác nhận chờ OQ-033(c).
 
 **Mở lại 12/12 theo QA-09 (B04):** planner `Backend.Application/Topics/TopicReservations.cs` kiểm sức chứa trước transaction; `TopicRepository.SaveReservationChangesAsync` chỉ BeginTransaction rồi cancel/add/save, không khóa đề tài/đọc lại sức chứa lúc ghi. Vì vậy ô đầu không đủ bất biến concurrent maxGroupSize, dù UI nhập/lookup đã có. Đây là xác nhận gap bằng code, **chưa tái hiện runtime race** trong lượt này. Cần B04 bổ sung kiểm nguyên tử và PostgreSQL barrier test max=2, hai request thêm các SV khác nhau, assert tổng Pending+membership không vượt max. Giữ nội dung triển khai cũ bên dưới làm bằng chứng phần đã có, không là kết luận AC hoàn tất.

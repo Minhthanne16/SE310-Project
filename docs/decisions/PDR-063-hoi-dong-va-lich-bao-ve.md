@@ -1,5 +1,9 @@
 # PDR-063: Hội đồng và lịch bảo vệ (P06-S01/S02/S03)
 
+> **Cập nhật 2026-12-15:** [PDR-084](PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md) bổ sung kiểm tra báo cáo cuối kỳ đã quá hạn và công bố theo từng lượt. Phần công bố bên dưới cần đối chiếu khi triển khai.
+
+> **Cập nhật 2026-12-15 theo [PDR-085](PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Đã chốt trường lịch có thể để trống ở Nháp, quyền xem Nháp của giảng viên được phân công và hạn xóa Nháp theo mốc Lịch bảo vệ. Công bố từng lượt vẫn theo PDR-084.
+
 ## Trạng thái
 
 Đã chấp nhận ngày 2026-11-17 khi triển khai Phase 06. Bốn điểm tài liệu và canvas chưa thống nhất đã được người dùng chốt trực tiếp cùng ngày (mục "Quyết định của người dùng"). Quy tắc còn lại thực thi [PDR-014](PDR-014-chan-trung-phong-bao-ve.md)–[PDR-020](PDR-020-khoa-thay-thanh-vien-hoi-dong-sau-diem.md), [BUSINESS_RULES](../requirements/BUSINESS_RULES.md) và DESIGN 03 · Hội đồng bảo vệ, không đổi chúng. Các mục ghi "lựa chọn triển khai" do người làm task đề xuất; nhóm có thể đổi trong PDR sau. **Bổ sung 2026-11-23 ([PDR-070](PDR-070-vai-tro-giang-vien-trong-dot.md)): thành viên hội đồng chỉ chọn từ Giảng viên có vai trò Hội đồng trong đợt, lập hội đồng làm trong tab Đánh giá của đợt, và đề tài không xếp vào hội đồng có Chủ tịch hoặc Thư ký là GVHD của đề tài đó.**

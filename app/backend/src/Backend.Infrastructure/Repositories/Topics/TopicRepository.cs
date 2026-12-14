@@ -120,13 +120,18 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         return true;
     }
 
+    private IQueryable<ThesisTopic> PendingProposal(Guid topicId, DateOnly? today) =>
+        context.ThesisTopics.Where(t => t.Id == topicId && t.Source == TopicSource.StudentProposal && t.Status == TopicStatus.PendingApproval
+            && (today == null || !context.RoundMilestones.Any(m => m.RoundId == t.RoundId
+                && m.Key == MilestoneKey.TopicRegistration && m.EndDate < today)));
+
     public async Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field,
         string description, string? requirements, DateTime now, TopicHistoryEntry history,
-        CancellationToken cancellationToken = default)
+        Func<DateOnly> registrationToday, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        var updated = await context.ThesisTopics
-            .Where(t => t.Id == topicId && t.Source == TopicSource.StudentProposal && t.Status == TopicStatus.PendingApproval)
+        await LockTopicAsync(topicId, cancellationToken);
+        var updated = await PendingProposal(topicId, registrationToday())
             .ExecuteUpdateAsync(s => s
                 .SetProperty(t => t.SupervisorId, supervisorId)
                 .SetProperty(t => t.Title, title)
@@ -149,12 +154,8 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Khóa dòng trước rồi mới đọc ngày: request chờ khóa phải dùng thời điểm sau khi có khóa, không phải lúc bắt đầu chờ.
         await LockTopicAsync(topicId, cancellationToken);
-        var today = registrationToday?.Invoke();
-        var updated = await context.ThesisTopics
-            .Where(t => t.Id == topicId && t.Source == TopicSource.StudentProposal && t.Status == TopicStatus.PendingApproval)
+        var updated = await PendingProposal(topicId, registrationToday?.Invoke())
             .Where(t => expectedSupervisorId == null || t.SupervisorId == expectedSupervisorId)
-            .Where(t => today == null || !context.RoundMilestones.Any(m => m.RoundId == t.RoundId
-                && m.Key == MilestoneKey.TopicRegistration && m.EndDate < today))
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, nextStatus).SetProperty(t => t.UpdatedAt, now), cancellationToken);
         if (updated == 0) return false;
 
@@ -220,13 +221,28 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         return true;
     }
 
-    public async Task<bool> CloseReservationAsync(Guid id, ReservationStatus status, DateTime now,
+    // Đồng bộ tác vụ hết hạn với thao tác cập nhật mốc của đợt.
+    private async Task LockRoundScheduleAsync(Guid roundId, CancellationToken cancellationToken)
+    {
+        if (context.Database.IsNpgsql())
+            await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisRounds\" WHERE \"Id\" = {roundId} FOR NO KEY UPDATE", cancellationToken);
+    }
+
+    public async Task<bool> CloseReservationAsync(Guid id, Guid roundId, ReservationStatus status, DateTime now,
         IReadOnlyCollection<TopicHistoryEntry> history, IReadOnlyCollection<Notification> notifications,
-        CancellationToken cancellationToken = default)
+        Func<DateOnly> registrationToday, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await LockRoundScheduleAsync(roundId, cancellationToken);
+        if (context.Database.IsNpgsql())
+            await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"TopicReservations\" WHERE \"Id\" = {id} FOR NO KEY UPDATE", cancellationToken);
+
+        var today = registrationToday();
+        var expire = status == ReservationStatus.Expired;
         var updated = await context.TopicReservations
-            .Where(r => r.Id == id && r.Status == ReservationStatus.Pending)
+            .Where(r => r.Id == id && r.RoundId == roundId && r.Status == ReservationStatus.Pending)
+            .Where(r => expire == context.RoundMilestones.Any(m =>
+                m.RoundId == r.RoundId && m.Key == MilestoneKey.TopicRegistration && m.EndDate < today))
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, status).SetProperty(r => r.RespondedAt, now), cancellationToken);
         if (updated == 0)
         {
@@ -240,10 +256,17 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         return true;
     }
 
-    public async Task<int> CloseRegistrationAsync(Guid roundId, DateTime now,
+    public async Task<int> CloseRegistrationAsync(Guid roundId, DateTime now, DateOnly today,
         Func<Guid, TopicStatus, TopicStatus, TopicHistoryEntry> history, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await LockRoundScheduleAsync(roundId, cancellationToken);
+        var stillDue = await context.ThesisRounds.AnyAsync(round =>
+            round.Id == roundId && round.Status == RoundStatus.Running && round.TopicsPublishedAt != null
+            && context.RoundMilestones.Any(m => m.RoundId == round.Id && m.Key == MilestoneKey.TopicRegistration && m.EndDate < today),
+            cancellationToken);
+        if (!stillDue) return 0;
+
         var candidates = await context.ThesisTopics.AsNoTracking()
             .Where(t => t.RoundId == roundId && (t.Status == TopicStatus.NotRegistered || t.Status == TopicStatus.Registered
                 || t.Status == TopicStatus.PendingApproval))
