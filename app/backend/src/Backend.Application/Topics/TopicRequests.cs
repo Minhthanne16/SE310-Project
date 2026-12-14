@@ -461,6 +461,13 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
             Status = RoundRules.Label(round.Status)
         };
         detail.Supervisor.Email = string.IsNullOrWhiteSpace(topic.Supervisor?.Email) ? null : topic.Supervisor.Email;
+        // QA-13: sinh viên cần biết đề tài đang được giữ chỗ để khóa nút ghi danh (máy chủ trả 409).
+        if (request.Role == ViewerRole.Student && topic.Source == TopicSource.Lecturer)
+            await ReservationPlanner.FillAsync(new TopicDto[] { detail }, round, today, withNames: false, topics, cancellationToken,
+                new Dictionary<Guid, int>
+                {
+                    [topic.Id] = topic.GroupId is { } g && members.TryGetValue(g, out var held) ? held.Members.Count : 0
+                });
         if (topic.GroupId is { } groupId && members.TryGetValue(groupId, out var group))
         {
             var studentEmails = group.Members.ToDictionary(

@@ -53,6 +53,8 @@ public class TopicDto
     // PDR-068 mục 5: số chỗ đang giữ chờ xác nhận và số chỗ còn trống.
     public int ReservedCount { get; set; }
     public int OpenSeats { get; set; }
+    // QA-13: còn lời mời giữ chỗ hiệu lực (chờ xác nhận chưa hết hạn hoặc đã xác nhận) nên tạm không nhận ghi danh.
+    public bool Reserved { get; set; }
     // GVHD và danh sách đề tài của đợt (Giáo vụ): sinh viên được mời giữ chỗ (chờ/đã xác nhận).
     public List<TopicReservationDto>? Reservations { get; set; }
     // Cảnh báo không chặn khi lưu (ví dụ sinh viên đang được giữ chỗ ở đề tài khác).

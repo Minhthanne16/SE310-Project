@@ -151,6 +151,8 @@ export interface Topic {
   lateUnreviewed?: boolean;
   // Lời mời giữ chỗ còn hiệu lực hoặc đã xác nhận (PDR-068), cho bộ lọc loc=giu-cho.
   reservations?: TopicReservation[];
+  // QA-13: đề tài đang được giữ chỗ, sinh viên tạm không ghi danh được.
+  reserved?: boolean;
   // Phiên bản cũ trước, mới sau.
   submissions: TopicSubmission[];
   scores: StudentScore[];
@@ -228,6 +230,8 @@ export interface TopicDto {
   // PDR-068 mục 5: chỗ đang giữ chờ xác nhận và chỗ còn trống.
   reservedCount?: number;
   openSeats?: number;
+  // QA-13: còn lời mời giữ chỗ hiệu lực nên tạm không nhận ghi danh (danh sách công bố, chi tiết cho SV).
+  reserved?: boolean;
   // Chỉ GVHD: sinh viên được mời giữ chỗ.
   reservations?: TopicReservation[] | null;
   // Cảnh báo không chặn khi lưu (đang giữ chỗ ở đề tài khác...).
@@ -344,7 +348,7 @@ export interface MyReservation {
   canRespond: boolean;
 }
 
-// Hợp đồng P03-S03. Người gửi là đại diện khi tạo/sửa; bất kỳ thành viên nào hủy khi đơn còn chờ.
+// Hợp đồng P03-S03. Người gửi là đại diện khi tạo/sửa; bất kỳ thành viên nào hủy khi đơn còn chờ (PDR-012; riêng hủy ghi danh đề tài công bố chỉ đại diện, PDR-047).
 export interface ProposalInput extends TopicInput {
   roundId: string;
   supervisorId: string;

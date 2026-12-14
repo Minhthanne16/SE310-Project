@@ -162,7 +162,7 @@ public sealed class TopicReservationTests : IDisposable
     }
 
     [Fact]
-    public async Task StudentsConfirmIntoOneGroupAndFreeSeatsOpenToOthers()
+    public async Task StudentsConfirmIntoOneGroupAndNobodyElseJoinsByRegistering()
     {
         var (w, s) = await Setup();
         var topic = (await Create(w, w.A, s[0], s[1])).Response.Data!;
@@ -186,15 +186,12 @@ public sealed class TopicReservationTests : IDisposable
         // Người khác gọi lời mời này: như không tồn tại.
         Assert.Equal(TopicResultStatus.NotFound, (await Send(new ConfirmReservationCommand(s[2], invite.Id))).Status);
 
-        // s[1] từ chối: chỗ trả lại, s[2] ghi danh vào chính nhóm đó.
+        // s[1] từ chối: chỗ trả lại nhưng đề tài đã có nhóm nên không ai ghi danh vào thêm (PDR-068 G1 bỏ 2026-12-12).
         var second = (await Send(new ListMyReservationsQuery(s[1], w.RoundId))).Response.Data!.Single();
         Assert.Equal(TopicResultStatus.Ok, (await Send(new DeclineReservationCommand(s[1], second.Id))).Status);
         Assert.Equal(TopicResultStatus.Ok, (await Send(new DeclineReservationCommand(s[1], second.Id))).Status);
-        var joined = await Send(new RegisterTopicCommand(s[2], topic.Id, null));
-        Assert.Equal(TopicResultStatus.Ok, joined.Status);
-        Assert.Equal(2, await Read(db => db.GroupMembers.CountAsync(m => m.GroupId == t.GroupId)));
-        // Nhóm đủ: sinh viên khác không vào được.
-        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[3], topic.Id, null))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[2], topic.Id, null))).Status);
+        Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.GroupId == t.GroupId)));
     }
 
     // Bộ lọc loc=giu-cho của Giáo vụ đọc reservations từ danh sách đề tài của đợt; cảnh báo đếm sinh viên, không đếm lời mời.
@@ -227,14 +224,16 @@ public sealed class TopicReservationTests : IDisposable
         var topic = (await Create(w, w.A, s[0])).Response.Data!;
         await Publish(w);
         Today(9, 12);
-        // Còn 1 chỗ trống (1 chỗ đang giữ): nhóm 2 người không ghi danh được, 1 người thì được.
+        // Đề tài còn lời mời hiệu lực thì tạm không nhận ghi danh của ai (nhóm 2 người hay 1 người).
         var codes = await Read(db => db.Users.Where(u => u.Id == s[2]).Select(u => u.UserCode).ToListAsync());
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[1], topic.Id, codes))).Status);
         var published = (await Send(new ListPublishedTopicsQuery(s[1], w.RoundId))).Response.Data!.Items.Single(i => i.Id == topic.Id);
         Assert.Equal(1, published.ReservedCount);
         Assert.Equal(1, published.OpenSeats);
         Assert.Empty(published.Group);
-        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[1], topic.Id, null))).Status);
+        var single = await Send(new RegisterTopicCommand(s[1], topic.Id, null));
+        Assert.Equal(TopicResultStatus.Conflict, single.Status);
+        Assert.Equal(TopicRules.TopicReservedMessage, single.Response.Message);
 
         // Cảnh báo Trang chủ trong 2 ngày trước hạn (16/09).
         Today(9, 15);
@@ -343,23 +342,6 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.StudentId == s[0])));
     }
 
-    // Ghi danh thường vào chính đề tài được mời: không ghi/báo là "vào nhóm ở đề tài khác".
-    [Fact]
-    public async Task RegisteringTheInvitedTopicItselfIsNotReportedAsAnotherTopic()
-    {
-        var (w, s) = await Setup();
-        var x = (await Create(w, w.A, s[0])).Response.Data!;
-        await Publish(w);
-        Today(9, 12);
-
-        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[0], x.Id, null))).Status);
-
-        Assert.Equal(ReservationStatus.Superseded, (await Reservations(x.Id)).Single().Status);
-        var entry = await Read(db => db.TopicHistoryEntries.SingleAsync(h => h.TopicId == x.Id && h.Action == "Giữ chỗ được thay thế"));
-        Assert.DoesNotContain("đề tài khác", entry.Detail);
-        Assert.Empty(await Read(db => db.Notifications.Where(n => n.RecipientUserId == w.A && n.Text.Contains("đề tài khác")).ToListAsync()));
-    }
-
     // B05: ghi danh thất bại (rollback) không được giải phóng nhầm lời mời của SV.
     [Fact]
     public async Task AFailedRegistrationDoesNotReleaseTheStudentsInvitation()
@@ -376,24 +358,6 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(ReservationStatus.Pending, (await Reservations(x.Id)).Single().Status);
         Assert.Equal(0, await Read(db => db.TopicHistoryEntries.CountAsync(h => h.Action == "Giữ chỗ được thay thế")));
         Assert.Equal(0, await Read(db => db.GroupMembers.CountAsync(m => m.StudentId == s[0])));
-    }
-
-    [Fact]
-    public async Task JoiningAReservationGroupReleasesTheJoinersOtherInvitation()
-    {
-        var (w, s) = await Setup();
-        await SetMax(w, 3);
-        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
-        var y = (await Create(w, w.B, s[2])).Response.Data!;
-        await Publish(w);
-        Today(9, 12);
-        var invite = (await Reservations(x.Id)).Single(r => r.StudentId == s[0]);
-        Assert.Equal(TopicResultStatus.Ok, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
-
-        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[2], x.Id, null))).Status);
-
-        Assert.Equal(ReservationStatus.Superseded, (await Reservations(y.Id)).Single().Status);
-        Assert.Equal(ReservationStatus.Pending, (await Reservations(x.Id)).Single(r => r.StudentId == s[1]).Status);
     }
 
     // B06a/QA-13: Declined/Expired/Cancelled chỉ còn lịch sử, nhóm thường không thành nhóm mở.
@@ -420,21 +384,6 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.GroupId == db.ThesisTopics.Single(t => t.Id == topic.Id).GroupId)));
     }
 
-    [Fact]
-    public async Task AGroupWithAValidConfirmationStillAcceptsSomeoneIntoTheFreeSeat()
-    {
-        var (w, s) = await Setup();
-        var topic = (await Create(w, w.A, s[0], s[1])).Response.Data!;
-        await Publish(w);
-        Today(9, 12);
-        var first = (await Reservations(topic.Id)).Single(r => r.StudentId == s[0]);
-        var second = (await Reservations(topic.Id)).Single(r => r.StudentId == s[1]);
-        await Send(new ConfirmReservationCommand(s[0], first.Id));
-        await Send(new DeclineReservationCommand(s[1], second.Id));
-
-        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[2], topic.Id, null))).Status);
-    }
-
     // B06b/QA-14: xác nhận → hủy ghi danh → xác nhận lại không trả thành công giả; lịch sử xác nhận vẫn còn.
     [Fact]
     public async Task ConfirmAfterTheRegistrationWasCancelledIsRejected()
@@ -450,10 +399,10 @@ public sealed class TopicReservationTests : IDisposable
         var again = await Send(new ConfirmReservationCommand(s[0], invite.Id));
 
         Assert.Equal(TopicResultStatus.Conflict, again.Status);
-        Assert.Contains("hủy ghi danh", again.Response.Message);
+        // QA-14: hủy ghi danh đóng hẳn lời mời (Cancelled), nên không còn chờ xác nhận.
         var stored = await Read(db => db.ThesisTopics.SingleAsync(t => t.Id == topic.Id));
         Assert.Equal((TopicStatus.NotRegistered, (Guid?)null), (stored.Status, stored.GroupId));
-        Assert.Equal(ReservationStatus.Confirmed, (await Reservations(topic.Id)).Single().Status);
+        Assert.Equal(ReservationStatus.Cancelled, (await Reservations(topic.Id)).Single().Status);
         Assert.Equal(1, await Read(db => db.TopicHistoryEntries.CountAsync(h => h.TopicId == topic.Id && h.Action == ReservationRules.Confirm)));
         // Nhóm được giữ (PDR-047): sinh viên vẫn thuộc nhóm cũ và ghi danh lại bình thường.
         Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[0], topic.Id, null))).Status);
@@ -551,5 +500,152 @@ public sealed class TopicReservationTests : IDisposable
         var board = (await Send(new GetRoundStudentBoardQuery(w.RoundId, w.B, null, null, null))).Response.Data!;
         Assert.Equal(RoundStudentStates.Reserved, board.Items.Single(i => i.Id == s[0]).State);
         Assert.Equal(RoundStudentStates.NoGroup, board.Items.Single(i => i.Id == s[1]).State);
+    }
+
+    // QA-10: sinh viên tự lập nhóm/ghi danh/đề xuất ở nơi khác thì lời mời còn chờ không được giữ chỗ nữa.
+    [Fact]
+    public async Task RegisteringElsewhereSupersedesPendingInvitationsAndFreesSeats()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        var y = (await Create(w, w.B, s[0])).Response.Data!;
+        var z = (await Create(w, w.B)).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[0], z.Id, null))).Status);
+
+        Assert.Equal(ReservationStatus.Superseded, (await Reservations(x.Id)).Single(r => r.StudentId == s[0]).Status);
+        Assert.Equal(ReservationStatus.Superseded, (await Reservations(y.Id)).Single().Status);
+        Assert.Equal(ReservationStatus.Pending, (await Reservations(x.Id)).Single(r => r.StudentId == s[1]).Status);
+        // Chỗ của s[0] ở đề tài X được trả lại: chỉ còn một chỗ giữ cho s[1].
+        var published = (await Send(new ListPublishedTopicsQuery(s[2], w.RoundId))).Response.Data!.Items.Single(i => i.Id == x.Id);
+        Assert.Equal(1, published.ReservedCount);
+        Assert.Equal(1, published.OpenSeats);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], (await Reservations(x.Id)).Single(r => r.StudentId == s[0]).Id))).Status);
+    }
+
+    // Đề tài còn lời mời hiệu lực thì tạm không nhận ghi danh của ai, kể cả người được mời (họ dùng xác nhận);
+    // hết lời mời hiệu lực thì như đề tài thường.
+    [Fact]
+    public async Task ReservedTopicRejectsRegistrationUntilTheInvitationsAreGone()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+
+        var byInvited = await Send(new RegisterTopicCommand(s[0], x.Id, null));
+        Assert.Equal(TopicResultStatus.Conflict, byInvited.Status);
+        Assert.Equal(TopicRules.TopicReservedMessage, byInvited.Response.Message);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[1], x.Id, null))).Status);
+        Assert.Equal(0, await Read(db => db.GroupMembers.CountAsync(m => m.RoundId == w.RoundId)));
+        // Sinh viên thấy đề tài đang giữ chỗ để giao diện khóa nút ghi danh (danh sách công bố và chi tiết).
+        Assert.True((await Send(new GetTopicQuery(x.Id, s[1], ViewerRole.Student))).Response.Data!.Reserved);
+        Assert.True((await Send(new ListPublishedTopicsQuery(s[1], w.RoundId))).Response.Data!.Items.Single(i => i.Id == x.Id).Reserved);
+
+        var invite = (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single();
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new DeclineReservationCommand(s[0], invite.Id))).Status);
+        Assert.False((await Send(new GetTopicQuery(x.Id, s[1], ViewerRole.Student))).Response.Data!.Reserved);
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[1], x.Id, null))).Status);
+    }
+
+    [Fact]
+    public async Task ProposingATopicSupersedesPendingInvitationsOfTheGroupMembers()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var codes = await Read(db => db.Users.Where(u => u.Id == s[1]).Select(u => u.UserCode).ToListAsync());
+
+        var proposal = await Send(new CreateProposalCommand(s[0], new ProposalInputDto
+        {
+            RoundId = w.RoundId, Title = "Đề xuất của nhóm", Field = "CNPM", Description = "Mô tả", SupervisorId = w.B, MemberCodes = codes
+        }));
+
+        Assert.Equal(TopicResultStatus.Created, proposal.Status);
+        Assert.All(await Reservations(x.Id), r => Assert.Equal(ReservationStatus.Superseded, r.Status));
+        var published = (await Send(new ListPublishedTopicsQuery(s[2], w.RoundId))).Response.Data!.Items.Single(i => i.Id == x.Id);
+        Assert.Equal(0, published.ReservedCount);
+        Assert.Equal(2, published.OpenSeats);
+    }
+
+    // QA-14: hủy ghi danh thì lời mời đã xác nhận đóng hẳn, không xác nhận lại để "giữ chỗ" nữa.
+    [Fact]
+    public async Task CancellingRegistrationClosesTheConfirmedInvitationForGood()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var invite = (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single();
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
+
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new CancelRegistrationCommand(s[0], x.Id))).Status);
+
+        Assert.Equal(ReservationStatus.Cancelled, (await Reservations(x.Id)).Single().Status);
+        Assert.Equal(TopicStatus.NotRegistered, (await Read(db => db.ThesisTopics.SingleAsync(t => t.Id == x.Id))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new DeclineReservationCommand(s[0], invite.Id))).Status);
+    }
+
+    // Dữ liệu cũ: lời mời còn Confirmed dù nhóm đã hủy ghi danh vẫn không được báo "đã xác nhận".
+    [Fact]
+    public async Task LegacyConfirmedInvitationWithoutGroupIsNotReportedAsConfirmed()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var invite = (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single();
+        await Read(async db =>
+        {
+            (await db.TopicReservations.SingleAsync(r => r.Id == invite.Id)).Status = ReservationStatus.Confirmed;
+            return await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
+    }
+
+    // QA-13: đề tài đã có nhóm thì không ai tự ghi danh vào thêm, kể cả đề tài từng có lời mời; người được mời dùng xác nhận.
+    [Fact]
+    public async Task NoOneJoinsAnExistingGroupByRegisteringAndInvitedStudentsConfirmInstead()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var first = (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single();
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new ConfirmReservationCommand(s[0], first.Id))).Status);
+
+        // Người lạ và cả người đang được mời đều không vào nhóm bằng ghi danh.
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[2], x.Id, null))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[1], x.Id, null))).Status);
+        Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.RoundId == w.RoundId)));
+
+        // Người được mời vào nhóm bằng xác nhận lời mời.
+        var second = (await Send(new ListMyReservationsQuery(s[1], w.RoundId))).Response.Data!.Single();
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new ConfirmReservationCommand(s[1], second.Id))).Status);
+        Assert.Equal(2, await Read(db => db.GroupMembers.CountAsync(m => m.RoundId == w.RoundId)));
+    }
+
+    // Đề tài từng có lời mời nhưng đều bị từ chối vẫn là đề tài thường: nhóm đầu giữ, người sau bị chặn.
+    [Fact]
+    public async Task TopicWithOnlyDeclinedInvitationsBehavesLikeANormalTopic()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0], s[1])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        foreach (var student in new[] { s[0], s[1] })
+        {
+            var invite = (await Send(new ListMyReservationsQuery(student, w.RoundId))).Response.Data!.Single();
+            Assert.Equal(TopicResultStatus.Ok, (await Send(new DeclineReservationCommand(student, invite.Id))).Status);
+        }
+
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[2], x.Id, null))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RegisterTopicCommand(s[3], x.Id, null))).Status);
+        Assert.Equal(1, await Read(db => db.GroupMembers.CountAsync(m => m.RoundId == w.RoundId)));
     }
 }

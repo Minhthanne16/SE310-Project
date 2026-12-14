@@ -127,7 +127,7 @@ public sealed class TopicsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<MyRegistrationDto>>> Register(Guid id, RegisterTopicDto dto, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new RegisterTopicCommand(CurrentUserId, id, dto.MemberCodes), cancellationToken));
 
-    // Bất kỳ thành viên nào hủy cho cả nhóm; nhóm giữ nguyên (PDR-047).
+    // Chỉ đại diện hủy cho cả nhóm; nhóm giữ nguyên (PDR-047, sửa 2026-12-12).
     [HttpDelete("{id:guid}/registration")]
     [Authorize(Roles = AppRoles.Student)]
     public async Task<ActionResult<ApiResponse<MyRegistrationDto>>> CancelRegistration(Guid id, CancellationToken cancellationToken) =>

@@ -55,6 +55,10 @@ public static class ReservationRules
     public static bool ActivePending(TopicReservation r, ThesisRound round, DateOnly today) =>
         Effective(r, round, today) == ReservationStatus.Pending;
 
+    // QA-13: đề tài còn lời mời chờ xác nhận chưa hết hạn hoặc đã xác nhận thì tạm không nhận ghi danh từ sinh viên.
+    public static bool HoldsTopic(IEnumerable<TopicReservation> reservations, ThesisRound round, DateOnly today) =>
+        reservations.Any(r => r.Status == ReservationStatus.Confirmed || ActivePending(r, round, today));
+
     // Số chỗ (PDR-068 mục 5): đã có trong nhóm + đang giữ chỗ chờ xác nhận; còn trống = tối đa − hai số đó.
     public static (int Reserved, int Open) Seats(ThesisRound round, int members, IEnumerable<TopicReservation> reservations, DateOnly today)
     {
@@ -178,6 +182,7 @@ internal static class ReservationPlanner
             var list = all[dto.Id].ToList();
             var members = memberCounts?.GetValueOrDefault(dto.Id) ?? dto.Group.Count;
             (dto.ReservedCount, dto.OpenSeats) = ReservationRules.Seats(round, members, list, today);
+            dto.Reserved = ReservationRules.HoldsTopic(list, round, today);
             if (withNames)
                 dto.Reservations = list
                     .Where(r => r.Status is ReservationStatus.Pending or ReservationStatus.Confirmed)

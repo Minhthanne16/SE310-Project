@@ -358,14 +358,19 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task TwoMembersCancellingAtOnceTakeEffectOnce()
+    public async Task RepresentativeCancellingSeveralTimesAtOnceTakesEffectOnce()
     {
         var w = await PublishedRound(students: 2, topics: 1);
         var (rep, partner) = (w.Students[0], w.Students[1]);
         var group = (await Register(rep, w.Topics[0], partner.Code)()).Response.Data!.Group!;
         _clock.Advance(TimeSpan.FromMinutes(1));
 
-        var results = await Race(Cancel(rep, w.Topics[0]), Cancel(partner, w.Topics[0]), Cancel(partner, w.Topics[0]));
+        // PDR-047 (sửa 2026-12-12): chỉ đại diện được hủy; thành viên thường bị chặn và không đổi gì.
+        var denied = await Cancel(partner, w.Topics[0])();
+        Assert.Equal(TopicResultStatus.Forbidden, denied.Status);
+        Assert.Equal(TopicRules.OnlyRepresentativeCancelMessage, denied.Response.Message);
+
+        var results = await Race(Cancel(rep, w.Topics[0]), Cancel(rep, w.Topics[0]), Cancel(rep, w.Topics[0]));
 
         Assert.Single(results, r => r.Status == TopicResultStatus.Ok);
         Assert.All(results.Where(r => r.Status != TopicResultStatus.Ok), r =>
@@ -401,7 +406,7 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
         await Register(rep, w.Topics[0], partner.Code)();
         _clock.Advance(TimeSpan.FromMinutes(1));
 
-        var results = await Race(Cancel(partner, w.Topics[0]), Register(other, w.Topics[0]));
+        var results = await Race(Cancel(rep, w.Topics[0]), Register(other, w.Topics[0]));
 
         Assert.Equal(TopicResultStatus.Ok, results[0].Status);
         // Ghi danh của nhóm khác thắng hoặc thua tùy thứ tự, nhưng bất biến luôn giữ.

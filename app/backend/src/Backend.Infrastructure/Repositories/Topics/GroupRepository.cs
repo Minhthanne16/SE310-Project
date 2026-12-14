@@ -260,54 +260,6 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
         }
     }
 
-    public async Task<JoinGroupOutcome> JoinTopicGroupAsync(Guid topicId, Guid groupId, Guid roundId, IReadOnlyCollection<Guid> studentIds,
-        int maxGroupSize, DateTime now, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications,
-        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default)
-    {
-        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
-        try
-        {
-            await LockTopicAsync(topicId, cancellationToken);
-            if (registrationClosed?.Invoke() == true)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return JoinGroupOutcome.RegistrationClosed;
-            }
-            var current = await context.ThesisTopics.AsNoTracking().Where(t => t.Id == topicId).Select(t => t.GroupId).SingleAsync(cancellationToken);
-            if (current != groupId)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return JoinGroupOutcome.TopicChanged;
-            }
-            var members = await context.GroupMembers.CountAsync(m => m.GroupId == groupId, cancellationToken);
-            var pending = await context.TopicReservations.CountAsync(r => r.TopicId == topicId && r.Status == ReservationStatus.Pending, cancellationToken);
-            if (members + pending + studentIds.Count > maxGroupSize)
-            {
-                await transaction.RollbackAsync(cancellationToken);
-                return JoinGroupOutcome.NoSeat;
-            }
-            context.GroupMembers.AddRange(studentIds.Select(id => new GroupMember { GroupId = groupId, RoundId = roundId, StudentId = id, CreatedAt = now }));
-            await SupersedeInvitesAsync(roundId, studentIds, null, now, cancellationToken, topicId);
-            context.TopicHistoryEntries.Add(history);
-            context.Notifications.AddRange(notifications);
-            await context.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            return JoinGroupOutcome.Joined;
-        }
-        catch (DbUpdateException ex) when (UniqueViolation(ex, "IX_GroupMembers_RoundId_StudentId"))
-        {
-            await transaction.RollbackAsync(CancellationToken.None);
-            Reset();
-            return JoinGroupOutcome.MemberTaken;
-        }
-        catch (Exception ex) when (Deadlock(ex))
-        {
-            await transaction.RollbackAsync(CancellationToken.None);
-            Reset();
-            return JoinGroupOutcome.MemberTaken;
-        }
-    }
-
     public async Task<bool> CancelAsync(Guid topicId, Guid groupId, Guid actorId, DateTime now, TopicHistoryEntry history,
         Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default)
     {
@@ -330,6 +282,13 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
         await context.TopicRegistrations
             .Where(r => r.TopicId == topicId && r.GroupId == groupId && r.CancelledAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.CancelledAt, now).SetProperty(r => r.CancelledById, actorId), cancellationToken);
+        // QA-14: thành viên nhóm được mời vào đề tài này mà hủy ghi danh thì lời mời đóng hẳn (Cancelled), không xác nhận lại được.
+        var memberIds = context.GroupMembers.Where(m => m.GroupId == groupId).Select(m => m.StudentId);
+        await context.TopicReservations
+            .Where(r => r.TopicId == topicId && memberIds.Contains(r.StudentId)
+                && (r.Status == ReservationStatus.Confirmed || r.Status == ReservationStatus.Pending))
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, ReservationStatus.Cancelled).SetProperty(r => r.RespondedAt, now),
+                cancellationToken);
         context.TopicHistoryEntries.Add(history);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

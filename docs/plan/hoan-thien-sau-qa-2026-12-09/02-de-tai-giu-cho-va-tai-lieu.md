@@ -74,6 +74,8 @@
 
 ### B05 — Giải phóng lời mời khi SV ghi danh ở đề tài khác (QA-10)
 
+**Trạng thái 2026-12-12:** đã code đường ghi danh thường, xác nhận giữ chỗ và đề xuất đề tài (`GroupRepository.SupersedeInvitesAsync` sau khi gộp main 2026-12-14; đường vào nhóm sẵn có đã bỏ theo PDR-068 G1, `TopicRegistrationRequests`), 4 test SQLite trong `TopicReservationTests`. Còn: lịch sử/thông báo cho lời mời bị thay thế, test PostgreSQL hai giao dịch (tiêu chí 2–3).
+
 **Loại/ưu tiên/owner:** bug P1, BE. **Ánh xạ:** P03-S02/G3.4; PDR-068. **Phụ thuộc:** B03/B04; MT08/A02 nếu cách ánh xạ trạng thái/lịch sử không đủ rõ trong PDR.
 
 **Đầu việc:** đi qua mọi đường tạo tư cách thành viên, kể cả ghi danh thường/đề xuất được duyệt/confirm. Đồng bộ lời mời không còn đủ điều kiện ở các đề tài cùng đợt trong giao dịch, dùng trạng thái đã có nếu được quy tắc cho phép; không tự thêm enum hay xóa lịch sử.
@@ -87,6 +89,8 @@
 **Kiểm chứng:** workflow, HTTP và PostgreSQL hai giao dịch với X/Y; kiểm UI lời mời và danh sách chỗ. **Phạm vi:** `GroupRepository`, `TopicReservations`, membership creation callers, notification/history và tests.
 
 ### B06 — Eligibility nhập nhóm và confirm sau hủy (QA-13/14)
+
+**Trạng thái 2026-12-12:** B06a (xử lý bằng cách bỏ đường vào nhóm sẵn có, PDR-068 G1) và B06b đã code và test backend (SQLite). Quyết định: hủy ghi danh thì lời mời của SV đó đóng hẳn (Cancelled), không có đường xác nhận lại. Còn kiểm HTTP/FE (hiển thị lời mời Cancelled) và PostgreSQL.
 
 **Loại/ưu tiên/owner:** hai bug P2 cùng vòng đời, BE + FE nếu response đổi. **Ánh xạ:** P03-S02/G3.4; PDR-047/068. **Phụ thuộc:** B04/B05.
 

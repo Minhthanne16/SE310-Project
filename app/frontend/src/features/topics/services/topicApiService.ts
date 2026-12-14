@@ -96,6 +96,7 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
     thesisWaitingException: dto.thesisWaitingException,
     lateUnreviewed: dto.lateUnreviewed ?? false,
     reservations: dto.reservations ?? [],
+    reserved: dto.reserved ?? false,
     submissions:
       'submissions' in dto
         ? dto.submissions.map((s) => ({
@@ -307,7 +308,7 @@ export interface StudentTopicService {
   // Người gọi là đại diện; memberCodes là mã các thành viên còn lại (rỗng nếu đăng ký một mình
   // hoặc ghi danh lại bằng nhóm cũ); tối đa MaxGroupSize - 1 mã (PDR-069).
   register(topicId: string, memberCodes: string[]): Promise<MyRegistration>;
-  // Bất kỳ thành viên nào hủy cho cả nhóm (PDR-047).
+  // Đại diện nhóm hủy cho cả nhóm (PDR-047, sửa 2026-12-12).
   cancel(topicId: string): Promise<MyRegistration>;
 }
 

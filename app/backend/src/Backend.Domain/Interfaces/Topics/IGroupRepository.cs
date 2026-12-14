@@ -30,10 +30,6 @@ public interface IGroupRepository
     Task<ReservationConfirmOutcome> ConfirmReservationAsync(TopicReservation reservation, int maxGroupSize, DateTime now,
         TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, Func<bool>? registrationClosed = null,
         CancellationToken cancellationToken = default);
-    // Sinh viên chưa có nhóm vào nhóm sẵn có của đề tài giữ chỗ khi còn chỗ (thành viên + lời mời chờ + người mới ≤ tối đa).
-    Task<JoinGroupOutcome> JoinTopicGroupAsync(Guid topicId, Guid groupId, Guid roundId, IReadOnlyCollection<Guid> studentIds, int maxGroupSize,
-        DateTime now, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, Func<bool>? registrationClosed = null,
-        CancellationToken cancellationToken = default);
     // Trả đề tài về Chưa đăng ký nếu vẫn thuộc nhóm; false khi đã được hủy trước đó (hủy lặp).
     Task<bool> CancelAsync(Guid topicId, Guid groupId, Guid actorId, DateTime now, TopicHistoryEntry history,
         Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default);
