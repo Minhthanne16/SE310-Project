@@ -71,9 +71,9 @@ export interface TopicDefense {
   secretary: string;
   // yyyy-MM-dd
   date?: string;
-  // yyyy-MM-ddTHH:mm:ss (giờ Việt Nam); giờ bắt đầu và kết thúc của lượt (PDR-017).
-  start: string;
-  end?: string;
+  // yyyy-MM-ddTHH:mm:ss (giờ Việt Nam); giờ bắt đầu và kết thúc của lượt (PDR-017), null nếu Nháp chưa xếp giờ.
+  start: string | null;
+  end?: string | null;
   room: string;
   // Thứ tự bảo vệ trong buổi.
   order: number;

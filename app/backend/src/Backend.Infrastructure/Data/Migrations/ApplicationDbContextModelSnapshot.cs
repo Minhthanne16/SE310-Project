@@ -43,7 +43,7 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateOnly>("DefenseDate")
+                    b.Property<DateOnly?>("DefenseDate")
                         .HasColumnType("date");
 
                     b.Property<DateTime?>("FirstScoredAt")
@@ -55,7 +55,6 @@ namespace Backend.Infrastructure.Data.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<string>("NormalizedRoom")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
@@ -66,7 +65,6 @@ namespace Backend.Infrastructure.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Room")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
@@ -151,13 +149,19 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<TimeOnly>("EndTime")
+                    b.Property<TimeOnly?>("EndTime")
                         .HasColumnType("time without time zone");
 
                     b.Property<int>("Order")
                         .HasColumnType("integer");
 
-                    b.Property<TimeOnly>("StartTime")
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PublishedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly?>("StartTime")
                         .HasColumnType("time without time zone");
 
                     b.Property<string>("Status")
@@ -182,7 +186,7 @@ namespace Backend.Infrastructure.Data.Migrations
 
                     b.ToTable("DefenseSlots", t =>
                         {
-                            t.HasCheckConstraint("CK_DefenseSlots_EndAfterStart", "\"EndTime\" > \"StartTime\"");
+                            t.HasCheckConstraint("CK_DefenseSlots_EndAfterStart", "(\"StartTime\" IS NULL AND \"EndTime\" IS NULL) OR (\"StartTime\" IS NOT NULL AND \"EndTime\" IS NOT NULL AND \"EndTime\" > \"StartTime\")");
                         });
                 });
 
@@ -682,25 +686,21 @@ namespace Backend.Infrastructure.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("WeightChair")
-                        .ValueGeneratedOnAdd()
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasDefaultValue(1m);
 
                     b.Property<decimal>("WeightReviewer")
-                        .ValueGeneratedOnAdd()
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasDefaultValue(2m);
 
                     b.Property<decimal>("WeightSecretary")
-                        .ValueGeneratedOnAdd()
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasDefaultValue(1m);
 
                     b.Property<decimal>("WeightSupervisor")
-                        .ValueGeneratedOnAdd()
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasDefaultValue(2m);
@@ -2069,25 +2069,21 @@ namespace Backend.Infrastructure.Data.Migrations
                                 .HasDefaultValue(8m);
 
                             b1.Property<decimal>("WeightChair")
-                                .ValueGeneratedOnAdd()
                                 .HasPrecision(5, 2)
                                 .HasColumnType("numeric(5,2)")
                                 .HasDefaultValue(1m);
 
                             b1.Property<decimal>("WeightReviewer")
-                                .ValueGeneratedOnAdd()
                                 .HasPrecision(5, 2)
                                 .HasColumnType("numeric(5,2)")
                                 .HasDefaultValue(2m);
 
                             b1.Property<decimal>("WeightSecretary")
-                                .ValueGeneratedOnAdd()
                                 .HasPrecision(5, 2)
                                 .HasColumnType("numeric(5,2)")
                                 .HasDefaultValue(1m);
 
                             b1.Property<decimal>("WeightSupervisor")
-                                .ValueGeneratedOnAdd()
                                 .HasPrecision(5, 2)
                                 .HasColumnType("numeric(5,2)")
                                 .HasDefaultValue(2m);

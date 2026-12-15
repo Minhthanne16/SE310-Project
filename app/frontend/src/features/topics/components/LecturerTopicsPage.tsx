@@ -4,7 +4,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import '@/features/topics/topics.css';
-import { formatDate } from '@/features/rounds/roundUtils';
+import {
+  effectiveMaxGroupSize,
+  formatDate,
+} from '@/features/rounds/roundUtils';
 import { TopicStatusChip } from '@/features/topics/components/TopicChips';
 import {
   lecturerTopicService as defaultService,
@@ -431,7 +434,10 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
   // Ô chọn Sinh viên chỉ có trong mốc gửi đề tài (trước công bố), PDR-068.
   const reservationFor = (topic: TopicDto | null) =>
     current?.round.canSubmit && (topic === null || topic.canEdit === 'all')
-      ? { roundId, maxGroupSize: current.round.maxGroupSize ?? 2 }
+      ? {
+          roundId,
+          maxGroupSize: effectiveMaxGroupSize(current.round.maxGroupSize),
+        }
       : null;
   const warn = (saved: TopicDto) =>
     (saved.warnings ?? []).forEach((w) => toast(w, { icon: '⚠️' }));

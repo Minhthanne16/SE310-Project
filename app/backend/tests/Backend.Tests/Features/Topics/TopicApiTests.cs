@@ -56,6 +56,86 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, $"/api/topics/reservations/{missing}/confirm", student)).StatusCode);
     }
 
+    // B04 (PDR-084 mục 3): chặn nhóm 3 ở API trên ghi danh, đề xuất và xác nhận giữ chỗ, kể cả đợt cũ cấu hình 3.
+    [Fact]
+    public async Task GroupOfThreeIsBlockedAcrossRegisterProposalAndReservationOverHttpEvenOnLegacyRound()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var s1 = await Login(UserRole.Student);
+        var s2 = await Login(UserRole.Student);
+        var s3 = await Login(UserRole.Student);
+        var roundId = await RunningRound(staff, [lecturer.Code], [s1.Code, s2.Code, s3.Code]);
+
+        // Đặt đợt cũ MaxGroupSize = 3 trực tiếp trong DB.
+        await _factory.Db(async db =>
+        {
+            (await db.ThesisRounds.SingleAsync(r => r.Id == roundId)).MaxGroupSize = 3;
+            await db.SaveChangesAsync();
+        });
+
+        // Tạo đề tài với 2 lời mời giữ chỗ hợp lệ + 1 đề tài trống để ghi danh.
+        var topicForReserveRes = await Send(HttpMethod.Post, "/api/topics", lecturer, new
+        {
+            roundId, title = "Đề tài giữ chỗ API", field = "CNPM", description = "Mô tả",
+            reservedStudentIds = new[] { s1.Id, s2.Id }
+        });
+        Assert.Equal(HttpStatusCode.Created, topicForReserveRes.StatusCode);
+        var topicForReserveId = (await ReadJson(topicForReserveRes)).GetProperty("data").GetProperty("id").GetGuid();
+
+        var topicForRegisterRes = await Send(HttpMethod.Post, "/api/topics", lecturer, new
+        {
+            roundId, title = "Đề tài ghi danh API", field = "CNPM", description = "Mô tả"
+        });
+        Assert.Equal(HttpStatusCode.Created, topicForRegisterRes.StatusCode);
+        var topicForRegisterId = (await ReadJson(topicForRegisterRes)).GetProperty("data").GetProperty("id").GetGuid();
+
+        // Thêm lời mời thứ 3 kiểu dữ liệu cũ.
+        var thirdReservationId = Guid.NewGuid();
+        await _factory.Db(async db =>
+        {
+            db.TopicReservations.Add(new TopicReservation
+            {
+                Id = thirdReservationId,
+                TopicId = topicForReserveId,
+                RoundId = roundId,
+                StudentId = s3.Id,
+                CreatedById = lecturer.Id,
+                Status = ReservationStatus.Pending,
+                CreatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await _factory.EndSubmission(roundId);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
+
+        // 1. Ghi danh 3 SV -> 400 BadRequest.
+        var regThree = await Send(HttpMethod.Post, $"/api/topics/{topicForRegisterId}/registration", s1,
+            new { memberCodes = new[] { s2.Code, s3.Code } });
+        Assert.Equal(HttpStatusCode.BadRequest, regThree.StatusCode);
+        Assert.Contains("tối đa 2 sinh viên", (await ReadJson(regThree)).GetProperty("message").GetString());
+
+        // 2. Đề xuất 3 SV -> 400 BadRequest.
+        var propThree = await Send(HttpMethod.Post, "/api/topics/proposals", s1, new
+        {
+            roundId, supervisorId = lecturer.Id, title = "Đề xuất 3 SV API", field = "CNPM", description = "Mô tả",
+            memberCodes = new[] { s2.Code, s3.Code }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, propThree.StatusCode);
+        Assert.Contains("tối đa 2 sinh viên", (await ReadJson(propThree)).GetProperty("message").GetString());
+
+        // 3. Xác nhận giữ chỗ: s1 và s2 thành công, s3 bị chặn 409.
+        var r1 = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/reservations/mine?roundId={roundId}", s1)))
+            .GetProperty("data")[0].GetProperty("id").GetGuid();
+        var r2 = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/reservations/mine?roundId={roundId}", s2)))
+            .GetProperty("data")[0].GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/reservations/{r1}/confirm", s1)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/reservations/{r2}/confirm", s2)).StatusCode);
+        var confirmThird = await Send(HttpMethod.Post, $"/api/topics/reservations/{thirdReservationId}/confirm", s3);
+        Assert.Equal(HttpStatusCode.Conflict, confirmThird.StatusCode);
+    }
+
     // PDR-079 (P8): Đề tài đang hướng dẫn và đánh dấu đã xem chỉ dành cho Giảng viên.
     [Fact]
     public async Task SupervisedTopicsOverHttp()

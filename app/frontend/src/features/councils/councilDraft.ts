@@ -221,20 +221,33 @@ export function slotErrors(draft: CouncilDraft): Record<string, string> {
   const errors: Record<string, string> = {};
   let previous: DraftSlot | null = null;
   for (const slot of draft.slots) {
-    if (!isTime(slot.start) || !isTime(slot.end))
+    const startTrimmed = slot.start.trim();
+    const endTrimmed = slot.end.trim();
+    const bothEmpty = startTrimmed === '' && endTrimmed === '';
+    const validTime = isTime(slot.start) && isTime(slot.end);
+
+    if (!draft.published && bothEmpty) {
+      if (supervisorInCouncil(draft, slot.supervisorId))
+        errors[slot.topicId] =
+          `${slot.code}: ${slot.supervisorName} là GVHD, không được làm PB/CT/TK của đề tài này. Xếp đề tài vào hội đồng khác.`;
+      continue;
+    }
+
+    if (!draft.published && (startTrimmed === '') !== (endTrimmed === '')) {
+      errors[slot.topicId] =
+        'Nhập đủ giờ bắt đầu và kết thúc, hoặc để trống cả hai.';
+    } else if (!validTime) {
       errors[slot.topicId] = 'Nhập giờ dạng HH:MM, ví dụ 07:30.';
-    else if (toMinutes(slot.end) <= toMinutes(slot.start))
+    } else if (toMinutes(slot.end) <= toMinutes(slot.start)) {
       errors[slot.topicId] = 'Giờ kết thúc phải sau giờ bắt đầu.';
-    else if (previous && toMinutes(slot.start) < toMinutes(previous.end))
+    } else if (previous && toMinutes(slot.start) < toMinutes(previous.end)) {
       errors[slot.topicId] = `Bắt đầu trước khi ${previous.code} kết thúc.`;
-    else if (supervisorInCouncil(draft, slot.supervisorId))
+    } else if (supervisorInCouncil(draft, slot.supervisorId)) {
       errors[slot.topicId] =
         `${slot.code}: ${slot.supervisorName} là GVHD, không được làm PB/CT/TK của đề tài này. Xếp đề tài vào hội đồng khác.`;
-    if (
-      isTime(slot.start) &&
-      isTime(slot.end) &&
-      toMinutes(slot.end) > toMinutes(slot.start)
-    )
+    }
+
+    if (validTime && toMinutes(slot.end) > toMinutes(slot.start))
       previous = slot;
   }
   return errors;
@@ -254,9 +267,11 @@ export function fieldErrors(
   if (!draft.secretaryId) errors.secretary = 'Chọn Thư ký.';
   else if (draft.secretaryId === draft.chairId)
     errors.secretary = 'Chủ tịch và Thư ký phải là hai giảng viên khác nhau.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date))
+  if (draft.date.trim() !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(draft.date))
     errors.date = 'Chọn ngày bảo vệ.';
-  if (!draft.room.trim()) errors.room = 'Nhập phòng bảo vệ.';
+  else if (draft.published && !/^\d{4}-\d{2}-\d{2}$/.test(draft.date))
+    errors.date = 'Chọn ngày bảo vệ.';
+  if (draft.published && !draft.room.trim()) errors.room = 'Nhập phòng bảo vệ.';
   if (draft.published && !draft.reason.trim())
     errors.reason = 'Nhập lý do sửa lịch đã công bố.';
   return errors;
@@ -295,6 +310,9 @@ export function formatDay(value: string): string {
 }
 
 export function span(slots: { start: string; end: string }[]): string | null {
-  if (slots.length === 0) return null;
-  return `${slots[0].start}–${slots[slots.length - 1].end}`;
+  const timed = slots.filter(
+    (s) => s.start.trim() !== '' && s.end.trim() !== '',
+  );
+  if (timed.length === 0) return null;
+  return `${timed[0].start}–${timed[timed.length - 1].end}`;
 }

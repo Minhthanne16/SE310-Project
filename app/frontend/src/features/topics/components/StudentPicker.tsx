@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useState } from 'react';
 import { X } from 'lucide-react';
+import { effectiveMaxGroupSize } from '@/features/rounds/roundUtils';
 import {
   STUDENT_STATE_LABEL,
   roundStudentService as defaultService,
@@ -49,7 +50,8 @@ export const StudentPicker: React.FC<StudentPickerProps> = ({
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<RoundStudentStatus[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const full = value.length >= maxGroupSize;
+  const effectiveLimit = effectiveMaxGroupSize(maxGroupSize);
+  const full = value.length >= effectiveLimit;
 
   useEffect(() => {
     const text = query.trim();
@@ -99,7 +101,7 @@ export const StudentPicker: React.FC<StudentPickerProps> = ({
   return (
     <div className="tpc-form-field">
       <label htmlFor={`${id}-q`}>
-        Sinh viên giữ chỗ ({value.length}/{maxGroupSize})
+        Sinh viên giữ chỗ ({value.length}/{effectiveLimit})
       </label>
       <p className="app-muted" id={`${id}-hint`}>
         Chỉ gợi ý sinh viên của đợt. Sinh viên được chọn phải xác nhận giữ chỗ

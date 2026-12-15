@@ -87,8 +87,10 @@ export function suggestStart(
   }
 
   if (current.key === 'finalize') {
-    // So với mốc 7 (defenseSchedule) hoặc mốc gần nhất trước 7
-    for (let i = 6; i >= 0; i--) {
+    // PDR-085: gợi ý ngày kết thúc mốc 7 (defenseSchedule); nếu mốc 7 chưa có ngày thì lấy mốc gần nhất trước 7
+    const defense = milestones[6];
+    if (defense?.endDate) return defense.endDate;
+    for (let i = 5; i >= 0; i--) {
       const m = milestones[i];
       if (m?.startDate) return m.startDate;
     }

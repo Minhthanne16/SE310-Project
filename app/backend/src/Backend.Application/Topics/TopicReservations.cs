@@ -63,7 +63,8 @@ public static class ReservationRules
     public static (int Reserved, int Open) Seats(ThesisRound round, int members, IEnumerable<TopicReservation> reservations, DateOnly today)
     {
         var pending = reservations.Count(r => ActivePending(r, round, today));
-        return (pending, Math.Max(0, round.MaxGroupSize - members - pending));
+        var maxGroupSize = RoundRules.EffectiveMaxGroupSize(round.MaxGroupSize);
+        return (pending, Math.Max(0, maxGroupSize - members - pending));
     }
 
     public static string Label(ReservationStatus status) => status.ToString();
@@ -101,9 +102,10 @@ internal static class ReservationPlanner
 
         var members = topic?.GroupId is { } g ? (await groups.GetGroupsAsync([g], ct)).GetValueOrDefault(g)?.Members.Count ?? 0 : 0;
         var keptPending = pending.Count - cancel.Count;
-        if (members + keptPending + add.Count > round.MaxGroupSize)
+        var maxGroupSize = RoundRules.EffectiveMaxGroupSize(round.MaxGroupSize);
+        if (members + keptPending + add.Count > maxGroupSize)
             return ReservationPlan.Fail(TopicResultStatus.Invalid,
-                $"Mỗi nhóm có tối đa {round.MaxGroupSize} sinh viên (tính cả sinh viên đã vào nhóm và đang giữ chỗ).");
+                $"Mỗi nhóm có tối đa {maxGroupSize} sinh viên (tính cả sinh viên đã vào nhóm và đang giữ chỗ).");
 
         var warnings = new List<string>();
         if (add.Count > 0)
@@ -161,7 +163,7 @@ internal static class ReservationPlanner
         {
             TopicId = topic.Id, RoundId = round.Id, StudentId = id, CreatedById = lecturerId, CreatedAt = now
         }).ToList();
-        return await topics.SaveReservationChangesAsync(topic.Id, round.MaxGroupSize, ReservationRules.Expired(round, today), added,
+        return await topics.SaveReservationChangesAsync(topic.Id, RoundRules.EffectiveMaxGroupSize(round.MaxGroupSize), ReservationRules.Expired(round, today), added,
             plan.Cancel.Select(c => c.Id).ToList(), now, history, notifications, ct);
     }
 
@@ -239,7 +241,7 @@ public sealed class TopicReservationHandler(
                 Href = RoundMapping.LecturerRoundHref(round.Id)
             }
         };
-        var outcome = await groups.ConfirmReservationAsync(reservation, round.MaxGroupSize, now, history, notifications,
+        var outcome = await groups.ConfirmReservationAsync(reservation, RoundRules.EffectiveMaxGroupSize(round.MaxGroupSize), now, history, notifications,
             () => !TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock)), ct);
         return outcome switch
         {

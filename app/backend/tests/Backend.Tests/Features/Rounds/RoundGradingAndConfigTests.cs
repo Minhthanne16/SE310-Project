@@ -105,7 +105,7 @@ public sealed class RoundGradingAndConfigTests : IDisposable
             Name = "Đợt kiểm tra khóa cấu hình",
             Program = "Văn bằng 1",
             PeriodLabel = "HK1 2026-2027",
-            MaxGroupSize = 3
+            MaxGroupSize = 1
         }));
         Assert.Equal(RoundResultStatus.Conflict, updateInfoResult.Status);
         Assert.Equal("Đợt đã mở, không sửa số sinh viên tối đa.", updateInfoResult.Response.Message);

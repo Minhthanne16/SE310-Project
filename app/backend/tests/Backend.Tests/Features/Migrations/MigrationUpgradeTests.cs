@@ -58,9 +58,16 @@ public sealed class MigrationUpgradeTests : IAsyncLifetime
         "SELECT table_name::text FROM information_schema.tables WHERE table_schema = 'public' " +
         "AND table_name <> '__EFMigrationsHistory' ORDER BY 1");
 
-    // Toàn bộ giá trị mọi dòng của một bảng, không phụ thuộc thứ tự đọc.
-    private async Task<string> Fingerprint(string table) => (await Query(
-        $"SELECT count(*) || ':' || md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) FROM \"{table}\" t")).Single();
+    private Task<List<string>> Columns(string table) => Query(
+        $"SELECT column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '{table}' ORDER BY ordinal_position");
+
+    // Toàn bộ giá trị các cột sẵn có của một bảng, không phụ thuộc thứ tự đọc.
+    private async Task<string> Fingerprint(string table, IReadOnlyList<string> columns)
+    {
+        var rowExpr = string.Join(", ", columns.Select(c => $"t.\"{c}\""));
+        return (await Query(
+            $"SELECT count(*) || ':' || md5(coalesce(string_agg(row({rowExpr})::text, '|' ORDER BY row({rowExpr})::text), '')) FROM \"{table}\" t")).Single();
+    }
 
     [PostgresFact]
     public async Task UpgradingADatabaseWithDomainDataKeepsEveryExistingRow()
@@ -69,7 +76,12 @@ public sealed class MigrationUpgradeTests : IAsyncLifetime
         {
             await old.GetService<IMigrator>().MigrateAsync(From);
             var world = await ScoreWorkflowTests.SeedWorld(old);
-            var topic = await ScoreWorkflowTests.SeedTopic(old, world, 2);
+            var topic = await ScoreWorkflowTests.SeedTopic(old, world, 2, seedSlot: false);
+            await old.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO "DefenseSlots" ("Id", "CouncilId", "TopicId", "Order", "StartTime", "EndTime", "Status", "CreatedAt")
+                VALUES ({Guid.NewGuid()}, {world.CouncilId}, {topic.Id}, {1}, {new TimeOnly(8, 0)}, {new TimeOnly(8, 45)}, {"Active"}, {new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc)})
+                """);
             foreach (var student in topic.Students)
                 old.ScoreSheets.Add(new ScoreSheet
                 {
@@ -82,10 +94,16 @@ public sealed class MigrationUpgradeTests : IAsyncLifetime
                 "VALUES (gen_random_uuid(), now(), 'mẫu', true, 'mẫu', 1, 1)");
         }
 
+        var oldColumns = new Dictionary<string, List<string>>();
         var before = new Dictionary<string, string>();
-        foreach (var table in await Tables()) before[table] = await Fingerprint(table);
+        foreach (var table in await Tables())
+        {
+            var cols = await Columns(table);
+            oldColumns[table] = cols;
+            before[table] = await Fingerprint(table, cols);
+        }
         foreach (var table in new[] { "Users", "ThesisRounds", "ThesisGroups", "ThesisTopics", "TopicSubmissions",
-                     "ScoreSheets", "EvaluationTemplates", "EvaluationTemplateAssignments" })
+                     "DefenseSlots", "ScoreSheets", "EvaluationTemplates", "EvaluationTemplateAssignments" })
             Assert.False(before[table].StartsWith("0:"), $"{table} chưa có dữ liệu để kiểm.");
 
         await using (var upgrade = Context())
@@ -94,13 +112,15 @@ public sealed class MigrationUpgradeTests : IAsyncLifetime
             // Chạy lại không đổi gì.
             await upgrade.Database.MigrateAsync();
             Assert.Empty(await upgrade.Database.GetPendingMigrationsAsync());
-            // Ứng dụng đọc được dữ liệu cũ bằng model mới.
+            // Ứng dụng đọc được dữ liệu cũ bằng model mới, kể cả trạng thái công bố lượt được backfill (PDR-084).
             Assert.Equal(2, await upgrade.ScoreSheets.CountAsync(s => s.Score == 8.25m));
+            var slot = await upgrade.DefenseSlots.SingleAsync();
+            Assert.Equal(new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc), slot.PublishedAt);
         }
 
         var after = await Tables();
         Assert.Equal(["Products"], before.Keys.Except(after));
         foreach (var table in before.Keys.Where(after.Contains))
-            Assert.Equal((table, before[table]), (table, await Fingerprint(table)));
+            Assert.Equal((table, before[table]), (table, await Fingerprint(table, oldColumns[table])));
     }
 }

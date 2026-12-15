@@ -179,7 +179,9 @@ const CouncilBlock: React.FC<{ council: MyCouncil }> = ({ council }) => {
         </div>
         <div>
           <span className="cnc-label">LỊCH BẢO VỆ</span>
-          <span className="cnc-mine-value">{`${formatDay(council.date)} · ${span(council.slots) ?? ''} · Phòng ${council.room}`}</span>
+          <span className="cnc-mine-value">
+            {`${council.date ? formatDay(council.date) : 'Chưa xếp ngày'} · ${span(council.slots) ?? 'Chưa xếp giờ'} · ${council.room ? `Phòng ${council.room}` : 'Chưa xếp phòng'}`}
+          </span>
         </div>
       </div>
 
@@ -208,7 +210,11 @@ const CouncilBlock: React.FC<{ council: MyCouncil }> = ({ council }) => {
                   <span className="cnc-slot-meta">{`${slot.code} · ${groupText(slot.group)}`}</span>
                 </td>
                 <td className="cnc-nowrap">
-                  <span className="cnc-slot-title">{`${slot.start}–${slot.end}`}</span>
+                  <span className="cnc-slot-title">
+                    {slot.start && slot.end
+                      ? `${slot.start}–${slot.end}`
+                      : 'Chưa xếp giờ'}
+                  </span>
                   <span className="cnc-slot-meta">{`Thứ tự ${slot.order}`}</span>
                 </td>
                 <td>

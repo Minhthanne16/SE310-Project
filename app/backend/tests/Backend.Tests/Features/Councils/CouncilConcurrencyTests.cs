@@ -146,6 +146,12 @@ public sealed class CouncilConcurrencyTests : IAsyncLifetime
             {
                 topic.OutlineApprovedAt = DateTime.UtcNow;
                 topic.OutlineApprovedById = a.Id;
+                db.TopicSubmissions.Add(new TopicSubmission
+                {
+                    TopicId = topic.Id, Kind = SubmissionKind.Final, VersionNo = 1,
+                    ObjectKey = $"k/{topic.Id}/final.pdf", FileName = "final.pdf", SizeBytes = 1024,
+                    SubmittedById = students[0].Id
+                });
             }
             return await db.SaveChangesAsync();
         });
@@ -249,10 +255,44 @@ public sealed class CouncilConcurrencyTests : IAsyncLifetime
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.SecretaryId, c => c.ChairId))));
         await Assert.ThrowsAnyAsync<Exception>(() => Query(db => db.DefenseSlots.Where(s => s.CouncilId == council.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndTime, x => x.StartTime))));
+        await Assert.ThrowsAnyAsync<Exception>(() => Query(db => db.DefenseSlots.Where(s => s.CouncilId == council.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndTime, (TimeOnly?)null))));
         await Assert.ThrowsAnyAsync<Exception>(() => Query(async db =>
         {
             db.DefenseSlots.Add(new DefenseSlot { CouncilId = council.Id, TopicId = w.T1, Order = 2, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(9, 30) });
             return await db.SaveChangesAsync();
         }));
+        // Hội đồng Nháp cho phép để trống ngày, phòng và giờ bắt đầu/kết thúc (PDR-085).
+        var empty = (await Send(new CreateCouncilCommand(w.Staff.Id, new CouncilInputDto
+        {
+            RoundId = w.RoundId, Name = "Hội đồng trống lịch", ChairId = w.B.Id, SecretaryId = w.C.Id, Date = "", Room = "",
+            Slots = [new CouncilSlotInputDto { TopicId = w.T2, Start = "", End = "" }]
+        }))).Response.Data!;
+        Assert.Equal("", empty.Date);
+    }
+
+    [PostgresFact]
+    public async Task ParallelPublishOnPartiallyReadyCouncilPublishesEachSlotOnce()
+    {
+        var w = await NewWorld();
+        await Query(db => db.TopicSubmissions.Where(s => s.TopicId == w.T2).ExecuteDeleteAsync());
+        var council = (await Send(new CreateCouncilCommand(w.Staff.Id, new CouncilInputDto
+        {
+            RoundId = w.RoundId, Name = "Hội đồng song song", ChairId = w.B.Id, SecretaryId = w.C.Id, Date = Day, Room = "B4.12",
+            Slots =
+            [
+                new CouncilSlotInputDto { TopicId = w.T1, Start = "07:30", End = "08:15" },
+                new CouncilSlotInputDto { TopicId = w.T2, Start = "08:15", End = "09:00" }
+            ]
+        }))).Response.Data!;
+
+        var results = await Race(
+            () => Send(new PublishCouncilsCommand(w.Staff.Id, new CouncilPublishInputDto { RoundId = w.RoundId, CouncilIds = [council.Id] })),
+            () => Send(new PublishCouncilsCommand(w.Staff.Id, new CouncilPublishInputDto { RoundId = w.RoundId, CouncilIds = [council.Id] })));
+
+        Assert.Single(results, r => r.Response.Data!.PublishedSlots == 1);
+        Assert.Single(results, r => r.Response.Data!.PublishedSlots == 0);
+        Assert.Equal(1, await Query(db => db.TopicHistoryEntries.CountAsync(h => h.TopicId == w.T1 && h.Action == "Công bố lịch bảo vệ")));
+        Assert.Equal(0, await Query(db => db.TopicHistoryEntries.CountAsync(h => h.TopicId == w.T2 && h.Action == "Công bố lịch bảo vệ")));
     }
 }

@@ -38,8 +38,12 @@ public sealed class CouncilsController(ISender sender) : ControllerBase
 
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = AppRoles.AcademicAffairs)]
-    public async Task<ActionResult<ApiResponse<bool>>> Delete(Guid id, CancellationToken cancellationToken) =>
-        ToAction(await sender.Send(new DeleteCouncilCommand(id), cancellationToken));
+    public async Task<ActionResult<ApiResponse<bool>>> Delete(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] CouncilReasonInputDto? dto = null,
+        [FromQuery] string? reason = null,
+        CancellationToken cancellationToken = default) =>
+        ToAction(await sender.Send(new DeleteCouncilCommand(CurrentUserId, id, dto?.Reason ?? reason), cancellationToken));
 
     // Trả 200 kể cả khi có hội đồng chưa công bố được; từng hội đồng có kết quả riêng.
     [HttpPost("publish")]

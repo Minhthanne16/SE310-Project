@@ -207,7 +207,7 @@ it.each(['2026-10-01', '2026-10-30'])(
   },
 );
 
-it.each(['Phòng', 'Giờ kết thúc DT-001'])(
+it.each(['Tên hội đồng', 'Giờ kết thúc DT-001'])(
   'bỏ kết quả kiểm tra cũ khi %s trở thành không hợp lệ',
   async (label) => {
     const pending = Promise.withResolvers<{
@@ -292,7 +292,7 @@ it('tạo hội đồng: báo lỗi thiếu trường tại chỗ, thêm đề t
 
   fireEvent.click(screen.getByRole('button', { name: 'Lưu hội đồng' }));
   expect(screen.getByText('Chọn Chủ tịch.')).toHaveAttribute('role', 'alert');
-  expect(screen.getByLabelText('Phòng')).toHaveAttribute(
+  expect(screen.getByLabelText('Phòng')).not.toHaveAttribute(
     'aria-invalid',
     'true',
   );
@@ -340,6 +340,53 @@ it('tạo hội đồng: báo lỗi thiếu trường tại chỗ, thêm đề t
     await screen.findByText(/Đã lưu Hội đồng 2\. Lịch chỉ gửi đi khi bấm/),
   ).toBeInTheDocument();
 });
+
+it('cho phép tạo hội đồng Nháp khi ngày, phòng và giờ lượt để trống', async () => {
+  const emptyBoard = boardOf([]);
+  emptyBoard.round.defenseStart = '';
+  emptyBoard.round.defenseEnd = '';
+  const service = fakeService(emptyBoard);
+  await renderPageNoSelect(service);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo hội đồng' }));
+  fireEvent.change(screen.getByLabelText('Chủ tịch'), {
+    target: { value: 'gvb' },
+  });
+  fireEvent.change(screen.getByLabelText('Thư ký (nhập điểm hội đồng)'), {
+    target: { value: 'gvd' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm DT-002 vào lịch' }));
+  fireEvent.change(screen.getByLabelText('Giờ bắt đầu DT-002'), {
+    target: { value: '' },
+  });
+  fireEvent.change(screen.getByLabelText('Giờ kết thúc DT-002'), {
+    target: { value: '' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu hội đồng' }));
+  await waitFor(() =>
+    expect(service.create).toHaveBeenCalledWith({
+      roundId: 'r1',
+      name: 'Hội đồng 1',
+      chairId: 'gvb',
+      secretaryId: 'gvd',
+      date: '',
+      room: '',
+      slots: [{ topicId: '002', start: '', end: '' }],
+    }),
+  );
+});
+
+async function renderPageNoSelect(service: CouncilService) {
+  render(
+    <CouncilPanel
+      mode="edit"
+      service={service}
+      roundId="r1"
+      checkDelayMs={0}
+    />,
+  );
+  await screen.findByRole('button', { name: 'Tạo hội đồng' });
+}
 
 it('hiện danh sách xung đột từ máy chủ và báo lỗi khi lưu bị từ chối', async () => {
   const problems = [
@@ -713,4 +760,151 @@ it('đặt đề tài chưa xếp trong ngăn kéo, chỉ hiện trên trang khi
   );
   expect(await screen.findByText('DT-002 · Đề tài 002')).toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
+});
+
+it('phân biệt thiếu báo cáo cuối kỳ với điều kiện khác theo từng lượt và cho phép công bố lại hội đồng còn lượt Nháp', async () => {
+  const partialCouncil = council({
+    status: 'Đã công bố',
+    canPublish: true,
+    hasUnpublishedSlots: true,
+    slots: [
+      {
+        ...slot('001', '07:30', '08:15', 1),
+        published: true,
+        hasFinalReport: true,
+      },
+      {
+        ...slot('002', '08:15', '09:00', 2),
+        published: false,
+        hasFinalReport: false,
+        publishBlockedReason: 'Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.',
+      },
+      {
+        ...slot('003', '09:00', '09:45', 3),
+        published: false,
+        hasFinalReport: true,
+        publishBlockedReason: 'Chưa nhập phòng bảo vệ.',
+      },
+    ],
+  });
+  const service = fakeService(boardOf([partialCouncil]), {
+    publish: vi.fn(async () => ({
+      published: 0,
+      skipped: 1,
+      publishedSlots: 1,
+      skippedSlots: 2,
+      results: [
+        {
+          councilId: 'c1',
+          name: 'Hội đồng 1',
+          ok: false,
+          message: 'Đã công bố 1 lượt; 2 lượt giữ Nháp.',
+        },
+      ],
+      slotResults: [
+        {
+          councilId: 'c1',
+          councilName: 'Hội đồng 1',
+          slotId: 's-001',
+          topicId: '001',
+          topicCode: 'DT-001',
+          ok: true,
+          published: true,
+          missingFinalReport: false,
+          reasons: [],
+          message: 'Đã công bố.',
+        },
+        {
+          councilId: 'c1',
+          councilName: 'Hội đồng 1',
+          slotId: 's-002',
+          topicId: '002',
+          topicCode: 'DT-002',
+          ok: false,
+          published: false,
+          missingFinalReport: true,
+          reasons: ['Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.'],
+          message: 'Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.',
+        },
+        {
+          councilId: 'c1',
+          councilName: 'Hội đồng 1',
+          slotId: 's-003',
+          topicId: '003',
+          topicCode: 'DT-003',
+          ok: false,
+          published: false,
+          missingFinalReport: false,
+          reasons: ['Chưa nhập phòng bảo vệ.'],
+          message: 'Chưa nhập phòng bảo vệ.',
+        },
+      ],
+    })),
+  });
+  await renderPage(service);
+  expect(screen.getByText('Còn lượt Nháp')).toBeInTheDocument();
+  expect(screen.getByText('Nháp · Thiếu báo cáo cuối kỳ')).toBeInTheDocument();
+
+  const publishBtn = screen.getByRole('button', {
+    name: 'Công bố lịch bảo vệ',
+  });
+  expect(publishBtn).toBeEnabled();
+  fireEvent.click(publishBtn);
+  const dialog = screen.getByRole('alertdialog', {
+    name: 'Công bố lịch bảo vệ?',
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Công bố lịch' }));
+
+  const report = await screen.findByRole('region', {
+    name: 'Kết quả công bố theo lượt',
+  });
+  expect(within(report).getByText('Thiếu báo cáo cuối kỳ')).toBeInTheDocument();
+  expect(within(report).getByText('Thiếu điều kiện khác')).toBeInTheDocument();
+  expect(within(report).getByText('Đã công bố')).toBeInTheDocument();
+  expect(
+    await screen.findByText(/Đã công bố 1 lượt; 2 lượt giữ Nháp/),
+  ).toBeInTheDocument();
+});
+
+it('xóa hội đồng Nháp đủ thành phần bắt buộc nhập lý do và khóa xóa khi đến hạn mốc', async () => {
+  const locked = council({
+    id: 'c-locked',
+    name: 'Hội đồng khóa xóa',
+    canDelete: false,
+    deleteBlockedReason:
+      'Không thể xóa hội đồng Nháp từ ngày bắt đầu mốc Lịch bảo vệ (13/10/2026).',
+  });
+  const lockedView = render(
+    <CouncilPanel
+      mode="edit"
+      service={fakeService(boardOf([locked]))}
+      roundId="r1"
+    />,
+  );
+  await screen.findByRole('table');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Xem Hội đồng khóa xóa' }),
+  );
+  expect(screen.getByRole('button', { name: 'Xóa' })).toBeDisabled();
+  expect(
+    screen.getByText(
+      /Không thể xóa hội đồng Nháp từ ngày bắt đầu mốc Lịch bảo vệ/,
+    ),
+  ).toBeInTheDocument();
+  lockedView.unmount();
+
+  const needsReason = council({ deleteRequiresReason: true });
+  const service = fakeService(boardOf([needsReason]));
+  await renderPage(service);
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+  const dialog = screen.getByRole('dialog', { name: 'Xóa Hội đồng 1?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa hội đồng' }));
+  expect(within(dialog).getByText('Nhập lý do.')).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText('Lý do'), {
+    target: { value: 'Đổi phòng thi' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa hội đồng' }));
+  await waitFor(() =>
+    expect(service.remove).toHaveBeenCalledWith('c1', 'Đổi phòng thi'),
+  );
 });

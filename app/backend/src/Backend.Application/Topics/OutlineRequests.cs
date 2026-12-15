@@ -127,7 +127,7 @@ internal static class OutlineAccess
     }
 
     public static async Task<bool> IsCouncilMemberAsync(ITopicRepository topics, Guid topicId, Guid lecturerId, CancellationToken cancellationToken) =>
-        await topics.GetActiveDefenseAsync(topicId, cancellationToken) is { Council: { Status: CouncilStatus.Published } council }
+        await topics.GetActiveDefenseAsync(topicId, cancellationToken) is { Council: { Status: not CouncilStatus.Cancelled } council }
         && (council.ChairId == lecturerId || council.SecretaryId == lecturerId);
 
     public static async Task<OutlineDto> BuildAsync(OutlineContext context, IOutlineRepository outlines, ITopicRepository topics,

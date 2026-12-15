@@ -149,7 +149,7 @@ public sealed class RoundConfigConcurrencyTests : IAsyncLifetime
                 Name = "Đợt barrier nhóm",
                 Program = program,
                 PeriodLabel = "HK1 2026-2027",
-                MaxGroupSize = 4,
+                MaxGroupSize = 1,
                 SaveGroupSizeAsProgramDefault = true
             }), CancellationToken.None);
         });
@@ -238,7 +238,7 @@ public sealed class RoundConfigConcurrencyTests : IAsyncLifetime
             var db = seedScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             db.ProgramRoundDefaults.Add(new ProgramRoundDefaults
             {
-                Program = program, MaxGroupSize = 6,
+                Program = program, MaxGroupSize = 2,
                 WeightChair = 4m, WeightSecretary = 3m, WeightSupervisor = 2m, WeightReviewer = 1m
             });
             await db.SaveChangesAsync();
@@ -272,7 +272,7 @@ public sealed class RoundConfigConcurrencyTests : IAsyncLifetime
                 : await new UpdateRoundHandler(repository, _clock).Handle(new UpdateRoundCommand(id, new RoundInfoDto
                 {
                     Name = name, Program = program, PeriodLabel = "HK1 2026-2027",
-                    MaxGroupSize = 4, SaveGroupSizeAsProgramDefault = true
+                    MaxGroupSize = 1, SaveGroupSizeAsProgramDefault = true
                 }), token);
         }, token);
 
@@ -300,12 +300,12 @@ public sealed class RoundConfigConcurrencyTests : IAsyncLifetime
                 (defaults.WeightChair, defaults.WeightSecretary, defaults.WeightSupervisor, defaults.WeightReviewer,
                  defaults.DeviationThreshold, defaults.ExcellentMin, defaults.GoodMin, defaults.FairMin, defaults.AverageMin));
             Assert.Equal(2, persisted.MaxGroupSize);
-            Assert.Equal(6, defaults.MaxGroupSize);
+            Assert.Equal(2, defaults.MaxGroupSize);
         }
         else
         {
-            Assert.Equal(4, persisted.MaxGroupSize);
-            Assert.Equal(4, defaults.MaxGroupSize);
+            Assert.Equal(1, persisted.MaxGroupSize);
+            Assert.Equal(1, defaults.MaxGroupSize);
             Assert.Equal((1m, 1m, 2m, 2m), (persisted.GradingConfig.WeightChair, persisted.GradingConfig.WeightSecretary,
                 persisted.GradingConfig.WeightSupervisor, persisted.GradingConfig.WeightReviewer));
             Assert.Equal((4m, 3m, 2m, 1m), (defaults.WeightChair, defaults.WeightSecretary, defaults.WeightSupervisor, defaults.WeightReviewer));

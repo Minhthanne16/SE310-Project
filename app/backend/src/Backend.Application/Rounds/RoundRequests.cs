@@ -47,6 +47,14 @@ public static class RoundRules
     public const int MaxTextLength = 200;
     public const int MaxCodesPerRequest = 500;
     public const int MaxLecturerLoad = 50;
+    // PDR-084 mục 3: trần chung MVP là 2 sinh viên/nhóm (khoảng 1–2, mặc định 2).
+    public const int MinGroupSize = 1;
+    public const int MaxGroupSizeLimit = 2;
+    public const int DefaultMaxGroupSize = 2;
+    public const string MaxGroupSizeRangeMessage = "Số sinh viên tối đa mỗi nhóm từ 1 đến 2.";
+
+    public static int EffectiveMaxGroupSize(int configured) =>
+        Math.Clamp(configured, MinGroupSize, MaxGroupSizeLimit);
 
     public const string NotFoundMessage = "Không tìm thấy đợt.";
     public const string DuplicateNameMessage = "Tên đợt đã tồn tại. Đặt tên khác.";
@@ -188,28 +196,35 @@ public static class RoundRules
                 continue;
             }
 
-            // PDR-067: Ngoại lệ mốc 8 so với mốc 6 (hoặc mốc gần nhất trước 6), không so với mốc 7.
-            // Mốc 9 so với mốc 7 (hoặc mốc gần nhất trước 7), không so với mốc 8.
-            (string Name, DateOnly Start)? reference = null;
+            // PDR-067, PDR-085: Ngoại lệ mốc 8 so với ngày bắt đầu mốc 6 (hoặc mốc gần nhất trước 6), không so với mốc 7.
+            // Mốc 9 không được bắt đầu trước ngày kết thúc mốc 7 (nếu mốc 7 trống thì so ngày bắt đầu mốc gần nhất trước 7).
+            (string Name, DateOnly Date, bool UsesEndDate)? reference = null;
             if (key == MilestoneKey.Grading)
             {
                 for (var k = MilestoneKey.ReviewSchedule; k >= MilestoneKey.TopicSubmission; k--)
                 {
                     if (parsed.TryGetValue(k, out var p))
                     {
-                        reference = (p.Name, p.Start);
+                        reference = (p.Name, p.Start, false);
                         break;
                     }
                 }
             }
             else if (key == MilestoneKey.Finalize)
             {
-                for (var k = MilestoneKey.DefenseSchedule; k >= MilestoneKey.TopicSubmission; k--)
+                if (parsed.TryGetValue(MilestoneKey.DefenseSchedule, out var defense))
                 {
-                    if (parsed.TryGetValue(k, out var p))
+                    reference = (defense.Name, defense.End, true);
+                }
+                else
+                {
+                    for (var k = MilestoneKey.ReviewSchedule; k >= MilestoneKey.TopicSubmission; k--)
                     {
-                        reference = (p.Name, p.Start);
-                        break;
+                        if (parsed.TryGetValue(k, out var p))
+                        {
+                            reference = (p.Name, p.Start, false);
+                            break;
+                        }
                     }
                 }
             }
@@ -219,15 +234,17 @@ public static class RoundRules
                 {
                     if (parsed.TryGetValue(k, out var p))
                     {
-                        reference = (p.Name, p.Start);
+                        reference = (p.Name, p.Start, false);
                         break;
                     }
                 }
             }
 
-            if (reference is { } r && s < r.Start)
+            if (reference is { } r && s < r.Date)
             {
-                errors.Add($"{name}: Mốc này bắt đầu trước mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian.");
+                errors.Add(r.UsesEndDate
+                    ? $"{name}: Mốc này bắt đầu trước ngày kết thúc mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian."
+                    : $"{name}: Mốc này bắt đầu trước mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian.");
                 continue;
             }
 
@@ -308,8 +325,9 @@ public sealed class UpdateRoundValidator : RoundTextValidator<UpdateRoundCommand
             // 0 = chưa đặt mức nên chỉ so khi cả hai đều đã đặt.
             RuleFor(x => x.Round).Must(r => r.LecturerLoadMin is not > 0 || r.LecturerLoadMax is not > 0 || r.LecturerLoadMin <= r.LecturerLoadMax)
                 .WithMessage("Số đề tài tối thiểu không được lớn hơn tối đa.").OverridePropertyName("lecturerLoad");
-            RuleFor(x => x.Round.MaxGroupSize).Must(size => !size.HasValue || (size.Value >= 1 && size.Value <= 10))
-                .WithMessage("Số sinh viên tối đa mỗi nhóm từ 1 đến 10.");
+            RuleFor(x => x.Round.MaxGroupSize)
+                .Must(size => !size.HasValue || (size.Value >= RoundRules.MinGroupSize && size.Value <= RoundRules.MaxGroupSizeLimit))
+                .WithMessage(RoundRules.MaxGroupSizeRangeMessage);
         });
     }
 }

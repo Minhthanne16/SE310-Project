@@ -29,8 +29,9 @@ internal static class RegistrationMapping
         };
         if (await groups.GetTopicOfGroupAsync(group.Id, cancellationToken) is { } topic)
         {
+            var publishedDefenses = await topics.GetPublishedDefenseTopicIdsAsync([topic.Id], cancellationToken);
             dto.Topic = TopicMapping.ToDto(topic, round, today, viewerIsSupervisor: false,
-                new Dictionary<Guid, ThesisGroup> { [group.Id] = group });
+                new Dictionary<Guid, ThesisGroup> { [group.Id] = group }, showReviewer: publishedDefenses.Contains(topic.Id));
             dto.CanCancel = open && group.RepresentativeId == studentId && topic.Source == TopicSource.Lecturer
                 && topic.Status == TopicStatus.Registered && !await outlines.HasOutlineAsync(topic.Id, cancellationToken);
         }
@@ -88,9 +89,10 @@ public sealed class RegisterTopicHandler(
         }
         else
         {
-            // PDR-069: số thành viên tối đa theo round.MaxGroupSize
-            if (codes.Count > round.MaxGroupSize - 1)
-                return Fail(TopicResultStatus.Invalid, $"Nhóm có tối đa {round.MaxGroupSize} sinh viên; chỉ nhập mã của {round.MaxGroupSize - 1} thành viên.");
+            // PDR-069, PDR-084: số thành viên tối đa theo giá trị hiệu lực min(round.MaxGroupSize, 2).
+            var maxGroupSize = RoundRules.EffectiveMaxGroupSize(round.MaxGroupSize);
+            if (codes.Count > maxGroupSize - 1)
+                return Fail(TopicResultStatus.Invalid, $"Nhóm có tối đa {maxGroupSize} sinh viên; chỉ nhập mã của {maxGroupSize - 1} thành viên.");
             var found = await rounds.GetActiveUsersByCodesOrEmailsAsync(UserRole.Student, codes, cancellationToken);
             var partners = new List<User>();
             foreach (var code in codes)

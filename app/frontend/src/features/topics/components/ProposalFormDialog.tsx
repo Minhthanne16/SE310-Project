@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { effectiveMaxGroupSize } from '@/features/rounds/roundUtils';
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import type {
   ProposalInput,
@@ -210,26 +211,31 @@ export const ProposalFormDialog: React.FC<ProposalFormDialogProps> = ({
           </div>
           {!editing && !existingGroup && (
             <div className="tpc-form-field">
-              {Array.from({ length: Math.max(0, maxGroupSize - 1) }, (_, i) => (
-                <React.Fragment key={i}>
-                  <label htmlFor={`proposal-member-${i}`}>
-                    {`Mã số sinh viên thành viên thứ ${i === 0 ? 'hai' : i + 2}`}
-                  </label>
-                  <input
-                    id={`proposal-member-${i}`}
-                    value={memberCodes[i] ?? ''}
-                    disabled={saving}
-                    onChange={(event) => {
-                      setMemberCodes((cur) => {
-                        const next = [...cur];
-                        next[i] = event.target.value;
-                        return next;
-                      });
-                      setServerError(null);
-                    }}
-                  />
-                </React.Fragment>
-              ))}
+              {Array.from(
+                {
+                  length: Math.max(0, effectiveMaxGroupSize(maxGroupSize) - 1),
+                },
+                (_, i) => (
+                  <React.Fragment key={i}>
+                    <label htmlFor={`proposal-member-${i}`}>
+                      {`Mã số sinh viên thành viên thứ ${i === 0 ? 'hai' : i + 2}`}
+                    </label>
+                    <input
+                      id={`proposal-member-${i}`}
+                      value={memberCodes[i] ?? ''}
+                      disabled={saving}
+                      onChange={(event) => {
+                        setMemberCodes((cur) => {
+                          const next = [...cur];
+                          next[i] = event.target.value;
+                          return next;
+                        });
+                        setServerError(null);
+                      }}
+                    />
+                  </React.Fragment>
+                ),
+              )}
               <p className="tpc-hint">
                 Để trống nếu làm một mình. Mã được kiểm tra khi gửi đề xuất.
               </p>

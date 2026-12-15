@@ -8,7 +8,11 @@ import '@/features/topics/topics.css';
 import '@/features/rounds/rounds.css';
 import { useSession } from '@/features/auth/session/SessionProvider';
 import { RoundModal } from '@/features/rounds/components/RoundModal';
-import { formatDate, formatDateTime } from '@/features/rounds/roundUtils';
+import {
+  effectiveMaxGroupSize,
+  formatDate,
+  formatDateTime,
+} from '@/features/rounds/roundUtils';
 import { TopicStatusChip } from '@/features/topics/components/TopicChips';
 import {
   RegistrationError,
@@ -179,7 +183,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
 
   const { topic, mine } = state;
   const group = mine.group;
-  const maxSize = mine.round.maxGroupSize ?? 2; // PDR-069
+  const maxSize = effectiveMaxGroupSize(mine.round.maxGroupSize); // PDR-069, PDR-084
   const ownTopic = mine.topic?.id === topic.id;
   const otherTopic = mine.topic && !ownTopic ? mine.topic : null;
   const available = topic.status === 'Chưa đăng ký';

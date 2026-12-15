@@ -35,9 +35,7 @@ public static class ReviewerRules
         if (topic.GroupId is null || status is TopicStatus.NotRegistered or TopicStatus.NoGroup or TopicStatus.PendingApproval
             or TopicStatus.Rejected or TopicStatus.Cancelled) return NoGroupMessage;
         if (topic.OutlineApprovedAt is null) return OutlineNotApprovedMessage;
-        // PDR-067 mục 4: chức năng phụ thuộc mốc trống chưa mở.
-        if (TopicRules.MilestoneStart(round, MilestoneKey.ReviewSchedule) is null
-            || TopicRules.MilestoneEnd(round, MilestoneKey.ReviewSchedule) is null) return NoReviewScheduleMessage;
+        // PDR-085: phân công phản biện lưu ở Nháp kể cả khi mốc Lịch phản biện chưa cấu hình.
         return null;
     }
 
