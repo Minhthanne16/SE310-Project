@@ -134,7 +134,11 @@ export const WorkspaceAside: React.FC<WorkspaceAsideProps> = ({
               {!defense.councilPublished && ' · Nháp (chưa công bố)'}
             </div>
             <div className="wsp-aside-note">
-              {`${formatDefenseStart(defense.start)}${defense.end ? `–${defense.end.slice(11, 16)}` : ''}`}
+              {defense.start
+                ? `${formatDefenseStart(defense.start)}${defense.end ? `–${defense.end.slice(11, 16)}` : ''}`
+                : defense.date
+                  ? `${defense.date.slice(8, 10)}/${defense.date.slice(5, 7)}/${defense.date.slice(0, 4)} · Chưa xếp giờ`
+                  : 'Chưa xếp lịch'}
             </div>
             <div className="wsp-aside-note">
               {defense.chair && `Chủ tịch: ${defense.chair}`}

@@ -77,10 +77,29 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal("07:30", council.GetProperty("slots")[0].GetProperty("start").GetString());
         var councilId = council.GetProperty("id").GetGuid();
 
-        // Nháp: nhóm chưa thấy lịch, Chủ tịch chưa mở được đề tài.
+        // Nháp: nhóm vẫn chưa thấy lịch, nhưng Chủ tịch được gán xem được đề tài và hội đồng Nháp; GV khác vẫn 404.
         Assert.Equal(JsonValueKind.Null, (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Rep)))
             .GetProperty("data").GetProperty("defense").ValueKind);
-        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Chair)).StatusCode);
+        var draftChairTopic = await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Chair);
+        Assert.Equal(HttpStatusCode.OK, draftChairTopic.StatusCode);
+        Assert.False((await ReadJson(draftChairTopic)).GetProperty("data").GetProperty("defense").GetProperty("councilPublished").GetBoolean());
+        Assert.Single((await ReadJson(await Send(HttpMethod.Get, "/api/councils/mine", s.Chair))).GetProperty("data").GetProperty("councils").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Other)).StatusCode);
+
+        // Nháp không có ngày/phòng/giờ vẫn tạo được qua API.
+        var emptyDraft = await Send(HttpMethod.Post, "/api/councils", s.Staff, new
+        {
+            roundId = s.RoundId,
+            name = "Hội đồng Nháp trống lịch",
+            chairId = s.Chair.Id,
+            secretaryId = s.Secretary.Id,
+            date = "",
+            room = "",
+            slots = Array.Empty<object>()
+        });
+        Assert.Equal(HttpStatusCode.Created, emptyDraft.StatusCode);
+        var emptyDraftId = (await ReadJson(emptyDraft)).GetProperty("data").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"/api/councils/{emptyDraftId}", s.Staff)).StatusCode);
 
         var board = (await ReadJson(await Send(HttpMethod.Get, $"/api/councils?roundId={s.RoundId}", s.Staff))).GetProperty("data");
         Assert.Equal(1, board.GetProperty("stats").GetProperty("scheduled").GetInt32());

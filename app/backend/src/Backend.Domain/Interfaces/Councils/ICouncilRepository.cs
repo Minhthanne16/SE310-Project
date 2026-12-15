@@ -19,7 +19,7 @@ public enum CouncilWriteOutcome
     NotFound
 }
 
-public sealed record CouncilSlotPlan(Guid TopicId, int Order, TimeOnly Start, TimeOnly End);
+public sealed record CouncilSlotPlan(Guid TopicId, int Order, TimeOnly? Start, TimeOnly? End);
 
 // Giá trị mới của hội đồng khi sửa; ghi cùng một transaction với lịch sử và thông báo.
 public sealed record CouncilChange(
@@ -28,8 +28,8 @@ public sealed record CouncilChange(
     string Name,
     Guid ChairId,
     Guid SecretaryId,
-    DateOnly Date,
-    string Room,
+    DateOnly? Date,
+    string? Room,
     IReadOnlyList<CouncilSlotPlan> Slots,
     DateTime Now,
     DefenseCouncilLog Log,
@@ -48,7 +48,7 @@ public interface ICouncilRepository
     Task<DefenseCouncil?> GetAsync(Guid id, CancellationToken cancellationToken = default);
     // Hội đồng chưa hủy của mọi đợt có ngày bảo vệ trong danh sách, chỉ kèm lượt có hiệu lực (để kiểm trùng).
     Task<IReadOnlyList<DefenseCouncil>> ListActiveOnDatesAsync(IReadOnlyCollection<DateOnly> dates, CancellationToken cancellationToken = default);
-    // Hội đồng đã công bố hoặc đã hủy mà giảng viên là Chủ tịch/Thư ký (hội đồng Nháp chỉ Giáo vụ thấy).
+    // Hội đồng mà giảng viên là Chủ tịch/Thư ký, gồm cả Nháp được phân công (PDR-085).
     Task<IReadOnlyList<DefenseCouncil>> ListVisibleByMemberAsync(Guid lecturerId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DefenseCouncilLog>> ListLogsAsync(IReadOnlyCollection<Guid> councilIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<User>> GetUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);

@@ -29,10 +29,10 @@ public class DefenseCouncil : BaseEntity
     public User? Chair { get; set; }
     public Guid SecretaryId { get; set; }
     public User? Secretary { get; set; }
-    public DateOnly DefenseDate { get; set; }
-    public string Room { get; set; } = string.Empty;
+    public DateOnly? DefenseDate { get; set; }
+    public string? Room { get; set; }
     // Phòng đã chuẩn hóa (bỏ khoảng trắng thừa, chữ thường) để so trùng phòng (PDR-014).
-    public string NormalizedRoom { get; set; } = string.Empty;
+    public string? NormalizedRoom { get; set; }
     public CouncilStatus Status { get; set; } = CouncilStatus.Draft;
     // Tăng mỗi lần lưu; máy khách gửi lại giá trị đang thấy để hai Giáo vụ sửa cùng lúc chỉ một bên thắng.
     public int Version { get; set; } = 1;
@@ -46,8 +46,11 @@ public class DefenseCouncil : BaseEntity
     public DateTime? FirstScoredAt { get; set; }
     public List<DefenseSlot> Slots { get; set; } = [];
 
-    public static string NormalizeRoom(string room) =>
-        string.Join(' ', (room ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+    public static string? NormalizeRoom(string? room)
+    {
+        var clean = string.Join(' ', (room ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+        return clean.Length == 0 ? null : clean;
+    }
 }
 
 // Một lượt bảo vệ của một đề tài trong hội đồng; Giáo vụ nhập giờ bắt đầu/kết thúc (PDR-017).
@@ -59,8 +62,8 @@ public class DefenseSlot : BaseEntity
     public ThesisTopic? Topic { get; set; }
     // Thứ tự bảo vệ trong buổi, bắt đầu từ 1.
     public int Order { get; set; }
-    public TimeOnly StartTime { get; set; }
-    public TimeOnly EndTime { get; set; }
+    public TimeOnly? StartTime { get; set; }
+    public TimeOnly? EndTime { get; set; }
     public DefenseSlotStatus Status { get; set; } = DefenseSlotStatus.Active;
 }
 

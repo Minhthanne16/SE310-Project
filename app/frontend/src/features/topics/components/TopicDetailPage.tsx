@@ -414,10 +414,14 @@ export const TopicDetailPage: React.FC<TopicDetailPageProps> = ({
                       <dt>Thư ký</dt>
                       <dd>{topic.defense.secretary}</dd>
                       <dt>Bảo vệ</dt>
-                      <dd>{formatDefenseStart(topic.defense.start)}</dd>
+                      <dd>
+                        {topic.defense.start
+                          ? formatDefenseStart(topic.defense.start)
+                          : 'Chưa xếp giờ'}
+                      </dd>
                       <dt>Phòng</dt>
                       <dd>
-                        {topic.defense.room} · thứ tự {topic.defense.order}
+                        {`${topic.defense.room || 'Chưa xếp phòng'} · thứ tự ${topic.defense.order}`}
                       </dd>
                     </>
                   ) : (

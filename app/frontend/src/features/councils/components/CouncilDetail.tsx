@@ -128,11 +128,14 @@ export const CouncilDetail: React.FC<CouncilDetailProps> = ({
         </div>
         <div>
           <dt>Phòng</dt>
-          <dd>{council.room}</dd>
+          <dd>{council.room || 'Chưa nhập'}</dd>
         </div>
         <div>
           <dt>Giờ</dt>
-          <dd>{when ?? 'Chưa có đề tài'}</dd>
+          <dd>
+            {when ??
+              (council.slots.length > 0 ? 'Chưa xếp giờ' : 'Chưa có đề tài')}
+          </dd>
         </div>
       </dl>
 
@@ -164,7 +167,11 @@ export const CouncilDetail: React.FC<CouncilDetailProps> = ({
           {council.slots.map((slot) => (
             <tr key={slot.id}>
               <td>{slot.order}</td>
-              <td className="cnc-nowrap">{`${slot.start}–${slot.end}`}</td>
+              <td className="cnc-nowrap">
+                {slot.start && slot.end
+                  ? `${slot.start}–${slot.end}`
+                  : 'Chưa xếp giờ'}
+              </td>
               <td>
                 <Link
                   href={`/giao-vu/de-tai/${encodeURIComponent(slot.topicId)}`}

@@ -148,7 +148,7 @@ describe('councilDraft', () => {
     );
   });
 
-  it('kiểm tra trường chung và lý do khi lịch đã công bố', () => {
+  it('kiểm tra trường chung: Nháp cho phép bỏ trống ngày/phòng, lịch đã công bố bắt buộc đủ và lý do', () => {
     expect(
       fieldErrors({
         ...empty,
@@ -162,16 +162,50 @@ describe('councilDraft', () => {
       name: 'Nhập tên hội đồng.',
       chair: 'Chọn Chủ tịch.',
       secretary: 'Chọn Thư ký.',
+    });
+    expect(
+      fieldErrors({
+        ...empty,
+        published: true,
+        date: '',
+        room: '',
+        reason: '',
+      }),
+    ).toEqual({
       date: 'Chọn ngày bảo vệ.',
       room: 'Nhập phòng bảo vệ.',
+      reason: 'Nhập lý do sửa lịch đã công bố.',
     });
     expect(fieldErrors({ ...empty, secretaryId: 'B' }).secretary).toBe(
       'Chủ tịch và Thư ký phải là hai giảng viên khác nhau.',
     );
-    expect(fieldErrors({ ...empty, published: true }).reason).toBe(
-      'Nhập lý do sửa lịch đã công bố.',
-    );
     expect(fieldErrors(empty)).toEqual({});
+  });
+
+  it('nháp cho phép bỏ trống cả giờ đầu/cuối của lượt nhưng chặn khi nhập nửa vời', () => {
+    const emptySlotDraft: CouncilDraft = {
+      ...empty,
+      date: '',
+      room: '',
+      slots: [
+        {
+          ...pool('1'),
+          supervisorId: 'A',
+          supervisorName: 'GV A',
+          reviewerName: null,
+          groupText: '—',
+          start: '',
+          end: '',
+        },
+      ],
+    };
+    expect(slotErrors(emptySlotDraft)).toEqual({});
+    expect(
+      slotErrors(setSlotTime(emptySlotDraft, '1', 'start', '07:30'))['1'],
+    ).toBe('Nhập đủ giờ bắt đầu và kết thúc, hoặc để trống cả hai.');
+    expect(slotErrors({ ...emptySlotDraft, published: true })['1']).toBe(
+      'Nhập giờ dạng HH:MM, ví dụ 07:30.',
+    );
   });
 
   it('nhận ra GVHD đang ngồi hội đồng', () => {
@@ -266,6 +300,7 @@ describe('councilDraft', () => {
     expect(formatDay('2026-10-14')).toBe('14/10/2026');
     expect(formatDay('')).toBe('—');
     expect(span([])).toBeNull();
+    expect(span([{ start: '', end: '' }])).toBeNull();
     expect(
       span([
         { start: '07:30', end: '08:15' },

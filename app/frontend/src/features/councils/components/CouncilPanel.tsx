@@ -379,7 +379,7 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
                             <b>{c.name}</b>
                           </td>
                           <td>
-                            <span>{`${formatDay(c.date)} · ${when ?? 'chưa có đề tài'} · ${c.room || '—'}`}</span>
+                            <span>{`${formatDay(c.date)} · ${when ?? (c.slots.length > 0 ? 'chưa xếp giờ' : 'chưa có đề tài')} · ${c.room || '—'}`}</span>
                           </td>
                           <td>
                             <span className="cnc-list-people">

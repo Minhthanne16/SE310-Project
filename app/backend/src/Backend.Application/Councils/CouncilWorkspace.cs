@@ -26,8 +26,8 @@ internal sealed class CouncilWorkspace
     {
         var roundTopics = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
         var roundCouncils = await councils.ListByRoundAsync(round.Id, cancellationToken);
-        var dates = roundCouncils.Where(c => c.Status != CouncilStatus.Cancelled).Select(c => c.DefenseDate)
-            .Concat(extraDates).Distinct().ToList();
+        var dates = roundCouncils.Where(c => c.Status != CouncilStatus.Cancelled && c.DefenseDate is not null)
+            .Select(c => c.DefenseDate!.Value).Concat(extraDates).Distinct().ToList();
         var sameDay = await councils.ListActiveOnDatesAsync(dates, cancellationToken);
         var logs = await councils.ListLogsAsync(roundCouncils.Select(c => c.Id).ToList(), cancellationToken);
         var userIds = RoundMapping.IdsOf(round, ParticipantKind.Lecturer)
@@ -126,9 +126,12 @@ internal sealed class CouncilWorkspace
             : scored ? CouncilRules.ScoredMessage
             : !running ? CouncilRules.RoundNotRunningMessage
             : null;
+        var missingSchedule = CouncilRules.MissingScheduleReasons(council.DefenseDate, council.Room,
+            slots.Select(s => (s.TopicId, s.StartTime, s.EndTime)), Topics);
         string? publishBlocker = council.Status != CouncilStatus.Draft ? null
             : !running ? CouncilRules.RoundNotRunningMessage
             : slots.Count == 0 ? CouncilRules.NoSlotsMessage
+            : missingSchedule.Count > 0 ? string.Join(" ", missingSchedule)
             : conflicts.Count > 0 ? $"Còn {conflicts.Count} xung đột; xử lý hết rồi mới công bố."
             : null;
         return new CouncilDto
@@ -141,7 +144,7 @@ internal sealed class CouncilWorkspace
             Chair = Person(council.ChairId),
             Secretary = Person(council.SecretaryId),
             Date = RoundRules.FormatDate(council.DefenseDate),
-            Room = council.Room,
+            Room = council.Room ?? string.Empty,
             PublishedAt = council.PublishedAt is { } published ? Utc(published) : null,
             CancelledAt = council.CancelledAt is { } cancelled ? Utc(cancelled) : null,
             CancelReason = council.CancelReason,

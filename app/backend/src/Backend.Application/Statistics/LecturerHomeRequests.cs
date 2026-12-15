@@ -173,7 +173,7 @@ public sealed class GetLecturerHomeHandler(
             // Phiếu chấm của mình, theo từng đề tài mình có vai trò.
             var review = (await sender.Send(new ListMyReviewTopicsQuery(me, round.Id), ct)).Response.Data;
             var councils = (await sender.Send(new ListMyCouncilsQuery(me, round.Id), ct)).Response.Data?.Councils
-                .Where(c => c.RoundId == round.Id && c.Status != CouncilRules.Label(CouncilStatus.Cancelled)).ToList() ?? [];
+                .Where(c => c.RoundId == round.Id && c.Status == CouncilRules.Label(CouncilStatus.Published)).ToList() ?? [];
             var reviewIds = review is { RoundId: { } rid } && rid == round.Id ? review.Items.Select(i => i.TopicId) : [];
             var involved = supervised.Where(t => t.GroupId is not null).Select(t => t.Id)
                 .Concat(reviewIds).Concat(councils.SelectMany(c => c.Slots.Select(s => s.TopicId))).Distinct().ToList();

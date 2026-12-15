@@ -76,3 +76,25 @@ it('chưa xếp lịch thì báo chưa phân công', () => {
   );
   expect(screen.getAllByText('Chưa phân công')).toHaveLength(2);
 });
+
+it('hiển thị lịch Nháp chưa xếp ngày giờ phòng an toàn', () => {
+  render(
+    <WorkspaceAside
+      topic={topic({
+        ...defense,
+        councilPublished: false,
+        date: '',
+        start: null,
+        end: null,
+        room: '',
+        corrections: [],
+      })}
+      viewerRole="council"
+      activeTab="hoat-dong"
+    />,
+  );
+  expect(
+    screen.getByText('Hội đồng 1 · Nháp (chưa công bố)'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Chưa xếp lịch')).toBeInTheDocument();
+});

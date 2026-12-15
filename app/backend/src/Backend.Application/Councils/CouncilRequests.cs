@@ -29,9 +29,9 @@ internal sealed class CouncilInputValidator : AbstractValidator<CouncilInputDto>
             .OverridePropertyName("name");
         RuleFor(x => x.ChairId).NotEmpty().WithMessage("Chọn Chủ tịch.").OverridePropertyName("chairId");
         RuleFor(x => x.SecretaryId).NotEmpty().WithMessage("Chọn Thư ký.").OverridePropertyName("secretaryId");
-        RuleFor(x => x.Date).Must(d => RoundRules.TryParseDate(d, out _))
+        RuleFor(x => x.Date).Must(d => string.IsNullOrWhiteSpace(d) || RoundRules.TryParseDate(d, out _))
             .WithMessage("Chọn ngày bảo vệ (yyyy-MM-dd).").OverridePropertyName("date");
-        RuleFor(x => CouncilRules.CleanText(x.Room)).NotEmpty().WithMessage("Nhập phòng bảo vệ.")
+        RuleFor(x => CouncilRules.CleanText(x.Room))
             .MaximumLength(CouncilRules.MaxRoomLength).WithMessage($"Phòng tối đa {CouncilRules.MaxRoomLength} ký tự.")
             .OverridePropertyName("room");
         RuleFor(x => x.Slots).Must(s => s is null || s.Count <= CouncilRules.MaxSlots)
@@ -39,9 +39,13 @@ internal sealed class CouncilInputValidator : AbstractValidator<CouncilInputDto>
         RuleForEach(x => x.Slots).ChildRules(slot =>
         {
             slot.RuleFor(s => s.TopicId).NotEmpty().WithMessage("Thiếu mã đề tài.").OverridePropertyName("topicId");
-            slot.RuleFor(s => s.Start).Must(v => CouncilRules.TryParseTime(v, out _))
+            slot.RuleFor(s => s.Start).Must(v => string.IsNullOrWhiteSpace(v) || CouncilRules.TryParseTime(v, out _))
                 .WithMessage("Nhập giờ bắt đầu dạng HH:MM, ví dụ 07:30.").OverridePropertyName("start");
-            slot.RuleFor(s => s.End).Must(v => CouncilRules.TryParseTime(v, out _))
+            slot.RuleFor(s => s.End).Must(v => string.IsNullOrWhiteSpace(v) || CouncilRules.TryParseTime(v, out _))
+                .WithMessage("Nhập giờ kết thúc dạng HH:MM, ví dụ 08:15.").OverridePropertyName("end");
+            slot.RuleFor(s => s.Start).Must((s, start) => !string.IsNullOrWhiteSpace(start) || string.IsNullOrWhiteSpace(s.End))
+                .WithMessage("Nhập giờ bắt đầu dạng HH:MM, ví dụ 07:30.").OverridePropertyName("start");
+            slot.RuleFor(s => s.End).Must((s, end) => !string.IsNullOrWhiteSpace(end) || string.IsNullOrWhiteSpace(s.Start))
                 .WithMessage("Nhập giờ kết thúc dạng HH:MM, ví dụ 08:15.").OverridePropertyName("end");
         });
         RuleFor(x => x.Reason).Must(r => r is null || r.Trim().Length <= CouncilRules.MaxReasonLength)
@@ -115,15 +119,16 @@ internal static class CouncilFlow
 
     public static CouncilPlan Plan(CouncilInputDto input, Guid? councilId, Guid roundId)
     {
-        RoundRules.TryParseDate(input.Date, out var date);
+        DateOnly? date = RoundRules.TryParseDate(input.Date, out var parsedDate) ? parsedDate : null;
+        var room = CouncilRules.CleanText(input.Room);
         var slots = (input.Slots ?? []).Select(s =>
         {
-            CouncilRules.TryParseTime(s.Start, out var start);
-            CouncilRules.TryParseTime(s.End, out var end);
+            TimeOnly? start = CouncilRules.TryParseTime(s.Start, out var parsedStart) ? parsedStart : null;
+            TimeOnly? end = CouncilRules.TryParseTime(s.End, out var parsedEnd) ? parsedEnd : null;
             return new PlannedSlot(s.TopicId, start, end);
         }).ToList();
         return new CouncilPlan(councilId, roundId, CouncilRules.CleanText(input.Name), input.ChairId, input.SecretaryId, date,
-            CouncilRules.CleanText(input.Room), slots);
+            room.Length == 0 ? null : room, slots);
     }
 
     public static TopicResult<T> Problems<T>(List<string> problems) =>
@@ -169,8 +174,8 @@ internal static class CouncilFlow
         public IReadOnlyList<Notification> Items => _items;
     }
 
-    public static string When(DateOnly date, TimeOnly start, TimeOnly end, string room) =>
-        $"{CouncilRules.FormatDay(date)} {CouncilRules.FormatTime(start)}–{CouncilRules.FormatTime(end)}, phòng {room}";
+    public static string When(DateOnly? date, TimeOnly? start, TimeOnly? end, string? room) =>
+        $"{CouncilRules.FormatDay(date)} {CouncilRules.FormatTime(start)}–{CouncilRules.FormatTime(end)}, phòng {room ?? string.Empty}";
 
     public static string RoleText(DefenseCouncil council, Guid lecturerId) =>
         lecturerId == council.ChairId ? "Chủ tịch" : "Thư ký";
@@ -208,7 +213,7 @@ public sealed class CheckCouncilHandler(IRoundRepository rounds, ITopicRepositor
         if (round is null) return TopicResult<CouncilCheckResultDto>.Fail(TopicResultStatus.NotFound, RoundRules.NotFoundMessage);
         var plan = CouncilFlow.Plan(request.Input, request.Input.CouncilId, round.Id);
         var workspace = await CouncilWorkspace.LoadAsync(councils, topics, groups, round, RoundRules.TodayVietnam(clock),
-            [plan.Date], [plan.ChairId, plan.SecretaryId], cancellationToken);
+            plan.Date is { } d ? [d] : [], [plan.ChairId, plan.SecretaryId], cancellationToken);
         var problems = CouncilRules.Check(plan, workspace.Context());
         return TopicResult<CouncilCheckResultDto>.Ok(new CouncilCheckResultDto { Ok = problems.Count == 0, Problems = problems });
     }
@@ -229,7 +234,8 @@ public sealed class CreateCouncilHandler(IRoundRepository rounds, ITopicReposito
 
         var failure = await councils.RunExclusiveAsync<TopicResult<CouncilDto>?>(async ct =>
         {
-            var workspace = await CouncilWorkspace.LoadAsync(councils, topics, groups, round, today, [plan.Date], [plan.ChairId, plan.SecretaryId], ct);
+            var workspace = await CouncilWorkspace.LoadAsync(councils, topics, groups, round, today,
+                plan.Date is { } d ? [d] : [], [plan.ChairId, plan.SecretaryId], ct);
             var problems = CouncilRules.Check(plan, workspace.Context());
             if (problems.Count > 0) return (false, CouncilFlow.Problems<CouncilDto>(problems));
             var council = new DefenseCouncil
@@ -272,16 +278,19 @@ public sealed class UpdateCouncilHandler(IRoundRepository rounds, ITopicReposito
         var plan = CouncilFlow.Plan(request.Input, existing.Id, round.Id);
         var failure = await councils.RunExclusiveAsync<TopicResult<CouncilDto>?>(async ct =>
         {
-            var workspace = await CouncilWorkspace.LoadAsync(councils, topics, groups, round, today, [plan.Date],
+            var workspace = await CouncilWorkspace.LoadAsync(councils, topics, groups, round, today,
+                plan.Date is { } d ? [d] : [],
                 [plan.ChairId, plan.SecretaryId, existing.ChairId, existing.SecretaryId], ct);
             var current = workspace.Find(existing.Id);
             if (current is null) return (false, TopicResult<CouncilDto>.Fail(TopicResultStatus.NotFound, CouncilRules.NotFoundMessage));
             if (current.Version != request.Input.ExpectedVersion) return (false, CouncilFlow.Outcome<CouncilDto>(CouncilWriteOutcome.Changed));
+            var published = current.Status == CouncilStatus.Published;
             var problems = CouncilRules.Check(plan, workspace.Context());
+            if (published)
+                problems.AddRange(CouncilRules.MissingScheduleReasons(plan.Date, plan.Room, plan.Slots.Select(s => (s.TopicId, s.Start, s.End)), workspace.Topics));
             if (problems.Count > 0) return (false, CouncilFlow.Problems<CouncilDto>(problems));
 
             var before = CouncilRules.PlanOf(current);
-            var published = current.Status == CouncilStatus.Published;
             var history = new List<TopicHistoryEntry>();
             var notices = new CouncilFlow.Notices(request.ActorId, now);
             if (published) Announce(workspace, current, before, plan, reason, request.ActorId, now, history, notices);
@@ -404,6 +413,10 @@ public sealed class PublishCouncilsHandler(IRoundRepository rounds, ITopicReposi
                 var defense = await rounds.GetMilestoneAsync(round.Id, MilestoneKey.DefenseSchedule, ct);
                 if (defense is not { StartDate: not null, EndDate: not null })
                     return (false, Item(councilId, council.Name, false, CouncilRules.NoDefenseScheduleMessage));
+                var missingSchedule = CouncilRules.MissingScheduleReasons(council.DefenseDate, council.Room,
+                    slots.Select(s => (s.TopicId, s.StartTime, s.EndTime)), workspace.Topics);
+                if (missingSchedule.Count > 0)
+                    return (false, Item(councilId, council.Name, false, string.Join(" ", missingSchedule)));
                 // PDR-014/015/016/017: kiểm tra lại toàn bộ trên dữ liệu có hiệu lực lúc công bố.
                 var problems = workspace.Conflicts(council);
                 if (problems.Count > 0) return (false, Item(councilId, council.Name, false, string.Join(" ", problems)));
@@ -548,8 +561,8 @@ public sealed class ListMyCouncilsHandler(IRoundRepository rounds, ITopicReposit
 
         var workspace = await CouncilWorkspace.LoadAsync(councils, topics, groups, roundsById[selected], RoundRules.TodayVietnam(clock), [], [], cancellationToken);
         dto.Councils = workspace.Councils
-            .Where(c => c.Status != CouncilStatus.Draft && (c.ChairId == request.LecturerId || c.SecretaryId == request.LecturerId))
-            .OrderBy(c => c.Status == CouncilStatus.Cancelled).ThenBy(c => c.DefenseDate)
+            .Where(c => c.ChairId == request.LecturerId || c.SecretaryId == request.LecturerId)
+            .OrderBy(c => c.Status == CouncilStatus.Cancelled).ThenBy(c => c.DefenseDate is null).ThenBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt)
             .Select(c => new MyCouncilDto
             {
                 Id = c.Id,
@@ -560,7 +573,7 @@ public sealed class ListMyCouncilsHandler(IRoundRepository rounds, ITopicReposit
                 Chair = workspace.Person(c.ChairId),
                 Secretary = workspace.Person(c.SecretaryId),
                 Date = RoundRules.FormatDate(c.DefenseDate),
-                Room = c.Room,
+                Room = c.Room ?? string.Empty,
                 CancelReason = c.CancelReason,
                 Slots = CouncilWorkspace.ShownSlots(c).Select(workspace.Slot).ToList(),
                 Corrections = workspace.Corrections(c.Id)

@@ -28,7 +28,8 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
         context.DefenseCouncils.AsNoTracking().Include(c => c.Chair).Include(c => c.Secretary).Include(c => c.Slots).AsSplitQuery();
 
     public async Task<IReadOnlyList<DefenseCouncil>> ListByRoundAsync(Guid roundId, CancellationToken cancellationToken = default) =>
-        await WithPeople().Where(c => c.RoundId == roundId).OrderBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt).ToListAsync(cancellationToken);
+        await WithPeople().Where(c => c.RoundId == roundId)
+            .OrderBy(c => c.DefenseDate == null).ThenBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt).ToListAsync(cancellationToken);
 
     public Task<DefenseCouncil?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         WithPeople().FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
@@ -39,15 +40,15 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
         if (dates.Count == 0) return [];
         var councils = await context.DefenseCouncils.AsNoTracking().Include(c => c.Chair).Include(c => c.Secretary)
             .Include(c => c.Slots.Where(s => s.Status == DefenseSlotStatus.Active)).AsSplitQuery()
-            .Where(c => dates.Contains(c.DefenseDate) && c.Status != CouncilStatus.Cancelled)
+            .Where(c => c.DefenseDate.HasValue && dates.Contains(c.DefenseDate.Value) && c.Status != CouncilStatus.Cancelled)
             .ToListAsync(cancellationToken);
         return councils;
     }
 
     public async Task<IReadOnlyList<DefenseCouncil>> ListVisibleByMemberAsync(Guid lecturerId, CancellationToken cancellationToken = default) =>
         await WithPeople()
-            .Where(c => c.Status != CouncilStatus.Draft && (c.ChairId == lecturerId || c.SecretaryId == lecturerId))
-            .OrderBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt).ToListAsync(cancellationToken);
+            .Where(c => c.ChairId == lecturerId || c.SecretaryId == lecturerId)
+            .OrderBy(c => c.DefenseDate == null).ThenBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<DefenseCouncilLog>> ListLogsAsync(IReadOnlyCollection<Guid> councilIds,
         CancellationToken cancellationToken = default) =>

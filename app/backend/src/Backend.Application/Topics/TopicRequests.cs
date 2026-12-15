@@ -433,9 +433,9 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
         var isSupervisor = request.Role == ViewerRole.Lecturer && topic.SupervisorId == request.ViewerId;
         // GVPB hiện tại chỉ xem (PDR-062); GVPB cũ sau khi bị đổi không còn thấy đề tài.
         var isReviewer = request.Role == ViewerRole.Lecturer && topic.ReviewerId == request.ViewerId;
-        // Chủ tịch/Thư ký của hội đồng đã công bố có lượt bảo vệ của đề tài: chỉ xem (P06, PDR-063).
+        // Chủ tịch/Thư ký của hội đồng có lượt bảo vệ chưa hủy của đề tài (kể cả Nháp, PDR-085): chỉ xem.
         var defense = await topics.GetActiveDefenseAsync(topic.Id, cancellationToken);
-        var isCouncil = request.Role == ViewerRole.Lecturer && defense?.Council is { Status: CouncilStatus.Published } council
+        var isCouncil = request.Role == ViewerRole.Lecturer && defense?.Council is { Status: not CouncilStatus.Cancelled } council
             && (council.ChairId == request.ViewerId || council.SecretaryId == request.ViewerId);
         var members = await groups.MembersOf([topic], cancellationToken);
         var ownGroup = members.Values.Any(g => g.Members.Any(m => m.StudentId == request.ViewerId));
@@ -485,8 +485,8 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
                 }
             }
         }
-        if (defense?.Council is { } defenseCouncil && (request.Role == ViewerRole.AcademicAffairs
-                || (defenseCouncil.Status == CouncilStatus.Published && (isSupervisor || isReviewer || isCouncil || ownGroup))))
+        if (defense?.Council is { } defenseCouncil && (request.Role == ViewerRole.AcademicAffairs || isCouncil || isReviewer
+                || (defenseCouncil.Status == CouncilStatus.Published && (isSupervisor || ownGroup))))
             detail.Defense = await DefenseOf(defense, defenseCouncil, cancellationToken);
         if (request.Role == ViewerRole.AcademicAffairs || isSupervisor || isReviewer || isCouncil || ownGroup)
             TopicMapping.FillThesis(detail, topic, round, today,
@@ -545,9 +545,9 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
             Chair = council.Chair?.FullName ?? string.Empty,
             Secretary = council.Secretary?.FullName ?? string.Empty,
             Date = day,
-            Start = $"{day}T{Backend.Application.Councils.CouncilRules.FormatTime(slot.StartTime)}:00",
-            End = $"{day}T{Backend.Application.Councils.CouncilRules.FormatTime(slot.EndTime)}:00",
-            Room = council.Room,
+            Start = day.Length > 0 && slot.StartTime is { } start ? $"{day}T{Backend.Application.Councils.CouncilRules.FormatTime(start)}:00" : null,
+            End = day.Length > 0 && slot.EndTime is { } end ? $"{day}T{Backend.Application.Councils.CouncilRules.FormatTime(end)}:00" : null,
+            Room = council.Room ?? string.Empty,
             Order = slot.Order,
             Corrections = corrections.Select(c => new Backend.Application.Councils.CouncilCorrectionDto
             {

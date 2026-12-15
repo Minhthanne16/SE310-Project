@@ -205,6 +205,26 @@ it('chưa thuộc hội đồng nào hiện trạng thái trống; nhiều đợ
   expect(mine).toHaveBeenLastCalledWith('r2');
 });
 
+it('hiển thị hội đồng Nháp chưa có ngày, phòng, giờ cho giảng viên được phân công', async () => {
+  const draft = council({
+    status: 'Nháp',
+    date: '',
+    room: '',
+    slots: [slot('001', 1, { start: '', end: '' })],
+  });
+  render(
+    <LecturerCouncilPage
+      service={{ mine: vi.fn(async () => data([draft])) }}
+    />,
+  );
+  const info = await screen.findByLabelText('Thông tin hội đồng');
+  expect(info).toHaveTextContent('Nháp');
+  expect(info).toHaveTextContent(
+    'Chưa xếp ngày · Chưa xếp giờ · Chưa xếp phòng',
+  );
+  expect(screen.getByText('Chưa xếp giờ')).toBeInTheDocument();
+});
+
 it('báo lỗi khi không tải được', async () => {
   render(
     <LecturerCouncilPage

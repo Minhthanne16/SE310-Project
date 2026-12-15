@@ -379,8 +379,8 @@ public class ApplicationDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-            entity.Property(e => e.Room).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.NormalizedRoom).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Room).HasMaxLength(50);
+            entity.Property(e => e.NormalizedRoom).HasMaxLength(50);
             entity.Property(e => e.CancelReason).HasMaxLength(800);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
             entity.HasIndex(e => e.RoundId);
@@ -405,8 +405,9 @@ public class ApplicationDbContext : DbContext
                 .HasFilter("\"Status\" = 'Active'").IsUnique();
             entity.HasIndex(e => new { e.CouncilId, e.Order });
             entity.HasOne(e => e.Topic).WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
-            // Giờ kết thúc phải sau giờ bắt đầu (PDR-017).
-            entity.ToTable(t => t.HasCheckConstraint("CK_DefenseSlots_EndAfterStart", "\"EndTime\" > \"StartTime\""));
+            // Giờ kết thúc phải sau giờ bắt đầu (PDR-017); hội đồng Nháp được phép để trống cả hai (PDR-085).
+            entity.ToTable(t => t.HasCheckConstraint("CK_DefenseSlots_EndAfterStart",
+                "(\"StartTime\" IS NULL AND \"EndTime\" IS NULL) OR (\"StartTime\" IS NOT NULL AND \"EndTime\" IS NOT NULL AND \"EndTime\" > \"StartTime\")"));
         });
 
         modelBuilder.Entity<DefenseCouncilLog>(entity =>

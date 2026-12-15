@@ -249,10 +249,19 @@ public sealed class CouncilConcurrencyTests : IAsyncLifetime
             .ExecuteUpdateAsync(s => s.SetProperty(c => c.SecretaryId, c => c.ChairId))));
         await Assert.ThrowsAnyAsync<Exception>(() => Query(db => db.DefenseSlots.Where(s => s.CouncilId == council.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndTime, x => x.StartTime))));
+        await Assert.ThrowsAnyAsync<Exception>(() => Query(db => db.DefenseSlots.Where(s => s.CouncilId == council.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.EndTime, (TimeOnly?)null))));
         await Assert.ThrowsAnyAsync<Exception>(() => Query(async db =>
         {
             db.DefenseSlots.Add(new DefenseSlot { CouncilId = council.Id, TopicId = w.T1, Order = 2, StartTime = new TimeOnly(9, 0), EndTime = new TimeOnly(9, 30) });
             return await db.SaveChangesAsync();
         }));
+        // Hội đồng Nháp cho phép để trống ngày, phòng và giờ bắt đầu/kết thúc (PDR-085).
+        var empty = (await Send(new CreateCouncilCommand(w.Staff.Id, new CouncilInputDto
+        {
+            RoundId = w.RoundId, Name = "Hội đồng trống lịch", ChairId = w.B.Id, SecretaryId = w.C.Id, Date = "", Room = "",
+            Slots = [new CouncilSlotInputDto { TopicId = w.T2, Start = "", End = "" }]
+        }))).Response.Data!;
+        Assert.Equal("", empty.Date);
     }
 }

@@ -226,8 +226,8 @@ public class TopicDefenseDto
     public string Secretary { get; set; } = string.Empty;
     public string Date { get; set; } = string.Empty;
     // yyyy-MM-ddTHH:mm:ss (giờ Việt Nam), như TopicDefense phía frontend.
-    public string Start { get; set; } = string.Empty;
-    public string End { get; set; } = string.Empty;
+    public string? Start { get; set; }
+    public string? End { get; set; }
     public string Room { get; set; } = string.Empty;
     public int Order { get; set; }
     public List<CouncilCorrectionDto> Corrections { get; set; } = [];

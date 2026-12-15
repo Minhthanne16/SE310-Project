@@ -375,7 +375,7 @@ public sealed class CouncilWorkflowTests : IDisposable
     public async Task ValidatorRejectsMissingOrMalformedFields()
     {
         var w = await NewWorld();
-        var bad = Input(w, " ", w.B, w.C, "", (w.T[0], "7h30", "25:00"));
+        var bad = Input(w, " ", w.B, w.C, new string('A', CouncilRules.MaxRoomLength + 1), (w.T[0], "7h30", "25:00"));
         bad.Date = "14/10/2026";
         var ex = await Assert.ThrowsAsync<ValidationException>(() => Create(w, bad));
         // Validator lồng (SetValidator) thêm tiền tố "Input.".
@@ -384,6 +384,11 @@ public sealed class CouncilWorkflowTests : IDisposable
         Assert.Contains("room", properties);
         Assert.Contains("date", properties);
         Assert.Contains(ex.Errors, e => e.ErrorMessage.Contains("HH:MM", StringComparison.Ordinal));
+
+        var partialTime = Input(w, "Hội đồng hợp lệ", w.B, w.C, "", (w.T[0], "07:30", ""));
+        partialTime.Date = "";
+        var partialEx = await Assert.ThrowsAsync<ValidationException>(() => Create(w, partialTime));
+        Assert.Contains(partialEx.Errors, e => e.PropertyName.EndsWith(".end", StringComparison.Ordinal));
 
         var tooMany = Input(w, "Hội đồng 1", w.B, w.C, "B4.12");
         tooMany.Slots = Enumerable.Range(0, CouncilRules.MaxSlots + 1).Select(_ => new CouncilSlotInputDto { TopicId = w.T[0], Start = "07:00", End = "07:10" }).ToList();
@@ -643,9 +648,13 @@ public sealed class CouncilWorkflowTests : IDisposable
         Assert.Null((await Send(new GetTopicQuery(w.T[0], w.A.Id, ViewerRole.Lecturer))).Response.Data!.Defense);
         var staffView = (await Send(new GetTopicQuery(w.T[0], w.Staff.Id, ViewerRole.AcademicAffairs))).Response.Data!.Defense!;
         Assert.False(staffView.CouncilPublished);
-        // Chủ tịch chưa xem được đề tài khi lịch còn Nháp.
-        Assert.Equal(TopicResultStatus.NotFound, (await Send(new GetTopicQuery(w.T[0], w.B.Id, ViewerRole.Lecturer))).Status);
-        Assert.Empty((await Send(new ListMyCouncilsQuery(w.B.Id, null))).Response.Data!.Councils);
+        // Chủ tịch và Thư ký được gán xem được đề tài và hội đồng Nháp (PDR-085); GV không liên quan vẫn 404.
+        var chairTopic = await Send(new GetTopicQuery(w.T[0], w.B.Id, ViewerRole.Lecturer));
+        Assert.Equal(TopicResultStatus.Ok, chairTopic.Status);
+        Assert.False(chairTopic.Response.Data!.Defense!.CouncilPublished);
+        var chairDraft = Assert.Single((await Send(new ListMyCouncilsQuery(w.B.Id, null))).Response.Data!.Councils);
+        Assert.Equal("Nháp", chairDraft.Status);
+        Assert.Equal(TopicResultStatus.NotFound, (await Send(new GetTopicQuery(w.T[0], w.D.Id, ViewerRole.Lecturer))).Status);
 
         await Publish(w, council.Id);
         var defense = (await Send(new GetTopicQuery(w.T[0], student, ViewerRole.Student))).Response.Data!.Defense!;
@@ -958,6 +967,89 @@ public sealed class CouncilWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.Conflict, result.Status);
         Assert.Equal(CouncilRules.RoundNotRunningMessage, result.Response.Message);
         Assert.False((await Board(w)).Councils.Single().CanCancel);
+    }
+
+    [Fact]
+    public async Task DraftCouncilCanBeSavedWithoutMilestonesOrScheduleAndAssignedLecturersSeeIt()
+    {
+        var w = await NewWorld();
+        // Gỡ cả mốc 6 (Phản biện) và mốc 7 (Lịch bảo vệ): vẫn phân công phản biện và lưu Nháp chưa có lịch được (PDR-085).
+        await Db(async db =>
+        {
+            foreach (var m in db.RoundMilestones.Where(m => m.RoundId == w.RoundId
+                && (m.Key == MilestoneKey.ReviewSchedule || m.Key == MilestoneKey.DefenseSchedule)))
+                (m.StartDate, m.EndDate) = (null, null);
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new AssignReviewerCommand(w.Staff.Id, w.T[0],
+            new AssignReviewerInputDto { ReviewerId = w.D.Id }))).Status);
+
+        var emptyDraftInput = new CouncilInputDto
+        {
+            RoundId = w.RoundId,
+            Name = "Hội đồng chưa xếp giờ",
+            ChairId = w.B.Id,
+            SecretaryId = w.C.Id,
+            Date = "",
+            Room = "",
+            Slots = [new CouncilSlotInputDto { TopicId = w.T[0], Start = "", End = "" }]
+        };
+        var draft = await Created(w, emptyDraftInput);
+        Assert.Equal("", draft.Date);
+        Assert.Equal("", draft.Room);
+        Assert.Equal("", Assert.Single(draft.Slots).Start);
+        Assert.Equal("", Assert.Single(draft.Slots).End);
+
+        // Tải lại từ DB vẫn giữ lịch trống ở Nháp.
+        var reloaded = Assert.Single((await Board(w)).Councils);
+        Assert.Equal("", reloaded.Date);
+        Assert.Equal("", reloaded.Room);
+        Assert.Equal("", Assert.Single(reloaded.Slots).Start);
+        Assert.Equal("", Assert.Single(reloaded.Slots).End);
+
+        // Chủ tịch (B), Thư ký (C) và GV phản biện (D của DT-001) xem được Nháp; SV, GVHD và GV khác không thấy lịch Nháp.
+        var student = w.Members[w.T[0]][0];
+        Assert.Null((await Send(new GetTopicQuery(w.T[0], student, ViewerRole.Student))).Response.Data!.Defense);
+        Assert.Null((await Send(new GetTopicQuery(w.T[0], w.A.Id, ViewerRole.Lecturer))).Response.Data!.Defense);
+        Assert.Equal(TopicResultStatus.NotFound, (await Send(new GetTopicQuery(w.T[0], w.E.Id, ViewerRole.Lecturer))).Status);
+
+        var chairView = await Send(new GetTopicQuery(w.T[0], w.B.Id, ViewerRole.Lecturer));
+        Assert.Equal(TopicResultStatus.Ok, chairView.Status);
+        Assert.False(chairView.Response.Data!.Defense!.CouncilPublished);
+        Assert.Equal("", chairView.Response.Data.Defense.Room);
+        Assert.Null(chairView.Response.Data.Defense.Start);
+
+        var reviewerView = await Send(new GetTopicQuery(w.T[0], w.D.Id, ViewerRole.Lecturer));
+        Assert.Equal(TopicResultStatus.Ok, reviewerView.Status);
+        Assert.False(reviewerView.Response.Data!.Defense!.CouncilPublished);
+
+        var myChair = Assert.Single((await Send(new ListMyCouncilsQuery(w.B.Id, null))).Response.Data!.Councils);
+        Assert.Equal("Nháp", myChair.Status);
+        Assert.Equal("", myChair.Date);
+        Assert.Equal("", myChair.Room);
+        Assert.Equal("", Assert.Single(myChair.Slots).Start);
+
+        // Bật mốc 7 nhưng lịch còn trống -> công bố bị chặn với lý do thiếu lịch.
+        await Db(async db =>
+        {
+            var m = await db.RoundMilestones.SingleAsync(x => x.RoundId == w.RoundId && x.Key == MilestoneKey.DefenseSchedule);
+            (m.StartDate, m.EndDate) = (new DateOnly(2026, 10, 12), new DateOnly(2026, 10, 16));
+            await db.SaveChangesAsync();
+        });
+        var blocked = await Publish(w, draft.Id);
+        Assert.False(blocked.Results.Single().Ok);
+        Assert.Contains("ngày", blocked.Results.Single().Message, StringComparison.OrdinalIgnoreCase);
+
+        // Bổ sung đủ ngày, phòng, giờ -> công bố thành công.
+        var filled = Edit(reloaded, dto =>
+        {
+            dto.Date = "2026-10-14";
+            dto.Room = "B4.12";
+            dto.Slots = [new CouncilSlotInputDto { TopicId = w.T[0], Start = "07:30", End = "08:15" }];
+        });
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new UpdateCouncilCommand(w.Staff.Id, draft.Id, filled))).Status);
+        var published = await Publish(w, draft.Id);
+        Assert.True(published.Results.Single().Ok);
     }
 }
 

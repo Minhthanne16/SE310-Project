@@ -207,7 +207,7 @@ it.each(['2026-10-01', '2026-10-30'])(
   },
 );
 
-it.each(['Phòng', 'Giờ kết thúc DT-001'])(
+it.each(['Tên hội đồng', 'Giờ kết thúc DT-001'])(
   'bỏ kết quả kiểm tra cũ khi %s trở thành không hợp lệ',
   async (label) => {
     const pending = Promise.withResolvers<{
@@ -292,7 +292,7 @@ it('tạo hội đồng: báo lỗi thiếu trường tại chỗ, thêm đề t
 
   fireEvent.click(screen.getByRole('button', { name: 'Lưu hội đồng' }));
   expect(screen.getByText('Chọn Chủ tịch.')).toHaveAttribute('role', 'alert');
-  expect(screen.getByLabelText('Phòng')).toHaveAttribute(
+  expect(screen.getByLabelText('Phòng')).not.toHaveAttribute(
     'aria-invalid',
     'true',
   );
@@ -340,6 +340,53 @@ it('tạo hội đồng: báo lỗi thiếu trường tại chỗ, thêm đề t
     await screen.findByText(/Đã lưu Hội đồng 2\. Lịch chỉ gửi đi khi bấm/),
   ).toBeInTheDocument();
 });
+
+it('cho phép tạo hội đồng Nháp khi ngày, phòng và giờ lượt để trống', async () => {
+  const emptyBoard = boardOf([]);
+  emptyBoard.round.defenseStart = '';
+  emptyBoard.round.defenseEnd = '';
+  const service = fakeService(emptyBoard);
+  await renderPageNoSelect(service);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo hội đồng' }));
+  fireEvent.change(screen.getByLabelText('Chủ tịch'), {
+    target: { value: 'gvb' },
+  });
+  fireEvent.change(screen.getByLabelText('Thư ký (nhập điểm hội đồng)'), {
+    target: { value: 'gvd' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm DT-002 vào lịch' }));
+  fireEvent.change(screen.getByLabelText('Giờ bắt đầu DT-002'), {
+    target: { value: '' },
+  });
+  fireEvent.change(screen.getByLabelText('Giờ kết thúc DT-002'), {
+    target: { value: '' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu hội đồng' }));
+  await waitFor(() =>
+    expect(service.create).toHaveBeenCalledWith({
+      roundId: 'r1',
+      name: 'Hội đồng 1',
+      chairId: 'gvb',
+      secretaryId: 'gvd',
+      date: '',
+      room: '',
+      slots: [{ topicId: '002', start: '', end: '' }],
+    }),
+  );
+});
+
+async function renderPageNoSelect(service: CouncilService) {
+  render(
+    <CouncilPanel
+      mode="edit"
+      service={service}
+      roundId="r1"
+      checkDelayMs={0}
+    />,
+  );
+  await screen.findByRole('button', { name: 'Tạo hội đồng' });
+}
 
 it('hiện danh sách xung đột từ máy chủ và báo lỗi khi lưu bị từ chối', async () => {
   const problems = [
