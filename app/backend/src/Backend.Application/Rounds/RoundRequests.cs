@@ -47,6 +47,14 @@ public static class RoundRules
     public const int MaxTextLength = 200;
     public const int MaxCodesPerRequest = 500;
     public const int MaxLecturerLoad = 50;
+    // PDR-084 mục 3: trần chung MVP là 2 sinh viên/nhóm (khoảng 1–2, mặc định 2).
+    public const int MinGroupSize = 1;
+    public const int MaxGroupSizeLimit = 2;
+    public const int DefaultMaxGroupSize = 2;
+    public const string MaxGroupSizeRangeMessage = "Số sinh viên tối đa mỗi nhóm từ 1 đến 2.";
+
+    public static int EffectiveMaxGroupSize(int configured) =>
+        Math.Clamp(configured, MinGroupSize, MaxGroupSizeLimit);
 
     public const string NotFoundMessage = "Không tìm thấy đợt.";
     public const string DuplicateNameMessage = "Tên đợt đã tồn tại. Đặt tên khác.";
@@ -317,8 +325,9 @@ public sealed class UpdateRoundValidator : RoundTextValidator<UpdateRoundCommand
             // 0 = chưa đặt mức nên chỉ so khi cả hai đều đã đặt.
             RuleFor(x => x.Round).Must(r => r.LecturerLoadMin is not > 0 || r.LecturerLoadMax is not > 0 || r.LecturerLoadMin <= r.LecturerLoadMax)
                 .WithMessage("Số đề tài tối thiểu không được lớn hơn tối đa.").OverridePropertyName("lecturerLoad");
-            RuleFor(x => x.Round.MaxGroupSize).Must(size => !size.HasValue || (size.Value >= 1 && size.Value <= 10))
-                .WithMessage("Số sinh viên tối đa mỗi nhóm từ 1 đến 10.");
+            RuleFor(x => x.Round.MaxGroupSize)
+                .Must(size => !size.HasValue || (size.Value >= RoundRules.MinGroupSize && size.Value <= RoundRules.MaxGroupSizeLimit))
+                .WithMessage(RoundRules.MaxGroupSizeRangeMessage);
         });
     }
 }

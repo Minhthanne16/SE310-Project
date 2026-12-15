@@ -4,6 +4,11 @@ import {
   validateRoundInput,
 } from '@/features/rounds/roundValidation';
 import {
+  DEFAULT_MAX_GROUP_SIZE,
+  MAX_GROUP_SIZE_LIMIT,
+  MAX_GROUP_SIZE_RANGE_MESSAGE,
+  MIN_GROUP_SIZE,
+  effectiveMaxGroupSize,
   finishBlockedMessage,
   openBlockers,
   publishBlocker,
@@ -243,8 +248,11 @@ export function createRoundService(
         status: 'Nháp',
         lecturerLoadMin: source?.lecturerLoadMin ?? 0,
         lecturerLoadMax: source?.lecturerLoadMax ?? 0,
-        maxGroupSize:
-          source?.maxGroupSize ?? groupDefaults.get(input.program) ?? 2,
+        maxGroupSize: effectiveMaxGroupSize(
+          source?.maxGroupSize ??
+            groupDefaults.get(input.program) ??
+            DEFAULT_MAX_GROUP_SIZE,
+        ),
         grading: source?.grading ?? {
           weightChair: 1,
           weightSecretary: 1,
@@ -296,11 +304,22 @@ export function createRoundService(
         )
       )
         throw new DuplicateRoundNameError();
+      if (
+        raw.maxGroupSize !== undefined &&
+        (!Number.isInteger(raw.maxGroupSize) ||
+          raw.maxGroupSize < MIN_GROUP_SIZE ||
+          raw.maxGroupSize > MAX_GROUP_SIZE_LIMIT)
+      )
+        throw new RoundRuleError(MAX_GROUP_SIZE_RANGE_MESSAGE);
+      const nextMaxGroupSize = raw.maxGroupSize ?? round.maxGroupSize;
+      if (
+        raw.saveGroupSizeAsProgramDefault &&
+        (nextMaxGroupSize < MIN_GROUP_SIZE ||
+          nextMaxGroupSize > MAX_GROUP_SIZE_LIMIT)
+      )
+        throw new RoundRuleError(MAX_GROUP_SIZE_RANGE_MESSAGE);
       if (raw.saveGroupSizeAsProgramDefault)
-        groupDefaults.set(
-          input.program,
-          raw.maxGroupSize ?? round.maxGroupSize,
-        );
+        groupDefaults.set(input.program, nextMaxGroupSize);
       return save({
         ...round,
         name: input.name,
@@ -308,7 +327,7 @@ export function createRoundService(
         periodLabel: input.periodLabel,
         lecturerLoadMin: raw.lecturerLoadMin ?? round.lecturerLoadMin,
         lecturerLoadMax: raw.lecturerLoadMax ?? round.lecturerLoadMax,
-        maxGroupSize: raw.maxGroupSize ?? round.maxGroupSize,
+        maxGroupSize: nextMaxGroupSize,
       });
     },
 

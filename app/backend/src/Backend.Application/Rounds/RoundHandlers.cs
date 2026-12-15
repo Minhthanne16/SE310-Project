@@ -227,7 +227,7 @@ internal static class RoundMapping
             PeriodLabel = periodLabel,
             LecturerLoadMin = source?.LecturerLoadMin ?? 0,
             LecturerLoadMax = source?.LecturerLoadMax ?? 0,
-            MaxGroupSize = source?.MaxGroupSize ?? defaults?.MaxGroupSize ?? 2,
+            MaxGroupSize = RoundRules.EffectiveMaxGroupSize(source?.MaxGroupSize ?? defaults?.MaxGroupSize ?? RoundRules.DefaultMaxGroupSize),
             GradingConfig = source?.GradingConfig.Clone() ?? (defaults is not null ? new RoundGradingConfig
             {
                 WeightChair = defaults.WeightChair,
@@ -341,10 +341,17 @@ public sealed class UpdateRoundHandler(IRoundRepository repository, TimeProvider
         if (await repository.NameExistsAsync(normalized, round.Id, cancellationToken))
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.DuplicateNameMessage);
 
+        if (request.Round.MaxGroupSize is { } requestedMax
+            && (requestedMax < RoundRules.MinGroupSize || requestedMax > RoundRules.MaxGroupSizeLimit))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, RoundRules.MaxGroupSizeRangeMessage, [RoundRules.MaxGroupSizeRangeMessage]);
+
         var program = request.Round.Program.Trim();
         var periodLabel = RoundRules.NormalizeText(request.Round.PeriodLabel);
         var now = clock.GetUtcNow().UtcDateTime;
         var nextMaxGroupSize = request.Round.MaxGroupSize ?? round.MaxGroupSize;
+        if (request.Round.SaveGroupSizeAsProgramDefault
+            && (nextMaxGroupSize < RoundRules.MinGroupSize || nextMaxGroupSize > RoundRules.MaxGroupSizeLimit))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, RoundRules.MaxGroupSizeRangeMessage, [RoundRules.MaxGroupSizeRangeMessage]);
         var maxGroupSizeChanged = request.Round.MaxGroupSize is { } reqMax && reqMax != round.MaxGroupSize;
         try
         {
@@ -858,7 +865,7 @@ public sealed class GetProgramDefaultsHandler(IRoundRepository repository)
         var dto = new ProgramRoundDefaultsDto
         {
             Program = request.Program.Trim(),
-            MaxGroupSize = d?.MaxGroupSize ?? 2,
+            MaxGroupSize = d is not null ? RoundRules.EffectiveMaxGroupSize(d.MaxGroupSize) : RoundRules.DefaultMaxGroupSize,
             WeightChair = d?.WeightChair ?? 1,
             WeightSecretary = d?.WeightSecretary ?? 1,
             WeightSupervisor = d?.WeightSupervisor ?? 2,

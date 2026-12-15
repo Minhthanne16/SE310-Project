@@ -135,6 +135,36 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         Assert.Equal(2, copy.GetProperty("data").GetProperty("lecturerLoadMin").GetInt32());
     }
 
+    // B04 (PDR-084 mục 3): cấu hình số sinh viên tối đa chỉ cho 1–2; từ chối > 2 theo ApiResponse.
+    [Fact]
+    public async Task MaxGroupSizeAllowsOneAndTwoAndRejectsAboveTwoOverHttp()
+    {
+        var cookie = await LoginAs(UserRole.AcademicAffairs);
+        var name = $"Đợt nhóm {Guid.NewGuid().ToString("N")[..8]}";
+        var created = await ReadJson(await Send(HttpMethod.Post, "/api/rounds", cookie,
+            new { name, program = "Văn bằng 1", periodLabel = "K1" }));
+        var id = created.GetProperty("data").GetProperty("id").GetGuid();
+        Assert.Equal(2, created.GetProperty("data").GetProperty("maxGroupSize").GetInt32());
+
+        var one = await Send(HttpMethod.Put, $"/api/rounds/{id}", cookie,
+            new { name, program = "Văn bằng 1", periodLabel = "K1", maxGroupSize = 1 });
+        Assert.Equal(HttpStatusCode.OK, one.StatusCode);
+        Assert.Equal(1, (await ReadJson(one)).GetProperty("data").GetProperty("maxGroupSize").GetInt32());
+
+        var two = await Send(HttpMethod.Put, $"/api/rounds/{id}", cookie,
+            new { name, program = "Văn bằng 1", periodLabel = "K1", maxGroupSize = 2 });
+        Assert.Equal(HttpStatusCode.OK, two.StatusCode);
+        Assert.Equal(2, (await ReadJson(two)).GetProperty("data").GetProperty("maxGroupSize").GetInt32());
+
+        var three = await Send(HttpMethod.Put, $"/api/rounds/{id}", cookie,
+            new { name, program = "Văn bằng 1", periodLabel = "K1", maxGroupSize = 3, saveGroupSizeAsProgramDefault = true });
+        Assert.Equal(HttpStatusCode.BadRequest, three.StatusCode);
+        var errJson = await ReadJson(three);
+        Assert.False(errJson.GetProperty("success").GetBoolean());
+        Assert.Contains("Số sinh viên tối đa mỗi nhóm từ 1 đến 2.",
+            errJson.GetProperty("errors").EnumerateArray().Select(e => e.GetString()));
+    }
+
     [Fact]
     public async Task RoundLifecycleFollowsTheContract()
     {

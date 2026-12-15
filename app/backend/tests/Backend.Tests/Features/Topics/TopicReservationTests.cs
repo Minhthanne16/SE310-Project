@@ -408,12 +408,12 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(s[0], topic.Id, null))).Status);
     }
 
-    // B03: số thành viên theo cấu hình tối đa của đợt (1/2/3), vượt thì chặn phía server và không tạo nhóm.
+    // B03/B04 (PDR-069, PDR-084): số thành viên theo trần hiệu lực min(round.MaxGroupSize, 2), vượt thì chặn phía server và không tạo nhóm.
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public async Task GroupSizeFollowsTheRoundMaximum(int max)
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    public async Task GroupSizeFollowsTheRoundMaximum(int max, int effective)
     {
         var (w, s) = await Setup();
         await SetMax(w, max);
@@ -423,29 +423,29 @@ public sealed class TopicReservationTests : IDisposable
         var codes = new List<string>();
         foreach (var id in s) codes.Add(await CodeOf(id));
 
-        var tooMany = await Send(new RegisterTopicCommand(s[0], topic.Id, codes.Skip(1).Take(max).ToList()));
+        var tooMany = await Send(new RegisterTopicCommand(s[0], topic.Id, codes.Skip(1).Take(effective).ToList()));
         Assert.Equal(TopicResultStatus.Invalid, tooMany.Status);
-        Assert.Contains($"tối đa {max} sinh viên", tooMany.Response.Message);
+        Assert.Contains($"tối đa {effective} sinh viên", tooMany.Response.Message);
         Assert.Empty(await Read(db => db.ThesisGroups.ToListAsync()));
 
         // Trùng mã, mã của chính mình đều bị chặn khi chỉ còn chỗ cho người khác.
-        if (max > 1)
+        if (effective > 1)
         {
             Assert.Equal(TopicResultStatus.Invalid, (await Send(new RegisterTopicCommand(s[0], topic.Id, [codes[0]]))).Status);
             Assert.Empty(await Read(db => db.ThesisGroups.ToListAsync()));
         }
 
-        var ok = await Send(new RegisterTopicCommand(s[0], topic.Id, codes.Skip(1).Take(max - 1).ToList()));
+        var ok = await Send(new RegisterTopicCommand(s[0], topic.Id, codes.Skip(1).Take(effective - 1).ToList()));
         Assert.Equal(TopicResultStatus.Ok, ok.Status);
-        Assert.Equal(max, await Read(db => db.GroupMembers.CountAsync()));
-        // Đề xuất của sinh viên cũng dùng cùng số tối đa.
+        Assert.Equal(effective, await Read(db => db.GroupMembers.CountAsync()));
+        // Đề xuất của sinh viên cũng dùng cùng số tối đa hiệu lực.
         var proposal = await Send(new CreateProposalCommand(s[4], new ProposalInputDto
         {
             RoundId = w.RoundId, SupervisorId = w.A, Title = "Đề xuất", Field = "CNPM", Description = "Mô tả",
-            MemberCodes = [.. Enumerable.Range(0, max).Select(i => $"KHONGCO{i}")]
+            MemberCodes = [.. Enumerable.Range(0, effective).Select(i => $"KHONGCO{i}")]
         }));
         Assert.Equal(TopicResultStatus.Invalid, proposal.Status);
-        Assert.Contains($"tối đa {max} sinh viên", proposal.Response.Message);
+        Assert.Contains($"tối đa {effective} sinh viên", proposal.Response.Message);
     }
 
     // B08/PDR-064: hết hạn đăng ký ghi trạng thái thật vào CSDL bằng tác vụ, không cần ai truy cập; chạy lặp không ghi trùng.

@@ -3,6 +3,7 @@ import {
   currentMilestone,
   currentWeek,
   deriveTasks,
+  effectiveMaxGroupSize,
   PUBLISH_TASK_TEXT,
   finishBlockedMessage,
   formatDate,
@@ -279,4 +280,16 @@ it('rejects dates that do not exist', () => {
   expect(isIsoDate('2026-13-01')).toBe(false);
   expect(isIsoDate('2026-1-01')).toBe(false);
   expect(formatDate('2026-04-31')).toBe('Chưa đặt');
+});
+
+describe('effectiveMaxGroupSize', () => {
+  it('clamps legacy or out-of-range group sizes to 1..2 with default 2', () => {
+    expect(effectiveMaxGroupSize(undefined)).toBe(2);
+    expect(effectiveMaxGroupSize(null)).toBe(2);
+    expect(effectiveMaxGroupSize(1)).toBe(1);
+    expect(effectiveMaxGroupSize(2)).toBe(2);
+    expect(effectiveMaxGroupSize(3)).toBe(2);
+    expect(effectiveMaxGroupSize(10)).toBe(2);
+    expect(effectiveMaxGroupSize(0)).toBe(1);
+  });
 });

@@ -11,6 +11,19 @@ import type {
 const DAY = 86_400_000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+// PDR-084 mục 3: trần chung MVP là 2 sinh viên/nhóm (khoảng 1–2, mặc định 2).
+// Đồng bộ với RoundRules (RoundRequests.cs) ở backend.
+export const MIN_GROUP_SIZE = 1;
+export const MAX_GROUP_SIZE_LIMIT = 2;
+export const DEFAULT_MAX_GROUP_SIZE = 2;
+export const MAX_GROUP_SIZE_RANGE_MESSAGE =
+  'Số sinh viên tối đa mỗi nhóm từ 1 đến 2.';
+
+export function effectiveMaxGroupSize(configured?: number | null): number {
+  const value = configured ?? DEFAULT_MAX_GROUP_SIZE;
+  return Math.min(Math.max(value, MIN_GROUP_SIZE), MAX_GROUP_SIZE_LIMIT);
+}
+
 export function isIsoDate(value: string): boolean {
   if (!DATE_PATTERN.test(value)) return false;
   const time = Date.parse(`${value}T00:00:00Z`);

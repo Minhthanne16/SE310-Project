@@ -11,6 +11,10 @@ import toast from 'react-hot-toast';
 import { DateInput } from '@/components/ui/DateInput';
 import '@/features/rounds/rounds.css';
 import {
+  DEFAULT_MAX_GROUP_SIZE,
+  MAX_GROUP_SIZE_LIMIT,
+  MAX_GROUP_SIZE_RANGE_MESSAGE,
+  MIN_GROUP_SIZE,
   roundSpan,
   validateMilestones,
   formatDate,
@@ -93,7 +97,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
   const [program, setProgram] = useState<RoundProgram>(round.program);
   const [label, setLabel] = useState(round.periodLabel);
   const [maxGroupSize, setMaxGroupSize] = useState<string>(
-    String(round.maxGroupSize ?? 2),
+    String(round.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE),
   );
   // "Lưu làm mặc định cho chương trình" của số sinh viên mỗi nhóm (PDR-077).
   const [saveGroupDefault, setSaveGroupDefault] = useState(false);
@@ -106,11 +110,12 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
 
   const cleanLabel = label.trim().replace(/\s+/g, ' ');
   const parsedGroupSize = Number(maxGroupSize);
-  const groupSizeError =
-    !/^\d+$/.test(maxGroupSize.trim()) ||
-    parsedGroupSize < 1 ||
-    parsedGroupSize > 10
-      ? 'Số SV tối đa mỗi nhóm từ 1 đến 10.'
+  const groupSizeError = infoLocked
+    ? null
+    : !/^\d+$/.test(maxGroupSize.trim()) ||
+        parsedGroupSize < MIN_GROUP_SIZE ||
+        parsedGroupSize > MAX_GROUP_SIZE_LIMIT
+      ? MAX_GROUP_SIZE_RANGE_MESSAGE
       : null;
 
   // Số đề tài mỗi GV. Giữ chuỗi để ô trống khi đang gõ.
@@ -126,7 +131,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     !infoLocked &&
     (program !== round.program ||
       cleanLabel !== round.periodLabel ||
-      maxGroupSize !== String(round.maxGroupSize ?? 2) ||
+      maxGroupSize !== String(round.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE) ||
       saveGroupDefault ||
       loadDirty);
   const infoFields = validateRoundInput({
@@ -159,7 +164,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     onDiscard: () => {
       setProgram(round.program);
       setLabel(round.periodLabel);
-      setMaxGroupSize(String(round.maxGroupSize ?? 2));
+      setMaxGroupSize(String(round.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE));
       setSaveGroupDefault(false);
       setLoadMin(String(round.lecturerLoadMin));
       setLoadMax(String(round.lecturerLoadMax));
@@ -220,7 +225,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
       infoEdit.finish();
       setProgram(updated.program);
       setLabel(updated.periodLabel);
-      setMaxGroupSize(String(updated.maxGroupSize ?? 2));
+      setMaxGroupSize(String(updated.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE));
       setLoadMin(String(updated.lecturerLoadMin));
       setLoadMax(String(updated.lecturerLoadMax));
       onSaved(updated);
@@ -468,12 +473,16 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                 type="number"
                 className="rnd-input"
                 aria-label="Tối đa sinh viên mỗi nhóm"
-                min={1}
-                max={10}
+                min={MIN_GROUP_SIZE}
+                max={MAX_GROUP_SIZE_LIMIT}
                 step={1}
                 inputMode="numeric"
                 disabled={!infoEdit.editing || infoSaving}
-                value={infoLocked ? (round.maxGroupSize ?? 2) : maxGroupSize}
+                value={
+                  infoLocked
+                    ? (round.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE)
+                    : maxGroupSize
+                }
                 aria-invalid={groupSizeError ? true : undefined}
                 aria-describedby={
                   groupSizeError ? 'round-group-size-error' : undefined

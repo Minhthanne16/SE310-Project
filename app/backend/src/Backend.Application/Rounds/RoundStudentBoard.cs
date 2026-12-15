@@ -83,7 +83,7 @@ public sealed class GetRoundStudentBoardHandler(IRoundRepository rounds, ITopicR
         var limit = Math.Clamp(request.Limit ?? 50, 1, MaxLimit);
         return TopicResult<RoundStudentBoardDto>.Ok(new RoundStudentBoardDto
         {
-            MaxGroupSize = round.MaxGroupSize,
+            MaxGroupSize = RoundRules.EffectiveMaxGroupSize(round.MaxGroupSize),
             Total = rows.Count,
             Items = rows.Skip(Math.Max(0, request.Offset ?? 0)).Take(limit).ToList()
         });

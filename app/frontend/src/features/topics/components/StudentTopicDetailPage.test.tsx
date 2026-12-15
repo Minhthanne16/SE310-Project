@@ -468,13 +468,13 @@ it('shows not found for a topic the student cannot see', async () => {
   ).toBeInTheDocument();
 });
 
-// PDR-069: số ô MSSV theo MaxGroupSize của đợt, không cố định một thành viên.
+// PDR-069, PDR-084: số ô MSSV theo trần hiệu lực min(MaxGroupSize, 2).
 it.each([
   [1, 0],
   [2, 1],
-  [3, 2],
+  [3, 1],
 ])(
-  'offers MaxGroupSize %i - 1 member inputs and sends every code',
+  'caps member inputs at min(MaxGroupSize %i, 2) - 1 = %i and sends entered code',
   async (max, inputs) => {
     const service = fakeService({
       myRegistration: vi
@@ -488,12 +488,9 @@ it.each([
     expect(screen.queryAllByLabelText(/^MSSV thành viên thứ/)).toHaveLength(
       inputs,
     );
-    if (inputs < 2) return;
+    if (inputs < 1) return;
     fireEvent.change(screen.getByLabelText(/thứ hai/), {
       target: { value: '22520002' },
-    });
-    fireEvent.change(screen.getByLabelText(/thứ 3/), {
-      target: { value: '22520003' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Ghi danh' }));
     const dialog = await screen.findByRole('dialog', {
@@ -503,10 +500,7 @@ it.each([
       within(dialog).getByRole('button', { name: 'Xác nhận ghi danh' }),
     );
     await waitFor(() =>
-      expect(service.register).toHaveBeenCalledWith('t1', [
-        '22520002',
-        '22520003',
-      ]),
+      expect(service.register).toHaveBeenCalledWith('t1', ['22520002']),
     );
   },
 );

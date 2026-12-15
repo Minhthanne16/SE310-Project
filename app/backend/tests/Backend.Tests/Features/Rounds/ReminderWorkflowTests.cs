@@ -232,17 +232,17 @@ public sealed class ReminderWorkflowTests : IDisposable
     {
         using var scope = _provider.CreateScope();
         var rounds = scope.ServiceProvider.GetRequiredService<IRoundRepository>();
-        await rounds.StageProgramGroupSizeAsync("Thạc sĩ", 4, _staff.Id, _clock.GetUtcNow().UtcDateTime);
+        await rounds.StageProgramGroupSizeAsync("Thạc sĩ", 1, _staff.Id, _clock.GetUtcNow().UtcDateTime);
         await Db(async db =>
         {
-            db.ProgramRoundDefaults.Add(new ProgramRoundDefaults { Program = "Thạc sĩ", MaxGroupSize = 3, WeightChair = 5 });
+            db.ProgramRoundDefaults.Add(new ProgramRoundDefaults { Program = "Thạc sĩ", MaxGroupSize = 2, WeightChair = 5 });
             return await db.SaveChangesAsync();
         });
 
         await rounds.SaveAsync();
 
         var saved = await Db(db => db.ProgramRoundDefaults.SingleAsync(d => d.Program == "Thạc sĩ"));
-        Assert.Equal((4, 5m), (saved.MaxGroupSize, saved.WeightChair));
+        Assert.Equal((1, 5m), (saved.MaxGroupSize, saved.WeightChair));
     }
 
     private sealed class FailingSave : SaveChangesInterceptor
@@ -440,17 +440,17 @@ public sealed class ReminderWorkflowTests : IDisposable
             (await Send(new GetRoundQuery(await Create(name)))).Response.Data!.MaxGroupSize;
 
         var a = await Create("A");
-        await Update(a, "A", 3, false);
+        await Update(a, "A", 1, false);
         Assert.Equal(2, await SizeOfNewRound("B"));
 
-        await Update(a, "A", 4, true);
-        Assert.Equal(4, await SizeOfNewRound("C"));
+        await Update(a, "A", 1, true);
+        Assert.Equal(1, await SizeOfNewRound("C"));
 
         // Lưu mặc định điểm từ đợt khác không ghi đè số sinh viên mặc định.
         var d = await Create("D");
-        await Update(d, "D", 1, false);
+        await Update(d, "D", 2, false);
         await Send(new UpdateRoundGradingCommand(d, new UpdateRoundGradingDto { SaveAsProgramDefault = true }));
         var defaults = (await Send(new GetProgramDefaultsQuery("Thạc sĩ"))).Data!;
-        Assert.Equal(4, defaults.MaxGroupSize);
+        Assert.Equal(1, defaults.MaxGroupSize);
     }
 }
