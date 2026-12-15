@@ -22,6 +22,9 @@
 
 ## Theo dõi triển khai
 
+- **2026-12-15, nhánh `fix/audit-b10-s01-s02-reminders-and-reservations`:** cảnh báo quá hạn báo cáo cuối kỳ (B10) đã có. Tác vụ nhắc mốc chọn nhóm có đề tài đang thực hiện, đã quá hạn nộp hiệu lực (hạn thường, hoặc hạn trễ nếu mốc bật nộp trễ; ngày tính theo giờ Việt Nam) và chưa có bản nộp `Final` nào, rồi gửi thông báo trong hệ thống cho Giáo vụ đang hoạt động, một lần cho mỗi (nhóm, hạn) nhờ `ReminderDispatch` (khóa `final-overdue:{groupId}`, ngày = hạn hiệu lực). Không email, không gửi giảng viên hay sinh viên. **Còn mở:** hạn riêng cho báo cáo cuối kỳ của từng nhóm (câu 20), cách xử lý nhóm vẫn thiếu báo cáo sau mọi hạn.
+- Đã làm ở PR #71: B01, B03 đến B07, B09 (xem AUDIT-2026-12-15).
+
 - Câu 12 và 14 đã khớp hành vi hiện có.
 - Câu 27 cần triển khai và kiểm thử tại Phase 02/03. Nhóm 3 người là ca bị từ chối cho luồng mới.
 - Câu 20 cần thiết kế trạng thái công bố theo từng lượt, đối chiếu quyền xem/chấm, luồng báo cáo cuối kỳ và tác vụ thông báo. Nghiệm thu một hội đồng có cả lượt đủ và thiếu báo cáo, ca nộp trong hạn gia hạn rồi công bố lại, lời gọi API trực tiếp, nhiều nguyên nhân thiếu điều kiện và cảnh báo chỉ sau hạn. Theo dõi tại Phase 04/06/08.
