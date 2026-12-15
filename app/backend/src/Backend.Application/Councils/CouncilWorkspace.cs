@@ -162,7 +162,9 @@ internal sealed class CouncilWorkspace
             : !running ? CouncilRules.RoundNotRunningMessage
             : missingSchedule.Count > 0 ? string.Join(" ", missingSchedule)
             : conflicts.Count > 0 ? $"Còn {conflicts.Count} xung đột; xử lý hết rồi mới công bố."
-            : defenseSchedule is not { StartDate: not null, EndDate: not null } ? CouncilRules.NoDefenseScheduleMessage
+            : defenseSchedule is not { StartDate: { } minDate, EndDate: { } maxDate } ? CouncilRules.NoDefenseScheduleMessage
+            : council.DefenseDate is { } defenseDate && (defenseDate < minDate || defenseDate > maxDate)
+                ? CouncilRules.DefenseDateOutOfRangeMessage(defenseDate, minDate, maxDate)
             : slotDtos.Any(s => !s.Published && !s.HasFinalReport) ? CouncilRules.MissingFinalReportMessage
             : slotDtos.Select(s => s.PublishBlockedReason).FirstOrDefault(r => !string.IsNullOrEmpty(r));
         return new CouncilDto

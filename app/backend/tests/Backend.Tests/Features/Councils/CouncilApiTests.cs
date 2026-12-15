@@ -368,8 +368,8 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         var milestones = keys.Select((key, i) => new
         {
             key,
-            startDate = (i == 0 ? today.AddDays(-1) : today.AddDays(i * 3)).ToString("yyyy-MM-dd"),
-            endDate = (i == 0 ? today.AddDays(1) : today.AddDays(i * 3 + 2)).ToString("yyyy-MM-dd"),
+            startDate = (i == 0 ? today.AddDays(-1) : i == 6 ? today.AddDays(18) : i > 6 ? today.AddDays(600 + i * 3) : today.AddDays(i * 3)).ToString("yyyy-MM-dd"),
+            endDate = (i == 0 ? today.AddDays(1) : i == 6 ? today.AddDays(600) : i > 6 ? today.AddDays(600 + i * 3 + 2) : today.AddDays(i * 3 + 2)).ToString("yyyy-MM-dd"),
             notifyAudience = "Tất cả",
             allowLate = key is "outline" or "midterm" or "final" or "finalize" ? (bool?)false : null
         }).ToList();
@@ -403,8 +403,8 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
             }
             await db.SaveChangesAsync();
         });
-        // Ngày riêng cho mỗi lần chạy để các test dùng chung database không trùng phòng/giảng viên với nhau.
-        var day = new DateOnly(2027, 1, 1).AddDays(Random.Shared.Next(0, 3000)).ToString("yyyy-MM-dd");
+        // Ngày riêng trong mốc 7 để các test dùng chung database không trùng phòng/giảng viên với nhau (PDR-085, B06).
+        var day = today.AddDays(18 + Random.Shared.Next(0, 580)).ToString("yyyy-MM-dd");
         return new Setup(staff, supervisor, chair, secretary, other, rep, roundId, topicId, day);
     }
 

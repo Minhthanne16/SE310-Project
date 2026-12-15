@@ -1193,6 +1193,50 @@ public sealed class CouncilWorkflowTests : IDisposable
         Assert.Null((await Send(new GetTopicQuery(w.T[2], w.Members[w.T[2]][0], ViewerRole.Student))).Response.Data!.Defense);
         Assert.NotNull(incompleteCouncil);
     }
+
+    // B06 (PDR-085): ngày bảo vệ phải nằm trong [ngày bắt đầu mốc 7, ngày kết thúc mốc 7] (gồm cả hai đầu).
+    [Fact]
+    public async Task PublishingEnforcesDefenseDateWithinMilestone7Bounds()
+    {
+        var w = await NewWorld();
+        // Dated() đặt mốc Lịch bảo vệ từ 2026-10-13 đến 2026-10-18.
+        CouncilInputDto WithDate(string name, string date, Guid topic, Person chair, Person secretary, string room) => new()
+        {
+            RoundId = w.RoundId, Name = name, ChairId = chair.Id, SecretaryId = secretary.Id,
+            Date = date, Room = room,
+            Slots = [new CouncilSlotInputDto { TopicId = topic, Start = "07:30", End = "08:15" }]
+        };
+
+        var beforeStart = await Created(w, WithDate("HĐ trước mốc", "2026-10-12", w.T[0], w.B, w.C, "B4.12"));
+        var onStart = await Created(w, WithDate("HĐ đầu mốc", "2026-10-13", w.T[1], w.D, w.E, "B4.13"));
+        var onEnd = await Created(w, WithDate("HĐ cuối mốc", "2026-10-18", w.T[2], w.D, w.E, "B4.14"));
+
+        var res1 = await Publish(w, beforeStart.Id, onStart.Id, onEnd.Id);
+        Assert.False(res1.Results.Single(r => r.CouncilId == beforeStart.Id).Ok);
+        Assert.Contains("mốc Lịch bảo vệ", res1.Results.Single(r => r.CouncilId == beforeStart.Id).Message);
+        Assert.True(res1.Results.Single(r => r.CouncilId == onStart.Id).Ok);
+        Assert.True(res1.Results.Single(r => r.CouncilId == onEnd.Id).Ok);
+
+        // Chỉnh beforeStart sang sau ngày cuối -> vẫn chặn.
+        var afterEnd = (await Send(new UpdateCouncilCommand(w.Staff.Id, beforeStart.Id, Edit(beforeStart, d => d.Date = "2026-10-19")))).Response.Data!;
+        Assert.False(afterEnd.CanPublish);
+        Assert.Contains("mốc Lịch bảo vệ", afterEnd.PublishBlockedReason);
+
+        var res2 = await Publish(w, afterEnd.Id);
+        Assert.False(res2.Results.Single().Ok);
+        Assert.Contains("mốc Lịch bảo vệ", res2.Results.Single().Message);
+
+        // Đợt chưa đặt đủ hai đầu mốc 7 -> vẫn chặn bằng thông báo chưa cấu hình mốc.
+        await Db(async db =>
+        {
+            var m = await db.Set<RoundMilestone>().SingleAsync(x => x.RoundId == w.RoundId && x.Key == MilestoneKey.DefenseSchedule);
+            m.EndDate = null;
+            await db.SaveChangesAsync();
+        });
+        var noEnd = await Publish(w, afterEnd.Id);
+        Assert.False(noEnd.Results.Single().Ok);
+        Assert.Equal(CouncilRules.NoDefenseScheduleMessage, noEnd.Results.Single().Message);
+    }
 }
 
 public sealed class CouncilRulesTests

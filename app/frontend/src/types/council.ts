@@ -8,7 +8,7 @@ export interface CouncilRound {
   id: string;
   name: string;
   status: string;
-  // Mốc 7 "Lịch bảo vệ"; chỉ để gợi ý ngày, không chặn.
+  // Mốc 7 "Lịch bảo vệ"; bắt buộc nằm trong khoảng khi công bố (PDR-085, B06).
   defenseStart: string;
   defenseEnd: string;
 }

@@ -106,6 +106,9 @@ public static class CouncilRules
     public const string MissingSlotTimesMessage = "Chưa xếp đủ giờ bắt đầu và kết thúc cho các lượt bảo vệ.";
     public const string MissingFinalReportMessage = "Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.";
 
+    public static string DefenseDateOutOfRangeMessage(DateOnly date, DateOnly minDate, DateOnly maxDate) =>
+        $"Ngày bảo vệ {FormatDay(date)} phải nằm trong mốc Lịch bảo vệ ({FormatDay(minDate)}–{FormatDay(maxDate)}).";
+
     public sealed record SlotPublishEvaluation(List<string> Reasons, bool MissingFinalReport);
 
     public static List<string> MissingScheduleReasons(DateOnly? date, string? room, IEnumerable<(Guid TopicId, TimeOnly? Start, TimeOnly? End)> slots,
@@ -194,7 +197,8 @@ public static class CouncilRules
         var plan = PlanOf(council);
         if (ctx.Round.Status != RoundStatus.Running) Add(RoundNotRunningMessage);
         CheckCouncilHeader(plan, ctx, Add);
-        if (defenseSchedule is not { StartDate: not null, EndDate: not null }) Add(NoDefenseScheduleMessage);
+        if (defenseSchedule is not { StartDate: { } minDate, EndDate: { } maxDate }) Add(NoDefenseScheduleMessage);
+        else if (council.DefenseDate is { } d && (d < minDate || d > maxDate)) Add(DefenseDateOutOfRangeMessage(d, minDate, maxDate));
         if (council.DefenseDate is null) Add(MissingScheduleDateMessage);
         if (string.IsNullOrWhiteSpace(council.Room)) Add(MissingScheduleRoomMessage);
 
