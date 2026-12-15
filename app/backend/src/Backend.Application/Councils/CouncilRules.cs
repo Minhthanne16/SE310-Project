@@ -105,9 +105,33 @@ public static class CouncilRules
     public const string MissingScheduleRoomMessage = "Chưa nhập phòng bảo vệ.";
     public const string MissingSlotTimesMessage = "Chưa xếp đủ giờ bắt đầu và kết thúc cho các lượt bảo vệ.";
     public const string MissingFinalReportMessage = "Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.";
+    public const string DraftDeleteReasonRequiredMessage = "Nhập lý do xóa hội đồng Nháp đã có thành viên, đề tài và lịch.";
 
     public static string DefenseDateOutOfRangeMessage(DateOnly date, DateOnly minDate, DateOnly maxDate) =>
         $"Ngày bảo vệ {FormatDay(date)} phải nằm trong mốc Lịch bảo vệ ({FormatDay(minDate)}–{FormatDay(maxDate)}).";
+
+    public static string DeleteAfterMilestoneStartMessage(DateOnly startDate) =>
+        $"Không thể xóa hội đồng Nháp từ ngày bắt đầu mốc Lịch bảo vệ ({FormatDay(startDate)}).";
+
+    public static string? DeleteDraftBlocker(DefenseCouncil council, RoundMilestone? defenseSchedule, DateOnly todayVietnam)
+    {
+        if (council.Status == CouncilStatus.Cancelled) return CancelledNoDeleteMessage;
+        if (council.Status != CouncilStatus.Draft) return PublishedNoDeleteMessage;
+        if (defenseSchedule?.StartDate is { } start && todayVietnam >= start) return DeleteAfterMilestoneStartMessage(start);
+        return null;
+    }
+
+    // PDR-085 (B07): bắt buộc lý do xóa Nháp khi đã có đủ thành viên, đề tài và lịch.
+    public static bool RequiresDeleteReason(DefenseCouncil council)
+    {
+        var activeSlots = council.Slots.Where(s => s.Status == DefenseSlotStatus.Active).ToList();
+        var hasMembers = council.ChairId != Guid.Empty && council.SecretaryId != Guid.Empty;
+        var hasTopics = activeSlots.Count > 0;
+        var hasSchedule = council.DefenseDate is not null
+            && !string.IsNullOrWhiteSpace(council.Room)
+            && activeSlots.All(s => s.StartTime is not null && s.EndTime is not null);
+        return hasMembers && hasTopics && hasSchedule;
+    }
 
     public sealed record SlotPublishEvaluation(List<string> Reasons, bool MissingFinalReport);
 

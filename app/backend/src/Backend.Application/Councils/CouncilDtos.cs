@@ -81,6 +81,8 @@ public class CouncilDto
     public bool CanEdit { get; set; }
     public string? EditBlockedReason { get; set; }
     public bool CanDelete { get; set; }
+    public string? DeleteBlockedReason { get; set; }
+    public bool DeleteRequiresReason { get; set; }
     public bool CanPublish { get; set; }
     public bool HasUnpublishedSlots { get; set; }
     public string? PublishBlockedReason { get; set; }

@@ -27,7 +27,7 @@ export interface CouncilService {
   ): Promise<CouncilCheckResult>;
   create(input: CouncilInput): Promise<Council>;
   update(councilId: string, input: CouncilInput): Promise<Council>;
-  remove(councilId: string): Promise<void>;
+  remove(councilId: string, reason?: string): Promise<void>;
   // Không truyền councilIds: công bố mọi hội đồng Nháp của đợt.
   publish(
     roundId: string,
@@ -67,8 +67,12 @@ export function createCouncilService(): CouncilService {
     create: (input) => call<Council>(BASE, json('POST', input)),
     update: (councilId, input) =>
       call<Council>(`${BASE}/${enc(councilId)}`, json('PUT', input)),
-    async remove(councilId) {
-      await call<boolean>(`${BASE}/${enc(councilId)}`, json('DELETE'));
+    async remove(councilId, reason) {
+      const trimmed = reason?.trim();
+      await call<boolean>(
+        `${BASE}/${enc(councilId)}`,
+        json('DELETE', trimmed ? { reason: trimmed } : undefined),
+      );
     },
     publish: (roundId, councilIds) =>
       call<CouncilPublishResult>(

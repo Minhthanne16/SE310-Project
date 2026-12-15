@@ -94,6 +94,13 @@ export const CouncilDetail: React.FC<CouncilDetailProps> = ({
           )}
         </div>
       )}
+      {council.status === 'Nháp' &&
+        !council.canDelete &&
+        council.deleteBlockedReason && (
+          <p role="note" className="cnc-note">
+            {council.deleteBlockedReason}
+          </p>
+        )}
       {council.status !== 'Nháp' &&
         !council.canEdit &&
         council.editBlockedReason && (

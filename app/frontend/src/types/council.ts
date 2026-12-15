@@ -71,6 +71,8 @@ export interface Council {
   canEdit: boolean;
   editBlockedReason: string | null;
   canDelete: boolean;
+  deleteBlockedReason?: string | null;
+  deleteRequiresReason?: boolean;
   canPublish: boolean;
   hasUnpublishedSlots?: boolean;
   publishBlockedReason: string | null;

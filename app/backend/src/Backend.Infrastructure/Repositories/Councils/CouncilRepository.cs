@@ -149,12 +149,19 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
         return await SaveAsync(cancellationToken);
     }
 
-    public async Task<CouncilWriteOutcome> DeleteDraftAsync(Guid councilId, CancellationToken cancellationToken = default)
+    public async Task<CouncilWriteOutcome> DeleteDraftAsync(Guid councilId, RoundAuditEntry audit,
+        IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default)
     {
-        // Lượt và lịch sử của hội đồng Nháp bị xóa theo (cascade). Hội đồng đã công bố không xóa vật lý (PDR-019).
+        // Lượt và lịch sử hội đồng Nháp bị xóa theo (cascade). Ghi RoundAuditEntry + thông báo GV trong cùng transaction (PDR-085).
         var deleted = await context.DefenseCouncils.Where(c => c.Id == councilId && c.Status == CouncilStatus.Draft)
             .ExecuteDeleteAsync(cancellationToken);
-        if (deleted > 0) return CouncilWriteOutcome.Done;
+        if (deleted > 0)
+        {
+            context.RoundAuditEntries.Add(audit);
+            if (notifications.Count > 0) context.Notifications.AddRange(notifications);
+            await context.SaveChangesAsync(cancellationToken);
+            return CouncilWriteOutcome.Done;
+        }
         return await context.DefenseCouncils.AnyAsync(c => c.Id == councilId, cancellationToken)
             ? CouncilWriteOutcome.WrongStatus : CouncilWriteOutcome.NotFound;
     }

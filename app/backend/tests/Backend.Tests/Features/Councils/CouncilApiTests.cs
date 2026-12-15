@@ -349,6 +349,36 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(s.Other.Id, myPropAfter.GetProperty("reviewer").GetProperty("id").GetGuid());
     }
 
+    // B07 qua HTTP API: hội đồng Nháp có đủ thành viên + đề tài + lịch bắt buộc lý do; thông báo GV hội đồng, không báo SV; lưu RoundAuditEntries.
+    [Fact]
+    public async Task DeleteDraftViaHttpRequiresReasonWhenScheduledNotifiesLecturersAndAudits()
+    {
+        var s = await Prepare();
+        var created = await Send(HttpMethod.Post, "/api/councils", s.Staff, Body(s));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var councilId = (await ReadJson(created)).GetProperty("data").GetProperty("id").GetGuid();
+
+        // Thiếu lý do khi đã có thành viên + đề tài + lịch -> 400 BadRequest.
+        var noReason = await Send(HttpMethod.Delete, $"/api/councils/{councilId}", s.Staff);
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+
+        // Có lý do -> 200 OK; thông báo cho Chair & Secretary, không thông báo Rep; RoundAuditEntries lưu lại sau xóa.
+        var ok = await Send(HttpMethod.Delete, $"/api/councils/{councilId}", s.Staff, new { reason = "Sắp xếp lại phòng" });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+
+        await _factory.Db(async db =>
+        {
+            Assert.False(await db.DefenseCouncils.AnyAsync(c => c.Id == councilId));
+            Assert.Equal(1, await db.Notifications.CountAsync(n => n.RecipientUserId == s.Chair.Id && n.Kind == NotificationKinds.Schedule && n.Text.Contains("Sắp xếp lại phòng")));
+            Assert.Equal(1, await db.Notifications.CountAsync(n => n.RecipientUserId == s.Secretary.Id && n.Kind == NotificationKinds.Schedule && n.Text.Contains("Sắp xếp lại phòng")));
+            Assert.Equal(0, await db.Notifications.CountAsync(n => n.RecipientUserId == s.Rep.Id && n.Kind == NotificationKinds.Schedule && n.Text.Contains("đã bị xóa")));
+            var audit = await db.RoundAuditEntries.SingleOrDefaultAsync(a => a.RoundId == s.RoundId && a.Action == "DraftCouncilDeleted");
+            Assert.NotNull(audit);
+            Assert.Equal(s.Staff.Id, audit!.ActorUserId);
+            Assert.Contains("Sắp xếp lại phòng", audit.Details);
+        });
+    }
+
     // Đợt đang diễn ra với một đề tài đã có nhóm và đề cương được duyệt (đặt trực tiếp trong database).
     private async Task<Setup> Prepare(bool finalReport = true)
     {

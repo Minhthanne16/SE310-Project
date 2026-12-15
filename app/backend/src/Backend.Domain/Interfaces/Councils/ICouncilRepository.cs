@@ -63,7 +63,8 @@ public interface ICouncilRepository
     // Cập nhật có điều kiện (Version đúng, chưa có điểm, chưa hủy). keepRemovedSlots = true với hội đồng đã công bố:
     // lượt bị bỏ chuyển Removed thay vì xóa để còn tra cứu.
     Task<CouncilWriteOutcome> UpdateAsync(CouncilChange change, bool keepRemovedSlots, CancellationToken cancellationToken = default);
-    Task<CouncilWriteOutcome> DeleteDraftAsync(Guid councilId, CancellationToken cancellationToken = default);
+    Task<CouncilWriteOutcome> DeleteDraftAsync(Guid councilId, RoundAuditEntry audit,
+        IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default);
     Task<CouncilWriteOutcome> PublishAsync(Guid councilId, IReadOnlyCollection<Guid> slotIds, Guid actorId, DateTime now, DefenseCouncilLog log,
         IReadOnlyList<TopicHistoryEntry> history, IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default);
     Task<CouncilWriteOutcome> CancelAsync(Guid councilId, Guid actorId, DateTime now, string reason, DefenseCouncilLog log,

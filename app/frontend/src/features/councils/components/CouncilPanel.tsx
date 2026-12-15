@@ -277,10 +277,12 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
       await load(current.round.id);
     });
 
-  const remove = () =>
+  const remove = (reason?: string) =>
     runDialog(async () => {
       if (!current || !selected || isViewOnly) return;
-      await service.remove(selected.id);
+      await (reason
+        ? service.remove(selected.id, reason)
+        : service.remove(selected.id));
       toast.success(`Đã xóa ${selected.name}.`);
       setDrawerOpen(false);
       await load(current.round.id, null);
@@ -586,18 +588,32 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
           onConfirm={() => void publish()}
         />
       )}
-      {dialog === 'delete' && selected && (
-        <ConfirmDialog
-          title={`Xóa ${selected.name}?`}
-          description={`${selected.slots.length > 0 ? `${selected.slots.length} đề tài của hội đồng sẽ quay về danh sách chưa xếp hội đồng.` : 'Hội đồng chưa có đề tài nào.'} Chỉ hội đồng Nháp mới xóa được; hội đồng đã công bố được giữ lại để lưu vết.`}
-          cancelLabel="Hủy"
-          confirmLabel="Xóa hội đồng"
-          busy={busy}
-          error={dialogError}
-          onCancel={() => setDialog(null)}
-          onConfirm={() => void remove()}
-        />
-      )}
+      {dialog === 'delete' &&
+        selected &&
+        (selected.deleteRequiresReason ? (
+          <CouncilReasonDialog
+            title={`Xóa ${selected.name}?`}
+            description={`${selected.slots.length} đề tài của hội đồng sẽ quay về danh sách chưa xếp hội đồng. Hội đồng đã có đủ thành viên, đề tài và lịch nên cần ghi lý do và thông báo cho giảng viên hội đồng.`}
+            cancelLabel="Hủy"
+            confirmLabel="Xóa hội đồng"
+            danger
+            busy={busy}
+            error={dialogError}
+            onCancel={() => setDialog(null)}
+            onConfirm={({ reason }) => void remove(reason)}
+          />
+        ) : (
+          <ConfirmDialog
+            title={`Xóa ${selected.name}?`}
+            description={`${selected.slots.length > 0 ? `${selected.slots.length} đề tài của hội đồng sẽ quay về danh sách chưa xếp hội đồng.` : 'Hội đồng chưa có đề tài nào.'} Chỉ hội đồng Nháp mới xóa được; hội đồng đã công bố được giữ lại để lưu vết.`}
+            cancelLabel="Hủy"
+            confirmLabel="Xóa hội đồng"
+            busy={busy}
+            error={dialogError}
+            onCancel={() => setDialog(null)}
+            onConfirm={() => void remove()}
+          />
+        ))}
       {dialog === 'cancel' && selected && (
         <CouncilReasonDialog
           title={`Hủy lịch ${selected.name}?`}

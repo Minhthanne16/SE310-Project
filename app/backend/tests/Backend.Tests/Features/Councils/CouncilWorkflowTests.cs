@@ -519,16 +519,16 @@ public sealed class CouncilWorkflowTests : IDisposable
     {
         var w = await NewWorld();
         var draft = await Created(w, Input(w, "Hội đồng 1", w.B, w.C, "B4.12", (w.T[0], "07:30", "08:15")));
-        Assert.Equal(TopicResultStatus.Ok, (await Send(new DeleteCouncilCommand(draft.Id))).Status);
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new DeleteCouncilCommand(w.Staff.Id, draft.Id, "Xếp lại hội đồng"))).Status);
         Assert.Equal(0, await Read(db => db.DefenseSlots.CountAsync()));
         Assert.Equal(0, await Read(db => db.DefenseCouncilLogs.CountAsync()));
 
         var published = await Created(w, Input(w, "Hội đồng 2", w.B, w.C, "B4.12", (w.T[0], "07:30", "08:15")));
         await Publish(w, published.Id);
-        var delete = await Send(new DeleteCouncilCommand(published.Id));
+        var delete = await Send(new DeleteCouncilCommand(w.Staff.Id, published.Id, "Hợp lý do"));
         Assert.Equal(TopicResultStatus.Conflict, delete.Status);
         Assert.Equal(CouncilRules.PublishedNoDeleteMessage, delete.Response.Message);
-        Assert.Equal(TopicResultStatus.NotFound, (await Send(new DeleteCouncilCommand(Guid.NewGuid()))).Status);
+        Assert.Equal(TopicResultStatus.NotFound, (await Send(new DeleteCouncilCommand(w.Staff.Id, Guid.NewGuid()))).Status);
     }
 
     // ---------- P06-S03: công bố, quyền xem ----------
@@ -861,7 +861,7 @@ public sealed class CouncilWorkflowTests : IDisposable
 
         // Hủy lặp bị từ chối; đề tài được xếp lại vào hội đồng mới (chỉ một lượt có hiệu lực, PDR-016).
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new CancelCouncilCommand(w.Staff.Id, draft.Id, new CouncilReasonInputDto { Reason = "lặp" }))).Status);
-        Assert.Equal(TopicResultStatus.Conflict, (await Send(new DeleteCouncilCommand(draft.Id))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new DeleteCouncilCommand(w.Staff.Id, draft.Id, "Xóa"))).Status);
         await Created(w, Input(w, "Hội đồng 2", w.B, w.C, "B4.12", (w.T[0], "07:30", "08:15")));
         Assert.Equal(1, await Read(db => db.DefenseSlots.CountAsync(s => s.TopicId == w.T[0] && s.Status == DefenseSlotStatus.Active)));
         Assert.Equal(2, await Read(db => db.DefenseSlots.CountAsync(s => s.TopicId == w.T[0])));
@@ -1236,6 +1236,89 @@ public sealed class CouncilWorkflowTests : IDisposable
         var noEnd = await Publish(w, afterEnd.Id);
         Assert.False(noEnd.Results.Single().Ok);
         Assert.Equal(CouncilRules.NoDefenseScheduleMessage, noEnd.Results.Single().Message);
+    }
+
+    // B07 (PDR-085): hạn xóa Nháp theo UTC+7, lý do khi đủ 3 thành phần, thông báo cho GV hội đồng (không gửi SV), ghi RoundAuditEntry.
+    [Fact]
+    public async Task DraftDeleteRespectsVietnamMilestoneCutoffReasonLecturerNoticesAndAudit()
+    {
+        var w = await NewWorld();
+        // Ca 1: Mốc 7 chưa có ngày bắt đầu -> xóa Nháp bất cứ lúc nào kể cả muộn.
+        await Db(async db =>
+        {
+            var m = await db.Set<RoundMilestone>().SingleAsync(x => x.RoundId == w.RoundId && x.Key == MilestoneKey.DefenseSchedule);
+            m.StartDate = null;
+            m.EndDate = null;
+            await db.SaveChangesAsync();
+        });
+        var unconfiguredDraft = await Created(w, new CouncilInputDto
+        {
+            RoundId = w.RoundId, Name = "HĐ không mốc", ChairId = w.B.Id, SecretaryId = w.C.Id, Date = "", Room = "", Slots = []
+        });
+        _clock.Set(new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero));
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new DeleteCouncilCommand(w.Staff.Id, unconfiguredDraft.Id))).Status);
+
+        // Đặt lại mốc 7: StartDate = 2026-10-13.
+        await Db(async db =>
+        {
+            var m = await db.Set<RoundMilestone>().SingleAsync(x => x.RoundId == w.RoundId && x.Key == MilestoneKey.DefenseSchedule);
+            m.StartDate = new DateOnly(2026, 10, 13);
+            m.EndDate = new DateOnly(2026, 10, 18);
+            await db.SaveChangesAsync();
+        });
+
+        // Ca 2a: Tạo Nháp trước mốc, sau đó kiểm tra đúng biên 16:59 UTC (23:59 UTC+7 ngày 2026-10-12, Send cộng 1 phút).
+        _clock.Set(new DateTimeOffset(2026, 10, 12, 16, 40, 0, TimeSpan.Zero));
+        var scheduledDraft = await Created(w, Input(w, "HĐ đủ lịch", w.B, w.C, "B4.12", (w.T[0], "07:30", "08:15")));
+        var unscheduledDraft = await Created(w, new CouncilInputDto
+        {
+            RoundId = w.RoundId, Name = "HĐ thiếu lịch", ChairId = w.D.Id, SecretaryId = w.E.Id, Date = "", Room = "",
+            Slots = [new CouncilSlotInputDto { TopicId = w.T[1], Start = "", End = "" }]
+        });
+        var boardBefore = await Board(w);
+        Assert.True(boardBefore.Councils.Single(c => c.Id == scheduledDraft.Id).DeleteRequiresReason);
+        Assert.False(boardBefore.Councils.Single(c => c.Id == unscheduledDraft.Id).DeleteRequiresReason);
+
+        // Có đủ thành viên + đề tài + lịch nhưng thiếu lý do -> bị từ chối.
+        var missingReason = await Send(new DeleteCouncilCommand(w.Staff.Id, scheduledDraft.Id));
+        Assert.Equal(TopicResultStatus.Invalid, missingReason.Status);
+        Assert.NotNull(await Read(db => db.DefenseCouncils.FirstOrDefaultAsync(c => c.Id == scheduledDraft.Id)));
+
+        // Ranh giới 16:59 UTC (23:59 UTC+7 ngày 2026-10-12 -> vẫn được xóa với lý do).
+        var beforeB = await Notices(w.B.Id);
+        var beforeC = await Notices(w.C.Id);
+        _clock.Set(new DateTimeOffset(2026, 10, 12, 16, 58, 0, TimeSpan.Zero));
+        var deletedOk = await Send(new DeleteCouncilCommand(w.Staff.Id, scheduledDraft.Id, "Gộp hội đồng"));
+        Assert.Equal(TopicResultStatus.Ok, deletedOk.Status);
+        Assert.Null(await Read(db => db.DefenseCouncils.FirstOrDefaultAsync(c => c.Id == scheduledDraft.Id)));
+        Assert.Equal(beforeB + 1, await Notices(w.B.Id));
+        Assert.Equal(beforeC + 1, await Notices(w.C.Id));
+        Assert.Equal(0, await Notices(w.A.Id));
+        Assert.Equal(0, await Notices(w.Members[w.T[0]][0]));
+        Assert.Equal(0, await Notices(w.Members[w.T[0]][1]));
+        var audit = await Read(db => db.RoundAuditEntries.SingleAsync(a => a.RoundId == w.RoundId && a.Action == "DraftCouncilDeleted" && a.Details!.Contains("Gộp hội đồng")));
+        Assert.Equal(w.Staff.Id, audit.ActorUserId);
+        Assert.Equal(new DateTime(2026, 10, 12, 16, 59, 0, DateTimeKind.Utc), audit.CreatedAt);
+
+        // Đã có thành viên + đề tài nhưng CHƯA có lịch -> không bắt buộc lý do.
+        _clock.Set(new DateTimeOffset(2026, 10, 12, 16, 55, 0, TimeSpan.Zero));
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new DeleteCouncilCommand(w.Staff.Id, unscheduledDraft.Id))).Status);
+
+        // Ca 2b: 17:00 UTC ngày 2026-10-12 = 00:00 giờ Việt Nam ngày 2026-10-13 (đúng ngày bắt đầu mốc 7 -> bị chặn kể cả khi chưa có lượt/lịch).
+        _clock.Set(new DateTimeOffset(2026, 10, 12, 16, 55, 0, TimeSpan.Zero));
+        var emptyDraft = await Created(w, new CouncilInputDto
+        {
+            RoundId = w.RoundId, Name = "HĐ rỗng", ChairId = w.B.Id, SecretaryId = w.C.Id, Date = "", Room = "", Slots = []
+        });
+        _clock.Set(new DateTimeOffset(2026, 10, 12, 16, 59, 0, TimeSpan.Zero));
+        var boardAtStart = await Board(w);
+        var dtoAtStart = boardAtStart.Councils.Single(c => c.Id == emptyDraft.Id);
+        Assert.False(dtoAtStart.CanDelete);
+        Assert.Contains("Lịch bảo vệ", dtoAtStart.DeleteBlockedReason);
+        _clock.Set(new DateTimeOffset(2026, 10, 12, 16, 59, 0, TimeSpan.Zero));
+        var blockedAtStart = await Send(new DeleteCouncilCommand(w.Staff.Id, emptyDraft.Id, "Thử xóa"));
+        Assert.Equal(TopicResultStatus.Conflict, blockedAtStart.Status);
+        Assert.NotNull(await Read(db => db.DefenseCouncils.FirstOrDefaultAsync(c => c.Id == emptyDraft.Id)));
     }
 }
 

@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Backend.Application.Common;
 using Backend.Application.Rounds;
 using Backend.Application.Topics;
@@ -14,7 +16,7 @@ public record GetCouncilBoardQuery(Guid RoundId) : IRequest<TopicResult<CouncilB
 public record CheckCouncilQuery(CouncilCheckInputDto Input) : IRequest<TopicResult<CouncilCheckResultDto>>;
 public record CreateCouncilCommand(Guid ActorId, CouncilInputDto Input) : IRequest<TopicResult<CouncilDto>>;
 public record UpdateCouncilCommand(Guid ActorId, Guid CouncilId, CouncilInputDto Input) : IRequest<TopicResult<CouncilDto>>;
-public record DeleteCouncilCommand(Guid CouncilId) : IRequest<TopicResult<bool>>;
+public record DeleteCouncilCommand(Guid ActorId, Guid CouncilId, string? Reason = null) : IRequest<TopicResult<bool>>;
 public record PublishCouncilsCommand(Guid ActorId, CouncilPublishInputDto Input) : IRequest<TopicResult<CouncilPublishResultDto>>;
 public record CancelCouncilCommand(Guid ActorId, Guid CouncilId, CouncilReasonInputDto Input) : IRequest<TopicResult<CouncilDto>>;
 public record AddCouncilCorrectionCommand(Guid ActorId, Guid CouncilId, CouncilCorrectionInputDto Input) : IRequest<TopicResult<CouncilDto>>;
@@ -363,25 +365,62 @@ public sealed class UpdateCouncilHandler(IRoundRepository rounds, ITopicReposito
     }
 }
 
-public sealed class DeleteCouncilHandler(ICouncilRepository councils) : IRequestHandler<DeleteCouncilCommand, TopicResult<bool>>
+public sealed class DeleteCouncilHandler(ICouncilRepository councils, IRoundRepository rounds, TimeProvider clock)
+    : IRequestHandler<DeleteCouncilCommand, TopicResult<bool>>
 {
-    public async Task<TopicResult<bool>> Handle(DeleteCouncilCommand request, CancellationToken cancellationToken)
-    {
-        var council = await councils.GetAsync(request.CouncilId, cancellationToken);
-        if (council is null) return TopicResult<bool>.Fail(TopicResultStatus.NotFound, CouncilRules.NotFoundMessage);
-        var outcome = await councils.RunExclusiveAsync(async ct =>
+    public async Task<TopicResult<bool>> Handle(DeleteCouncilCommand request, CancellationToken cancellationToken) =>
+        await councils.RunExclusiveAsync(async ct =>
         {
-            var result = await councils.DeleteDraftAsync(request.CouncilId, ct);
-            return (result == CouncilWriteOutcome.Done, result);
+            var council = await councils.GetAsync(request.CouncilId, ct);
+            if (council is null)
+                return (false, TopicResult<bool>.Fail(TopicResultStatus.NotFound, CouncilRules.NotFoundMessage));
+
+            var defense = await rounds.GetMilestoneAsync(council.RoundId, MilestoneKey.DefenseSchedule, ct);
+            var today = RoundRules.TodayVietnam(clock);
+            if (CouncilRules.DeleteDraftBlocker(council, defense, today) is { } blocker)
+                return (false, TopicResult<bool>.Fail(TopicResultStatus.Conflict, blocker));
+
+            var reason = CouncilRules.CleanText(request.Reason);
+            if (reason.Length > CouncilRules.MaxReasonLength)
+                return (false, TopicResult<bool>.Fail(TopicResultStatus.Invalid, $"Lý do tối đa {CouncilRules.MaxReasonLength} ký tự."));
+            if (CouncilRules.RequiresDeleteReason(council) && reason.Length == 0)
+                return (false, TopicResult<bool>.Fail(TopicResultStatus.Invalid, CouncilRules.DraftDeleteReasonRequiredMessage));
+
+            var now = clock.GetUtcNow().UtcDateTime;
+            var notices = new CouncilFlow.Notices(request.ActorId, now);
+            var note = reason.Length > 0
+                ? $"Hội đồng Nháp {council.Name} đã bị xóa. Lý do: {reason}"
+                : $"Hội đồng Nháp {council.Name} đã bị xóa.";
+            foreach (var member in new[] { council.ChairId, council.SecretaryId }.Where(id => id != Guid.Empty).Distinct())
+                notices.Add(member, note, "/gv/hoi-dong");
+
+            var detail = JsonSerializer.Serialize(new
+            {
+                councilId = council.Id,
+                councilName = council.Name,
+                chairId = council.ChairId,
+                secretaryId = council.SecretaryId,
+                defenseDate = RoundRules.FormatDate(council.DefenseDate),
+                room = council.Room ?? string.Empty,
+                topicIds = council.Slots.Where(s => s.Status == DefenseSlotStatus.Active).Select(s => s.TopicId).ToList(),
+                reason = reason.Length > 0 ? reason : null
+            }, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            var audit = new RoundAuditEntry
+            {
+                RoundId = council.RoundId,
+                ActorUserId = request.ActorId,
+                Action = "DraftCouncilDeleted",
+                Details = detail,
+                CreatedAt = now
+            };
+            var outcome = await councils.DeleteDraftAsync(council.Id, audit, notices.Items, ct);
+            return outcome switch
+            {
+                CouncilWriteOutcome.Done => (true, TopicResult<bool>.Ok(true, $"Đã xóa {council.Name}.")),
+                CouncilWriteOutcome.NotFound => (false, TopicResult<bool>.Fail(TopicResultStatus.NotFound, CouncilRules.NotFoundMessage)),
+                _ => (false, TopicResult<bool>.Fail(TopicResultStatus.Conflict, CouncilRules.PublishedNoDeleteMessage))
+            };
         }, cancellationToken);
-        return outcome switch
-        {
-            CouncilWriteOutcome.Done => TopicResult<bool>.Ok(true, $"Đã xóa {council.Name}."),
-            CouncilWriteOutcome.NotFound => TopicResult<bool>.Fail(TopicResultStatus.NotFound, CouncilRules.NotFoundMessage),
-            _ => TopicResult<bool>.Fail(TopicResultStatus.Conflict,
-                council.Status == CouncilStatus.Cancelled ? CouncilRules.CancelledNoDeleteMessage : CouncilRules.PublishedNoDeleteMessage)
-        };
-    }
 }
 
 public sealed class PublishCouncilsHandler(IRoundRepository rounds, ITopicRepository topics, IGroupRepository groups,

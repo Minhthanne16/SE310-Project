@@ -191,7 +191,12 @@ internal sealed class CouncilWorkspace
             }).ToList(),
             CanEdit = editBlocker is null,
             EditBlockedReason = editBlocker,
-            CanDelete = council.Status == CouncilStatus.Draft,
+            CanDelete = CouncilRules.DeleteDraftBlocker(council, defenseSchedule, Today) is null,
+            DeleteBlockedReason = council.Status == CouncilStatus.Draft
+                ? CouncilRules.DeleteDraftBlocker(council, defenseSchedule, Today)
+                : null,
+            DeleteRequiresReason = CouncilRules.DeleteDraftBlocker(council, defenseSchedule, Today) is null
+                && CouncilRules.RequiresDeleteReason(council),
             CanPublish = hasUnpublished && anyReadyToPublish,
             HasUnpublishedSlots = hasUnpublished,
             PublishBlockedReason = publishBlocker,

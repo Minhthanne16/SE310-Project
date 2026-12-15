@@ -865,3 +865,46 @@ it('phân biệt thiếu báo cáo cuối kỳ với điều kiện khác theo t
     await screen.findByText(/Đã công bố 1 lượt; 2 lượt giữ Nháp/),
   ).toBeInTheDocument();
 });
+
+it('xóa hội đồng Nháp đủ thành phần bắt buộc nhập lý do và khóa xóa khi đến hạn mốc', async () => {
+  const locked = council({
+    id: 'c-locked',
+    name: 'Hội đồng khóa xóa',
+    canDelete: false,
+    deleteBlockedReason:
+      'Không thể xóa hội đồng Nháp từ ngày bắt đầu mốc Lịch bảo vệ (13/10/2026).',
+  });
+  const lockedView = render(
+    <CouncilPanel
+      mode="edit"
+      service={fakeService(boardOf([locked]))}
+      roundId="r1"
+    />,
+  );
+  await screen.findByRole('table');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Xem Hội đồng khóa xóa' }),
+  );
+  expect(screen.getByRole('button', { name: 'Xóa' })).toBeDisabled();
+  expect(
+    screen.getByText(
+      /Không thể xóa hội đồng Nháp từ ngày bắt đầu mốc Lịch bảo vệ/,
+    ),
+  ).toBeInTheDocument();
+  lockedView.unmount();
+
+  const needsReason = council({ deleteRequiresReason: true });
+  const service = fakeService(boardOf([needsReason]));
+  await renderPage(service);
+  fireEvent.click(screen.getByRole('button', { name: 'Xóa' }));
+  const dialog = screen.getByRole('dialog', { name: 'Xóa Hội đồng 1?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa hội đồng' }));
+  expect(within(dialog).getByText('Nhập lý do.')).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText('Lý do'), {
+    target: { value: 'Đổi phòng thi' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Xóa hội đồng' }));
+  await waitFor(() =>
+    expect(service.remove).toHaveBeenCalledWith('c1', 'Đổi phòng thi'),
+  );
+});
