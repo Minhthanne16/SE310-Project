@@ -1,4 +1,6 @@
 using Backend.Domain.Entities;
+using Backend.Application.Submissions;
+using Backend.Application.Topics;
 using Backend.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -76,6 +78,22 @@ public static class ReminderRules
             .Where(x => x.Count < round.LecturerLoadMin)
             .ToDictionary(x => x.UserId, x => x.Count);
 
+    public static string FinalOverdueKey(Guid groupId) => $"final-overdue:{groupId:N}";
+
+    // Nhóm đã quá hạn nộp báo cáo cuối kỳ hiệu lực (hạn thường, hoặc hạn trễ nếu mốc bật nộp trễ) mà chưa có
+    // bản nộp Final nào đã lưu. Trả đề tài và hạn hiệu lực; không có hạn riêng cho báo cáo cuối kỳ (PDR-084 mục 7).
+    public static List<(ThesisTopic Topic, DateOnly Deadline)> FinalOverdueTopics(ThesisRound round, DateOnly today,
+        IReadOnlySet<Guid> topicsWithFinal)
+    {
+        var milestone = round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.Final);
+        if (SubmissionRules.Window(milestone, today) != SubmissionWindow.Closed) return [];
+        var deadline = SubmissionRules.LateDeadline(milestone) ?? milestone!.EndDate!.Value;
+        return round.Topics
+            .Where(t => t.GroupId is { } group && round.GroupMembers.Any(m => m.GroupId == group)
+                && TopicRules.Effective(t, round, today) == TopicStatus.InProgress && !topicsWithFinal.Contains(t.Id))
+            .Select(t => (t, deadline)).ToList();
+    }
+
     public static string Href(ParticipantKind kind, Guid roundId) =>
         kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(roundId) : $"/sv?dot={roundId}";
 }
@@ -103,6 +121,45 @@ public sealed class SendDueMilestoneRemindersHandler(IRoundRepository rounds, IR
                         round.Id, milestone.Key);
                 }
             }
+            try
+            {
+                sent += await SendFinalOverdue(round, today, now, cancellationToken);
+            }
+            catch (Exception error) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogError(error, "Final report overdue alert failed for round {RoundId}", round.Id);
+            }
+        }
+        return sent;
+    }
+
+    // Cảnh báo Giáo vụ (chỉ trong hệ thống, không email), một lần cho mỗi (nhóm, hạn).
+    private async Task<int> SendFinalOverdue(ThesisRound round, DateOnly today, DateTime now, CancellationToken cancellationToken)
+    {
+        var overdue = ReminderRules.FinalOverdueTopics(round, today,
+            await reminders.ListTopicIdsWithSubmissionAsync(round.Id, SubmissionKind.Final, cancellationToken));
+        if (overdue.Count == 0) return 0;
+        var staff = await reminders.ListActiveStaffIdsAsync(cancellationToken);
+        var sent = 0;
+        foreach (var (topic, deadline) in overdue)
+        {
+            var key = ReminderRules.FinalOverdueKey(topic.GroupId!.Value);
+            var done = (await reminders.ListSentRecipientsAsync(round.Id, key, deadline, cancellationToken)).ToHashSet();
+            var recipients = staff.Where(id => !done.Contains(id)).ToList();
+            if (recipients.Count == 0) continue;
+            var batch = Guid.NewGuid();
+            var text = $"[Quá hạn] Nhóm của đề tài {topic.Code} “{topic.Title}” (đợt “{round.Name}”) chưa có báo cáo cuối kỳ; " +
+                       $"hạn nộp đã hết ngày {deadline:dd'/'MM'/'yyyy}.";
+            sent += (await reminders.TrySendAsync(
+                recipients.Select(id => new ReminderDispatch
+                {
+                    RoundId = round.Id, Key = key, DueDate = deadline, RecipientUserId = id, CreatedAt = now
+                }).ToList(),
+                recipients.Select(id => new Notification
+                {
+                    BatchId = batch, RecipientUserId = id, Kind = NotificationKinds.Deadline,
+                    Text = text, Href = $"/de-tai/{topic.Id}", CreatedAt = now
+                }).ToList(), cancellationToken)).Count;
         }
         return sent;
     }
