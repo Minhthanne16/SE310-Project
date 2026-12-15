@@ -113,7 +113,7 @@ describe('milestoneAutofill', () => {
       expect(suggested).toBe('2026-12-08');
     });
 
-    it('suggests milestone 7 start date for milestone 9 (finalize)', () => {
+    it('suggests milestone 7 end date for milestone 9 (finalize)', () => {
       const milestones = buildMilestones([
         ['2026-09-01', '2026-09-14'],
         ['2026-09-15', '2026-09-28'],
@@ -123,10 +123,10 @@ describe('milestoneAutofill', () => {
         ['2026-12-08', '2026-12-22'], // mốc 6
         ['2026-12-22', '2027-01-05'], // mốc 7 (index 6)
         ['2026-12-08', '2027-01-05'], // mốc 8 (grading)
-        ['2026-12-01', '2026-12-15'], // mốc 9 (index 8) xung đột
+        ['2026-12-25', '2027-01-10'], // mốc 9 (index 8) bắt đầu trước ngày kết thúc mốc 7
       ]);
       const suggested = suggestStart(milestones, 8);
-      expect(suggested).toBe('2026-12-22');
+      expect(suggested).toBe('2027-01-05');
     });
   });
 });

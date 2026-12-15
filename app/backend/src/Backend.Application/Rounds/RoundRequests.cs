@@ -188,28 +188,35 @@ public static class RoundRules
                 continue;
             }
 
-            // PDR-067: Ngoại lệ mốc 8 so với mốc 6 (hoặc mốc gần nhất trước 6), không so với mốc 7.
-            // Mốc 9 so với mốc 7 (hoặc mốc gần nhất trước 7), không so với mốc 8.
-            (string Name, DateOnly Start)? reference = null;
+            // PDR-067, PDR-085: Ngoại lệ mốc 8 so với ngày bắt đầu mốc 6 (hoặc mốc gần nhất trước 6), không so với mốc 7.
+            // Mốc 9 không được bắt đầu trước ngày kết thúc mốc 7 (nếu mốc 7 trống thì so ngày bắt đầu mốc gần nhất trước 7).
+            (string Name, DateOnly Date, bool UsesEndDate)? reference = null;
             if (key == MilestoneKey.Grading)
             {
                 for (var k = MilestoneKey.ReviewSchedule; k >= MilestoneKey.TopicSubmission; k--)
                 {
                     if (parsed.TryGetValue(k, out var p))
                     {
-                        reference = (p.Name, p.Start);
+                        reference = (p.Name, p.Start, false);
                         break;
                     }
                 }
             }
             else if (key == MilestoneKey.Finalize)
             {
-                for (var k = MilestoneKey.DefenseSchedule; k >= MilestoneKey.TopicSubmission; k--)
+                if (parsed.TryGetValue(MilestoneKey.DefenseSchedule, out var defense))
                 {
-                    if (parsed.TryGetValue(k, out var p))
+                    reference = (defense.Name, defense.End, true);
+                }
+                else
+                {
+                    for (var k = MilestoneKey.ReviewSchedule; k >= MilestoneKey.TopicSubmission; k--)
                     {
-                        reference = (p.Name, p.Start);
-                        break;
+                        if (parsed.TryGetValue(k, out var p))
+                        {
+                            reference = (p.Name, p.Start, false);
+                            break;
+                        }
                     }
                 }
             }
@@ -219,15 +226,17 @@ public static class RoundRules
                 {
                     if (parsed.TryGetValue(k, out var p))
                     {
-                        reference = (p.Name, p.Start);
+                        reference = (p.Name, p.Start, false);
                         break;
                     }
                 }
             }
 
-            if (reference is { } r && s < r.Start)
+            if (reference is { } r && s < r.Date)
             {
-                errors.Add($"{name}: Mốc này bắt đầu trước mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian.");
+                errors.Add(r.UsesEndDate
+                    ? $"{name}: Mốc này bắt đầu trước ngày kết thúc mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian."
+                    : $"{name}: Mốc này bắt đầu trước mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian.");
                 continue;
             }
 

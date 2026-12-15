@@ -139,38 +139,49 @@ export function validateMilestones(milestones: Milestone[]): MilestoneErrors {
       continue;
     }
 
-    // PDR-067: Ngoại lệ mốc grading (8) so với reviewSchedule (6).
-    // Mốc finalize (9) so với defenseSchedule (7).
-    let reference: { name: string; start: string } | undefined;
+    // PDR-067, PDR-085: Ngoại lệ mốc grading (8) so với ngày bắt đầu reviewSchedule (6).
+    // Mốc finalize (9) không được bắt đầu trước ngày kết thúc defenseSchedule (7).
+    let reference:
+      { name: string; date: string; usesEndDate: boolean } | undefined;
     if (m.key === 'grading') {
       for (let j = 5; j >= 0; j--) {
         const p = parsed.get(milestones[j].key);
         if (p) {
-          reference = p;
+          reference = { name: p.name, date: p.start, usesEndDate: false };
           break;
         }
       }
     } else if (m.key === 'finalize') {
-      for (let j = 6; j >= 0; j--) {
-        const p = parsed.get(milestones[j].key);
-        if (p) {
-          reference = p;
-          break;
+      const defense = parsed.get('defenseSchedule');
+      if (defense) {
+        reference = {
+          name: defense.name,
+          date: defense.end,
+          usesEndDate: true,
+        };
+      } else {
+        for (let j = 5; j >= 0; j--) {
+          const p = parsed.get(milestones[j].key);
+          if (p) {
+            reference = { name: p.name, date: p.start, usesEndDate: false };
+            break;
+          }
         }
       }
     } else {
       for (let j = i - 1; j >= 0; j--) {
         const p = parsed.get(milestones[j].key);
         if (p) {
-          reference = p;
+          reference = { name: p.name, date: p.start, usesEndDate: false };
           break;
         }
       }
     }
 
-    if (reference && start < reference.start) {
-      errors[m.key] =
-        `Mốc này bắt đầu trước mốc “${reference.name}”. Các mốc phải theo thứ tự thời gian.`;
+    if (reference && start < reference.date) {
+      errors[m.key] = reference.usesEndDate
+        ? `Mốc này bắt đầu trước ngày kết thúc mốc “${reference.name}”. Các mốc phải theo thứ tự thời gian.`
+        : `Mốc này bắt đầu trước mốc “${reference.name}”. Các mốc phải theo thứ tự thời gian.`;
       continue;
     }
 

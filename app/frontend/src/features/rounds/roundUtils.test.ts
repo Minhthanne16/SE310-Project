@@ -89,6 +89,28 @@ describe('validateMilestones', () => {
     ms[3].endDate = '2026-07-02';
     expect(validateMilestones(ms).midterm).toMatch(/Đề cương/);
   });
+
+  // B09 (PDR-085 câu 17–18): mốc 9 không được bắt đầu trước ngày kết thúc mốc 7.
+  it('checks milestone 9 start date against milestone 7 end date', () => {
+    const make = (finalizeStart: string, finalizeEnd: string) =>
+      buildMilestones([
+        ['2026-09-01', '2026-09-15'],
+        ['2026-09-15', '2026-09-29'],
+        ['2026-09-29', '2026-10-13'],
+        ['2026-10-13', '2026-11-01'],
+        ['2026-11-01', '2026-11-15'],
+        ['2026-11-15', '2026-12-01'], // mốc 6
+        ['2026-12-01', '2026-12-15'], // mốc 7
+        ['2026-11-15', '2026-12-15'], // mốc 8: cùng ngày bắt đầu mốc 6
+        [finalizeStart, finalizeEnd], // mốc 9
+      ]);
+
+    const rejected = validateMilestones(make('2026-12-10', '2026-12-25'));
+    expect(rejected.finalize).toMatch(/kết thúc.*Lịch bảo vệ/);
+
+    expect(validateMilestones(make('2026-12-15', '2026-12-29'))).toEqual({});
+    expect(validateMilestones(make('2026-12-16', '2026-12-30'))).toEqual({});
+  });
 });
 
 describe('warnings and tasks', () => {
