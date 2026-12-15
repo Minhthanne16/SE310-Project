@@ -351,6 +351,16 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
             .Select(s => new { s.TopicId, s.Council!.Name })
             .ToDictionaryAsync(s => s.TopicId, s => s.Name, cancellationToken);
 
+    public async Task<IReadOnlySet<Guid>> GetPublishedDefenseTopicIdsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default)
+    {
+        if (topicIds.Count == 0) return new HashSet<Guid>();
+        var ids = await context.DefenseSlots.AsNoTracking()
+            .Where(s => topicIds.Contains(s.TopicId) && s.Status == DefenseSlotStatus.Active && s.PublishedAt != null)
+            .Select(s => s.TopicId)
+            .ToListAsync(cancellationToken);
+        return ids.ToHashSet();
+    }
+
     public async Task<IReadOnlyList<DefenseCouncilLog>> ListDefenseCorrectionsAsync(Guid councilId, CancellationToken cancellationToken = default) =>
         await context.DefenseCouncilLogs.AsNoTracking()
             .Where(l => l.CouncilId == councilId && l.Action == DefenseCouncilActions.Correction)

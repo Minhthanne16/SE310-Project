@@ -29,8 +29,9 @@ internal static class RegistrationMapping
         };
         if (await groups.GetTopicOfGroupAsync(group.Id, cancellationToken) is { } topic)
         {
+            var publishedDefenses = await topics.GetPublishedDefenseTopicIdsAsync([topic.Id], cancellationToken);
             dto.Topic = TopicMapping.ToDto(topic, round, today, viewerIsSupervisor: false,
-                new Dictionary<Guid, ThesisGroup> { [group.Id] = group });
+                new Dictionary<Guid, ThesisGroup> { [group.Id] = group }, showReviewer: publishedDefenses.Contains(topic.Id));
             dto.CanCancel = open && group.RepresentativeId == studentId && topic.Source == TopicSource.Lecturer
                 && topic.Status == TopicStatus.Registered && !await outlines.HasOutlineAsync(topic.Id, cancellationToken);
         }

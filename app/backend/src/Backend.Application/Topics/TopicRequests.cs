@@ -81,7 +81,7 @@ internal static class TopicMapping
     }
 
     public static TopicDto Fill(TopicDto dto, ThesisTopic topic, ThesisRound round, DateOnly today, bool viewerIsSupervisor,
-        IReadOnlyDictionary<Guid, ThesisGroup>? groups = null)
+        IReadOnlyDictionary<Guid, ThesisGroup>? groups = null, bool showReviewer = true)
     {
         dto.Id = topic.Id;
         dto.RoundId = topic.RoundId;
@@ -96,7 +96,7 @@ internal static class TopicMapping
             Code = topic.Supervisor?.UserCode ?? string.Empty,
             Name = topic.Supervisor?.FullName ?? string.Empty
         };
-        dto.Reviewer = topic.ReviewerId is { } reviewerId
+        dto.Reviewer = showReviewer && topic.ReviewerId is { } reviewerId
             ? new TopicPersonDto { Id = reviewerId, Code = topic.Reviewer?.UserCode ?? string.Empty, Name = topic.Reviewer?.FullName ?? string.Empty }
             : null;
         dto.Source = TopicRules.SourceLabel(topic.Source);
@@ -124,8 +124,8 @@ internal static class TopicMapping
         }).ToList();
 
     public static TopicDto ToDto(ThesisTopic topic, ThesisRound round, DateOnly today, bool viewerIsSupervisor,
-        IReadOnlyDictionary<Guid, ThesisGroup>? groups = null) =>
-        Fill(new TopicDto(), topic, round, today, viewerIsSupervisor, groups);
+        IReadOnlyDictionary<Guid, ThesisGroup>? groups = null, bool showReviewer = true) =>
+        Fill(new TopicDto(), topic, round, today, viewerIsSupervisor, groups, showReviewer);
 
     public static Task<IReadOnlyDictionary<Guid, ThesisGroup>> MembersOf(
         this IGroupRepository groups, IEnumerable<ThesisTopic> topics, CancellationToken cancellationToken) =>
@@ -404,9 +404,10 @@ public sealed class ListPublishedTopicsHandler(IRoundRepository rounds, ITopicRe
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
         var published = all.Where(t => t.Source == TopicSource.Lecturer).ToList();
         var members = await groups.MembersOf(published, cancellationToken);
+        var publishedDefenses = await topics.GetPublishedDefenseTopicIdsAsync(published.Select(t => t.Id).ToList(), cancellationToken);
         // Đề xuất của sinh viên khác (chờ duyệt, bị từ chối) không thuộc danh sách công bố.
-        // Sinh viên không thấy thành viên nhóm khác; chỉ dùng số thành viên để tính chỗ.
-        var items = published.Select(t => TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false)).ToList();
+        // Sinh viên không thấy thành viên nhóm khác; GVPB chỉ hiện sau khi lượt bảo vệ công bố (PDR-085, B03).
+        var items = published.Select(t => TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, showReviewer: publishedDefenses.Contains(t.Id))).ToList();
         var counts = published.ToDictionary(t => t.Id,
             t => t.GroupId is { } g && members.TryGetValue(g, out var group) ? group.Members.Count : 0);
         // PDR-068 mục 5: số chỗ đã giữ và còn trống.
@@ -451,9 +452,10 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
             return TopicResult<TopicDetailDto>.Fail(TopicResultStatus.NotFound, TopicRules.NotFoundMessage);
 
         var today = RoundRules.TodayVietnam(clock);
-        // Sinh viên chỉ thấy thành viên khi đề tài là của nhóm mình.
+        // Sinh viên chỉ thấy thành viên khi đề tài là của nhóm mình và chỉ thấy GVPB sau khi lượt bảo vệ công bố (PDR-085, B03).
+        var showReviewer = request.Role != ViewerRole.Student || defense?.PublishedAt is not null;
         var detail = (TopicDetailDto)TopicMapping.Fill(new TopicDetailDto(), topic, round, today, isSupervisor,
-            request.Role != ViewerRole.Student || ownGroup ? members : null);
+            request.Role != ViewerRole.Student || ownGroup ? members : null, showReviewer);
         detail.Round = new TopicDetailRoundDto
         {
             Id = round.Id,
@@ -495,9 +497,9 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
         {
             var names = await topics.GetUserNamesAsync(
                 topic.History.Where(h => h.ActorUserId is not null).Select(h => h.ActorUserId!.Value).Distinct().ToList(), cancellationToken);
-            // Mục loại Điểm (tổng điểm, lý do hủy xác nhận, nhắc lệch) không bao giờ trả cho sinh viên.
+            // Mục loại Điểm không bao giờ trả cho sinh viên; mục phân công phản biện ẩn trước khi lượt bảo vệ công bố (PDR-085, B03).
             detail.History = topic.History
-                .Where(h => request.Role != ViewerRole.Student || h.Category != TopicHistoryCategories.Score)
+                .Where(h => request.Role != ViewerRole.Student || (h.Category != TopicHistoryCategories.Score && (showReviewer || h.Category != TopicHistoryCategories.Assignment)))
                 .OrderByDescending(h => h.CreatedAt)
                 .Select(h => new TopicHistoryDto
                 {
