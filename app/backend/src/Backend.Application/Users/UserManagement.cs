@@ -167,7 +167,7 @@ internal static class UserManagementMapping
         Department = user.Department,
         AcademicTitle = user.AcademicTitle,
         IsActive = user.IsActive,
-        MustChangePassword = user.MustChangePassword,
+        MustChangePassword = user.PasswordChangeRequired,
         HasData = hasData
     };
 
@@ -248,7 +248,7 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
             // Sinh viên: mật khẩu ban đầu là mã, kích hoạt bằng OTP (PDR-004). Giảng viên, giáo vụ: dùng
             // ngay mật khẩu Giáo vụ đặt, không cần kích hoạt (PDR-055).
             IsActive = true,
-            MustChangePassword = PasswordPolicy.UsesActivationCode(role),
+            MustChangePassword = false,
             CreatedAt = clock.GetUtcNow().UtcDateTime
         };
 
@@ -409,9 +409,9 @@ public sealed class ResetUserPasswordHandler(IUserRepository users, IPasswordHas
         user.PasswordHash = request.NewPassword is null
             ? hasher.HashInitialPassword(user.UserCode)
             : hasher.Hash(request.NewPassword);
-        // Người dùng phải đổi lại mật khẩu (kèm OTP, PDR-003) ở lần đăng nhập kế tiếp;
-        // phiên đang mở hết hiệu lực ngay.
-        user.MustChangePassword = true;
+        // Giảng viên, Giáo vụ phải đổi lại mật khẩu ở lần đăng nhập kế tiếp; sinh viên vào thẳng bằng mật khẩu mới
+        // (PDR-083). Phiên đang mở hết hiệu lực ngay.
+        user.MustChangePassword = user.Role != UserRole.Student;
         user.ClearActivationCode();
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.UpdatedAt = now;

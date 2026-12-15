@@ -343,6 +343,7 @@ public sealed class RoundConfigConcurrencyTests : IAsyncLifetime
         public Task SaveAsync(CancellationToken cancellationToken = default) => inner.SaveAsync(cancellationToken);
         public void AddNotifications(IEnumerable<Notification> notifications) => inner.AddNotifications(notifications);
         public void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details) => inner.AuditMilestones(roundId, actorId, now, details);
+        public void AuditRegistrationExtended(Guid roundId, Guid? actorId, DateTime now, string details) => inner.AuditRegistrationExtended(roundId, actorId, now, details);
         public Task AuditExportAsync(Guid roundId, Guid actorId, DateTime now, string sections, CancellationToken cancellationToken = default) => inner.AuditExportAsync(roundId, actorId, now, sections, cancellationToken);
         public Task<OpenRoundOutcome> OpenAsync(ThesisRound round, DateTime now, Guid? actorId, Func<IReadOnlyList<RoundParticipant>, IReadOnlyList<Notification>> notifications, CancellationToken cancellationToken = default) => inner.OpenAsync(round, now, actorId, notifications, cancellationToken);
         public Task<PublishTopicsOutcome> PublishTopicsAsync(Guid roundId, Guid? actorId, DateTime now, Func<ThesisRound, bool> inWindow, CancellationToken cancellationToken = default) => inner.PublishTopicsAsync(roundId, actorId, now, inWindow, cancellationToken);

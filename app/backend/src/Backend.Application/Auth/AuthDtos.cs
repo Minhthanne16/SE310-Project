@@ -17,6 +17,8 @@ public class ChangePasswordDto
 {
     public string? CurrentPassword { get; set; }
     public string? NewPassword { get; set; }
+    // Chỉ sinh viên gửi mã OTP đã nhận qua email (PDR-083).
+    public string? ActivationCode { get; set; }
 }
 
 public class ActivationCodeSentDto

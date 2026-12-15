@@ -53,7 +53,7 @@ public sealed class ProfileApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
     [Fact]
     public async Task AccountWaitingForActivationCannotUseProfile()
     {
-        var email = _factory.AddUser(UserRole.Student, "22520099", mustChange: true, code: $"SV{Guid.NewGuid():N}"[..12]);
+        var email = _factory.AddUser(UserRole.Lecturer, "22520099", mustChange: true, code: $"SV{Guid.NewGuid():N}"[..12]);
         var cookie = await LoginCookie(email, "22520099");
 
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, "/api/profile", cookie)).StatusCode);

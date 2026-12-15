@@ -16,7 +16,12 @@ export interface AuthService {
     activationCode: string,
   ): Promise<void>;
   // Đổi mật khẩu thông thường (Hồ sơ cá nhân), khác đổi mật khẩu lần đầu.
-  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  // Sinh viên gửi kèm OTP đã nhận qua sendActivationCode (PDR-083).
+  changePassword(
+    currentPassword: string,
+    newPassword: string,
+    activationCode?: string,
+  ): Promise<void>;
   logout(): Promise<void>;
 }
 
@@ -40,7 +45,7 @@ export const authService: AuthService = {
     }
   },
 
-  // Gửi OTP kích hoạt tới email của tài khoản đang đăng nhập (lần đầu).
+  // Gửi OTP xác nhận đổi mật khẩu tới email của sinh viên đang đăng nhập.
   async sendActivationCode() {
     return apiRequest<ActivationCodeSent>('/auth/activation-code', {
       method: 'POST',
@@ -56,10 +61,10 @@ export const authService: AuthService = {
 
   // Backend xoay SecurityStamp nên token cũ hết hiệu lực; phiên hiện tại nhận
   // cookie mới qua Set-Cookie.
-  async changePassword(currentPassword, newPassword) {
+  async changePassword(currentPassword, newPassword, activationCode) {
     await apiRequest<CurrentUser>('/auth/change-password', {
       method: 'POST',
-      body: JSON.stringify({ currentPassword, newPassword }),
+      body: JSON.stringify({ currentPassword, newPassword, activationCode }),
     });
   },
 

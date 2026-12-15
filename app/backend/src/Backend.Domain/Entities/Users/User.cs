@@ -29,6 +29,8 @@ public class User : BaseEntity
     public string? AvatarObjectKey { get; set; }
     public bool IsActive { get; set; } = true;
     public bool MustChangePassword { get; set; } = true;
+    // PDR-083: sinh viên không bị bắt đổi mật khẩu; cờ cũ trên tài khoản sinh viên bị bỏ qua, không sửa dữ liệu.
+    public bool PasswordChangeRequired => MustChangePassword && Role != UserRole.Student;
     // Đổi giá trị khi đổi mật khẩu để vô hiệu hóa các token đã cấp trước đó.
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString("N");
     public DateTime? LastLoginAt { get; set; }

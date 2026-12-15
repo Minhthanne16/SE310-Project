@@ -35,6 +35,7 @@ public interface IRoundRepository
     // Thêm thông báo để ghi cùng lần SaveAsync kế tiếp.
     void AddNotifications(IEnumerable<Notification> notifications);
     void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details);
+    void AuditRegistrationExtended(Guid roundId, Guid? actorId, DateTime now, string details);
     // Ghi và lưu ngay một dòng "Xuất hồ sơ đợt" (PDR-079): người xuất và các mục, không ghi nội dung.
     Task AuditExportAsync(Guid roundId, Guid actorId, DateTime now, string sections, CancellationToken cancellationToken = default);
     Task<OpenRoundOutcome> OpenAsync(ThesisRound round, DateTime now, Guid? actorId,

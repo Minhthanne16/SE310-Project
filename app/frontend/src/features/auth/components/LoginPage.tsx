@@ -32,12 +32,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const errorMessage = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
-const formatTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString('vi-VN', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
 export const LoginPage: React.FC<LoginPageProps> = ({
   authService = defaultAuthService,
   onAuthenticated,
@@ -50,13 +44,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [activationCode, setActivationCode] = useState('');
-  // Chỉ sinh viên kích hoạt bằng mã email; giảng viên, giáo vụ đổi mật khẩu lần đầu
-  // không cần mã (PDR-055). Không biết vai trò thì giữ bước mã cho an toàn.
-  const [needsCode, setNeedsCode] = useState(true);
-  const [codeNotice, setCodeNotice] = useState<string | null>(null);
-  const [resendAt, setResendAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // Chặn gửi lặp ngay cả khi người dùng bấm nhanh trước khi state cập nhật.
@@ -83,39 +70,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     };
   }, [authService]); // finish chỉ đọc router/props ổn định, không cần chạy lại
 
-  const resendSeconds =
-    resendAt === null ? 0 : Math.max(0, Math.ceil((resendAt - now) / 1000));
-
-  useEffect(() => {
-    if (resendSeconds <= 0) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [resendSeconds]);
-
   const resetToLogin = (message: string | null) => {
     setStep('login');
     setPassword('');
-    setCodeNotice(null);
-    setResendAt(null);
     setError(message);
-  };
-
-  const sendCode = async () => {
-    try {
-      setError(null);
-      const sent = await authService.sendActivationCode();
-      setResendAt(new Date(sent.resendAvailableAt).getTime());
-      setNow(Date.now());
-      setCodeNotice(
-        `Đã gửi mã 6 chữ số tới ${email.trim()}. Mã có hiệu lực đến ${formatTime(sent.expiresAt)}.`,
-      );
-    } catch (err: unknown) {
-      if (err instanceof ApiError && err.status === 401) {
-        resetToLogin('Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.');
-        return;
-      }
-      setError(errorMessage(err, 'Không gửi được mã'));
-    }
   };
 
   const validateLogin = (): FieldErrors => {
@@ -145,12 +103,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       if (result === 'mustChangePassword') {
         setNewPassword('');
         setConfirmPassword('');
-        setActivationCode('');
-        const pending = await authService.getCurrentUser().catch(() => null);
-        const studentFlow = !pending || pending.role === 'Student';
-        setNeedsCode(studentFlow);
+        // Chỉ giảng viên, Giáo vụ bị Giáo vụ đặt lại mới tới đây; sinh viên vào thẳng (PDR-083).
         setStep('changePassword');
-        if (studentFlow) void sendCode();
         return;
       }
       const user = await authService.getCurrentUser();
@@ -169,20 +123,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const rules = getNewPasswordRules(newPassword, confirmPassword, password);
   const rulesPassed = rules.every((r) => r.passed);
-  const codeValid = !needsCode || /^[0-9]{6}$/.test(activationCode);
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rulesPassed || !codeValid || submittingRef.current) return;
+    if (!rulesPassed || submittingRef.current) return;
     submittingRef.current = true;
     try {
       setLoading(true);
       setError(null);
-      await authService.changeInitialPassword(
-        password,
-        newPassword,
-        needsCode ? activationCode : '',
-      );
+      await authService.changeInitialPassword(password, newPassword, '');
       const user = await authService.getCurrentUser();
       if (!user) {
         resetToLogin('Đã đổi mật khẩu. Đăng nhập lại bằng mật khẩu mới.');
@@ -309,10 +258,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </button>
 
               <p className="login-note">
-                Lần đầu đăng nhập? Mật khẩu ban đầu là mã người dùng của bạn (mã
-                sinh viên hoặc mã giảng viên). Hệ thống sẽ yêu cầu bạn đổi mật
-                khẩu trước khi vào. Chưa có tài khoản? Tài khoản do Giáo vụ cấp,
-                hãy liên hệ Giáo vụ Khoa.
+                Mật khẩu ban đầu của sinh viên là mã sinh viên, có thể đổi sau ở
+                Hồ sơ. Giảng viên dùng mật khẩu do Giáo vụ cấp. Chưa có tài
+                khoản? Tài khoản do Giáo vụ cấp, hãy liên hệ Giáo vụ Khoa.
               </p>
             </form>
           ) : (
@@ -321,9 +269,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <span className="login-badge">Lần đăng nhập đầu tiên</span>
                 <h2>Đổi mật khẩu để tiếp tục</h2>
                 <p>
-                  {needsCode
-                    ? `Tài khoản ${email} đang dùng mật khẩu ban đầu. Nhập mã xác thực đã gửi tới email và đặt mật khẩu mới để vào hệ thống. Bước này không bỏ qua được.`
-                    : `Tài khoản ${email} đang dùng mật khẩu ban đầu. Đặt mật khẩu mới để vào hệ thống. Bước này không bỏ qua được.`}
+                  {`Tài khoản ${email} đang dùng mật khẩu ban đầu. Đặt mật khẩu mới để vào hệ thống. Bước này không bỏ qua được.`}
                 </p>
               </div>
 
@@ -332,63 +278,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <AlertCircle size={20} />
                   <span>{error}</span>
                 </div>
-              )}
-
-              {needsCode && (
-                <>
-                  <div className="login-field">
-                    <div className="login-field-row">
-                      <label htmlFor="activation-code">Mã xác thực</label>
-                      <button
-                        type="button"
-                        className="login-link-button"
-                        onClick={sendCode}
-                        disabled={resendSeconds > 0}
-                        aria-label="Gửi lại mã"
-                      >
-                        {resendSeconds > 0
-                          ? `Gửi lại mã (${resendSeconds}s)`
-                          : 'Gửi lại mã'}
-                      </button>
-                    </div>
-                    <input
-                      id="activation-code"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      placeholder="6 chữ số"
-                      value={activationCode}
-                      aria-invalid={
-                        activationCode.length > 0 && !codeValid
-                          ? true
-                          : undefined
-                      }
-                      aria-describedby={describedBy(
-                        'activation-format',
-                        codeNotice && 'activation-notice',
-                        error && 'change-error',
-                      )}
-                      onChange={(e) => {
-                        setActivationCode(
-                          e.target.value.replace(/[^0-9]/g, ''),
-                        );
-                        setError(null);
-                      }}
-                    />
-                    <p id="activation-format" className="login-hint">
-                      Mã gồm đúng 6 chữ số.
-                    </p>
-                    {codeNotice && (
-                      <p
-                        id="activation-notice"
-                        role="status"
-                        className="login-hint"
-                      >
-                        {codeNotice}
-                      </p>
-                    )}
-                  </div>
-                </>
               )}
 
               <div className="login-field">
@@ -436,7 +325,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <button
                 type="submit"
                 className="login-submit"
-                disabled={!rulesPassed || !codeValid || loading}
+                disabled={!rulesPassed || loading}
                 aria-busy={loading}
               >
                 {loading ? 'Đang đổi mật khẩu...' : 'Đổi mật khẩu và tiếp tục'}

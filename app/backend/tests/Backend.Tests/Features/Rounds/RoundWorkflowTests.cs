@@ -494,7 +494,7 @@ public sealed class RoundWorkflowTests : IDisposable
         Assert.Equal(["Sv1@Example.COM", "khong@example.com"], result.Select(r => r.Code));
         Assert.Equal(["valid", "notFound"], result.Select(r => r.Status));
         var participant = result[0].Participant!;
-        Assert.Equal((sv1, "SV1", "sv1@example.com", "Chưa đăng nhập"), (participant.Id, participant.Code, participant.Email, participant.AccountStatus));
+        Assert.Equal((sv1, "SV1", "sv1@example.com", "Đang hoạt động"), (participant.Id, participant.Code, participant.Email, participant.AccountStatus));
     }
 
     [Fact]

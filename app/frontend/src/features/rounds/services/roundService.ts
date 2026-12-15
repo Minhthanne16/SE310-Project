@@ -129,6 +129,14 @@ export interface RoundService {
   // đợt); không hoàn tác. Ném RoundRuleError khi đợt không Đang diễn ra, chưa
   // có đề tài, đã công bố hoặc đã hết hạn đăng ký (không phụ thuộc hạn GV gửi).
   markTopicsPublished(id: string): Promise<Round>;
+  // PDR-085: dời ngày kết thúc mốc đăng ký (yyyy-MM-dd) kèm lý do, khi đề tài
+  // của đợt chưa công bố. Ném RoundRuleError khi đã công bố, hạn mới không sau
+  // hạn cũ hoặc làm sai thứ tự mốc.
+  extendRegistration(
+    id: string,
+    newEndDate: string,
+    reason: string,
+  ): Promise<Round>;
   // Nhắc thủ công (PDR-077): máy chủ tự tính người nhận, mỗi người tối đa một
   // lần mỗi ngày. Ném RoundRuleError khi không còn ai để nhắc hoặc ngoài hạn.
   remindUnassignedStudents(id: string): Promise<ReminderResult>;

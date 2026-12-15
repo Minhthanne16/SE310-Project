@@ -51,11 +51,26 @@ public sealed class AuthWorkflowTests
     }
 
     [Fact]
-    public async Task LoginReportsMustChangePasswordForInitialPassword()
+    public async Task StudentWithLegacyMustChangeFlagLogsStraightIn()
     {
-        _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
+        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
 
         var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "22520001" }));
+        var again = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "22520001" }));
+
+        Assert.True(result.Success);
+        Assert.False(result.Data!.User.MustChangePassword);
+        Assert.Equal("Đăng nhập thành công", result.Message);
+        Assert.True(again.Success);
+        Assert.True(user.MustChangePassword); // dữ liệu cũ không bị sửa
+    }
+
+    [Fact]
+    public async Task LecturerResetToInitialPasswordMustStillChangeIt()
+    {
+        _users.Add("GV0001", "binh@truong.edu.vn", "GV0001", UserRole.Lecturer, mustChange: true);
+
+        var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "binh@truong.edu.vn", Password = "GV0001" }));
 
         Assert.True(result.Success);
         Assert.True(result.Data!.User.MustChangePassword);
@@ -125,9 +140,34 @@ public sealed class AuthWorkflowTests
     }
 
     [Fact]
-    public async Task SendActivationCodeIsNotForActivatedAccounts()
+    public async Task SendActivationCodeWorksForStudentsWithoutThePendingFlag()
     {
         var user = _users.Add("22520001", "an.nv@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: false);
+
+        var result = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
+
+        Assert.Equal(SendActivationCodeStatus.Sent, result.Status);
+        Assert.Equal(user.Email, Assert.Single(_emails.Sent).To);
+    }
+
+    [Fact]
+    public async Task SendActivationCodeRefusesAStudentWithoutAnEmail()
+    {
+        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: false);
+        user.Email = " ";
+
+        var result = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
+
+        Assert.Equal(SendActivationCodeStatus.NotRequired, result.Status);
+        Assert.Contains("Gmail", result.Response.Message);
+        Assert.Null(user.ActivationCodeHash);
+        Assert.Empty(_emails.Sent);
+    }
+
+    [Fact]
+    public async Task SendActivationCodeIsNotForStaff()
+    {
+        var user = _users.Add("GV0001", "binh@truong.edu.vn", "matkhau123", UserRole.Lecturer, mustChange: false);
 
         var result = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
@@ -178,7 +218,7 @@ public sealed class AuthWorkflowTests
     }
 
     [Fact]
-    public async Task ChangeInitialPasswordClearsFlagCodeAndRotatesSecurityStamp()
+    public async Task StudentOtpPasswordChangeClearsCodeAndRotatesSecurityStamp()
     {
         var user = NewStudentWithInitialPassword();
         await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
@@ -188,7 +228,6 @@ public sealed class AuthWorkflowTests
 
         Assert.True(result.Success);
         Assert.False(result.Data!.User.MustChangePassword);
-        Assert.False(user.MustChangePassword);
         Assert.NotEqual(oldStamp, user.SecurityStamp);
         Assert.Equal("hash:matkhau123", user.PasswordHash);
         Assert.Null(user.ActivationCodeHash);
@@ -325,28 +364,44 @@ public sealed class AuthWorkflowTests
     }
 
     [Fact]
-    public async Task StudentsStillNeedTheEmailCode()
+    public async Task StudentsNeedTheEmailCodeToChangeTheirPassword()
     {
-        var student = NewStudentWithInitialPassword();
+        var student = _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: false);
 
         var result = await ChangePassword(student, "22520001", "MatKhauMoi1", "");
 
         Assert.False(result.Success);
-        Assert.True(student.MustChangePassword);
+        Assert.Equal("hash:22520001", student.PasswordHash);
+    }
+
+    [Fact]
+    public async Task UsedCodeCannotChangeThePasswordTwice()
+    {
+        var student = _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: false);
+        await _sender.Send(new SendActivationCodeCommand(student.Id, student.SecurityStamp));
+        Assert.True((await ChangePassword(student, "22520001", "MatKhauMoi1", Code)).Success);
+
+        var second = await ChangePassword(student, "MatKhauMoi1", "MatKhauMoi2", Code);
+
+        Assert.False(second.Success);
+        Assert.Equal("hash:MatKhauMoi1", student.PasswordHash);
+    }
+
+    [Fact]
+    public async Task StudentsNeverUseTheInitialPasswordFlow()
+    {
+        var student = NewStudentWithInitialPassword();
+        await _sender.Send(new SendActivationCodeCommand(student.Id, student.SecurityStamp));
+
+        var result = await _sender.Send(new ChangeInitialPasswordCommand(student.Id, student.SecurityStamp,
+            new ChangeInitialPasswordDto { CurrentPassword = "22520001", NewPassword = "MatKhauMoi1", ActivationCode = Code }));
+
+        Assert.False(result.Success);
+        Assert.Equal("hash:22520001", student.PasswordHash);
     }
 
     private User NewStudentWithInitialPassword() =>
         _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
-
-    [Fact]
-    public async Task PendingStudentCannotUseNormalPasswordChange()
-    {
-        var user = NewStudentWithInitialPassword();
-        var result = await _sender.Send(new ChangePasswordCommand(user.Id, user.SecurityStamp,
-            new ChangePasswordDto { CurrentPassword = "22520001", NewPassword = "newpassword1" }));
-        Assert.False(result.Success);
-        Assert.Equal("hash:22520001", user.PasswordHash);
-    }
 
     [Fact]
     public async Task StalePendingSessionCannotResendOrActivate()
@@ -380,8 +435,12 @@ public sealed class AuthWorkflowTests
 
     private Task<Backend.Application.Common.ApiResponse<AuthenticatedSession>> ChangePassword(
         User user, string current, string newPassword, string code) =>
-        _sender.Send(new ChangeInitialPasswordCommand(user.Id, user.SecurityStamp,
-            new ChangeInitialPasswordDto { CurrentPassword = current, NewPassword = newPassword, ActivationCode = code }));
+        // Sinh viên đổi mật khẩu tự nguyện kèm OTP (PDR-083); giảng viên, Giáo vụ đổi lần đầu không cần mã.
+        user.Role == UserRole.Student
+            ? _sender.Send(new ChangePasswordCommand(user.Id, user.SecurityStamp,
+                new ChangePasswordDto { CurrentPassword = current, NewPassword = newPassword, ActivationCode = code }))
+            : _sender.Send(new ChangeInitialPasswordCommand(user.Id, user.SecurityStamp,
+                new ChangeInitialPasswordDto { CurrentPassword = current, NewPassword = newPassword, ActivationCode = code }));
 
     private sealed class FakeTokenIssuer : IAccessTokenIssuer
     {

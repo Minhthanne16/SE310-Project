@@ -56,7 +56,7 @@ public class PasswordResetRepository(ApplicationDbContext context, TimeProvider 
         // Lock the account before its tokens and recheck the stamp against committed state.
         if (context.Database.IsNpgsql())
             await context.Database.ExecuteSqlAsync($"SELECT 1 FROM \"Users\" WHERE \"Id\" = {user.Id} FOR UPDATE", cancellationToken);
-        if (!await context.Users.AnyAsync(u => u.Id == user.Id && u.IsActive && !u.MustChangePassword
+        if (!await context.Users.AnyAsync(u => u.Id == user.Id && u.IsActive && (!u.MustChangePassword || u.Role == UserRole.Student)
                 && u.SecurityStamp == token.SecurityStamp, cancellationToken))
             return false;
         // Thời gian trước khi chờ khóa không còn hợp lệ để xét hạn token.

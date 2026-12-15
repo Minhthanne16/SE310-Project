@@ -115,27 +115,57 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
     [Fact]
     public async Task InitialPasswordTokenOnlyAllowsProfileAndPasswordChange()
     {
-        var email = _factory.AddUser(UserRole.Student, "22520001", mustChange: true, code: "22520001");
-        var initialCookie = await LoginCookie(email, "22520001");
+        var email = _factory.AddUser(UserRole.Lecturer, "GV0001", mustChange: true, code: "GV0001");
+        var initialCookie = await LoginCookie(email, "GV0001");
 
         var me = await Send(HttpMethod.Get, "/api/auth/me", initialCookie);
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
         Assert.True((await ReadJson(me)).GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, "/api/test-rbac/student", initialCookie)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, "/api/test-rbac/lecturer", initialCookie)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, "/api/test-rbac/any", initialCookie)).StatusCode);
-
-        var sendCode = await Send(HttpMethod.Post, "/api/auth/activation-code", initialCookie);
-        Assert.Equal(HttpStatusCode.OK, sendCode.StatusCode);
-        Assert.Contains(_factory.Emails.Sent, m => m.To == email && m.Text.Contains(AuthApiFactory.Code));
+        // Giảng viên đổi mật khẩu lần đầu không cần OTP (PDR-083).
+        Assert.Equal(HttpStatusCode.BadRequest, (await Send(HttpMethod.Post, "/api/auth/activation-code", initialCookie)).StatusCode);
 
         var change = await Send(HttpMethod.Post, "/api/auth/change-initial-password", initialCookie,
-            new { currentPassword = "22520001", newPassword = "matkhau123", activationCode = AuthApiFactory.Code });
+            new { currentPassword = "GV0001", newPassword = "matkhau123", activationCode = "" });
         Assert.Equal(HttpStatusCode.OK, change.StatusCode);
         var newCookie = CookieValue(change);
 
-        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, "/api/test-rbac/student", newCookie)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, "/api/test-rbac/lecturer", newCookie)).StatusCode);
         // Đổi mật khẩu xoay SecurityStamp nên token cũ hết hiệu lực.
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, "/api/auth/me", initialCookie)).StatusCode);
+    }
+
+    [Fact]
+    public async Task StudentWithInitialPasswordEntersDirectlyAndChangesPasswordWithOtp()
+    {
+        // mustChange: true mô phỏng tài khoản sinh viên cũ còn cờ bắt đổi mật khẩu.
+        var email = _factory.AddUser(UserRole.Student, "22520001", mustChange: true, code: "22520001");
+        var cookie = await LoginCookie(email, "22520001");
+
+        var me = await Send(HttpMethod.Get, "/api/auth/me", cookie);
+        Assert.False((await ReadJson(me)).GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, "/api/test-rbac/student", cookie)).StatusCode);
+
+        // Chưa có mã: đổi bị từ chối, mật khẩu cũ vẫn dùng được.
+        var noCode = await Send(HttpMethod.Post, "/api/auth/change-password", cookie,
+            new { currentPassword = "22520001", newPassword = "matkhau123", activationCode = "" });
+        Assert.Equal(HttpStatusCode.BadRequest, noCode.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client().PostAsJsonAsync("/api/auth/login", new { email, password = "22520001" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, "/api/auth/activation-code", cookie)).StatusCode);
+        Assert.Contains(_factory.Emails.Sent, m => m.To == email && m.Text.Contains(AuthApiFactory.Code));
+
+        var wrong = await Send(HttpMethod.Post, "/api/auth/change-password", cookie,
+            new { currentPassword = "22520001", newPassword = "matkhau123", activationCode = "000000" });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client().PostAsJsonAsync("/api/auth/login", new { email, password = "22520001" })).StatusCode);
+
+        var change = await Send(HttpMethod.Post, "/api/auth/change-password", cookie,
+            new { currentPassword = "22520001", newPassword = "matkhau123", activationCode = AuthApiFactory.Code });
+        Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client().PostAsJsonAsync("/api/auth/login", new { email, password = "matkhau123" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync("/api/auth/login", new { email, password = "22520001" })).StatusCode);
     }
 
     [Theory]
@@ -189,9 +219,9 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
     }
 
     [Fact]
-    public async Task ActivationCodeForActivatedAccountReturns400()
+    public async Task ActivationCodeForStaffReturns400()
     {
-        var cookie = await LoginCookie(_factory.AddUser(UserRole.Student, "matkhau123", mustChange: false), "matkhau123");
+        var cookie = await LoginCookie(_factory.AddUser(UserRole.Lecturer, "matkhau123", mustChange: false), "matkhau123");
 
         var response = await Send(HttpMethod.Post, "/api/auth/activation-code", cookie);
 
@@ -262,7 +292,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
     }
 
     [Fact]
-    public async Task ImportedAccountCanLogInWithUserCodeAndMustActivate()
+    public async Task ImportedAccountCanLogInWithUserCodeAndEntersDirectly()
     {
         var cookie = await LoginCookie(_factory.AddUser(UserRole.AcademicAffairs, "matkhau123", mustChange: false), "matkhau123");
 
@@ -275,7 +305,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
 
         var login = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = code });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        Assert.True((await ReadJson(login)).GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
+        Assert.False((await ReadJson(login)).GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
     }
 
     [Theory]

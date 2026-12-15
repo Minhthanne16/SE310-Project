@@ -121,7 +121,7 @@ public sealed partial class ImportUsersHandler(IUserRepository users, IPasswordH
                 Department = r.Dto.Department,
                 AcademicTitle = r.Dto.AcademicTitle,
                 PasswordHash = hashes[i],
-                MustChangePassword = PasswordPolicy.UsesActivationCode(r.Role!.Value),
+                MustChangePassword = false,
                 IsActive = true,
                 CreatedAt = now
             }).ToList();

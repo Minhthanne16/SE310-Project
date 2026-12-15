@@ -122,6 +122,14 @@ public sealed class ProgramRoundDefaultsDto
     public decimal AverageMin { get; set; } = 5;
 }
 
+// PDR-085: chỉ dời ngày kết thúc mốc đăng ký đề tài, kèm lý do.
+public sealed class ExtendRegistrationDto
+{
+    // yyyy-MM-dd
+    public string NewEndDate { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+}
+
 public sealed class RoundMilestonesInputDto
 {
     public List<RoundMilestoneInputDto> Milestones { get; set; } = [];

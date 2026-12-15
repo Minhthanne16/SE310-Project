@@ -222,7 +222,7 @@ it('opens the change-password dialog and shows the server message', async () => 
   const changePassword = vi
     .fn()
     .mockRejectedValue(new ApiError('Mật khẩu hiện tại không đúng.', 400));
-  await renderPage('Student', { changePassword });
+  await renderPage('Lecturer', { changePassword });
   fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
   const dialog = screen.getByRole('dialog', { name: 'Đổi mật khẩu' });
 
@@ -246,7 +246,7 @@ it('opens the change-password dialog and shows the server message', async () => 
 
 it('confirms a password change on the page', async () => {
   const changePassword = vi.fn().mockResolvedValue(undefined);
-  await renderPage('Student', { changePassword });
+  await renderPage('Lecturer', { changePassword });
   fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
   const dialog = screen.getByRole('dialog', { name: 'Đổi mật khẩu' });
   fireEvent.change(within(dialog).getByLabelText('Mật khẩu hiện tại'), {
@@ -266,4 +266,17 @@ it('confirms a password change on the page', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.',
   );
+});
+
+it('asks a student to request the emailed code before changing the password', async () => {
+  await renderPage('Student');
+  fireEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+  const dialog = screen.getByRole('dialog', { name: 'Đổi mật khẩu' });
+
+  expect(
+    within(dialog).getByRole('button', { name: 'Gửi mã xác thực' }),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).queryByLabelText('Mật khẩu hiện tại'),
+  ).not.toBeInTheDocument();
 });

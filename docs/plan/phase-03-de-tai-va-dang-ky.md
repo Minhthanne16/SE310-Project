@@ -11,7 +11,7 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 
 ## Step P03-S01 — Đề tài của giảng viên và công bố danh sách
 
-**Quyết định 2026-12-15 theo [PDR-085](../decisions/PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Còn triển khai gia hạn ngày kết thúc đăng ký khi lỡ công bố, kèm lý do và lịch sử, giữ quy tắc không thu hồi công bố.
+**Quyết định 2026-12-15 theo [PDR-085](../decisions/PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Còn triển khai gia hạn ngày kết thúc đăng ký khi lỡ công bố, kèm lý do và lịch sử, giữ quy tắc không thu hồi công bố. **Cập nhật 2026-12-15 (audit B08):** đã có endpoint `POST /api/rounds/{id}/extend-registration`, hộp thoại “Gia hạn đăng ký”, audit `RegistrationExtended` và test (`RegistrationExtensionTests`, `RoundApiTests`, `RoundTopicsTab.test.tsx`); chưa mở lại dữ liệu đã đóng theo hạn cũ nên chưa tick các mục liên quan.
 
 **Tham chiếu:** [BUSINESS_RULES — Đợt, đề tài và nhóm](../requirements/BUSINESS_RULES.md), [DESIGN — GV Đề tài/Giáo vụ Đề tài](../DESIGN/03-dac-ta-man-hinh.md).
 

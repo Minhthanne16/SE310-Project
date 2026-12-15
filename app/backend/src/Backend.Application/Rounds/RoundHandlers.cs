@@ -215,7 +215,7 @@ internal static class RoundMapping
 
     // Cùng quy tắc getUserStatus phía frontend (types/user.ts).
     public static string AccountStatus(User user) =>
-        !user.IsActive ? "Vô hiệu hóa" : user.MustChangePassword ? "Chưa đăng nhập" : "Đang hoạt động";
+        !user.IsActive ? "Vô hiệu hóa" : user.PasswordChangeRequired ? "Chưa đăng nhập" : "Đang hoạt động";
 
     public static ThesisRound NewRound(string name, string program, string periodLabel, ThesisRound? source, ProgramRoundDefaults? defaults = null)
     {
@@ -446,6 +446,63 @@ public sealed class UpdateRoundMilestonesHandler(IRoundRepository repository, Ti
         round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         await repository.SaveAsync(cancellationToken);
         return RoundResult<RoundDto>.Ok(updated, "Đã lưu cấu hình mốc");
+    }
+}
+
+// PDR-085 câu 16: dời ngày kết thúc mốc đăng ký khi lỡ công bố. Chỉ đổi đúng một ngày của mốc; trạng thái đề tài,
+// nhóm, giữ chỗ đã chuyển theo hạn cũ và lịch sử của chúng không bị đụng tới (chưa mở lại dữ liệu cũ).
+// shortcut: kiểm tra "chưa công bố" ngoài khóa, công bố chen giữa vẫn chỉ làm hạn dời đi mà không hại dữ liệu; nâng lên khóa đợt nếu cần.
+public sealed class ExtendRegistrationHandler(IRoundRepository repository, TimeProvider clock)
+    : IRequestHandler<ExtendRegistrationCommand, RoundResult<RoundDto>>
+{
+    public async Task<RoundResult<RoundDto>> Handle(ExtendRegistrationCommand request, CancellationToken cancellationToken)
+    {
+        var round = await repository.GetByIdAsync(request.Id, cancellationToken);
+        if (round is null)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.NotFound, RoundRules.NotFoundMessage);
+        if (round.Status == RoundStatus.Finished)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.FinishedMessage);
+        if (round.TopicsPublishedAt is not null)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.ExtendAfterPublishedMessage);
+
+        var registration = round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.TopicRegistration);
+        if (registration is not { StartDate: not null, EndDate: { } oldEnd })
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.ExtendNeedsRegistrationMessage);
+
+        RoundRules.TryParseDate(request.Input.NewEndDate, out var newEnd);
+        if (newEnd <= oldEnd)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid,
+                $"Hạn mới phải sau hạn đăng ký hiện tại ({oldEnd:dd/MM/yyyy}).");
+
+        // Hạn mới không được vượt ngày bắt đầu của mốc kế tiếp (mặc định mốc sau bắt đầu đúng ngày mốc trước kết thúc),
+        // và toàn bộ dãy mốc vẫn phải qua quy tắc thứ tự hiện có (PDR-067, PDR-085).
+        var next = round.Milestones.Where(m => m.Key > MilestoneKey.TopicRegistration && m.StartDate.HasValue)
+            .OrderBy(m => (int)m.Key).FirstOrDefault();
+        var errors = RoundRules.ValidateMilestones(round.Milestones.OrderBy(m => (int)m.Key).Select(m =>
+            (m.Key, RoundRules.FormatDate(m.StartDate), RoundRules.FormatDate(m.Key == MilestoneKey.TopicRegistration ? newEnd : m.EndDate))),
+            requireAll: false);
+        if (next is { StartDate: { } nextStart } && newEnd > nextStart)
+            errors.Add($"Hạn mới sau ngày bắt đầu mốc “{RoundRules.Name(next.Key)}” ({nextStart:dd/MM/yyyy}). Các mốc phải theo thứ tự thời gian.");
+        if (errors.Count > 0)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, "Hạn mới làm sai thứ tự các mốc", errors);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = RoundRules.TodayVietnam(clock);
+        var previous = RoundMapping.ToDto(round, today).Milestones;
+        registration.EndDate = newEnd;
+        registration.UpdatedAt = now;
+        round.UpdatedAt = now;
+        var updated = RoundMapping.ToDto(round, today);
+        repository.AuditRegistrationExtended(round.Id, request.ActorId, now, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            oldEndDate = RoundRules.FormatDate(oldEnd),
+            newEndDate = RoundRules.FormatDate(newEnd),
+            reason = request.Input.Reason.Trim()
+        }));
+        if (round.Status == RoundStatus.Running)
+            repository.AddNotifications(RoundMapping.MilestoneNotifications(round, previous, updated.Milestones, request.ActorId, now));
+        await repository.SaveAsync(cancellationToken);
+        return RoundResult<RoundDto>.Ok(updated, "Đã gia hạn đăng ký đề tài");
     }
 }
 

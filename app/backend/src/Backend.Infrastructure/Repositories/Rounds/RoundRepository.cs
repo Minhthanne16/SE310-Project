@@ -66,6 +66,9 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
     public void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details) =>
         Audit(roundId, actorId, "MilestonesUpdated", now, details: details);
 
+    public void AuditRegistrationExtended(Guid roundId, Guid? actorId, DateTime now, string details) =>
+        Audit(roundId, actorId, "RegistrationExtended", now, details: details);
+
     public async Task AuditExportAsync(Guid roundId, Guid actorId, DateTime now, string sections, CancellationToken cancellationToken = default)
     {
         Audit(roundId, actorId, "DossierExported", now, details: sections);

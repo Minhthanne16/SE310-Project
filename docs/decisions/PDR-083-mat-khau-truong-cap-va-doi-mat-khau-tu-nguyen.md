@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Đã được người dùng duyệt ngày 2026-12-14. Mã nguồn đang theo luồng cũ.
+Đã được người dùng duyệt ngày 2026-12-14. Mã nguồn triển khai ngày 2026-12-15 (audit B02, nhánh `fix/audit-b02-b08-account-and-extension`); xem mục “Triển khai ngày 2026-12-15”.
 
 Quyết định này thay thế phần dùng MSSV làm mật khẩu ban đầu và bắt buộc sinh viên đổi mật khẩu kèm OTP ở lần đăng nhập đầu trong [PDR-002](PDR-002-xac-thuc-va-lo-trinh-ma-nguon.md), [PDR-003](PDR-003-otp-kich-hoat-qua-email.md), [PDR-004](PDR-004-nhap-tai-khoan-csv.md) và [PDR-055](PDR-055-mat-khau-giang-vien-giao-vu-va-nhap-excel.md). Phần từ chối mật khẩu cấp sẵn cho sinh viên trong PDR-055 cũng được thay thế.
 
@@ -11,6 +11,16 @@ Quyết định này thay thế phần dùng MSSV làm mật khẩu ban đầu v
 1. Sinh viên đăng nhập bằng mật khẩu do trường cấp và vào hệ thống ngay khi đăng nhập thành công. Sinh viên có thể tiếp tục dùng mật khẩu đó.
 2. Khi sinh viên chủ động đổi mật khẩu, hệ thống gửi OTP đến Gmail của sinh viên để xác nhận lần đổi.
 3. Giảng viên kích hoạt tài khoản khi đăng nhập thành công lần đầu bằng mật khẩu được cấp. Lần đăng nhập này không yêu cầu OTP hay đổi mật khẩu. Giảng viên có thể tiếp tục dùng mật khẩu đó.
+
+## Triển khai ngày 2026-12-15
+
+- **Mật khẩu ban đầu của sinh viên tạm thời là mã số sinh viên** (quyết định 2026-12-15). Nguồn mật khẩu thật do trường cấp vẫn chờ chốt và sẽ đổi sau; tạo thủ công và nhập tệp vẫn băm mã số sinh viên như trước, tệp có cột mật khẩu giữ cách xử lý hiện có.
+- **Gmail nhận OTP** là địa chỉ email Giáo vụ nhập khi tạo thủ công hoặc nhập tệp, đúng trường email đang dùng để đăng nhập, quên mật khẩu; không thêm trường mới. Thông số OTP (hiệu lực 10 phút, gửi lại sau 60 giây, tối đa 5 lần sai) dùng nguyên của [PDR-003](PDR-003-otp-kich-hoat-qua-email.md).
+- **Sinh viên không bao giờ bị bắt đổi mật khẩu.** Tạo mới, nhập tệp và Giáo vụ đặt lại không còn đặt cờ “bắt buộc đổi” cho sinh viên; tài khoản sinh viên cũ đang mang cờ này được bỏ qua khi đăng nhập, cấp token, quên mật khẩu và hiển thị (`User.PasswordChangeRequired`), không sửa dữ liệu cũ, không migration.
+- **Đổi mật khẩu tự nguyện của sinh viên** ở Hồ sơ gồm hai bước: `POST /api/auth/activation-code` gửi OTP tới email tài khoản, rồi `POST /api/auth/change-password` nhận thêm `activationCode`. Chỉ đổi khi OTP đúng, còn hạn, chưa dùng. Giảng viên và Giáo vụ đổi như cũ, không OTP.
+- **Giảng viên, Giáo vụ** được Giáo vụ đặt lại mật khẩu vẫn phải đổi ở lần đăng nhập kế tiếp (`change-initial-password`, không OTP).
+- Sinh viên không có email: không gửi OTP, trả lỗi rõ. (Email là trường bắt buộc nên chỉ là chốt chặn phòng dữ liệu hỏng.)
+- **Còn mở:** nguồn mật khẩu thật do trường cấp; chạy lại test đồng thời trên PostgreSQL thật; kiểm tra UI→API thật trên trình duyệt.
 
 ## Phần triển khai còn mở
 

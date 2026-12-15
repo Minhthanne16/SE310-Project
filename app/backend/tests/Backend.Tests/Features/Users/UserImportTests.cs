@@ -98,7 +98,7 @@ public sealed class UserImportTests
     }
 
     [Fact]
-    public async Task ImportCreatesOnlyValidRowsAsAccountsThatMustActivate()
+    public async Task ImportCreatesOnlyValidRowsAsAccountsThatLogStraightIn()
     {
         var report = await Import(
             "22520001,Nguyễn Văn An,An@Truong.edu.vn,Student,2004-05-01,KTPM2022,,",
@@ -115,7 +115,7 @@ public sealed class UserImportTests
         Assert.Equal(UserRole.Student, student.Role);
         Assert.Equal("KTPM2022", student.ClassName);
         Assert.Equal(new DateOnly(2004, 5, 1), student.DateOfBirth);
-        Assert.True(student.MustChangePassword);
+        Assert.False(student.MustChangePassword);
         Assert.True(student.IsActive);
         Assert.Equal("hash:22520001", student.PasswordHash);
         Assert.Equal("Công nghệ phần mềm", users[1].Department);

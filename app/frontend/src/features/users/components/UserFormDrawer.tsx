@@ -440,7 +440,7 @@ export const UserFormDrawer: React.FC<UserFormDrawerProps> = ({
               {editing
                 ? 'Khi người dùng quên mật khẩu và không nhận được email, giáo vụ bấm Đặt lại mật khẩu: đặt về mã người dùng hoặc nhập mật khẩu mới.'
                 : role === 'Student'
-                  ? 'Hệ thống tự tạo mã định danh và lưu mật khẩu ban đầu (bằng MSSV) dưới dạng mã hóa. Sinh viên đổi mật khẩu kèm mã xác thực gửi qua email ở lần đăng nhập đầu.'
+                  ? 'Hệ thống tự tạo mã định danh và lưu mật khẩu ban đầu (bằng MSSV) dưới dạng mã hóa. Sinh viên đăng nhập ngay bằng mật khẩu này; khi tự đổi mật khẩu ở Hồ sơ, mã xác thực được gửi tới email tài khoản.'
                   : 'Giảng viên, giáo vụ đăng nhập ngay bằng mật khẩu bạn đặt, không cần mã xác thực email. Gửi mật khẩu cho người dùng qua kênh an toàn; họ tự đổi ở Hồ sơ.'}
             </span>
           </div>

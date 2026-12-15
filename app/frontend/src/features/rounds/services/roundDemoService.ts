@@ -10,8 +10,11 @@ import {
   MIN_GROUP_SIZE,
   effectiveMaxGroupSize,
   finishBlockedMessage,
+  formatDate,
+  isIsoDate,
   openBlockers,
   publishBlocker,
+  registrationEnd,
   validateMilestones,
 } from '@/features/rounds/roundUtils';
 import {
@@ -627,6 +630,27 @@ export function createRoundService(
       const blocked = publishBlocker(round, today);
       if (blocked) throw new RoundRuleError(blocked);
       return save({ ...round, topicsPublishedAt: `${today}T08:00:00.000Z` });
+    },
+
+    // Đề xuất: POST /api/rounds/{id}/extend-registration { newEndDate, reason } → RoundDto.
+    async extendRegistration(id, newEndDate, reason) {
+      const round = find(id);
+      const end = registrationEnd(round);
+      if (round.topicsPublishedAt !== null)
+        throw new RoundRuleError(
+          'Đề tài của đợt đã được công bố, không gia hạn đăng ký được nữa.',
+        );
+      if (!reason.trim()) throw new RoundRuleError('Nhập lý do gia hạn.');
+      if (!isIsoDate(newEndDate) || newEndDate <= end)
+        throw new RoundRuleError(
+          `Hạn mới phải sau hạn đăng ký hiện tại (${formatDate(end)}).`,
+        );
+      return save({
+        ...round,
+        milestones: round.milestones.map((m) =>
+          m.key === 'topicRegistration' ? { ...m, endDate: newEndDate } : m,
+        ),
+      });
     },
 
     async remindUnassignedStudents(id) {

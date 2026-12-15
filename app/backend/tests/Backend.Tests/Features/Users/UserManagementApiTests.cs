@@ -46,7 +46,7 @@ public sealed class UserManagementApiTests : IClassFixture<AuthApiTests.AuthApiF
         var id = user.GetProperty("id").GetString();
         Assert.Equal("Student", user.GetProperty("role").GetString());
         Assert.Equal("2004-03-12", user.GetProperty("dateOfBirth").GetString());
-        Assert.True(user.GetProperty("mustChangePassword").GetBoolean());
+        Assert.False(user.GetProperty("mustChangePassword").GetBoolean());
         Assert.False(user.GetProperty("hasData").GetBoolean());
         Assert.Equal(JsonValueKind.Null, user.GetProperty("department").ValueKind);
 

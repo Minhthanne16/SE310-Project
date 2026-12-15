@@ -74,6 +74,7 @@ it('calls the round endpoints with the expected method, URL and body', async () 
   await service.open('a');
   await service.finish('a');
   await service.markTopicsPublished('r 1');
+  await service.extendRegistration('r 1', '2026-09-14', 'Lỡ công bố');
   await service.remove('a');
   await service.listParticipants('lecturer');
   await service.listCandidates('a', 'student');
@@ -109,6 +110,11 @@ it('calls the round endpoints with the expected method, URL and body', async () 
     ['/api/rounds/a/open', 'POST', undefined],
     ['/api/rounds/a/finish', 'POST', undefined],
     ['/api/rounds/r%201/topics/publish', 'POST', undefined],
+    [
+      '/api/rounds/r%201/extend-registration',
+      'POST',
+      JSON.stringify({ newEndDate: '2026-09-14', reason: 'Lỡ công bố' }),
+    ],
     ['/api/rounds/a', 'DELETE', undefined],
     ['/api/rounds/people/lecturers', 'GET', undefined],
     ['/api/rounds/a/students/candidates', 'GET', undefined],
