@@ -69,6 +69,18 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
         return counts.ToDictionary(c => c.TopicId, c => c.Count);
     }
 
+    public async Task<IReadOnlySet<Guid>> GetFinalReportTopicIdsAsync(IReadOnlyCollection<Guid> topicIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (topicIds.Count == 0) return new HashSet<Guid>();
+        var ids = await context.TopicSubmissions.AsNoTracking()
+            .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Final && s.ObjectKey != "")
+            .Select(s => s.TopicId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return ids.ToHashSet();
+    }
+
     public async Task<IReadOnlyDictionary<Guid, string>> GetRoundNamesAsync(IReadOnlyCollection<Guid> roundIds,
         CancellationToken cancellationToken = default) =>
         roundIds.Count == 0 ? new Dictionary<Guid, string>() : await context.ThesisRounds.AsNoTracking()
@@ -147,29 +159,35 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
             ? CouncilWriteOutcome.WrongStatus : CouncilWriteOutcome.NotFound;
     }
 
-    public async Task<CouncilWriteOutcome> PublishAsync(Guid councilId, Guid actorId, DateTime now, DefenseCouncilLog log,
-        IReadOnlyList<TopicHistoryEntry> history, IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default)
+    public async Task<CouncilWriteOutcome> PublishAsync(Guid councilId, IReadOnlyCollection<Guid> slotIds, Guid actorId, DateTime now,
+        DefenseCouncilLog log, IReadOnlyList<TopicHistoryEntry> history, IReadOnlyList<Notification> notifications,
+        CancellationToken cancellationToken = default)
     {
-        var updated = await context.DefenseCouncils
-            .Where(c => c.Id == councilId && c.Status == CouncilStatus.Draft)
+        if (slotIds.Count == 0) return CouncilWriteOutcome.Unchanged;
+        var council = await context.DefenseCouncils.AsNoTracking().Where(c => c.Id == councilId)
+            .Select(c => new { c.Status }).FirstOrDefaultAsync(cancellationToken);
+        if (council is null) return CouncilWriteOutcome.NotFound;
+        if (council.Status == CouncilStatus.Cancelled) return CouncilWriteOutcome.WrongStatus;
+
+        var updatedSlots = await context.DefenseSlots
+            .Where(s => s.CouncilId == councilId && slotIds.Contains(s.Id)
+                && s.Status == DefenseSlotStatus.Active && s.PublishedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.PublishedAt, now)
+                .SetProperty(x => x.PublishedById, actorId)
+                .SetProperty(x => x.UpdatedAt, now), cancellationToken);
+        // Công bố lặp: không tạo thêm lịch sử hay thông báo.
+        if (updatedSlots == 0) return CouncilWriteOutcome.Unchanged;
+
+        await context.DefenseCouncils
+            .Where(c => c.Id == councilId && c.Status != CouncilStatus.Cancelled)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Status, CouncilStatus.Published)
-                .SetProperty(c => c.PublishedAt, now)
-                .SetProperty(c => c.PublishedById, actorId)
+                .SetProperty(c => c.PublishedAt, c => c.PublishedAt ?? now)
+                .SetProperty(c => c.PublishedById, c => c.PublishedById ?? actorId)
                 .SetProperty(c => c.Version, c => c.Version + 1)
                 .SetProperty(c => c.UpdatedAt, now), cancellationToken);
-        if (updated == 0)
-        {
-            var status = await context.DefenseCouncils.Where(c => c.Id == councilId).Select(c => (CouncilStatus?)c.Status)
-                .FirstOrDefaultAsync(cancellationToken);
-            // Công bố lặp: không tạo thêm lịch sử hay thông báo.
-            return status switch
-            {
-                null => CouncilWriteOutcome.NotFound,
-                CouncilStatus.Published => CouncilWriteOutcome.Unchanged,
-                _ => CouncilWriteOutcome.WrongStatus
-            };
-        }
+
         context.DefenseCouncilLogs.Add(log);
         context.TopicHistoryEntries.AddRange(history);
         context.Notifications.AddRange(notifications);

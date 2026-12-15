@@ -27,6 +27,10 @@ export interface CouncilSlot {
   thesisVersionCount: number;
   finalLocked: boolean;
   status: 'active' | 'removed' | 'cancelled';
+  published?: boolean;
+  publishedAt?: string | null;
+  hasFinalReport?: boolean;
+  publishBlockedReason?: string | null;
 }
 
 export interface CouncilLog {
@@ -68,6 +72,7 @@ export interface Council {
   editBlockedReason: string | null;
   canDelete: boolean;
   canPublish: boolean;
+  hasUnpublishedSlots?: boolean;
   publishBlockedReason: string | null;
   canCancel: boolean;
   canCorrect: boolean;
@@ -138,10 +143,26 @@ export interface CouncilPublishItem {
   message: string;
 }
 
+export interface CouncilPublishSlotResult {
+  councilId: string;
+  councilName: string;
+  slotId: string;
+  topicId: string;
+  topicCode: string;
+  ok: boolean;
+  published: boolean;
+  missingFinalReport: boolean;
+  reasons: string[];
+  message: string;
+}
+
 export interface CouncilPublishResult {
   published: number;
   skipped: number;
+  publishedSlots?: number;
+  skippedSlots?: number;
   results: CouncilPublishItem[];
+  slotResults?: CouncilPublishSlotResult[];
 }
 
 export interface MyCouncil {

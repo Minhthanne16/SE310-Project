@@ -18,6 +18,7 @@ internal sealed class CouncilWorkspace
     public required Dictionary<Guid, User> Users { get; init; }
     public required IReadOnlyDictionary<Guid, ThesisGroup> Groups { get; init; }
     public required IReadOnlyDictionary<Guid, int> ThesisCounts { get; init; }
+    public required IReadOnlySet<Guid> FinalReportTopicIds { get; init; }
     public required IReadOnlyDictionary<Guid, string> RoundNames { get; init; }
 
     public static async Task<CouncilWorkspace> LoadAsync(ICouncilRepository councils, ITopicRepository topics, IGroupRepository groups,
@@ -40,6 +41,7 @@ internal sealed class CouncilWorkspace
         var listed = roundTopics.Where(CouncilRules.Listed).ToList();
         var members = await groups.MembersOf(listed, cancellationToken);
         var thesis = await councils.GetThesisCountsAsync(listed.Select(t => t.Id).ToList(), cancellationToken);
+        var finalReports = await councils.GetFinalReportTopicIdsAsync(roundTopics.Select(t => t.Id).ToList(), cancellationToken);
         var roundNames = await councils.GetRoundNamesAsync(sameDay.Select(c => c.RoundId).Distinct().ToList(), cancellationToken);
         return new CouncilWorkspace
         {
@@ -52,6 +54,7 @@ internal sealed class CouncilWorkspace
             Users = users,
             Groups = members,
             ThesisCounts = thesis,
+            FinalReportTopicIds = finalReports,
             RoundNames = roundNames
         };
     }
@@ -85,7 +88,9 @@ internal sealed class CouncilWorkspace
         topic.GroupId is { } groupId && Groups.TryGetValue(groupId, out var group)
             ? TopicMapping.Members(group.Members, group.RepresentativeId) : [];
 
-    public CouncilSlotDto Slot(DefenseSlot slot)
+    public CouncilSlotDto Slot(DefenseSlot slot) => Slot(slot, blockedReasons: null);
+
+    private CouncilSlotDto Slot(DefenseSlot slot, List<string>? blockedReasons)
     {
         Topics.TryGetValue(slot.TopicId, out var topic);
         return new CouncilSlotDto
@@ -102,7 +107,11 @@ internal sealed class CouncilWorkspace
             End = CouncilRules.FormatTime(slot.EndTime),
             ThesisVersionCount = ThesisCounts.GetValueOrDefault(slot.TopicId),
             FinalLocked = topic?.FinalThesisSubmissionId is not null,
-            Status = CouncilRules.SlotLabel(slot.Status)
+            Status = CouncilRules.SlotLabel(slot.Status),
+            Published = slot.PublishedAt is not null,
+            PublishedAt = slot.PublishedAt is { } publishedAt ? Utc(publishedAt) : null,
+            HasFinalReport = FinalReportTopicIds.Contains(slot.TopicId),
+            PublishBlockedReason = blockedReasons is { Count: > 0 } ? string.Join(" ", blockedReasons) : null
         };
     }
 
@@ -128,12 +137,34 @@ internal sealed class CouncilWorkspace
             : null;
         var missingSchedule = CouncilRules.MissingScheduleReasons(council.DefenseDate, council.Room,
             slots.Select(s => (s.TopicId, s.StartTime, s.EndTime)), Topics);
-        string? publishBlocker = council.Status != CouncilStatus.Draft ? null
+        var defenseSchedule = Round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.DefenseSchedule);
+        var ctx = Context();
+        var slotDtos = new List<CouncilSlotDto>(slots.Count);
+        var hasUnpublished = false;
+        var anyReadyToPublish = false;
+        foreach (var slot in slots)
+        {
+            var unpublished = council.Status != CouncilStatus.Cancelled && slot.Status == DefenseSlotStatus.Active && slot.PublishedAt is null;
+            if (unpublished) hasUnpublished = true;
+            List<string>? blocked = null;
+            if (unpublished)
+            {
+                var eval = CouncilRules.EvaluateSlotPublish(council, slot, defenseSchedule, FinalReportTopicIds.Contains(slot.TopicId), ctx);
+                if (eval.Reasons.Count == 0) anyReadyToPublish = true;
+                else blocked = eval.Reasons;
+            }
+            slotDtos.Add(Slot(slot, blocked));
+        }
+
+        string? publishBlocker = council.Status == CouncilStatus.Cancelled ? null
+            : slots.Count == 0 ? (council.Status == CouncilStatus.Draft ? CouncilRules.NoSlotsMessage : null)
+            : !hasUnpublished || anyReadyToPublish ? null
             : !running ? CouncilRules.RoundNotRunningMessage
-            : slots.Count == 0 ? CouncilRules.NoSlotsMessage
             : missingSchedule.Count > 0 ? string.Join(" ", missingSchedule)
             : conflicts.Count > 0 ? $"Còn {conflicts.Count} xung đột; xử lý hết rồi mới công bố."
-            : null;
+            : defenseSchedule is not { StartDate: not null, EndDate: not null } ? CouncilRules.NoDefenseScheduleMessage
+            : slotDtos.Any(s => !s.Published && !s.HasFinalReport) ? CouncilRules.MissingFinalReportMessage
+            : slotDtos.Select(s => s.PublishBlockedReason).FirstOrDefault(r => !string.IsNullOrEmpty(r));
         return new CouncilDto
         {
             Id = council.Id,
@@ -149,7 +180,7 @@ internal sealed class CouncilWorkspace
             CancelledAt = council.CancelledAt is { } cancelled ? Utc(cancelled) : null,
             CancelReason = council.CancelReason,
             Scored = scored,
-            Slots = slots.Select(Slot).ToList(),
+            Slots = slotDtos,
             Conflicts = conflicts,
             Corrections = Corrections(council.Id),
             History = Logs.Where(l => l.CouncilId == council.Id).Select(l => new CouncilLogDto
@@ -159,7 +190,8 @@ internal sealed class CouncilWorkspace
             CanEdit = editBlocker is null,
             EditBlockedReason = editBlocker,
             CanDelete = council.Status == CouncilStatus.Draft,
-            CanPublish = council.Status == CouncilStatus.Draft && publishBlocker is null,
+            CanPublish = hasUnpublished && anyReadyToPublish,
+            HasUnpublishedSlots = hasUnpublished,
             PublishBlockedReason = publishBlocker,
             CanCancel = council.Status == CouncilStatus.Published && !scored && running,
             CanCorrect = council.Status == CouncilStatus.Published && scored

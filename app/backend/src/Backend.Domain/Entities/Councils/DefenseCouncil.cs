@@ -65,6 +65,9 @@ public class DefenseSlot : BaseEntity
     public TimeOnly? StartTime { get; set; }
     public TimeOnly? EndTime { get; set; }
     public DefenseSlotStatus Status { get; set; } = DefenseSlotStatus.Active;
+    // Công bố độc lập theo từng lượt (PDR-084); null = lượt vẫn còn Nháp.
+    public DateTime? PublishedAt { get; set; }
+    public Guid? PublishedById { get; set; }
 }
 
 // Lịch sử hội đồng: tạo, sửa (kèm lý do khi đã công bố), công bố, hủy, đính chính. Detail giữ giá trị trước/sau để

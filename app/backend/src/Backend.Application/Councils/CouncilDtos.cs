@@ -30,6 +30,11 @@ public class CouncilSlotDto
     public bool FinalLocked { get; set; }
     // active | removed | cancelled; danh sách lượt trả về chỉ gồm active, trừ hội đồng đã hủy.
     public string Status { get; set; } = "active";
+    // Công bố độc lập theo từng lượt (PDR-084).
+    public bool Published { get; set; }
+    public DateTime? PublishedAt { get; set; }
+    public bool HasFinalReport { get; set; }
+    public string? PublishBlockedReason { get; set; }
 }
 
 public class CouncilLogDto
@@ -77,6 +82,7 @@ public class CouncilDto
     public string? EditBlockedReason { get; set; }
     public bool CanDelete { get; set; }
     public bool CanPublish { get; set; }
+    public bool HasUnpublishedSlots { get; set; }
     public string? PublishBlockedReason { get; set; }
     public bool CanCancel { get; set; }
     public bool CanCorrect { get; set; }
@@ -173,11 +179,28 @@ public class CouncilPublishItemDto
     public string Message { get; set; } = string.Empty;
 }
 
+public class CouncilPublishSlotResultDto
+{
+    public Guid CouncilId { get; set; }
+    public string CouncilName { get; set; } = string.Empty;
+    public Guid SlotId { get; set; }
+    public Guid TopicId { get; set; }
+    public string TopicCode { get; set; } = string.Empty;
+    public bool Ok { get; set; }
+    public bool Published { get; set; }
+    public bool MissingFinalReport { get; set; }
+    public List<string> Reasons { get; set; } = [];
+    public string Message { get; set; } = string.Empty;
+}
+
 public class CouncilPublishResultDto
 {
     public int Published { get; set; }
     public int Skipped { get; set; }
+    public int PublishedSlots { get; set; }
+    public int SkippedSlots { get; set; }
     public List<CouncilPublishItemDto> Results { get; set; } = [];
+    public List<CouncilPublishSlotResultDto> SlotResults { get; set; } = [];
 }
 
 public class CouncilReasonInputDto

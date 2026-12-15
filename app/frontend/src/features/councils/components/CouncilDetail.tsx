@@ -14,6 +14,7 @@ const SLOT_COLUMNS: DataTableColumn[] = [
   { key: 'c2', header: 'Đề tài' },
   { key: 'c3', header: 'Nhóm' },
   { key: 'c4', header: 'Hướng dẫn · Phản biện' },
+  { key: 'c5', header: 'Công bố' },
 ];
 
 interface CouncilDetailProps {
@@ -149,7 +150,7 @@ export const CouncilDetail: React.FC<CouncilDetailProps> = ({
           </ul>
         </div>
       )}
-      {council.status === 'Nháp' &&
+      {(council.status === 'Nháp' || council.hasUnpublishedSlots) &&
         council.publishBlockedReason &&
         council.conflicts.length === 0 && (
           <p role="note" className="cnc-note">
@@ -182,6 +183,30 @@ export const CouncilDetail: React.FC<CouncilDetailProps> = ({
               </td>
               <td>{groupText(slot.group)}</td>
               <td>{`HD ${slot.supervisor.name} · PB ${slot.reviewer?.name ?? 'chưa phân công'}`}</td>
+              <td>
+                {slot.published ? (
+                  <span className="app-chip app-chip-active">Đã công bố</span>
+                ) : (
+                  <div className="cnc-list-people">
+                    <span
+                      className={
+                        slot.hasFinalReport === false
+                          ? 'app-chip app-chip-pending'
+                          : 'app-chip'
+                      }
+                    >
+                      {slot.hasFinalReport === false
+                        ? 'Nháp · Thiếu báo cáo cuối kỳ'
+                        : 'Nháp'}
+                    </span>
+                    {slot.publishBlockedReason && (
+                      <span className="cnc-hint">
+                        {slot.publishBlockedReason}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </td>
             </tr>
           ))}
         </DataTable>

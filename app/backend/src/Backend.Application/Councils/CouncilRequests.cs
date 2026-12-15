@@ -313,11 +313,16 @@ public sealed class UpdateCouncilHandler(IRoundRepository rounds, ITopicReposito
     private static void Announce(CouncilWorkspace workspace, DefenseCouncil council, CouncilPlan before, CouncilPlan after, string reason,
         Guid actorId, DateTime now, List<TopicHistoryEntry> history, CouncilFlow.Notices notices)
     {
+        var publishedTopicIds = council.Slots
+            .Where(s => s.Status == DefenseSlotStatus.Active && s.PublishedAt is not null)
+            .Select(s => s.TopicId)
+            .ToHashSet();
         var oldSlots = before.Slots.ToDictionary(s => s.TopicId);
         var newSlots = after.Slots.ToDictionary(s => s.TopicId);
         var sameDayRoom = before.Date == after.Date && DefenseCouncil.NormalizeRoom(before.Room) == DefenseCouncil.NormalizeRoom(after.Room);
         foreach (var topicId in oldSlots.Keys.Union(newSlots.Keys))
         {
+            if (!publishedTopicIds.Contains(topicId)) continue;
             var code = workspace.Code(topicId);
             string? action = null, detail = null, text = null;
             if (!newSlots.TryGetValue(topicId, out var next))
@@ -329,9 +334,7 @@ public sealed class UpdateCouncilHandler(IRoundRepository rounds, ITopicReposito
             }
             else if (!oldSlots.TryGetValue(topicId, out var previous))
             {
-                action = "Xếp lịch bảo vệ";
-                detail = $"{after.Name}: {CouncilFlow.When(after.Date, next.Start, next.End, after.Room)}";
-                text = $"Lịch bảo vệ {code}: {CouncilFlow.When(after.Date, next.Start, next.End, after.Room)} ({after.Name}).";
+                continue;
             }
             else if (!sameDayRoom || previous.Start != next.Start || previous.End != next.End)
             {
@@ -345,7 +348,7 @@ public sealed class UpdateCouncilHandler(IRoundRepository rounds, ITopicReposito
         }
         // Thành viên cũ và mới của hội đồng (gồm người bị thay, PDR-020).
         if (before.ChairId != after.ChairId || before.SecretaryId != after.SecretaryId)
-            foreach (var topicId in newSlots.Keys.Where(oldSlots.ContainsKey))
+            foreach (var topicId in newSlots.Keys.Where(id => oldSlots.ContainsKey(id) && publishedTopicIds.Contains(id)))
             {
                 history.Add(CouncilFlow.History(topicId, actorId, "Đổi thành viên hội đồng", now,
                     $"Chủ tịch {workspace.Name(before.ChairId)} → {workspace.Name(after.ChairId)}; Thư ký {workspace.Name(before.SecretaryId)} → {workspace.Name(after.SecretaryId)}. Lý do: {reason}"));
@@ -391,71 +394,128 @@ public sealed class PublishCouncilsHandler(IRoundRepository rounds, ITopicReposi
         var today = RoundRules.TodayVietnam(clock);
         var list = await councils.ListByRoundAsync(round.Id, cancellationToken);
         var explicitIds = request.Input.CouncilIds is { Count: > 0 } ids ? ids.Distinct().ToList() : null;
-        var targets = explicitIds ?? list.Where(c => c.Status == CouncilStatus.Draft).Select(c => c.Id).ToList();
+        var targets = explicitIds ?? list.Where(c => c.Status != CouncilStatus.Cancelled
+            && (c.Status == CouncilStatus.Draft || c.Slots.Any(s => s.Status == DefenseSlotStatus.Active && s.PublishedAt == null)))
+            .Select(c => c.Id).ToList();
         var result = new CouncilPublishResultDto();
         if (targets.Count == 0) return TopicResult<CouncilPublishResultDto>.Ok(result, CouncilRules.NoDraftsMessage);
 
         foreach (var councilId in targets)
         {
             var name = list.FirstOrDefault(c => c.Id == councilId)?.Name ?? string.Empty;
-            // Mỗi hội đồng một transaction: hội đồng còn xung đột không chặn hội đồng hợp lệ khác.
+            // Mỗi hội đồng một transaction: hội đồng/lượt chưa đủ điều kiện không chặn hội đồng/lượt hợp lệ khác (PDR-084).
             var item = await councils.RunExclusiveAsync(async ct =>
             {
                 var now = clock.GetUtcNow().UtcDateTime;
                 var workspace = await CouncilWorkspace.LoadAsync(councils, topics, groups, round, today, [], [], ct);
                 var council = workspace.Find(councilId);
                 if (council is null) return (false, Item(councilId, name, false, CouncilRules.NotFoundMessage));
-                if (council.Status == CouncilStatus.Published) return (false, Item(councilId, council.Name, true, CouncilRules.AlreadyPublishedMessage));
                 if (council.Status == CouncilStatus.Cancelled) return (false, Item(councilId, council.Name, false, CouncilRules.CancelledMessage));
                 var slots = CouncilWorkspace.ShownSlots(council).ToList();
                 if (slots.Count == 0) return (false, Item(councilId, council.Name, false, CouncilRules.NoSlotsMessage));
-                // PDR-067 mục 4: soạn Nháp được, nhưng công bố cần mốc bảo vệ. Đọc mốc mới nhất trong transaction.
-                var defense = await rounds.GetMilestoneAsync(round.Id, MilestoneKey.DefenseSchedule, ct);
-                if (defense is not { StartDate: not null, EndDate: not null })
-                    return (false, Item(councilId, council.Name, false, CouncilRules.NoDefenseScheduleMessage));
-                var missingSchedule = CouncilRules.MissingScheduleReasons(council.DefenseDate, council.Room,
-                    slots.Select(s => (s.TopicId, s.StartTime, s.EndTime)), workspace.Topics);
-                if (missingSchedule.Count > 0)
-                    return (false, Item(councilId, council.Name, false, string.Join(" ", missingSchedule)));
-                // PDR-014/015/016/017: kiểm tra lại toàn bộ trên dữ liệu có hiệu lực lúc công bố.
-                var problems = workspace.Conflicts(council);
-                if (problems.Count > 0) return (false, Item(councilId, council.Name, false, string.Join(" ", problems)));
 
+                var unpublished = slots.Where(s => s.PublishedAt is null).ToList();
+                if (unpublished.Count == 0)
+                    return (false, Item(councilId, council.Name, true, CouncilRules.AlreadyPublishedMessage));
+
+                // PDR-067 mục 4, PDR-085: soạn Nháp được, nhưng công bố cần mốc bảo vệ. Đọc mốc mới nhất trong transaction.
+                var defense = await rounds.GetMilestoneAsync(round.Id, MilestoneKey.DefenseSchedule, ct);
+                var ctx = workspace.Context();
+                var ready = new List<DefenseSlot>();
+                var blocked = new List<CouncilPublishSlotResultDto>();
+                var slotResults = new List<CouncilPublishSlotResultDto>(unpublished.Count);
+                foreach (var slot in unpublished)
+                {
+                    var code = workspace.Code(slot.TopicId);
+                    var hasFinal = workspace.FinalReportTopicIds.Contains(slot.TopicId);
+                    var eval = CouncilRules.EvaluateSlotPublish(council, slot, defense, hasFinal, ctx);
+                    if (eval.Reasons.Count == 0)
+                    {
+                        ready.Add(slot);
+                        slotResults.Add(new CouncilPublishSlotResultDto
+                        {
+                            CouncilId = council.Id, CouncilName = council.Name, SlotId = slot.Id, TopicId = slot.TopicId, TopicCode = code,
+                            Ok = true, Published = true, Message = "Đã công bố."
+                        });
+                    }
+                    else
+                    {
+                        var blockedDto = new CouncilPublishSlotResultDto
+                        {
+                            CouncilId = council.Id, CouncilName = council.Name, SlotId = slot.Id, TopicId = slot.TopicId, TopicCode = code,
+                            Ok = false, Published = false, MissingFinalReport = eval.MissingFinalReport,
+                            Reasons = eval.Reasons, Message = string.Join(" ", eval.Reasons)
+                        };
+                        blocked.Add(blockedDto);
+                        slotResults.Add(blockedDto);
+                    }
+                }
+
+                if (ready.Count == 0)
+                {
+                    var blockedMessage = blocked.Count == 1
+                        ? string.Join(" ", blocked[0].Reasons)
+                        : string.Join(" | ", blocked.Select(b => $"{b.TopicCode}: {b.Message}"));
+                    return (false, new PublishItem(
+                        new CouncilPublishItemDto { CouncilId = councilId, Name = council.Name, Ok = false, Message = blockedMessage },
+                        Published: false, slotResults, PublishedSlots: 0, SkippedSlots: blocked.Count));
+                }
+
+                var alreadyPublishedCouncil = council.Status == CouncilStatus.Published;
                 var history = new List<TopicHistoryEntry>();
                 var notices = new CouncilFlow.Notices(request.ActorId, now);
                 foreach (var member in new[] { council.ChairId, council.SecretaryId })
-                    notices.Add(member, $"Bạn là {CouncilFlow.RoleText(council, member)} {council.Name}: {CouncilRules.FormatDay(council.DefenseDate)}, phòng {council.Room}, {slots.Count} đề tài.", "/gv/hoi-dong");
-                foreach (var slot in slots)
+                {
+                    var memberText = alreadyPublishedCouncil
+                        ? $"Lịch {council.Name} công bố bổ sung {ready.Count} đề tài ({string.Join(", ", ready.Select(s => workspace.Code(s.TopicId)))}): {CouncilRules.FormatDay(council.DefenseDate)}, phòng {council.Room}."
+                        : $"Bạn là {CouncilFlow.RoleText(council, member)} {council.Name}: {CouncilRules.FormatDay(council.DefenseDate)}, phòng {council.Room}, {ready.Count} đề tài.";
+                    notices.Add(member, memberText, "/gv/hoi-dong");
+                }
+                foreach (var slot in ready)
                 {
                     var when = CouncilFlow.When(council.DefenseDate, slot.StartTime, slot.EndTime, council.Room);
                     history.Add(CouncilFlow.History(slot.TopicId, request.ActorId, "Công bố lịch bảo vệ", now, $"{council.Name}: {when}"));
                     foreach (var person in workspace.Stakeholders(slot.TopicId))
                         notices.Add(person, $"Lịch bảo vệ {workspace.Code(slot.TopicId)}: {when} ({council.Name}).", $"/de-tai/{slot.TopicId}");
                 }
-                var log = CouncilFlow.Log(council.Id, request.ActorId, DefenseCouncilActions.Published, now, null,
-                    CouncilRules.Describe(CouncilRules.PlanOf(council), workspace.Topics, workspace.Users));
-                var outcome = await councils.PublishAsync(council.Id, request.ActorId, now, log, history, notices.Items, ct);
+                var logDetail = blocked.Count == 0
+                    ? CouncilRules.Describe(CouncilRules.PlanOf(council), workspace.Topics, workspace.Users)
+                    : $"Công bố {ready.Count}/{slots.Count} lượt ({string.Join(", ", ready.Select(s => workspace.Code(s.TopicId)))}). "
+                      + CouncilRules.Describe(CouncilRules.PlanOf(council), workspace.Topics, workspace.Users);
+                var log = CouncilFlow.Log(council.Id, request.ActorId, DefenseCouncilActions.Published, now, null, logDetail);
+                var outcome = await councils.PublishAsync(council.Id, ready.Select(s => s.Id).ToList(), request.ActorId, now, log, history, notices.Items, ct);
+                var itemMessage = blocked.Count == 0
+                    ? "Đã công bố."
+                    : $"Đã công bố {ready.Count} lượt ({string.Join(", ", ready.Select(s => workspace.Code(s.TopicId)))}); {blocked.Count} lượt giữ Nháp ({string.Join("; ", blocked.Select(b => $"{b.TopicCode}: {b.Message}"))}).";
                 return outcome switch
                 {
-                    CouncilWriteOutcome.Done => (true, Item(councilId, council.Name, true, "Đã công bố.", published: true)),
+                    CouncilWriteOutcome.Done => (true, new PublishItem(
+                        new CouncilPublishItemDto { CouncilId = councilId, Name = council.Name, Ok = blocked.Count == 0, Message = itemMessage },
+                        Published: blocked.Count == 0, slotResults, PublishedSlots: ready.Count, SkippedSlots: blocked.Count)),
                     CouncilWriteOutcome.Unchanged => (false, Item(councilId, council.Name, true, CouncilRules.AlreadyPublishedMessage)),
                     _ => (false, Item(councilId, council.Name, false, CouncilFlow.Outcome<bool>(outcome).Response.Message))
                 };
             }, cancellationToken);
             result.Results.Add(item.Dto);
+            result.SlotResults.AddRange(item.SlotResults);
+            result.PublishedSlots += item.PublishedSlots;
+            result.SkippedSlots += item.SkippedSlots;
             if (item.Published) result.Published++;
             else if (!item.Dto.Ok) result.Skipped++;
         }
-        var message = result.Skipped == 0
+        var message = result.Skipped == 0 && result.SkippedSlots == 0
             ? result.Published > 0 ? $"Đã công bố lịch của {result.Published} hội đồng và gửi thông báo." : CouncilRules.AlreadyPublishedMessage
-            : $"Đã công bố {result.Published} hội đồng; {result.Skipped} hội đồng chưa công bố được.";
+            : result.PublishedSlots > 0
+                ? $"Đã công bố {result.PublishedSlots} lượt; {result.SkippedSlots} lượt giữ Nháp."
+                : $"Chưa công bố được ({result.SkippedSlots} lượt / {result.Skipped} hội đồng chưa đạt điều kiện).";
         return TopicResult<CouncilPublishResultDto>.Ok(result, message);
     }
 
-    private sealed record PublishItem(CouncilPublishItemDto Dto, bool Published);
+    private sealed record PublishItem(CouncilPublishItemDto Dto, bool Published, List<CouncilPublishSlotResultDto> SlotResults,
+        int PublishedSlots, int SkippedSlots);
 
     private static PublishItem Item(Guid id, string name, bool ok, string message, bool published = false) =>
-        new(new CouncilPublishItemDto { CouncilId = id, Name = name, Ok = ok, Message = message }, published);
+        new(new CouncilPublishItemDto { CouncilId = id, Name = name, Ok = ok, Message = message }, published, [], 0, 0);
 }
 
 public sealed class CancelCouncilHandler(IRoundRepository rounds, ITopicRepository topics, IGroupRepository groups,
@@ -483,7 +543,7 @@ public sealed class CancelCouncilHandler(IRoundRepository rounds, ITopicReposito
             var notices = new CouncilFlow.Notices(request.ActorId, now);
             foreach (var member in new[] { council.ChairId, council.SecretaryId })
                 notices.Add(member, $"Lịch bảo vệ của {council.Name} ({CouncilRules.FormatDay(council.DefenseDate)}) đã bị hủy. Lý do: {reason}", "/gv/hoi-dong");
-            foreach (var slot in slots)
+            foreach (var slot in slots.Where(s => s.PublishedAt is not null))
             {
                 var when = CouncilFlow.When(council.DefenseDate, slot.StartTime, slot.EndTime, council.Room);
                 history.Add(CouncilFlow.History(slot.TopicId, request.ActorId, "Hủy lịch bảo vệ", now, $"{council.Name}: {when}. Lý do: {reason}"));
@@ -526,7 +586,7 @@ public sealed class AddCouncilCorrectionHandler(IRoundRepository rounds, ITopicR
             var notices = new CouncilFlow.Notices(request.ActorId, now);
             var text = $"Đính chính lịch {council.Name}: {content}";
             foreach (var member in new[] { council.ChairId, council.SecretaryId }) notices.Add(member, text, "/gv/hoi-dong");
-            foreach (var slot in CouncilWorkspace.ShownSlots(council))
+            foreach (var slot in CouncilWorkspace.ShownSlots(council).Where(s => s.PublishedAt is not null))
             {
                 history.Add(CouncilFlow.History(slot.TopicId, request.ActorId, "Đính chính lịch bảo vệ", now, $"{content}. Lý do: {reason}"));
                 foreach (var person in workspace.Stakeholders(slot.TopicId)) notices.Add(person, text, $"/de-tai/{slot.TopicId}");

@@ -118,7 +118,7 @@ public sealed class CouncilWorkflowTests : IDisposable
         }).ToList()
     };
 
-    private async Task<World> NewWorld()
+    private async Task<World> NewWorld(bool finalReports = true)
     {
         _clock.Set(DuringSubmission);
         var s = Guid.NewGuid().ToString("N")[..5].ToUpperInvariant();
@@ -171,11 +171,21 @@ public sealed class CouncilWorkflowTests : IDisposable
             {
                 var topicId = w.T[i];
                 var supervisor = specs[i].Supervisor.Id;
+                var submitter = w.Members[topicId][0];
                 await Db(async db =>
                 {
                     var topic = await db.ThesisTopics.SingleAsync(t => t.Id == topicId);
                     topic.OutlineApprovedAt = _clock.GetUtcNow().UtcDateTime;
                     topic.OutlineApprovedById = supervisor;
+                    if (finalReports)
+                    {
+                        db.TopicSubmissions.Add(new TopicSubmission
+                        {
+                            TopicId = topicId, Kind = SubmissionKind.Final, VersionNo = 1,
+                            ObjectKey = $"k/{topicId}/final-v1.pdf", FileName = "final-v1.pdf", SizeBytes = 1024,
+                            SubmittedById = submitter
+                        });
+                    }
                     await db.SaveChangesAsync();
                 });
             }
@@ -1050,6 +1060,138 @@ public sealed class CouncilWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.Ok, (await Send(new UpdateCouncilCommand(w.Staff.Id, draft.Id, filled))).Status);
         var published = await Publish(w, draft.Id);
         Assert.True(published.Results.Single().Ok);
+    }
+
+    [Fact]
+    public async Task PublishingEvaluatesEachSlotIndependentlyAndBlocksMissingFinalReport()
+    {
+        var w = await NewWorld();
+        // Xóa mọi báo cáo cuối kỳ nếu có, rồi chỉ nộp Final cho T[0], chỉ nộp Midterm cho T[1].
+        await Db(async db =>
+        {
+            await db.TopicSubmissions.ExecuteDeleteAsync();
+            db.TopicSubmissions.Add(new TopicSubmission
+            {
+                TopicId = w.T[0], Kind = SubmissionKind.Final, VersionNo = 1,
+                ObjectKey = $"k/{Guid.NewGuid()}", FileName = "final-a.pdf", SizeBytes = 1024,
+                SubmittedById = w.Members[w.T[0]][0]
+            });
+            db.TopicSubmissions.Add(new TopicSubmission
+            {
+                TopicId = w.T[1], Kind = SubmissionKind.Midterm, VersionNo = 1,
+                ObjectKey = $"k/{Guid.NewGuid()}", FileName = "midterm-b.pdf", SizeBytes = 1024,
+                SubmittedById = w.Members[w.T[1]][0]
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await Send(new AssignReviewerCommand(w.Staff.Id, w.T[0], new AssignReviewerInputDto { ReviewerId = w.D.Id }));
+        await Send(new AssignReviewerCommand(w.Staff.Id, w.T[1], new AssignReviewerInputDto { ReviewerId = w.E.Id }));
+        var council = await Created(w, Input(w, "Hội đồng hỗn hợp", w.B, w.C, "B4.12",
+            (w.T[0], "07:30", "08:15"), (w.T[1], "08:15", "09:00")));
+
+        var first = await Publish(w, council.Id);
+        // Lượt A (T[0]) công bố, lượt B (T[1]) giữ Nháp vì chỉ có báo cáo giữa kỳ.
+        var defenseA = (await Send(new GetTopicQuery(w.T[0], w.Members[w.T[0]][0], ViewerRole.Student))).Response.Data!.Defense;
+        var defenseB = (await Send(new GetTopicQuery(w.T[1], w.Members[w.T[1]][0], ViewerRole.Student))).Response.Data!.Defense;
+        Assert.NotNull(defenseA);
+        Assert.True(defenseA!.CouncilPublished);
+        Assert.Null(defenseB);
+        Assert.Equal(1, await Notices(w.Members[w.T[0]][0]));
+        Assert.Equal(0, await Notices(w.Members[w.T[1]][0]));
+        Assert.Equal(0, await Notices(w.E.Id));
+        Assert.False(first.Results.Single().Ok);
+        Assert.Contains("DT-002", first.Results.Single().Message);
+        Assert.Contains("báo cáo cuối kỳ", first.Results.Single().Message, StringComparison.OrdinalIgnoreCase);
+
+        // Gọi công bố lại khi B chưa nộp Final: A không nhận thông báo trùng, B vẫn Nháp.
+        await Publish(w, council.Id);
+        Assert.Equal(1, await Notices(w.Members[w.T[0]][0]));
+        Assert.Equal(1, await Notices(w.D.Id));
+        Assert.Null((await Send(new GetTopicQuery(w.T[1], w.Members[w.T[1]][0], ViewerRole.Student))).Response.Data!.Defense);
+
+        // B nộp báo cáo cuối kỳ hợp lệ -> công bố lại thành công cho B, A vẫn chỉ 1 thông báo và 1 lịch sử.
+        await Db(async db =>
+        {
+            db.TopicSubmissions.Add(new TopicSubmission
+            {
+                TopicId = w.T[1], Kind = SubmissionKind.Final, VersionNo = 1,
+                ObjectKey = $"k/{Guid.NewGuid()}", FileName = "final-b.pdf", SizeBytes = 2048,
+                SubmittedById = w.Members[w.T[1]][0]
+            });
+            await db.SaveChangesAsync();
+        });
+        var second = await Publish(w);
+        Assert.True(second.Results.Single().Ok);
+        Assert.NotNull((await Send(new GetTopicQuery(w.T[1], w.Members[w.T[1]][0], ViewerRole.Student))).Response.Data!.Defense);
+        Assert.Equal(1, await Notices(w.Members[w.T[1]][0]));
+        Assert.Equal(1, await Notices(w.E.Id));
+        Assert.Equal(1, await Notices(w.Members[w.T[0]][0]));
+        Assert.Equal(1, await Read(db => db.TopicHistoryEntries.CountAsync(h => h.TopicId == w.T[0] && h.Action == "Công bố lịch bảo vệ")));
+        Assert.Equal(1, await Read(db => db.TopicHistoryEntries.CountAsync(h => h.TopicId == w.T[1] && h.Action == "Công bố lịch bảo vệ")));
+    }
+
+    [Fact]
+    public async Task PublishingRejectsNonFinalKindsAndWithinDeadlineMissingFinalAndCombinesMultipleBlockers()
+    {
+        var w = await NewWorld(finalReports: false);
+        // Còn hạn nộp báo cáo cuối kỳ, chỉ có đề cương/bản khóa luận/bản chưa lưu xong (ObjectKey rỗng) -> vẫn chặn công bố.
+        await Db(async db =>
+        {
+            db.TopicSubmissions.Add(new TopicSubmission
+            {
+                TopicId = w.T[0], Kind = SubmissionKind.Outline, VersionNo = 1,
+                ObjectKey = $"k/{Guid.NewGuid()}", FileName = "outline.pdf", SizeBytes = 512,
+                SubmittedById = w.Members[w.T[0]][0]
+            });
+            db.TopicSubmissions.Add(new TopicSubmission
+            {
+                TopicId = w.T[1], Kind = SubmissionKind.Thesis, VersionNo = 1,
+                ObjectKey = $"k/{Guid.NewGuid()}", FileName = "thesis.pdf", SizeBytes = 512,
+                SubmittedById = w.Members[w.T[1]][0]
+            });
+            db.TopicSubmissions.Add(new TopicSubmission
+            {
+                TopicId = w.T[2], Kind = SubmissionKind.Final, VersionNo = 1,
+                ObjectKey = "", FileName = "incomplete.pdf", SizeBytes = 0,
+                SubmittedById = w.Members[w.T[2]][0]
+            });
+            await db.SaveChangesAsync();
+        });
+
+        var noRoom = await Created(w, new CouncilInputDto
+        {
+            RoundId = w.RoundId, Name = "Hội đồng thiếu phòng", ChairId = w.B.Id, SecretaryId = w.C.Id,
+            Date = Day, Room = "",
+            Slots =
+            [
+                new CouncilSlotInputDto { TopicId = w.T[0], Start = "07:30", End = "08:15" },
+                new CouncilSlotInputDto { TopicId = w.T[1], Start = "08:15", End = "09:00" }
+            ]
+        });
+
+        // Thêm hội đồng riêng cho T[2] (upload Final ObjectKey rỗng).
+        var incompleteCouncil = await Created(w, Input(w, "Hội đồng file rỗng", w.D, w.E, "C1.01", (w.T[2], "07:30", "08:15")));
+
+        var res = await Publish(w);
+        Assert.Equal(0, res.Published);
+        Assert.Equal(2, res.Skipped);
+        Assert.Equal(0, res.PublishedSlots);
+        Assert.Equal(3, res.SkippedSlots);
+
+        var slot0 = res.SlotResults.Single(s => s.TopicId == w.T[0]);
+        Assert.False(slot0.Ok);
+        Assert.True(slot0.MissingFinalReport);
+        Assert.Contains(CouncilRules.MissingScheduleRoomMessage, slot0.Reasons);
+        Assert.Contains(CouncilRules.MissingFinalReportMessage, slot0.Reasons);
+
+        var slot2 = res.SlotResults.Single(s => s.TopicId == w.T[2]);
+        Assert.False(slot2.Ok);
+        Assert.True(slot2.MissingFinalReport);
+        Assert.DoesNotContain(noRoom.Id, res.SlotResults.Where(s => !s.MissingFinalReport).Select(s => s.CouncilId));
+        Assert.Null((await Send(new GetTopicQuery(w.T[0], w.Members[w.T[0]][0], ViewerRole.Student))).Response.Data!.Defense);
+        Assert.Null((await Send(new GetTopicQuery(w.T[2], w.Members[w.T[2]][0], ViewerRole.Student))).Response.Data!.Defense);
+        Assert.NotNull(incompleteCouncil);
     }
 }
 

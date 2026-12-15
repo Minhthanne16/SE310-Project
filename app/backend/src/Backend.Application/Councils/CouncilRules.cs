@@ -104,6 +104,9 @@ public static class CouncilRules
     public const string MissingScheduleDateMessage = "Chưa chọn ngày bảo vệ.";
     public const string MissingScheduleRoomMessage = "Chưa nhập phòng bảo vệ.";
     public const string MissingSlotTimesMessage = "Chưa xếp đủ giờ bắt đầu và kết thúc cho các lượt bảo vệ.";
+    public const string MissingFinalReportMessage = "Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.";
+
+    public sealed record SlotPublishEvaluation(List<string> Reasons, bool MissingFinalReport);
 
     public static List<string> MissingScheduleReasons(DateOnly? date, string? room, IEnumerable<(Guid TopicId, TimeOnly? Start, TimeOnly? End)> slots,
         IReadOnlyDictionary<Guid, ThesisTopic> topics)
@@ -133,14 +136,7 @@ public static class CouncilRules
         }
 
         if (ctx.Round.Status != RoundStatus.Running) Add(RoundNotRunningMessage);
-        var normalizedName = NormalizeName(plan.Name);
-        if (ctx.RoundCouncils.Any(c => c.Id != plan.CouncilId && c.Status != CouncilStatus.Cancelled && NormalizeName(c.Name) == normalizedName))
-            Add(DuplicateNameMessage);
-
-        // Thành viên: đúng hai người khác nhau, là giảng viên đang hoạt động có vai trò Hội đồng trong đợt (PDR-070 mục 3).
-        if (plan.ChairId == plan.SecretaryId) Add(SameMemberMessage);
-        MemberProblem("Chủ tịch", plan.ChairId, ctx, Add);
-        MemberProblem("Thư ký", plan.SecretaryId, ctx, Add);
+        CheckCouncilHeader(plan, ctx, Add);
         var members = new[] { plan.ChairId, plan.SecretaryId };
 
         var seen = new HashSet<Guid>();
@@ -180,26 +176,105 @@ public static class CouncilRules
         }
 
         // PDR-014/015: trùng phòng hoặc trùng giảng viên với hội đồng khác cùng ngày (kể cả đợt khác) trong khoảng chồng lấn.
-        var room = DefenseCouncil.NormalizeRoom(plan.Room);
         var valid = plan.Slots.Where(s => s.Start is { } st && s.End is { } en && en > st).ToList();
-        if (plan.Date is { } planDate && valid.Count > 0)
+        CheckSameDayConflicts(plan, valid, ctx, Add);
+        return problems;
+    }
+
+    // Đánh giá điều kiện công bố cho TỪNG lượt chưa công bố (PDR-084, PDR-085).
+    public static SlotPublishEvaluation EvaluateSlotPublish(DefenseCouncil council, DefenseSlot slot, RoundMilestone? defenseSchedule,
+        bool hasFinalReport, CouncilCheckContext ctx)
+    {
+        var reasons = new List<string>();
+        void Add(string message)
         {
-            foreach (var other in ctx.SameDayCouncils)
+            if (!reasons.Contains(message)) reasons.Add(message);
+        }
+
+        var plan = PlanOf(council);
+        if (ctx.Round.Status != RoundStatus.Running) Add(RoundNotRunningMessage);
+        CheckCouncilHeader(plan, ctx, Add);
+        if (defenseSchedule is not { StartDate: not null, EndDate: not null }) Add(NoDefenseScheduleMessage);
+        if (council.DefenseDate is null) Add(MissingScheduleDateMessage);
+        if (string.IsNullOrWhiteSpace(council.Room)) Add(MissingScheduleRoomMessage);
+
+        var code = ctx.Topics.TryGetValue(slot.TopicId, out var topic) ? topic.Code : "?";
+        if (slot.StartTime is not { } start || slot.EndTime is not { } end)
+        {
+            Add($"Chưa xếp giờ bảo vệ cho {code}.");
+        }
+        else if (end <= start)
+        {
+            Add($"{code}: giờ kết thúc phải sau giờ bắt đầu.");
+        }
+        else
+        {
+            var activeSlots = council.Slots.Where(s => s.Status == DefenseSlotStatus.Active && s.Id != slot.Id)
+                .OrderBy(s => s.Order).ToList();
+            foreach (var otherSlot in activeSlots)
             {
-                if (other.Id == plan.CouncilId || other.Status == CouncilStatus.Cancelled || other.DefenseDate != planDate) continue;
-                var otherSlots = other.Slots.Where(s => s.Status == DefenseSlotStatus.Active
-                    && s.StartTime is { } os && s.EndTime is { } oe && oe > os).ToList();
-                var overlap = valid.Any(a => otherSlots.Any(b => Overlaps(a.Start!.Value, a.End!.Value, b.StartTime!.Value, b.EndTime!.Value)));
-                if (!overlap) continue;
-                var label = $"{other.Name}{(other.RoundId == plan.RoundId ? string.Empty : $" · {ctx.RoundNames.GetValueOrDefault(other.RoundId, "đợt khác")}")}";
-                var span = $"{FormatTime(otherSlots.Min(s => s.StartTime!.Value))}–{FormatTime(otherSlots.Max(s => s.EndTime!.Value))}";
-                if (room is { Length: > 0 } && room == other.NormalizedRoom) Add($"Phòng {plan.Room!.Trim()} trùng giờ với {label} ({span}).");
-                foreach (var member in members.Distinct())
-                    if (member == other.ChairId || member == other.SecretaryId)
-                        Add($"{PersonName(member, ctx)} trùng giờ với {label} ({span}).");
+                if (otherSlot.StartTime is not { } oStart || otherSlot.EndTime is not { } oEnd || oEnd <= oStart) continue;
+                if (otherSlot.Order < slot.Order && start < oEnd && ctx.Topics.TryGetValue(otherSlot.TopicId, out var prevTopic))
+                    Add($"{code} bắt đầu trước khi {prevTopic.Code} kết thúc.");
+                else if (otherSlot.Order > slot.Order && oStart < end && ctx.Topics.TryGetValue(otherSlot.TopicId, out var nextTopic))
+                    Add($"{nextTopic.Code} bắt đầu trước khi {code} kết thúc.");
             }
         }
-        return problems;
+
+        if (topic is null)
+        {
+            Add("Có đề tài không thuộc đợt này.");
+        }
+        else
+        {
+            var members = new[] { council.ChairId, council.SecretaryId };
+            if (council.Slots.Count(s => s.Status == DefenseSlotStatus.Active && s.TopicId == slot.TopicId) > 1)
+                Add($"{topic.Code} xuất hiện hai lần trong hội đồng.");
+            if (TopicBlocker(topic, ctx.Round, ctx.Today) is { } blocker) Add($"{topic.Code}: {blocker}.");
+            if (members.Contains(topic.SupervisorId))
+                Add($"{topic.Code}: {PersonName(topic.SupervisorId, ctx)} là GVHD, không được làm PB/CT/TK của đề tài này. Xếp đề tài vào hội đồng khác.");
+            var owner = ctx.RoundCouncils.FirstOrDefault(c => c.Id != council.Id && c.Status != CouncilStatus.Cancelled
+                && c.Slots.Any(s => s.TopicId == slot.TopicId && s.Status == DefenseSlotStatus.Active));
+            if (owner is not null) Add($"{topic.Code} đã thuộc {owner.Name}.");
+        }
+
+        if (slot.StartTime is { } sStart && slot.EndTime is { } sEnd && sEnd > sStart)
+            CheckSameDayConflicts(plan, [new PlannedSlot(slot.TopicId, sStart, sEnd)], ctx, Add);
+
+        var missingFinal = !hasFinalReport;
+        if (missingFinal) Add(MissingFinalReportMessage);
+        return new SlotPublishEvaluation(reasons, missingFinal);
+    }
+
+    private static void CheckCouncilHeader(CouncilPlan plan, CouncilCheckContext ctx, Action<string> add)
+    {
+        var normalizedName = NormalizeName(plan.Name);
+        if (ctx.RoundCouncils.Any(c => c.Id != plan.CouncilId && c.Status != CouncilStatus.Cancelled && NormalizeName(c.Name) == normalizedName))
+            add(DuplicateNameMessage);
+        if (plan.ChairId == plan.SecretaryId) add(SameMemberMessage);
+        MemberProblem("Chủ tịch", plan.ChairId, ctx, add);
+        MemberProblem("Thư ký", plan.SecretaryId, ctx, add);
+    }
+
+    private static void CheckSameDayConflicts(CouncilPlan plan, IReadOnlyList<PlannedSlot> valid, CouncilCheckContext ctx, Action<string> add)
+    {
+        var room = DefenseCouncil.NormalizeRoom(plan.Room);
+        var members = new[] { plan.ChairId, plan.SecretaryId };
+        if (plan.Date is not { } planDate || valid.Count == 0) return;
+        foreach (var other in ctx.SameDayCouncils)
+        {
+            if (other.Id == plan.CouncilId || other.Status == CouncilStatus.Cancelled || other.DefenseDate != planDate) continue;
+            var otherSlots = other.Slots.Where(s => s.Status == DefenseSlotStatus.Active
+                && s.StartTime is { } os && s.EndTime is { } oe && oe > os).ToList();
+            var overlap = valid.Any(a => otherSlots.Any(b => Overlaps(a.Start!.Value, a.End!.Value, b.StartTime!.Value, b.EndTime!.Value)));
+            if (!overlap) continue;
+            var label = $"{other.Name}{(other.RoundId == plan.RoundId ? string.Empty : $" · {ctx.RoundNames.GetValueOrDefault(other.RoundId, "đợt khác")}")}";
+            var span = $"{FormatTime(otherSlots.Min(s => s.StartTime!.Value))}–{FormatTime(otherSlots.Max(s => s.EndTime!.Value))}";
+            if (room is { Length: > 0 } && room == other.NormalizedRoom) add($"Phòng {plan.Room!.Trim()} trùng giờ với {label} ({span}).");
+            foreach (var member in members.Distinct())
+                if (member == other.ChairId || member == other.SecretaryId)
+                    add($"{PersonName(member, ctx)} trùng giờ với {label} ({span}).");
+        }
     }
 
     // Kế hoạch tương ứng với hội đồng đã lưu (để tính xung đột hiện tại và kiểm tra lại khi công bố).

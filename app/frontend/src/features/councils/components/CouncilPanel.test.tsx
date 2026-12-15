@@ -761,3 +761,107 @@ it('đặt đề tài chưa xếp trong ngăn kéo, chỉ hiện trên trang khi
   expect(await screen.findByText('DT-002 · Đề tài 002')).toBeInTheDocument();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
+
+it('phân biệt thiếu báo cáo cuối kỳ với điều kiện khác theo từng lượt và cho phép công bố lại hội đồng còn lượt Nháp', async () => {
+  const partialCouncil = council({
+    status: 'Đã công bố',
+    canPublish: true,
+    hasUnpublishedSlots: true,
+    slots: [
+      {
+        ...slot('001', '07:30', '08:15', 1),
+        published: true,
+        hasFinalReport: true,
+      },
+      {
+        ...slot('002', '08:15', '09:00', 2),
+        published: false,
+        hasFinalReport: false,
+        publishBlockedReason: 'Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.',
+      },
+      {
+        ...slot('003', '09:00', '09:45', 3),
+        published: false,
+        hasFinalReport: true,
+        publishBlockedReason: 'Chưa nhập phòng bảo vệ.',
+      },
+    ],
+  });
+  const service = fakeService(boardOf([partialCouncil]), {
+    publish: vi.fn(async () => ({
+      published: 0,
+      skipped: 1,
+      publishedSlots: 1,
+      skippedSlots: 2,
+      results: [
+        {
+          councilId: 'c1',
+          name: 'Hội đồng 1',
+          ok: false,
+          message: 'Đã công bố 1 lượt; 2 lượt giữ Nháp.',
+        },
+      ],
+      slotResults: [
+        {
+          councilId: 'c1',
+          councilName: 'Hội đồng 1',
+          slotId: 's-001',
+          topicId: '001',
+          topicCode: 'DT-001',
+          ok: true,
+          published: true,
+          missingFinalReport: false,
+          reasons: [],
+          message: 'Đã công bố.',
+        },
+        {
+          councilId: 'c1',
+          councilName: 'Hội đồng 1',
+          slotId: 's-002',
+          topicId: '002',
+          topicCode: 'DT-002',
+          ok: false,
+          published: false,
+          missingFinalReport: true,
+          reasons: ['Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.'],
+          message: 'Nhóm chưa nộp báo cáo cuối kỳ hợp lệ.',
+        },
+        {
+          councilId: 'c1',
+          councilName: 'Hội đồng 1',
+          slotId: 's-003',
+          topicId: '003',
+          topicCode: 'DT-003',
+          ok: false,
+          published: false,
+          missingFinalReport: false,
+          reasons: ['Chưa nhập phòng bảo vệ.'],
+          message: 'Chưa nhập phòng bảo vệ.',
+        },
+      ],
+    })),
+  });
+  await renderPage(service);
+  expect(screen.getByText('Còn lượt Nháp')).toBeInTheDocument();
+  expect(screen.getByText('Nháp · Thiếu báo cáo cuối kỳ')).toBeInTheDocument();
+
+  const publishBtn = screen.getByRole('button', {
+    name: 'Công bố lịch bảo vệ',
+  });
+  expect(publishBtn).toBeEnabled();
+  fireEvent.click(publishBtn);
+  const dialog = screen.getByRole('alertdialog', {
+    name: 'Công bố lịch bảo vệ?',
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Công bố lịch' }));
+
+  const report = await screen.findByRole('region', {
+    name: 'Kết quả công bố theo lượt',
+  });
+  expect(within(report).getByText('Thiếu báo cáo cuối kỳ')).toBeInTheDocument();
+  expect(within(report).getByText('Thiếu điều kiện khác')).toBeInTheDocument();
+  expect(within(report).getByText('Đã công bố')).toBeInTheDocument();
+  expect(
+    await screen.findByText(/Đã công bố 1 lượt; 2 lượt giữ Nháp/),
+  ).toBeInTheDocument();
+});

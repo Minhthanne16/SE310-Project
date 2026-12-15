@@ -188,8 +188,46 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(HttpStatusCode.Conflict, (await Roles(s.Chair, true, false, false)).StatusCode);
     }
 
+    // B01 qua HTTP API: đề tài chưa có SubmissionKind.Final bị chặn công bố, có Final mới công bố được.
+    [Fact]
+    public async Task PublishViaHttpRequiresFinalReportAndReturnsPerSlotResult()
+    {
+        var s = await Prepare(finalReport: false);
+        var created = await Send(HttpMethod.Post, "/api/councils", s.Staff, Body(s));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var blocked = await Send(HttpMethod.Post, "/api/councils/publish", s.Staff, new { roundId = s.RoundId });
+        Assert.Equal(HttpStatusCode.OK, blocked.StatusCode);
+        var blockedJson = (await ReadJson(blocked)).GetProperty("data");
+        Assert.Equal(0, blockedJson.GetProperty("publishedSlots").GetInt32());
+        Assert.Equal(1, blockedJson.GetProperty("skippedSlots").GetInt32());
+        var slotResult = blockedJson.GetProperty("slotResults").EnumerateArray().Single();
+        Assert.False(slotResult.GetProperty("ok").GetBoolean());
+        Assert.True(slotResult.GetProperty("missingFinalReport").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Rep)))
+            .GetProperty("data").GetProperty("defense").ValueKind);
+
+        // Nộp Final hợp lệ -> công bố lại thành công và sinh viên thấy lịch.
+        await _factory.Db(async db =>
+        {
+            db.TopicSubmissions.Add(new Backend.Domain.Entities.TopicSubmission
+            {
+                TopicId = s.TopicId, Kind = Backend.Domain.Entities.SubmissionKind.Final, VersionNo = 1,
+                ObjectKey = $"k/{s.TopicId}/final.pdf", FileName = "final.pdf", SizeBytes = 1024,
+                SubmittedById = s.Rep.Id
+            });
+            await db.SaveChangesAsync();
+        });
+        var ok = await Send(HttpMethod.Post, "/api/councils/publish", s.Staff, new { roundId = s.RoundId });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var okJson = (await ReadJson(ok)).GetProperty("data");
+        Assert.Equal(1, okJson.GetProperty("publishedSlots").GetInt32());
+        Assert.True((await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Rep)))
+            .GetProperty("data").GetProperty("defense").GetProperty("councilPublished").GetBoolean());
+    }
+
     // Đợt đang diễn ra với một đề tài đã có nhóm và đề cương được duyệt (đặt trực tiếp trong database).
-    private async Task<Setup> Prepare()
+    private async Task<Setup> Prepare(bool finalReport = true)
     {
         var staff = await Login(UserRole.AcademicAffairs);
         var supervisor = await Login(UserRole.Lecturer);
@@ -231,6 +269,15 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
             var row = await db.ThesisTopics.SingleAsync(t => t.Id == topicId);
             row.OutlineApprovedAt = DateTime.UtcNow;
             row.OutlineApprovedById = supervisor.Id;
+            if (finalReport)
+            {
+                db.TopicSubmissions.Add(new Backend.Domain.Entities.TopicSubmission
+                {
+                    TopicId = topicId, Kind = Backend.Domain.Entities.SubmissionKind.Final, VersionNo = 1,
+                    ObjectKey = $"k/{topicId}/final.pdf", FileName = "final.pdf", SizeBytes = 1024,
+                    SubmittedById = rep.Id
+                });
+            }
             await db.SaveChangesAsync();
         });
         // Ngày riêng cho mỗi lần chạy để các test dùng chung database không trùng phòng/giảng viên với nhau.

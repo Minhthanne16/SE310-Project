@@ -486,7 +486,7 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
             }
         }
         if (defense?.Council is { } defenseCouncil && (request.Role == ViewerRole.AcademicAffairs || isCouncil || isReviewer
-                || (defenseCouncil.Status == CouncilStatus.Published && (isSupervisor || ownGroup))))
+                || (defense.PublishedAt is not null && (isSupervisor || ownGroup))))
             detail.Defense = await DefenseOf(defense, defenseCouncil, cancellationToken);
         if (request.Role == ViewerRole.AcademicAffairs || isSupervisor || isReviewer || isCouncil || ownGroup)
             TopicMapping.FillThesis(detail, topic, round, today,
@@ -541,7 +541,7 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
         {
             CouncilId = council.Id,
             Council = council.Name,
-            CouncilPublished = council.Status == CouncilStatus.Published,
+            CouncilPublished = slot.PublishedAt is not null,
             Chair = council.Chair?.FullName ?? string.Empty,
             Secretary = council.Secretary?.FullName ?? string.Empty,
             Date = day,

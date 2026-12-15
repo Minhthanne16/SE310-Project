@@ -180,7 +180,8 @@ public sealed class ScoreWorkflowTests : IDisposable
         return info;
     }
 
-    internal static async Task<TopicInfo> SeedTopic(ApplicationDbContext db, World w, int students, bool finalReport = true)
+    internal static async Task<TopicInfo> SeedTopic(ApplicationDbContext db, World w, int students, bool finalReport = true,
+        bool seedSlot = true)
     {
         {
             var ids = new List<Guid>();
@@ -195,8 +196,9 @@ public sealed class ScoreWorkflowTests : IDisposable
                 OutlineApprovedAt = new DateTime(2026, 9, 30, 0, 0, 0, DateTimeKind.Utc)
             };
             db.ThesisTopics.Add(topic);
-            db.DefenseSlots.Add(new DefenseSlot { CouncilId = w.CouncilId, TopicId = topic.Id, Order = w.Topics,
-                StartTime = new TimeOnly(7 + w.Topics, 0), EndTime = new TimeOnly(7 + w.Topics, 45) });
+            if (seedSlot)
+                db.DefenseSlots.Add(new DefenseSlot { CouncilId = w.CouncilId, TopicId = topic.Id, Order = w.Topics,
+                    StartTime = new TimeOnly(7 + w.Topics, 0), EndTime = new TimeOnly(7 + w.Topics, 45) });
             await db.SaveChangesAsync();
             if (finalReport) await AddSubmission(db, topic.Id, SubmissionKind.Final, ids[0]);
             return new TopicInfo(topic.Id, [.. ids]);
