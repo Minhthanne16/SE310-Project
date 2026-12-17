@@ -645,6 +645,67 @@ public sealed class RegistrationConcurrencyTests : IAsyncLifetime
         await AssertInvariants(w.RoundId);
     }
 
+    // S02: hạn đăng ký bị sửa (rút về hôm qua) ở giao dịch khác trong lúc request chờ khóa đề tài; sau khi có khóa,
+    // request phải dùng hạn đang có hiệu lực, không dùng hạn đã đọc trước khi chờ.
+    private async Task ShortenRegistrationEnd(Guid roundId)
+    {
+        var yesterday = RoundRules.TodayVietnam(_clock).AddDays(-1);
+        await Query(db => db.RoundMilestones.Where(m => m.RoundId == roundId && m.Key == MilestoneKey.TopicRegistration)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.EndDate, yesterday)));
+    }
+
+    [PostgresFact]
+    public async Task ARegistrationWaitingOnTheLockUsesTheDeadlineThatIsCurrentAfterTheWait()
+    {
+        var w = await PublishedRound(students: 1, topics: 1);
+        var release = await HoldTopicLock(w.Topics[0]);
+        var pending = Send(new RegisterTopicCommand(w.Students[0].Id, w.Topics[0], []));
+        await WaitUntilSomeoneWaitsOnALock();
+        await ShortenRegistrationEnd(w.RoundId);
+        await release();
+
+        var result = await pending;
+        Assert.Equal((TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage), (result.Status, result.Response.Message));
+        Assert.Equal(0, await Query(db => db.ThesisGroups.CountAsync(g => g.RoundId == w.RoundId)));
+        Assert.Equal(0, await Query(db => db.TopicRegistrations.CountAsync()));
+    }
+
+    [PostgresFact]
+    public async Task ACancellationWaitingOnTheLockUsesTheDeadlineThatIsCurrentAfterTheWait()
+    {
+        var w = await PublishedRound(students: 1, topics: 1);
+        Assert.Equal(TopicResultStatus.Ok, (await Register(w.Students[0], w.Topics[0])()).Status);
+        var release = await HoldTopicLock(w.Topics[0]);
+        var pending = Send(new CancelRegistrationCommand(w.Students[0].Id, w.Topics[0]));
+        await WaitUntilSomeoneWaitsOnALock();
+        await ShortenRegistrationEnd(w.RoundId);
+        await release();
+
+        var result = await pending;
+        Assert.Equal((TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage), (result.Status, result.Response.Message));
+        Assert.Equal(TopicStatus.Registered, await Query(db => db.ThesisTopics.Select(t => t.Status).SingleAsync()));
+        Assert.Equal(1, await Query(db => db.ThesisGroups.CountAsync(g => g.RoundId == w.RoundId)));
+        Assert.False(await Query(db => db.TopicHistoryEntries.AnyAsync(h => h.Action == TopicHistoryActions.RegistrationCancelled)));
+    }
+
+    [PostgresFact]
+    public async Task AReservationConfirmWaitingOnTheLockUsesTheDeadlineThatIsCurrentAfterTheWait()
+    {
+        var w = await PublishedRound(students: 1, topics: 1, reservedFirst: 1);
+        var inviteId = await Query(db => db.TopicReservations.Select(r => r.Id).SingleAsync());
+        var release = await HoldTopicLock(w.Topics[0]);
+        var pending = Send(new ConfirmReservationCommand(w.Students[0].Id, inviteId));
+        await WaitUntilSomeoneWaitsOnALock();
+        await ShortenRegistrationEnd(w.RoundId);
+        await release();
+
+        var result = await pending;
+        Assert.Equal((TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage), (result.Status, result.Response.Message));
+        Assert.Equal(ReservationStatus.Pending, await Query(db => db.TopicReservations.Select(r => r.Status).SingleAsync()));
+        Assert.Equal(0, await Query(db => db.GroupMembers.CountAsync()));
+        Assert.False(await Query(db => db.TopicHistoryEntries.AnyAsync(h => h.Action == ReservationRules.Confirm)));
+    }
+
     // B02: duyệt đề xuất đang chờ khóa không thành công sau hạn đăng ký.
     [PostgresFact]
     public async Task AnAcceptWaitingOnTheLockNeverCommitsAfterTheDeadline()

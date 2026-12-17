@@ -615,6 +615,29 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
     }
 
+    // S01: dữ liệu cũ Confirmed mà nhóm không còn thành viên được đọc là Cancelled ở mọi đường đọc; dữ liệu gốc giữ nguyên.
+    [Fact]
+    public async Task LegacyConfirmedInvitationWithoutGroupReadsAsCancelledEverywhere()
+    {
+        var (w, s) = await Setup();
+        var x = (await Create(w, w.A, s[0])).Response.Data!;
+        await Publish(w);
+        Today(9, 12);
+        var invite = (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single();
+        await Read(async db =>
+        {
+            (await db.TopicReservations.SingleAsync(r => r.Id == invite.Id)).Status = ReservationStatus.Confirmed;
+            return await db.SaveChangesAsync();
+        });
+
+        Assert.Equal("Cancelled", (await Send(new ListMyReservationsQuery(s[0], w.RoundId))).Response.Data!.Single().Status);
+        var staff = (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!.Items.Single(i => i.Id == x.Id);
+        Assert.Equal("Cancelled", staff.Reservations!.Single().Status);
+        Assert.Equal(2, staff.OpenSeats);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new ConfirmReservationCommand(s[0], invite.Id))).Status);
+        Assert.Equal(ReservationStatus.Confirmed, (await Reservations(x.Id)).Single().Status);
+    }
+
     // QA-13: đề tài đã có nhóm thì không ai tự ghi danh vào thêm, kể cả đề tài từng có lời mời; người được mời dùng xác nhận.
     [Fact]
     public async Task NoOneJoinsAnExistingGroupByRegisteringAndInvitedStudentsConfirmInstead()

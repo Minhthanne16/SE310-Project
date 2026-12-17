@@ -49,8 +49,12 @@ public static class ReservationRules
     public static bool Expired(ThesisRound round, DateOnly today) =>
         TopicRules.MilestoneEnd(round, MilestoneKey.TopicRegistration) is { } end && today > end;
 
-    public static ReservationStatus Effective(TopicReservation r, ThesisRound round, DateOnly today) =>
-        r.Status == ReservationStatus.Pending && Expired(round, today) ? ReservationStatus.Expired : r.Status;
+    // Trạng thái suy ra khi đọc, không sửa dữ liệu gốc. Dữ liệu cũ còn Confirmed mà nhóm không còn thành viên
+    // thì hiển thị như đã hủy (Cancelled), cùng trạng thái mà hủy ghi danh hiện ghi.
+    public static ReservationStatus Effective(TopicReservation r, ThesisRound round, DateOnly today, bool hasGroup = true) =>
+        r.Status == ReservationStatus.Pending && Expired(round, today) ? ReservationStatus.Expired
+        : r.Status == ReservationStatus.Confirmed && !hasGroup ? ReservationStatus.Cancelled
+        : r.Status;
 
     public static bool ActivePending(TopicReservation r, ThesisRound round, DateOnly today) =>
         Effective(r, round, today) == ReservationStatus.Pending;
@@ -193,7 +197,7 @@ internal static class ReservationPlanner
                     {
                         Id = r.Id, StudentId = r.StudentId, Code = codes.GetValueOrDefault(r.StudentId, string.Empty),
                         Name = names.GetValueOrDefault(r.StudentId, string.Empty),
-                        Status = ReservationRules.Label(ReservationRules.Effective(r, round, today))
+                        Status = ReservationRules.Label(ReservationRules.Effective(r, round, today, members > 0))
                     }).ToList();
         }
     }
@@ -315,12 +319,15 @@ public sealed class TopicReservationHandler(
         var today = RoundRules.TodayVietnam(clock);
         var list = await topics.ListStudentReservationsAsync(round.Id, [studentId], ct);
         var roundTopics = (await topics.ListByRoundAsync(round.Id, cancellationToken: ct)).ToDictionary(t => t.Id);
+        var groupIds = roundTopics.Values.Where(t => t.GroupId is not null).Select(t => t.GroupId!.Value).Distinct().ToList();
+        var memberships = groupIds.Count == 0 ? new Dictionary<Guid, ThesisGroup>() : await groups.GetGroupsAsync(groupIds, ct);
         var open = TopicRules.RegistrationOpen(round, today);
         var deadline = TopicRules.MilestoneEnd(round, MilestoneKey.TopicRegistration) is { } end ? RoundRules.FormatDate(end) : null;
         return list.Where(r => roundTopics.ContainsKey(r.TopicId)).OrderByDescending(r => r.CreatedAt).Select(r =>
         {
             var t = roundTopics[r.TopicId];
-            var status = ReservationRules.Effective(r, round, today);
+            var hasGroup = t.GroupId is { } g && memberships.GetValueOrDefault(g)?.Members.Count > 0;
+            var status = ReservationRules.Effective(r, round, today, hasGroup);
             return new MyReservationDto
             {
                 Id = r.Id, TopicId = t.Id, TopicCode = t.Code, TopicTitle = t.Title,

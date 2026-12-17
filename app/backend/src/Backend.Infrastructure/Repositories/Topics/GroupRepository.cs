@@ -188,6 +188,15 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     {
         if (context.Database.IsNpgsql())
             await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = {topicId} FOR UPDATE", cancellationToken);
+        await RefreshMilestonesAsync(cancellationToken);
+    }
+
+    // S02: handler đã nạp đợt (kèm mốc) trước khi chờ khóa. Giáo vụ có thể sửa hạn đăng ký trong lúc chờ, nên sau khi
+    // có khóa phải nạp lại các mốc đang theo dõi để kiểm tra hạn theo giá trị hiện hành.
+    private async Task RefreshMilestonesAsync(CancellationToken cancellationToken)
+    {
+        foreach (var entry in context.ChangeTracker.Entries<RoundMilestone>().ToList())
+            await entry.ReloadAsync(cancellationToken);
     }
 
     public async Task<ReservationConfirmOutcome> ConfirmReservationAsync(TopicReservation reservation, int maxGroupSize, DateTime now,
@@ -280,6 +289,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
         var held = await context.ThesisTopics.Where(t => t.Id == topicId && t.GroupId == groupId && t.Status == TopicStatus.Registered)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.UpdatedAt, now), cancellationToken);
         // Đọc hạn sau khi có khóa dòng: request chờ khóa qua nửa đêm không được hủy sau hạn.
+        if (held > 0) await RefreshMilestonesAsync(cancellationToken);
         if (held == 0 || registrationClosed?.Invoke() == true || await context.TopicSubmissions.AnyAsync(s => s.TopicId == topicId && s.Kind == SubmissionKind.Outline, cancellationToken))
             return false;
         var released = await context.ThesisTopics

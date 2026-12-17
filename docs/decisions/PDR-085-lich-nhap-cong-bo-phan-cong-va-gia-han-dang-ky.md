@@ -29,4 +29,5 @@ Người dùng xác nhận ngày 2026-12-15. Chốt câu 11 và 16–19 trong da
 
 - Kiểm thử cho phép xóa Nháp khi mốc Lịch bảo vệ chưa có ngày bắt đầu và trước ngày đã cấu hình. Từ ngày bắt đầu mốc, xóa Nháp phải bị chặn kể cả khi chưa có lượt được xếp giờ.
 - Khi gia hạn do lỡ công bố, bảo toàn lịch sử của các chuyển trạng thái đã lưu. Nếu có dữ liệu cũ đã chuyển trạng thái theo hạn cũ, xác định cách mở lại dữ liệu đó trước khi thay đổi trạng thái.
+- **2026-12-15 (S02):** ghi danh, hủy ghi danh và xác nhận giữ chỗ nạp lại các mốc đang theo dõi sau khi có khóa đề tài, nên hạn đăng ký bị sửa trong lúc request chờ khóa được áp dụng ngay (test PostgreSQL thật `*UsesTheDeadlineThatIsCurrentAfterTheWait`). Phần "mở lại dữ liệu đã đóng theo hạn cũ" vẫn chưa làm.
 - Kiểm thử API và UI theo vai trò, quyền xem Nháp, xóa trước/đúng ngày bắt đầu mốc, nhật ký gia hạn và cả hai ngoại lệ thứ tự. Theo dõi tại Phase 02, 03, 05 và 06.
