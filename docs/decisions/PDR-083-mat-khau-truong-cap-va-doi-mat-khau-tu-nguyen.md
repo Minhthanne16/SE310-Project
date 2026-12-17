@@ -14,7 +14,7 @@ Quyết định này thay thế phần dùng MSSV làm mật khẩu ban đầu v
 
 ## Triển khai ngày 2026-12-15
 
-- **Mật khẩu ban đầu của sinh viên tạm thời là mã số sinh viên** (quyết định 2026-12-15). Nguồn mật khẩu thật do trường cấp vẫn chờ chốt và sẽ đổi sau; tạo thủ công và nhập tệp vẫn băm mã số sinh viên như trước, tệp có cột mật khẩu giữ cách xử lý hiện có.
+- **Mật khẩu ban đầu của sinh viên do Giáo vụ đặt sẵn trong tệp import** (quyết định 2026-12-17): tệp gồm mã số sinh viên, tài khoản và mật khẩu của từng sinh viên; dòng thiếu mật khẩu bị từ chối, không dùng mã số sinh viên làm dự phòng. Mật khẩu theo cùng quy tắc với giảng viên và Giáo vụ (tối thiểu độ dài, có chữ và số, khác mã người dùng). Tạo thủ công từng sinh viên vẫn băm mã số sinh viên (chưa đổi, chờ quyết định).
 - **Gmail nhận OTP** là địa chỉ email Giáo vụ nhập khi tạo thủ công hoặc nhập tệp, đúng trường email đang dùng để đăng nhập, quên mật khẩu; không thêm trường mới. Thông số OTP (hiệu lực 10 phút, gửi lại sau 60 giây, tối đa 5 lần sai) dùng nguyên của [PDR-003](PDR-003-otp-kich-hoat-qua-email.md).
 - **Sinh viên không bao giờ bị bắt đổi mật khẩu.** Tạo mới, nhập tệp và Giáo vụ đặt lại không còn đặt cờ “bắt buộc đổi” cho sinh viên; tài khoản sinh viên cũ đang mang cờ này được bỏ qua khi đăng nhập, cấp token, quên mật khẩu và hiển thị (`User.PasswordChangeRequired`), không sửa dữ liệu cũ, không migration.
 - **Đổi mật khẩu tự nguyện của sinh viên** ở Hồ sơ gồm hai bước: `POST /api/auth/activation-code` gửi OTP tới email tài khoản, rồi `POST /api/auth/change-password` nhận thêm `activationCode`. Chỉ đổi khi OTP đúng, còn hạn, chưa dùng. Giảng viên và Giáo vụ đổi như cũ, không OTP.

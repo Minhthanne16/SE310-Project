@@ -31,7 +31,7 @@ public sealed class UserImportTests
     public async Task PreviewParsesValidRowsOfEveryRoleWithoutSaving()
     {
         var report = await Preview(
-            "22520001,Nguyễn Văn An,An.NV@Truong.edu.vn,Student,2004-05-01,KTPM2022,,",
+            "22520001,Nguyễn Văn An,An.NV@Truong.edu.vn,Student,2004-05-01,KTPM2022,,,matkhau123",
             "GV0001,Trần Thị Bình,binh@truong.edu.vn,Giảng viên,15/03/1985,,Công nghệ phần mềm,TS,matkhau123",
             "GVU0001,Lê Văn Cường,cuong@truong.edu.vn,giaovu,,,,,matkhau456");
 
@@ -52,15 +52,15 @@ public sealed class UserImportTests
     }
 
     [Theory]
-    [InlineData(",Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,", "Thiếu mã người dùng")]
-    [InlineData("22520001,,an@truong.edu.vn,Student,,KTPM2022,,", "Thiếu họ tên")]
-    [InlineData("22520001,Nguyễn Văn An,,Student,,KTPM2022,,", "Thiếu email")]
-    [InlineData("22520001,Nguyễn Văn An,khong-phai-email,Student,,KTPM2022,,", "Email không hợp lệ")]
-    [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,,,KTPM2022,,", "Thiếu vai trò")]
-    [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,Admin,,KTPM2022,,", "Vai trò không hợp lệ")]
+    [InlineData(",Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,,matkhau123", "Thiếu mã người dùng")]
+    [InlineData("22520001,,an@truong.edu.vn,Student,,KTPM2022,,,matkhau123", "Thiếu họ tên")]
+    [InlineData("22520001,Nguyễn Văn An,,Student,,KTPM2022,,,matkhau123", "Thiếu email")]
+    [InlineData("22520001,Nguyễn Văn An,khong-phai-email,Student,,KTPM2022,,,matkhau123", "Email không hợp lệ")]
+    [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,,,KTPM2022,,,matkhau123", "Thiếu vai trò")]
+    [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,Admin,,KTPM2022,,,matkhau123", "Vai trò không hợp lệ")]
     [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,,,", "Sinh viên phải có lớp")]
     [InlineData("GV0001,Trần Thị Bình,binh@truong.edu.vn,Lecturer,,,,TS", "Giảng viên phải có bộ môn")]
-    [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,31/02/2004,KTPM2022,,", "Ngày sinh không hợp lệ")]
+    [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,31/02/2004,KTPM2022,,,matkhau123", "Ngày sinh không hợp lệ")]
     public async Task PreviewReportsRowErrors(string row, string expectedError)
     {
         var report = await Preview(row);
@@ -75,9 +75,9 @@ public sealed class UserImportTests
     public async Task PreviewReportsDuplicatesInsideTheFile()
     {
         var report = await Preview(
-            "22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,",
-            "22520001,Nguyễn Văn Ba,ba@truong.edu.vn,Student,,KTPM2022,,",
-            "22520003,Nguyễn Văn Ca,AN@truong.edu.vn,Student,,KTPM2022,,");
+            "22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,,matkhau123",
+            "22520001,Nguyễn Văn Ba,ba@truong.edu.vn,Student,,KTPM2022,,,matkhau123",
+            "22520003,Nguyễn Văn Ca,AN@truong.edu.vn,Student,,KTPM2022,,,matkhau123");
 
         Assert.Empty(report.Data!.Rows[0].Errors);
         Assert.Contains(report.Data.Rows[1].Errors, e => e.Contains("Trùng mã người dùng với dòng 2"));
@@ -90,8 +90,8 @@ public sealed class UserImportTests
         _users.Add("22520001", "an@truong.edu.vn", "x", UserRole.Student, mustChange: false);
 
         var report = await Preview(
-            "22520001,Nguyễn Văn An,moi@truong.edu.vn,Student,,KTPM2022,,",
-            "22520002,Nguyễn Văn Ba,AN@truong.edu.vn,Student,,KTPM2022,,");
+            "22520001,Nguyễn Văn An,moi@truong.edu.vn,Student,,KTPM2022,,,matkhau123",
+            "22520002,Nguyễn Văn Ba,AN@truong.edu.vn,Student,,KTPM2022,,,matkhau123");
 
         Assert.Contains(report.Data!.Rows[0].Errors, e => e == "Mã người dùng đã tồn tại");
         Assert.Contains(report.Data.Rows[1].Errors, e => e == "Email đã tồn tại");
@@ -101,8 +101,8 @@ public sealed class UserImportTests
     public async Task ImportCreatesOnlyValidRowsAsAccountsThatLogStraightIn()
     {
         var report = await Import(
-            "22520001,Nguyễn Văn An,An@Truong.edu.vn,Student,2004-05-01,KTPM2022,,",
-            "22520002,,ba@truong.edu.vn,Student,,KTPM2022,,",
+            "22520001,Nguyễn Văn An,An@Truong.edu.vn,Student,2004-05-01,KTPM2022,,,matkhau123",
+            "22520002,,ba@truong.edu.vn,Student,,KTPM2022,,,matkhau123",
             "GV0001,Trần Thị Bình,binh@truong.edu.vn,Lecturer,,,Công nghệ phần mềm,TS,gvmatkhau1");
 
         Assert.True(report.Success);
@@ -117,7 +117,7 @@ public sealed class UserImportTests
         Assert.Equal(new DateOnly(2004, 5, 1), student.DateOfBirth);
         Assert.False(student.MustChangePassword);
         Assert.True(student.IsActive);
-        Assert.Equal("hash:22520001", student.PasswordHash);
+        Assert.Equal("hash:matkhau123", student.PasswordHash);
         Assert.Equal("Công nghệ phần mềm", users[1].Department);
         Assert.Equal("TS", users[1].AcademicTitle);
         // Giảng viên dùng mật khẩu Giáo vụ đặt trong tệp, không cần kích hoạt bằng OTP (PDR-055).
@@ -128,7 +128,7 @@ public sealed class UserImportTests
     [Fact]
     public async Task ImportWithNoValidRowsSavesNothing()
     {
-        var report = await Import("22520001,,an@truong.edu.vn,Student,,KTPM2022,,");
+        var report = await Import("22520001,,an@truong.edu.vn,Student,,KTPM2022,,,matkhau123");
 
         Assert.True(report.Success);
         Assert.Equal(0, report.Data!.ImportedRows);
@@ -138,8 +138,8 @@ public sealed class UserImportTests
     [Fact]
     public async Task ParsesQuotedFieldsBomCrlfAndAnyColumnOrder()
     {
-        var csv = "﻿email,role,user_code,full_name,class_name\r\n" +
-                  "an@truong.edu.vn,Student,22520001,\"Nguyễn, Văn \"\"An\"\"\",KTPM2022\r\n";
+        var csv = "﻿email,role,user_code,full_name,class_name,password\r\n" +
+                  "an@truong.edu.vn,Student,22520001,\"Nguyễn, Văn \"\"An\"\"\",KTPM2022,matkhau123\r\n";
 
         var report = await _sender.Send(new ImportUsersCommand(Encoding.UTF8.GetBytes(csv), "ds.csv", Commit: false));
 
@@ -151,7 +151,7 @@ public sealed class UserImportTests
     [Fact]
     public async Task SkipsBlankLines()
     {
-        var report = await Preview("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,", "", "  ");
+        var report = await Preview("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,,matkhau123", "", "  ");
 
         Assert.Equal(1, report.Data!.TotalRows);
     }
@@ -185,7 +185,7 @@ public sealed class UserImportTests
     public async Task RejectsFilesWithTooManyRows()
     {
         var rows = Enumerable.Range(1, UserImportPolicy.MaxRows + 1)
-            .Select(i => $"SV{i},Tên {i},sv{i}@truong.edu.vn,Student,,K,,");
+            .Select(i => $"SV{i},Tên {i},sv{i}@truong.edu.vn,Student,,K,,,matkhau123");
 
         var report = await Preview(rows.ToArray());
 
@@ -207,9 +207,9 @@ public sealed class UserImportTests
     {
         var staff = Guid.NewGuid();
         await _sender.Send(new ImportUsersCommand(Encoding.UTF8.GetBytes(string.Join('\n', Header,
-            "22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,",
+            "22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,,matkhau123",
             "GV0001,Trần Thị Bình,binh@truong.edu.vn,Lecturer,,,CNPM,TS,matkhau123",
-            "22520002,,loi@truong.edu.vn,Student,,KTPM2022,,")), "ds.csv", Commit: true, ActorId: staff));
+            "22520002,,loi@truong.edu.vn,Student,,KTPM2022,,,matkhau123")), "ds.csv", Commit: true, ActorId: staff));
 
         var created = _users.All();
         Assert.Equal(2, _users.Audits.Count);
@@ -225,16 +225,16 @@ public sealed class UserImportTests
     [Fact]
     public async Task PreviewRecordsNoHistory()
     {
-        await Preview("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,");
+        await Preview("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,,matkhau123");
         Assert.Empty(_users.Audits);
     }
 
     [Theory]
-    [InlineData("GV0001,Trần Thị Bình,binh@truong.edu.vn,Lecturer,,,CNPM,TS,", "Giảng viên và giáo vụ phải có mật khẩu (password)")]
+    [InlineData("GV0001,Trần Thị Bình,binh@truong.edu.vn,Lecturer,,,CNPM,TS,", "Thiếu mật khẩu (password)")]
     [InlineData("GVU0001,Lê Văn Cường,cuong@truong.edu.vn,giaovu,,,,,ngan1", "Mật khẩu tối thiểu 8 ký tự, có cả chữ và số")]
     [InlineData("gv12345a,Lê Văn Cường,cuong@truong.edu.vn,giaovu,,,,,gv12345a", "Mật khẩu phải khác mã người dùng")]
-    [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,,matkhau123", "Sinh viên không đặt mật khẩu trong tệp")]
-    public async Task PasswordsAreRequiredForStaffAndNotAllowedForStudents(string row, string expected)
+    [InlineData("22520001,Nguyễn Văn An,an@truong.edu.vn,Student,,KTPM2022,,", "Thiếu mật khẩu (password)")]
+    public async Task PasswordsAreRequiredForEveryRole(string row, string expected)
     {
         var report = await Preview(row);
 

@@ -106,9 +106,7 @@ public sealed partial class ImportUsersHandler(IUserRepository users, IPasswordH
         if (validRows.Count > 0)
         {
             var hashes = new string[validRows.Count];
-            Parallel.For(0, validRows.Count, i => hashes[i] = validRows[i].Password is { } password
-                ? hasher.Hash(password)
-                : hasher.HashInitialPassword(validRows[i].Dto.UserCode));
+            Parallel.For(0, validRows.Count, i => hashes[i] = hasher.Hash(validRows[i].Password!));
             var now = clock.GetUtcNow().UtcDateTime;
             var newUsers = validRows.Select((r, i) => new User
             {
@@ -178,13 +176,11 @@ public sealed partial class ImportUsersHandler(IUserRepository users, IPasswordH
         foreach (var (value, label) in new[] { (dto.ClassName, "Lớp"), (dto.Department, "Bộ môn"), (dto.AcademicTitle, "Học hàm/học vị") })
             if (value is { Length: > 100 }) errors.Add($"{label} quá 100 ký tự");
 
-        // PDR-055: giảng viên, giáo vụ dùng mật khẩu Giáo vụ đặt trong tệp; sinh viên dùng MSSV + OTP.
+        // PDR-083: mọi vai trò, kể cả sinh viên, phải có mật khẩu Giáo vụ đặt sẵn trong tệp.
         var password = Get("password");
-        if (role == UserRole.Student && password.Length > 0)
-            errors.Add("Sinh viên không đặt mật khẩu trong tệp; mật khẩu ban đầu là MSSV");
-        else if (role is UserRole.Lecturer or UserRole.AcademicAffairs)
+        if (role is not null)
         {
-            if (password.Length == 0) errors.Add("Giảng viên và giáo vụ phải có mật khẩu (password)");
+            if (password.Length == 0) errors.Add("Thiếu mật khẩu (password)");
             else if (password.Length < PasswordPolicy.MinLength || !PasswordPolicy.HasLetterAndDigit(password))
                 errors.Add($"Mật khẩu tối thiểu {PasswordPolicy.MinLength} ký tự, có cả chữ và số");
             else if (password.Length > PasswordPolicy.MaxLength) errors.Add($"Mật khẩu tối đa {PasswordPolicy.MaxLength} ký tự");
