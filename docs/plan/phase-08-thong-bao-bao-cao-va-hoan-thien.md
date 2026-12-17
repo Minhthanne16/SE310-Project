@@ -6,6 +6,7 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 
 ## Step P08-S01 — Thông báo và lịch sử nghiệp vụ
 
+> **Cập nhật 2026-12-15 (B10):** cảnh báo Giáo vụ khi nhóm quá hạn nộp báo cáo cuối kỳ hiệu lực đã có (`ReminderRules.FinalOverdueTopics`, test `ReminderWorkflowTests.FinalOverdue*`: ranh giới 23:59/00:00 giờ Việt Nam, chỉ Giáo vụ, không gửi trùng, bản giữa kỳ không thay cuối kỳ, hạn trễ). Chưa tick P08-S01: còn kiểm trình duyệt và hạn riêng theo nhóm.
 **Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Xác nhận giới hạn nội dung 4.000 ký tự. Còn triển khai cảnh báo và thông báo Giáo vụ khi nhóm thiếu báo cáo cuối kỳ đã hết hạn nộp hiệu lực. Kiểm thử không báo quá hạn trước hạn, khi đang gia hạn và không gửi trùng khi chạy lại.
 
 **Tham chiếu:** [FEATURE — Vận hành](../FEATURE.md), [BUSINESS_RULES — Truy vết](../requirements/BUSINESS_RULES.md), [DESIGN — Chuông/Gửi thông báo](../DESIGN/03-dac-ta-man-hinh.md), [PDR-038](../decisions/PDR-038-an-thong-bao-da-gui-chi-voi-nguoi-gui.md), R14.

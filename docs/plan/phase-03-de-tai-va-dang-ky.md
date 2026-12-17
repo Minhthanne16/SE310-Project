@@ -4,6 +4,7 @@
 
 **Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Trần mới là 2 sinh viên. Tiêu chí max=3 trong ghi chú lịch sử thay bằng ca từ chối nhóm 3 sinh viên ở luồng mới. CP03 vẫn cần nghiệm thu browser nhóm 1 và 2 người.
 
+> **Cập nhật 2026-12-15 (S01, S02):** giữ chỗ `Confirmed` mất nhóm đọc là `Cancelled` ở danh sách sinh viên, danh sách đề tài của Giáo vụ/giảng viên và số chỗ trống (`TopicReservationTests.LegacyConfirmedInvitationWithoutGroupReadsAsCancelledEverywhere`, DB không đổi, xác nhận lại vẫn 409). Test tái hiện S02 trên PostgreSQL thật (hạn bị rút trong lúc chờ khóa) đỏ ở ghi danh, hủy và xác nhận giữ chỗ, đã xanh sau khi nạp lại mốc dưới khóa. CP03 vẫn chưa đóng: thiếu kiểm tra trình duyệt nhóm 3 sinh viên.
 > **Rà soát 2026-12-14 trên `bd66fb4`:** xác nhận cũ của đề tài đã trả nhóm không còn giữ chỗ. Tạo và sửa đề xuất, từ chối lời mời kiểm lại hạn sau khi chờ ghi. Hai tác vụ hết hạn đọc lại mốc đăng ký dưới khóa trước khi ghi trạng thái và lịch sử. Xem [bằng chứng B02/B06/B08](hoan-thien-sau-qa-2026-12-09/02-de-tai-giu-cho-va-tai-lieu.md). CP03 vẫn cần kiểm thử trình duyệt với nhóm 3 sinh viên.
 > **Cập nhật 2026-12-12 (phần 2/4, PR #67):** Khóa gửi/sửa/công bố đề tài theo cửa sổ (GV chỉ xem sau công bố), sức chứa giữ chỗ, giải phóng lời mời, confirm sau hủy và job tự đóng đăng ký đã có test (SQLite và PostgreSQL thật). CP03 chưa đóng: còn thiếu kiểm tra trình duyệt cho max=3.
 

@@ -14,6 +14,17 @@ public sealed class ReminderRepository(ApplicationDbContext context) : IReminder
             .Select(d => d.RecipientUserId)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlySet<Guid>> ListTopicIdsWithSubmissionAsync(Guid roundId, SubmissionKind kind,
+        CancellationToken cancellationToken = default) =>
+        (await (from s in context.TopicSubmissions.AsNoTracking()
+            join t in context.ThesisTopics on s.TopicId equals t.Id
+            where t.RoundId == roundId && s.Kind == kind
+            select s.TopicId).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+
+    public async Task<IReadOnlyList<Guid>> ListActiveStaffIdsAsync(CancellationToken cancellationToken = default) =>
+        await context.Users.AsNoTracking().Where(u => u.Role == UserRole.AcademicAffairs && u.IsActive)
+            .Select(u => u.Id).ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Guid>> TrySendAsync(IReadOnlyList<ReminderDispatch> dispatches,
         IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default)
     {
