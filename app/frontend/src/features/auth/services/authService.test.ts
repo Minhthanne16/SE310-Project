@@ -167,6 +167,21 @@ it('changes a regular password through its own endpoint, not the first-login one
   });
 });
 
+it('sends the emailed code with a student password change', async () => {
+  const fetchMock = stubFetch({
+    ok: true,
+    body: { success: true, message: '', data: user(false) },
+  });
+
+  await authService.changePassword('matkhau123', 'matkhau456', '123456');
+
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+    currentPassword: 'matkhau123',
+    newPassword: 'matkhau456',
+    activationCode: '123456',
+  });
+});
+
 it('surfaces the server message when the current password is wrong', async () => {
   stubFetch({
     ok: false,

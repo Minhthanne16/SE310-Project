@@ -60,6 +60,9 @@ public sealed class ChangePasswordValidator : AbstractValidator<ChangePasswordCo
             .Matches("[a-zA-Z]").WithMessage("Mật khẩu mới phải có chữ.")
             .Matches("[0-9]").WithMessage("Mật khẩu mới phải có số.")
             .NotEqual(x => x.Passwords.CurrentPassword).WithMessage("Mật khẩu mới phải khác mật khẩu hiện tại.");
+        RuleFor(x => x.Passwords.ActivationCode)
+            .Matches("^[0-9]{6}$").WithMessage("Mã xác thực gồm 6 chữ số.")
+            .When(x => !string.IsNullOrEmpty(x.Passwords.ActivationCode));
     }
 }
 
@@ -72,7 +75,7 @@ internal static class UserMapping
         FullName = user.FullName,
         Email = user.Email,
         Role = user.Role.ToString(),
-        MustChangePassword = user.MustChangePassword,
+        MustChangePassword = user.PasswordChangeRequired,
         AvatarUrl = AvatarPolicy.UrlFor(user.AvatarObjectKey)
     };
 }
@@ -120,7 +123,7 @@ public sealed class LoginHandler(
 
             user.LastLoginAt = now;
             await users.UpdateAsync(user, cancellationToken);
-            var message = user.MustChangePassword ? "Cần đổi mật khẩu trước khi vào hệ thống" : "Đăng nhập thành công";
+            var message = user.PasswordChangeRequired ? "Cần đổi mật khẩu trước khi vào hệ thống" : "Đăng nhập thành công";
             var response = ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), message);
             succeeded = true;
             return response;
@@ -147,8 +150,10 @@ public sealed class SendActivationCodeHandler(
         var code = string.Empty;
         var result = await users.WithLockedUserAsync(request.UserId, async user =>
         {
-            if (user is not { IsActive: true, MustChangePassword: true } || user.SecurityStamp != request.SecurityStamp || !PasswordPolicy.UsesActivationCode(user.Role))
-                return Fail(SendActivationCodeStatus.NotRequired, "Tài khoản không cần kích hoạt bằng mã xác thực");
+            if (user is not { IsActive: true } || user.SecurityStamp != request.SecurityStamp || !PasswordPolicy.UsesActivationCode(user.Role))
+                return Fail(SendActivationCodeStatus.NotRequired, "Tài khoản không cần xác nhận đổi mật khẩu bằng mã xác thực");
+            if (string.IsNullOrWhiteSpace(user.Email))
+                return Fail(SendActivationCodeStatus.NotRequired, "Tài khoản chưa có Gmail để nhận mã xác thực. Liên hệ Giáo vụ để cập nhật.");
 
             var now = clock.GetUtcNow().UtcDateTime;
             if (user.ActivationCodeSentAt is { } sentAt && now < sentAt + ActivationCodePolicy.ResendCooldown)
@@ -179,14 +184,14 @@ public sealed class SendActivationCodeHandler(
 
         try
         {
-            await email.SendAsync(sentUser.Email, "[QLKLTN] Mã xác thực kích hoạt tài khoản",
+            await email.SendAsync(sentUser.Email, "[QLKLTN] Mã xác thực đổi mật khẩu",
                 $"""
                 Xin chào {sentUser.FullName},
 
-                Mã xác thực kích hoạt tài khoản QLKLTN của bạn là: {code}
+                Mã xác thực đổi mật khẩu tài khoản QLKLTN của bạn là: {code}
 
-                Mã có hiệu lực {ActivationCodePolicy.Lifetime.TotalMinutes:0} phút và chỉ dùng một lần. Nhập mã này cùng mật khẩu mới ở màn hình đổi mật khẩu lần đầu.
-                Nếu bạn không thực hiện đăng nhập, hãy bỏ qua email này và báo cho Giáo vụ.
+                Mã có hiệu lực {ActivationCodePolicy.Lifetime.TotalMinutes:0} phút và chỉ dùng một lần. Nhập mã này cùng mật khẩu mới ở hộp thoại Đổi mật khẩu.
+                Nếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email này và báo cho Giáo vụ.
                 """, cancellationToken);
         }
         catch (Exception ex)
@@ -222,7 +227,8 @@ public sealed class ChangeInitialPasswordHandler(IUserRepository users, IPasswor
     {
         if (user is null || !user.IsActive || user.SecurityStamp != request.SecurityStamp)
             return ApiResponse<AuthenticatedSession>.Fail("Tài khoản không tồn tại hoặc đã bị vô hiệu hóa");
-        if (!user.MustChangePassword)
+        // Sinh viên không bao giờ qua bước này (PDR-083).
+        if (!user.PasswordChangeRequired)
             return ApiResponse<AuthenticatedSession>.Fail("Tài khoản không cần đổi mật khẩu lần đầu");
         if (!hasher.Verify(request.Passwords.CurrentPassword, user.PasswordHash))
             return ApiResponse<AuthenticatedSession>.Fail("Mật khẩu hiện tại không đúng");
@@ -230,12 +236,41 @@ public sealed class ChangeInitialPasswordHandler(IUserRepository users, IPasswor
             return ApiResponse<AuthenticatedSession>.Fail("Mật khẩu mới phải khác mật khẩu ban đầu (mã người dùng)");
 
         var now = clock.GetUtcNow().UtcDateTime;
-        // OTP email chỉ áp dụng cho sinh viên; giảng viên, giáo vụ đổi mật khẩu lần đầu không cần mã (PDR-055).
+        user.PasswordHash = hasher.Hash(request.Passwords.NewPassword);
+        user.MustChangePassword = false;
+        user.ClearActivationCode();
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
+        user.UpdatedAt = now;
+        await users.UpdateAsync(user, cancellationToken);
+
+        return ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), "Đã đổi mật khẩu");
+    }, cancellationToken);
+}
+
+// Đổi mật khẩu thông thường ở Hồ sơ: xoay SecurityStamp để mọi token cũ hết hiệu lực,
+// phiên hiện tại nhận cookie mới (PDR-002). Sinh viên kèm OTP email (PDR-083).
+public sealed class ChangePasswordHandler(IUserRepository users, IPasswordHasher hasher, IAccessTokenIssuer tokens, TimeProvider clock)
+    : IRequestHandler<ChangePasswordCommand, ApiResponse<AuthenticatedSession>>
+{
+    public Task<ApiResponse<AuthenticatedSession>> Handle(ChangePasswordCommand request, CancellationToken cancellationToken) =>
+        users.WithLockedUserAsync(request.UserId, async user =>
+    {
+        if (user is null || !user.IsActive || user.SecurityStamp != request.SecurityStamp)
+            return ApiResponse<AuthenticatedSession>.Fail("Tài khoản không tồn tại hoặc đã bị vô hiệu hóa");
+        if (user.PasswordChangeRequired)
+            return ApiResponse<AuthenticatedSession>.Fail("Tài khoản cần đổi mật khẩu lần đầu");
+        if (!hasher.Verify(request.Passwords.CurrentPassword!, user.PasswordHash))
+            return ApiResponse<AuthenticatedSession>.Fail("Mật khẩu hiện tại không đúng.");
+        if (request.Passwords.NewPassword == user.UserCode)
+            return ApiResponse<AuthenticatedSession>.Fail("Mật khẩu mới phải khác mã người dùng.");
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        // Sinh viên xác nhận lần đổi bằng OTP gửi tới email tài khoản (PDR-083); giảng viên, Giáo vụ không cần.
         if (PasswordPolicy.UsesActivationCode(user.Role))
         {
             if (user.ActivationCodeHash is null || user.ActivationCodeExpiresAt is not { } expiresAt || now > expiresAt)
-                return ApiResponse<AuthenticatedSession>.Fail("Mã xác thực đã hết hạn hoặc chưa được gửi. Hãy bấm Gửi lại mã.");
-            if (!hasher.Verify(request.Passwords.ActivationCode, user.ActivationCodeHash))
+                return ApiResponse<AuthenticatedSession>.Fail("Mã xác thực đã hết hạn hoặc chưa được gửi. Hãy bấm Gửi mã.");
+            if (!hasher.Verify(request.Passwords.ActivationCode ?? string.Empty, user.ActivationCodeHash))
             {
                 user.ActivationCodeFailedAttempts++;
                 var exhausted = user.ActivationCodeFailedAttempts >= ActivationCodePolicy.MaxFailedAttempts;
@@ -249,37 +284,9 @@ public sealed class ChangeInitialPasswordHandler(IUserRepository users, IPasswor
                     ? "Nhập sai mã quá số lần cho phép. Hãy bấm Gửi lại mã để nhận mã mới."
                     : "Mã xác thực không đúng");
             }
+            user.ClearActivationCode();
         }
 
-        user.PasswordHash = hasher.Hash(request.Passwords.NewPassword);
-        user.MustChangePassword = false;
-        user.ClearActivationCode();
-        user.SecurityStamp = Guid.NewGuid().ToString("N");
-        user.UpdatedAt = now;
-        await users.UpdateAsync(user, cancellationToken);
-
-        return ApiResponse<AuthenticatedSession>.Ok(new AuthenticatedSession(user.ToCurrentUserDto(), tokens.Issue(user)), "Đã đổi mật khẩu");
-    }, cancellationToken);
-}
-
-// Đổi mật khẩu thông thường ở Hồ sơ: xoay SecurityStamp để mọi token cũ hết hiệu lực,
-// phiên hiện tại nhận cookie mới (PDR-002). Tài khoản chờ kích hoạt dùng luồng OTP riêng.
-public sealed class ChangePasswordHandler(IUserRepository users, IPasswordHasher hasher, IAccessTokenIssuer tokens, TimeProvider clock)
-    : IRequestHandler<ChangePasswordCommand, ApiResponse<AuthenticatedSession>>
-{
-    public Task<ApiResponse<AuthenticatedSession>> Handle(ChangePasswordCommand request, CancellationToken cancellationToken) =>
-        users.WithLockedUserAsync(request.UserId, async user =>
-    {
-        if (user is null || !user.IsActive || user.SecurityStamp != request.SecurityStamp)
-            return ApiResponse<AuthenticatedSession>.Fail("Tài khoản không tồn tại hoặc đã bị vô hiệu hóa");
-        if (user.MustChangePassword)
-            return ApiResponse<AuthenticatedSession>.Fail("Tài khoản cần đổi mật khẩu lần đầu");
-        if (!hasher.Verify(request.Passwords.CurrentPassword!, user.PasswordHash))
-            return ApiResponse<AuthenticatedSession>.Fail("Mật khẩu hiện tại không đúng.");
-        if (request.Passwords.NewPassword == user.UserCode)
-            return ApiResponse<AuthenticatedSession>.Fail("Mật khẩu mới phải khác mã người dùng.");
-
-        var now = clock.GetUtcNow().UtcDateTime;
         user.PasswordHash = hasher.Hash(request.Passwords.NewPassword!);
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.UpdatedAt = now;

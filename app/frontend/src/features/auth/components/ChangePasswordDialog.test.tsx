@@ -15,7 +15,7 @@ const fakeAuth = (): AuthService => ({
   logout: vi.fn(),
 });
 
-const renderDialog = (auth = fakeAuth()) => {
+const renderDialog = (auth = fakeAuth(), student = false) => {
   const onChanged = vi.fn();
   const onClose = vi.fn();
   render(
@@ -23,6 +23,8 @@ const renderDialog = (auth = fakeAuth()) => {
       authService={auth}
       onChanged={onChanged}
       onClose={onClose}
+      requiresCode={student}
+      email="an.nv@truong.edu.vn"
     />,
   );
   return { auth, onChanged, onClose };
@@ -111,7 +113,11 @@ it('changes the password through the regular endpoint only', async () => {
   submit();
 
   await vi.waitFor(() => expect(onChanged).toHaveBeenCalled());
-  expect(auth.changePassword).toHaveBeenCalledWith('demo1234', 'matkhau123');
+  expect(auth.changePassword).toHaveBeenCalledWith(
+    'demo1234',
+    'matkhau123',
+    undefined,
+  );
   expect(auth.changeInitialPassword).not.toHaveBeenCalled();
 });
 
@@ -137,4 +143,96 @@ it('returns focus to the opener when it closes', () => {
   cleanup();
   expect(opener).toHaveFocus();
   opener.remove();
+});
+
+const studentAuth = () => {
+  const auth = fakeAuth();
+  auth.sendActivationCode = vi.fn().mockResolvedValue({
+    expiresAt: '2099-01-01T00:10:00Z',
+    resendAvailableAt: '2000-01-01T00:00:00Z',
+  });
+  return auth;
+};
+
+it('asks a student for the emailed code first, then changes the password with it', async () => {
+  const auth = studentAuth();
+  const { onChanged } = renderDialog(auth, true);
+
+  // Bước 1: chưa có ô mật khẩu, chỉ có nút gửi mã.
+  expect(screen.queryByLabelText('Mật khẩu hiện tại')).not.toBeInTheDocument();
+  expect(screen.getByText(/an\.nv@truong\.edu\.vn/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi mã xác thực' }));
+  await screen.findByLabelText('Mã xác thực');
+  expect(auth.sendActivationCode).toHaveBeenCalledTimes(1);
+
+  fill('22520001', 'matkhau123', 'matkhau123');
+  submit();
+  expect(screen.getByText('Nhập mã gồm đúng 6 chữ số.')).toBeInTheDocument();
+  expect(auth.changePassword).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText('Mã xác thực'), {
+    target: { value: '12a456' },
+  });
+  expect(screen.getByLabelText('Mã xác thực')).toHaveValue('12456');
+  fireEvent.change(screen.getByLabelText('Mã xác thực'), {
+    target: { value: '123456' },
+  });
+  submit();
+
+  await vi.waitFor(() => expect(onChanged).toHaveBeenCalled());
+  expect(auth.changePassword).toHaveBeenCalledWith(
+    '22520001',
+    'matkhau123',
+    '123456',
+  );
+});
+
+it('shows the server message when the code cannot be sent (for example no email)', async () => {
+  const auth = studentAuth();
+  auth.sendActivationCode = vi
+    .fn()
+    .mockRejectedValue(new ApiError('Tài khoản chưa có Gmail', 400));
+  renderDialog(auth, true);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi mã xác thực' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Tài khoản chưa có Gmail',
+  );
+  expect(screen.queryByLabelText('Mật khẩu hiện tại')).not.toBeInTheDocument();
+});
+
+it('shows a wrong or expired code error and keeps the dialog open', async () => {
+  const auth = studentAuth();
+  auth.changePassword = vi
+    .fn()
+    .mockRejectedValue(new ApiError('Mã xác thực không đúng', 400));
+  const { onChanged } = renderDialog(auth, true);
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi mã xác thực' }));
+  await screen.findByLabelText('Mã xác thực');
+  fill('22520001', 'matkhau123', 'matkhau123');
+  fireEvent.change(screen.getByLabelText('Mã xác thực'), {
+    target: { value: '000000' },
+  });
+  submit();
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Mã xác thực không đúng',
+  );
+  expect(onChanged).not.toHaveBeenCalled();
+});
+
+it('blocks resending until the cooldown from the service ends', async () => {
+  const auth = studentAuth();
+  auth.sendActivationCode = vi.fn().mockResolvedValue({
+    expiresAt: '2099-01-01T00:10:00Z',
+    resendAvailableAt: new Date(Date.now() + 60_000).toISOString(),
+  });
+  renderDialog(auth, true);
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi mã xác thực' }));
+
+  const resend = await screen.findByRole('button', { name: /Gửi lại mã/ });
+  await vi.waitFor(() => expect(resend).toBeDisabled());
+  fireEvent.click(resend);
+  expect(auth.sendActivationCode).toHaveBeenCalledTimes(1);
 });

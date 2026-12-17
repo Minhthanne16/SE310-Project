@@ -516,7 +516,9 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
             });
             setUsers((list) =>
               list.map((u) =>
-                u.id === dialogUser.id ? { ...u, mustChangePassword: true } : u,
+                u.id === dialogUser.id
+                  ? { ...u, mustChangePassword: u.role !== 'Student' }
+                  : u,
               ),
             );
             closeDialog();

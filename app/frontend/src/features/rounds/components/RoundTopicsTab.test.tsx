@@ -145,6 +145,78 @@ it('blocks publishing after the registration deadline and leads to the config ta
   expect(onGoToConfig).toHaveBeenCalledTimes(2);
 });
 
+it('extends registration with a reason and then allows publishing', async () => {
+  const { roundService } = await setup(THS);
+  expect(strip()).toHaveTextContent('Chưa công bố và hạn đăng ký đã qua');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Gia hạn đăng ký' }));
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Gia hạn đăng ký đề tài',
+  });
+  expect(dialog).toHaveTextContent('hiện là 28/08/2026');
+
+  // Chưa nhập gì: báo lỗi theo ô và không gọi dịch vụ.
+  const spy = vi.spyOn(roundService, 'extendRegistration');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Gia hạn' }));
+  expect(within(dialog).getByText('Nhập hạn đăng ký mới.')).toBeInTheDocument();
+  expect(within(dialog).getByText('Nhập lý do gia hạn.')).toBeInTheDocument();
+  expect(spy).not.toHaveBeenCalled();
+
+  // Hạn không sau hạn cũ bị chặn ngay trên form.
+  fireEvent.change(within(dialog).getByLabelText('Hạn đăng ký mới'), {
+    target: { value: '28/08/2026' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Gia hạn' }));
+  expect(
+    within(dialog).getByText('Hạn mới phải sau hạn hiện tại (28/08/2026).'),
+  ).toBeInTheDocument();
+  expect(spy).not.toHaveBeenCalled();
+
+  fireEvent.change(within(dialog).getByLabelText('Hạn đăng ký mới'), {
+    target: { value: '05/11/2026' },
+  });
+  fireEvent.change(within(dialog).getByLabelText('Lý do gia hạn'), {
+    target: { value: '  Lỡ công bố  ' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Gia hạn' }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(spy).toHaveBeenCalledWith(THS, '2026-11-05', 'Lỡ công bố');
+  expect(strip()).toHaveTextContent('Đã hết hạn giảng viên gửi đề tài');
+  expect(strip()).toHaveTextContent('đến 23:59 ngày 05/11/2026');
+  expect(publishButton()).toBeEnabled();
+});
+
+it('shows the service error inside the extend dialog and keeps it open', async () => {
+  const { roundService } = await setup(THS);
+  vi.spyOn(roundService, 'extendRegistration').mockRejectedValue(
+    new Error('Hạn mới sau ngày bắt đầu mốc “Đề cương”.'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Gia hạn đăng ký' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Hạn đăng ký mới'), {
+    target: { value: '05/11/2026' },
+  });
+  fireEvent.change(within(dialog).getByLabelText('Lý do gia hạn'), {
+    target: { value: 'Lỡ công bố' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Gia hạn' }));
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Hạn mới sau ngày bắt đầu mốc “Đề cương”.',
+  );
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('offers no registration extension once topics are published', async () => {
+  await setup(VB1);
+  expect(
+    screen.queryByRole('button', { name: 'Gia hạn đăng ký' }),
+  ).not.toBeInTheDocument();
+});
+
 it('shows the published strip with the auto-closed registration and the new statuses', async () => {
   await setup(VB1);
   expect(strip()).toHaveTextContent('Đã công bố danh sách ngày 21/09/2026.');

@@ -60,11 +60,12 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
         return user.Id;
     }
 
-    private ChangeInitialPasswordHandler Activate(UserRepository users) =>
+    // Sinh viên đổi mật khẩu tự nguyện kèm OTP (PDR-083).
+    private ChangePasswordHandler Activate(UserRepository users) =>
         new(users, new FakePasswordHasher(), new TestTokenIssuer(), _clock);
 
-    private static ChangeInitialPasswordCommand Activation(Guid id, string code, string password = "newpassword1") =>
-        new(id, InitialStamp, new ChangeInitialPasswordDto { CurrentPassword = "22520001", NewPassword = password, ActivationCode = code });
+    private static ChangePasswordCommand Activation(Guid id, string code, string password = "newpassword1") =>
+        new(id, InitialStamp, new ChangePasswordDto { CurrentPassword = "22520001", NewPassword = password, ActivationCode = code });
 
     [PostgresFact]
     public async Task StaleLoginAndProfileWritesPreservePasswordAndDisabledStatus()
@@ -141,7 +142,6 @@ public sealed class UserConcurrencyTests : IAsyncLifetime
         Assert.Single(results, result => result.Success);
         await using var read = new ApplicationDbContext(_options);
         var saved = await read.Users.SingleAsync();
-        Assert.False(saved.MustChangePassword);
         Assert.Null(saved.ActivationCodeHash);
         Assert.Equal(results[0].Success ? "hash:newpassword1" : "hash:newpassword2", saved.PasswordHash);
     }

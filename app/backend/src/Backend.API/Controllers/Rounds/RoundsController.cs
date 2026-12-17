@@ -62,6 +62,11 @@ public sealed class RoundsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<RoundDto>>> UpdateMilestones(Guid id, RoundMilestonesInputDto dto, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new UpdateRoundMilestonesCommand(id, dto, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
 
+    [HttpPost("{id:guid}/extend-registration")]
+    [Authorize(Roles = AppRoles.AcademicAffairs)]
+    public async Task<ActionResult<ApiResponse<RoundDto>>> ExtendRegistration(Guid id, ExtendRegistrationDto dto, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new ExtendRegistrationCommand(id, dto, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
+
     [HttpPost("{id:guid}/open")]
     [Authorize(Roles = AppRoles.AcademicAffairs)]
     public async Task<ActionResult<ApiResponse<RoundDto>>> Open(Guid id, CancellationToken cancellationToken) =>

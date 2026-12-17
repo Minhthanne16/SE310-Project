@@ -26,7 +26,7 @@ public sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options, TimeProvi
         };
         // Tài khoản còn mật khẩu ban đầu không nhận claim vai trò, nên mọi endpoint
         // phân quyền theo vai trò đều trả 403 cho đến khi đổi mật khẩu.
-        if (user.MustChangePassword)
+        if (user.PasswordChangeRequired)
             claims.Add(new Claim(AppClaims.PasswordChangeRequired, "true"));
         else
             claims.Add(new Claim(AppClaims.Role, user.Role.ToString()));

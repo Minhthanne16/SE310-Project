@@ -664,6 +664,8 @@ const ProfileContent: React.FC<{
       {dialogOpen && (
         <ChangePasswordDialog
           authService={authService}
+          requiresCode={user.role === 'Student'}
+          email={user.email}
           onClose={closeDialog}
           onChanged={() => {
             closeDialog();

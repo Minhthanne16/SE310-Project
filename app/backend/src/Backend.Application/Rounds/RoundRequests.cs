@@ -26,6 +26,7 @@ public record UpdateRoundCommand(Guid Id, RoundInfoDto Round, Guid? ActorId = nu
 public record UpdateRoundGradingCommand(Guid Id, UpdateRoundGradingDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record GetProgramDefaultsQuery(string Program) : IRequest<ApiResponse<ProgramRoundDefaultsDto>>;
 public record UpdateRoundMilestonesCommand(Guid Id, RoundMilestonesInputDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
+public record ExtendRegistrationCommand(Guid Id, ExtendRegistrationDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record OpenRoundCommand(Guid Id, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record FinishRoundCommand(Guid Id, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 // ActorId: Giáo vụ công bố, ghi vào lịch sử từng đề tài (null = Hệ thống).
@@ -66,6 +67,9 @@ public static class RoundRules
     public const string MilestonesIncompleteMessage = "Chưa mở được đợt: các mốc thời gian chưa đầy đủ hoặc chưa hợp lệ.";
     public const string OnlyRunningPublishMessage = "Chỉ công bố được danh sách đề tài của đợt đang diễn ra.";
     public const string AlreadyPublishedMessage = "Danh sách đề tài của đợt đã được công bố.";
+    public const int MaxExtensionReasonLength = 800;
+    public const string ExtendAfterPublishedMessage = "Đề tài của đợt đã được công bố, không gia hạn đăng ký được nữa.";
+    public const string ExtendNeedsRegistrationMessage = "Mốc “Công bố đề tài · SV đăng ký” chưa có ngày, hãy đặt ngày ở tab Cấu hình.";
     public static string PendingTopicsMessage(int count) =>
         $"Còn {count} đề tài chưa công bố kết quả. Công bố hết ở trang Kết quả rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính.";
     // Đồng bộ với frontend (roundUtils.registrationEndedMessage).
@@ -371,6 +375,22 @@ public sealed class GetRoundsValidator : AbstractValidator<GetRoundsQuery>
     {
         RuleFor(x => x.Status).Must(s => RoundRules.TryParseStatusFilter(s, out _))
             .WithMessage("Trạng thái phải là Nháp, Đang diễn ra, Đã kết thúc hoặc Tất cả.");
+    }
+}
+
+public sealed class ExtendRegistrationValidator : AbstractValidator<ExtendRegistrationCommand>
+{
+    public ExtendRegistrationValidator()
+    {
+        RuleFor(x => x.Input).NotNull();
+        When(x => x.Input is not null, () =>
+        {
+            RuleFor(x => x.Input.NewEndDate).Must(d => RoundRules.TryParseDate(d, out _))
+                .WithMessage("Nhập hạn đăng ký mới theo dạng yyyy-MM-dd.");
+            RuleFor(x => x.Input.Reason).Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Nhập lý do gia hạn.")
+                .Must(r => r is null || r.Trim().Length <= RoundRules.MaxExtensionReasonLength)
+                .WithMessage($"Lý do tối đa {RoundRules.MaxExtensionReasonLength} ký tự.");
+        });
     }
 }
 

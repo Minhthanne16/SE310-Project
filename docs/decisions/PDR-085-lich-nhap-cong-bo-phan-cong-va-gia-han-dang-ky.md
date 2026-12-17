@@ -20,6 +20,14 @@ Người dùng xác nhận ngày 2026-12-15. Chốt câu 11 và 16–19 trong da
 - Khi Giáo vụ bỏ lỡ cửa sổ công bố đề tài, Giáo vụ có thể dời ngày kết thúc mốc đăng ký để mở lại cửa sổ cần thiết và công bố thủ công theo hạn mới.
 - Thao tác gia hạn chỉ dời ngày kết thúc mốc đăng ký. Phải có lý do, ghi người thực hiện, thời điểm, hạn cũ và hạn mới. Backend từ chối thay đổi làm sai thứ tự với các mốc đã diễn ra. Danh sách đề tài đã công bố không thể thu hồi.
 
+### Theo dõi triển khai gia hạn (audit B08, 2026-12-15)
+
+- Endpoint riêng cho Giáo vụ: `POST /api/rounds/{id}/extend-registration` với `{ newEndDate: "yyyy-MM-dd", reason }`; giao diện: nút “Gia hạn đăng ký” ở tab Đề tài của đợt.
+- Chỉ dời ngày kết thúc mốc “Công bố đề tài · SV đăng ký”, chỉ khi đợt chưa kết thúc và đề tài chưa công bố (hạn cũ đã qua hay chưa không ảnh hưởng). Lý do bắt buộc, tối đa 800 ký tự (như các lý do khác).
+- Hạn mới phải sau hạn cũ và qua quy tắc thứ tự mốc hiện có; thêm ràng buộc không vượt ngày bắt đầu của mốc kế tiếp (mốc kế được bắt đầu đúng ngày hạn mới, khớp mặc định mốc sau bắt đầu ngày mốc trước kết thúc). Ngày bắt đầu mốc kế là điều kiện suy từ câu “làm sai thứ tự với các mốc đã diễn ra”, cần người phụ trách sản phẩm xác nhận.
+- Audit đợt `RegistrationExtended` ghi người thực hiện, thời điểm, hạn cũ, hạn mới, lý do. Đợt đang diễn ra gửi thông báo đổi mốc theo đối tượng của mốc như khi sửa mốc.
+- Không đụng dữ liệu đã chuyển trạng thái theo hạn cũ; **chưa làm** “mở lại dữ liệu đã đóng theo hạn cũ”.
+
 ## Mặc định và kiểm tra thứ tự các mốc — Câu 17–18
 
 - Khi tạo đợt, dãy thời lượng mặc định theo thứ tự mốc 1–9 là **2–2–2–4–4–2–2–4–2 tuần**. Tự điền mặc định cho mốc 8 bắt đầu cùng ngày bắt đầu mốc 6 và mốc 9 bắt đầu cùng ngày kết thúc mốc 7.

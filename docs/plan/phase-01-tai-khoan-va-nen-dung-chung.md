@@ -16,6 +16,8 @@ Trên PostgreSQL/MinIO/Mailpit cô lập, full backend **686/686 pass, 0 skip** 
 
 **Cập nhật 2026-12-14:** [PDR-083](../decisions/PDR-083-mat-khau-truong-cap-va-doi-mat-khau-tu-nguyen.md) thay quy tắc lần đăng nhập đầu. Các bằng chứng đã ghi bên dưới phản ánh luồng cũ. Nghiệm thu luồng mới cần chứng minh Sinh viên vào thẳng bằng mật khẩu trường cấp, đổi tự nguyện cần OTP qua Gmail, và Giảng viên kích hoạt bằng lần đăng nhập thành công đầu tiên. Phần triển khai còn mở.
 
+**Cập nhật 2026-12-15 (audit B02):** Mã nguồn đã theo PDR-083: sinh viên vào thẳng bằng mật khẩu ban đầu (tạm là mã số sinh viên, nguồn thật vẫn chờ chốt), cờ “bắt buộc đổi” của sinh viên cũ bị bỏ qua, đổi mật khẩu tự nguyện của sinh viên cần OTP qua email, giảng viên không OTP. Bằng chứng: `AuthWorkflowTests`, `AuthApiTests` (`StudentWithInitialPasswordEntersDirectlyAndChangesPasswordWithOtp`), `UserManagementTests`, `UserImportTests`, `PasswordResetTests`, `LoginPage.test.tsx`, `ChangePasswordDialog.test.tsx` (SQLite/in-memory). **Chưa tick** các mục dưới vì chưa chạy lại test đồng thời trên PostgreSQL thật và chưa kiểm UI→API trên trình duyệt.
+
 **Tham chiếu:** [PDR-001](../decisions/PDR-001-vai-tro-va-quy-trinh-co-kiem-soat.md), [PDR-002](../decisions/PDR-002-xac-thuc-va-lo-trinh-ma-nguon.md), [PDR-003](../decisions/PDR-003-otp-kich-hoat-qua-email.md), [PDR-004](../decisions/PDR-004-nhap-tai-khoan-csv.md).
 
 **Công việc:**

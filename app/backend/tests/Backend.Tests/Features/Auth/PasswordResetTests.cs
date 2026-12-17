@@ -63,7 +63,8 @@ public sealed partial class PasswordResetTests
     {
         var disabled = _users.Add("22520002", "disabled@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: false);
         disabled.IsActive = false;
-        _users.Add("22520003", "pending@truong.edu.vn", "22520003", UserRole.Student, mustChange: true);
+        // Giảng viên còn mật khẩu ban đầu; sinh viên không còn trạng thái chờ (PDR-083).
+        _users.Add("GV0003", "pending@truong.edu.vn", "GV0003", UserRole.Lecturer, mustChange: true);
 
         var responses = new[]
         {
@@ -252,8 +253,11 @@ public sealed partial class PasswordResetTests
         await Request(_active.Email);
         var token = LastToken();
 
-        await _sender.Send(new ChangePasswordCommand(_active.Id, _active.SecurityStamp,
-            new ChangePasswordDto { CurrentPassword = "matkhau123", NewPassword = "DaDoiRoi123" }));
+        _active.ActivationCodeHash = "hash:123456"; // OTP đã gửi cho lần đổi mật khẩu của sinh viên
+        _active.ActivationCodeExpiresAt = DateTime.MaxValue;
+        var changed = await _sender.Send(new ChangePasswordCommand(_active.Id, _active.SecurityStamp,
+            new ChangePasswordDto { CurrentPassword = "matkhau123", NewPassword = "DaDoiRoi123", ActivationCode = "123456" }));
+        Assert.True(changed.Success);
 
         Assert.Equal("invalid", await Check(token));
         Assert.False((await Reset(token)).Success);

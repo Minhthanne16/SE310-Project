@@ -179,6 +179,11 @@ export function createApiRoundService(): RoundService {
     getLecturerHome: () => call<LecturerHome>('/lecturer/home'),
     markTopicsPublished: (id) =>
       call<Round>(`/rounds/${enc(id)}/topics/publish`, json('POST')),
+    extendRegistration: (id, newEndDate, reason) =>
+      call<Round>(
+        `/rounds/${enc(id)}/extend-registration`,
+        json('POST', { newEndDate, reason }),
+      ),
     remindUnassignedStudents: (id) =>
       call<ReminderResult>(
         `/rounds/${enc(id)}/reminders/unassigned-students`,

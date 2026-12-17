@@ -65,7 +65,7 @@ public sealed class UserManagementTests
         Assert.Equal("Nguyễn Văn An", dto.FullName);
         Assert.Equal("an.nv@truong.edu.vn", dto.Email);
         Assert.True(dto.IsActive);
-        Assert.True(dto.MustChangePassword);
+        Assert.False(dto.MustChangePassword);
         Assert.False(dto.HasData);
         // Trường không thuộc vai trò bị bỏ.
         Assert.Null(dto.Department);
@@ -170,7 +170,7 @@ public sealed class UserManagementTests
         Assert.Null(user.ActivationCodeExpiresAt);
         Assert.Null(user.ActivationCodeSentAt);
         Assert.Equal(0, user.ActivationCodeFailedAttempts);
-        Assert.True(user.MustChangePassword);
+        Assert.False(user.MustChangePassword);
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public sealed class UserManagementTests
     }
 
     [Fact]
-    public async Task ResetToUserCodeForcesAPasswordChangeAndEndsOpenSessions()
+    public async Task ResetToUserCodeEndsOpenSessionsWithoutForcingAStudentToChange()
     {
         var created = (await Create(NewStudent())).Response.Data!;
         var user = _users.All().Single(u => u.Id == created.Id);
@@ -283,12 +283,23 @@ public sealed class UserManagementTests
 
         Assert.Equal(UserCommandStatus.Ok, result.Status);
         Assert.Equal("hash:22520001", user.PasswordHash);
-        Assert.True(user.MustChangePassword);
+        Assert.False(user.MustChangePassword); // sinh viên vào thẳng bằng mật khẩu mới (PDR-083)
         Assert.Null(user.ActivationCodeHash);
         Assert.NotEqual(stamp, user.SecurityStamp);
         var audit = _users.Audits.Last();
         Assert.Equal(UserAuditActions.PasswordReset, audit.Action);
         Assert.DoesNotContain("matkhau", audit.Details!);
+    }
+
+    [Fact]
+    public async Task ResetOfALecturerStillForcesAPasswordChange()
+    {
+        var lecturer = _users.Add("GV0201", "gv0201@truong.edu.vn", "matkhau123", UserRole.Lecturer, mustChange: false);
+
+        var result = await _sender.Send(new ResetUserPasswordCommand(_staff.Id, lecturer.Id, null));
+
+        Assert.Equal(UserCommandStatus.Ok, result.Status);
+        Assert.True(lecturer.MustChangePassword);
     }
 
     [Fact]
@@ -306,7 +317,7 @@ public sealed class UserManagementTests
         Assert.Equal(UserCommandStatus.Rejected, sameAsCode.Status);
         Assert.Equal(UserCommandStatus.Ok, custom.Status);
         Assert.Equal("hash:matkhau123", user.PasswordHash);
-        Assert.True(user.MustChangePassword);
+        Assert.False(user.MustChangePassword);
         Assert.DoesNotContain(_users.Audits, a => a.Details?.Contains("matkhau123") == true);
     }
 
