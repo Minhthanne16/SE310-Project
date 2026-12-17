@@ -1741,6 +1741,63 @@ textarea:disabled,
   border-bottom: none;
 }
 
+.app-table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.app-table tbody tr:hover {
+  background: var(--table-head-bg);
+}
+
+/* Đang tải: khối giữ chỗ, dùng chung cho bảng và thẻ */
+.app-skeleton {
+  display: block;
+  height: 16px;
+  width: 100%;
+  border-radius: var(--radius-control-sm);
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    var(--surface-3) 50%,
+    var(--surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: app-skeleton 1.2s ease-in-out infinite;
+}
+
+@keyframes app-skeleton {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-skeleton {
+    animation: none;
+  }
+}
+
+/* Bảng rỗng hoặc lỗi tải: nằm trong khung bảng, dưới hàng tiêu đề */
+.data-table-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  text-align: center;
+}
+
+.data-table-state strong {
+  color: var(--ink);
+  font-size: var(--font-size-emphasis);
+}
+
+.data-table-state[role='alert'] p {
+  color: var(--danger-ink);
+}
+
 .data-table-bare {
   overflow-x: auto;
 }

@@ -271,7 +271,9 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 - Cả trang chưa có phiên: `app-gate` + `app-spinner` (28px, viền 3px, quay 0.8 giây; tắt khi `prefers-reduced-motion`), khung `role="status"`, spinner `aria-hidden`. Lỗi phiên: `app-gate` `role="alert"` + nút `app-button`. Chỉ `AppShell` dùng spinner.
 - Trong trang: `<p role="status" class="app-muted">Đang tải …</p>`.
 - Lỗi tải: `<section class="status-state" role="alert">`.
-- Skeleton: chưa định nghĩa.
+- Skeleton: `Skeleton` (`components/ui/Skeleton.tsx`, lớp `app-skeleton`, 16px cao, bo `--radius-control-sm`, ánh sáng chạy 1,2 giây, tắt khi `prefers-reduced-motion`), `aria-hidden`; vùng chứa đặt `aria-busy`.
+- Bảng `DataTable` có sẵn ba trạng thái qua prop: `loading` (5 hàng skeleton, `aria-busy`), `error` + `onRetry` (`role="alert"`, nút Thử lại, thay cho các hàng) và `empty={{ title, description? }}` (khi không có hàng). Trang mới dùng các prop này thay cho dòng chữ "Đang tải" tự viết; trang Quản lý người dùng đã chuyển sang.
+- Hàng bảng đổi nền khi rê chuột (`--table-head-bg`, 150ms).
 
 ## Giải thích: `InfoTip`
 
