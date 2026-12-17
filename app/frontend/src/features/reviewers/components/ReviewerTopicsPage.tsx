@@ -126,58 +126,55 @@ export const ReviewerTopicsPage: React.FC<ReviewerTopicsPageProps> = ({
               {`Chưa chấm (${todo.length})`}
             </button>
           </div>
-          {shown.length === 0 ? (
-            <p className="app-muted">Không còn đề tài nào chưa chấm.</p>
-          ) : (
-            <DataTable columns={REVIEW_TOPIC_COLUMNS}>
-              {shown.map((item) => (
-                <tr key={item.topicId}>
-                  <td className="rvw-nowrap">{item.code}</td>
-                  <td className="rvw-cell-title">{item.title}</td>
-                  <td>
-                    {item.group.length > 0
-                      ? item.group
-                          .map((m) => `${m.name} (${m.code})`)
-                          .join(', ')
-                      : '—'}
-                  </td>
-                  <td>{item.supervisor.name}</td>
-                  <td className="rvw-nowrap">
-                    {item.assignedAt
-                      ? formatDateTime(item.assignedAt).slice(0, 10)
-                      : '—'}
-                  </td>
-                  <td>
-                    {item.scored ? (
-                      <span className="app-chip app-chip-active">Đã chấm</span>
-                    ) : item.canScore ? (
-                      <span className="app-chip app-chip-info">Chưa chấm</span>
-                    ) : (
-                      <>
-                        <span className="app-chip app-chip-pending">
-                          Chưa đủ điều kiện chấm
+          <DataTable
+            columns={REVIEW_TOPIC_COLUMNS}
+            empty={{ title: 'Không còn đề tài nào chưa chấm.' }}
+          >
+            {shown.map((item) => (
+              <tr key={item.topicId}>
+                <td className="rvw-nowrap">{item.code}</td>
+                <td className="rvw-cell-title">{item.title}</td>
+                <td>
+                  {item.group.length > 0
+                    ? item.group.map((m) => `${m.name} (${m.code})`).join(', ')
+                    : '—'}
+                </td>
+                <td>{item.supervisor.name}</td>
+                <td className="rvw-nowrap">
+                  {item.assignedAt
+                    ? formatDateTime(item.assignedAt).slice(0, 10)
+                    : '—'}
+                </td>
+                <td>
+                  {item.scored ? (
+                    <span className="app-chip app-chip-active">Đã chấm</span>
+                  ) : item.canScore ? (
+                    <span className="app-chip app-chip-info">Chưa chấm</span>
+                  ) : (
+                    <>
+                      <span className="app-chip app-chip-pending">
+                        Chưa đủ điều kiện chấm
+                      </span>
+                      {item.scoreBlockedReason && (
+                        <span className="rvw-cell-note">
+                          {item.scoreBlockedReason}
                         </span>
-                        {item.scoreBlockedReason && (
-                          <span className="rvw-cell-note">
-                            {item.scoreBlockedReason}
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </td>
-                  <td>
-                    <Link
-                      href={`/de-tai/${encodeURIComponent(item.topicId)}`}
-                      className="app-button app-button-small"
-                      aria-label={`Mở ${item.code} ${item.title}`}
-                    >
-                      Mở
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
-          )}
+                      )}
+                    </>
+                  )}
+                </td>
+                <td>
+                  <Link
+                    href={`/de-tai/${encodeURIComponent(item.topicId)}`}
+                    className="app-button app-button-small"
+                    aria-label={`Mở ${item.code} ${item.title}`}
+                  >
+                    Mở
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </DataTable>
         </>
       )}
     </div>

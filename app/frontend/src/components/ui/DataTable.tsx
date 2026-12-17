@@ -23,6 +23,8 @@ interface DataTableProps {
   className?: string;
   // Đang tải: hiện các hàng giữ chỗ thay cho children.
   loading?: boolean;
+  // Lời thông báo cho trình đọc màn hình khi đang tải (vùng role="status", ẩn khỏi mắt).
+  loadingLabel?: string;
   // Lỗi tải: hiện thông báo (role="alert") và nút Thử lại nếu có onRetry.
   error?: string | null;
   onRetry?: () => void;
@@ -41,6 +43,7 @@ export const DataTable: React.FC<DataTableProps> = ({
   minWidth,
   framed = true,
   loading = false,
+  loadingLabel,
   error = null,
   onRetry,
   empty,
@@ -119,6 +122,11 @@ export const DataTable: React.FC<DataTableProps> = ({
               : children}
         </tbody>
       </table>
+      {loading && loadingLabel && (
+        <span role="status" className="app-visually-hidden">
+          {loadingLabel}
+        </span>
+      )}
       {!loading && message}
     </div>
   );
