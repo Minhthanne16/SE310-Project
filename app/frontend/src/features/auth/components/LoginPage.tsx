@@ -258,9 +258,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </button>
 
               <p className="login-note">
-                Mật khẩu ban đầu của sinh viên là mã sinh viên, có thể đổi sau ở
-                Hồ sơ. Giảng viên dùng mật khẩu do Giáo vụ cấp. Chưa có tài
-                khoản? Tài khoản do Giáo vụ cấp, hãy liên hệ Giáo vụ Khoa.
+                Tài khoản và mật khẩu ban đầu do Giáo vụ cấp cho sinh viên và
+                giảng viên; có thể đổi sau ở Hồ sơ. Chưa có tài khoản? Hãy liên
+                hệ Giáo vụ Khoa.
               </p>
             </form>
           ) : (

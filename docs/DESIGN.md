@@ -65,22 +65,22 @@ Hex trong các bảng dưới là giá trị đã giải qua `--p-*`.
 
 | Token | Hex | Dùng |
 | --- | --- | --- |
-| `--ink` | `#1a1a1a` | chữ chính, nút chính, viền nhấn |
-| `--ink-2` | `#3d3d3d` | chữ phụ đậm, hover nút chính |
-| `--muted` | `#5c5c5c` | chữ phụ, mô tả, tiêu đề cột |
-| `--muted-2` | `#737373` | nhãn nhóm menu, placeholder |
-| `--muted-3` | `#a3a3a3` | nút tắt, chữ trên nền tối; không dùng cho chữ đọc trên nền trắng |
-| `--line` | `#e5e5e5` | viền thẻ, đường kẻ |
-| `--line-soft` | `#f0f0ef` | đường kẻ rất nhạt |
-| `--line-input` | `#d4d4d4` | viền ô nhập, nút phụ |
+| `--ink` | `#0f172a` | chữ chính, viền nhấn |
+| `--ink-2` | `#1e293b` | chữ phụ đậm |
+| `--muted` | `#475569` | chữ phụ, mô tả, tiêu đề cột |
+| `--muted-2` | `#64748b` | nhãn nhóm menu, placeholder |
+| `--muted-3` | `#94a3b8` | nút tắt, chữ trên nền tối; không dùng cho chữ đọc trên nền trắng |
+| `--line` | `#e2e8f0` | viền thẻ, đường kẻ |
+| `--line-soft` | `#eef2f6` | đường kẻ rất nhạt |
+| `--line-input` | `#cbd5e1` | viền ô nhập, nút phụ |
 | `--surface` | `#ffffff` | nền thẻ, nền trang |
-| `--surface-2` | `#f2f2f1` | nền chip, tab chưa chọn, hover |
-| `--surface-3` | `#ebebea` | mục sidebar đang chọn |
-| `--canvas` | `#fafaf9` | nền ngoài, hàng tiêu đề bảng |
+| `--surface-2` | `#f1f5f9` | nền chip, tab chưa chọn, hover |
+| `--surface-3` | `#e8edf3` | mục sidebar đang chọn |
+| `--canvas` | `#f8fafc` | nền ngoài, hàng tiêu đề bảng |
 
 ### Nhấn, liên kết, vai trò
 
-`--accent #d4f26a` (logo, số đếm, tuần hiện tại; không làm màu chữ trên nền trắng), `--link #1f5fbf`, `--link-hover #174a94`, `--current-week-bg` (accent mờ cho cột Gantt). Vai trò: `--role-student`, `--role-lecturer`, `--role-affairs`.
+`--primary #0054a6` (xanh UIT: nút chính, liên kết, viền focus), `--primary-hover #003f7f`, `--accent #7dd3fc` (logo, số đếm, số đếm, tuần hiện tại; không làm màu chữ trên nền trắng), `--link` (= `--primary`), `--link-hover #003f7f`, `--current-week-bg` (accent mờ cho cột Gantt). Vai trò: `--role-student`, `--role-lecturer`, `--role-affairs`.
 
 ### Màu trạng thái (nền / chữ)
 
