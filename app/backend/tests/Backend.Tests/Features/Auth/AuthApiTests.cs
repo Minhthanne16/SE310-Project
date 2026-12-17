@@ -260,9 +260,9 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
         Assert.Contains("expires=Thu, 01 Jan 1970", setCookie, StringComparison.OrdinalIgnoreCase);
     }
 
-    private const string ImportCsv = "user_code,full_name,email,role,class_name,department\n" +
-                                     "{0},Nguyễn Văn An,{1},Student,KTPM2022,\n" +
-                                     "{2},,thieu.ten@truong.edu.vn,Student,KTPM2022,\n";
+    private const string ImportCsv = "user_code,full_name,email,role,class_name,department,password\n" +
+                                     "{0},Nguyễn Văn An,{1},Student,KTPM2022,,matkhau123\n" +
+                                     "{2},,thieu.ten@truong.edu.vn,Student,KTPM2022,,matkhau123\n";
 
     [Theory]
     [InlineData(UserRole.Student)]
@@ -288,7 +288,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
         Assert.Equal(2, data.GetProperty("totalRows").GetInt32());
         Assert.Equal(1, data.GetProperty("validRows").GetInt32());
         Assert.Equal(0, data.GetProperty("importedRows").GetInt32());
-        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync("/api/auth/login", new { email, password = code })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsJsonAsync("/api/auth/login", new { email, password = "matkhau123" })).StatusCode);
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
         Assert.Equal(1, data.GetProperty("importedRows").GetInt32());
         Assert.Equal(1, data.GetProperty("errorRows").GetInt32());
 
-        var login = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = code });
+        var login = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = "matkhau123" });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         Assert.False((await ReadJson(login)).GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
     }
