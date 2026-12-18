@@ -51,8 +51,8 @@ async function editGrading(weights: string[]) {
 
 describe('GradingConfigSection weight domain (A09 / PDR-082)', () => {
   it.each([
-    { weights: ['0', '1', '2', '2'], score: '7.40' },
-    { weights: ['100', '100', '100', '100'], score: '7.50' },
+    { weights: ['0', '1', '2', '2'], score: '7.4' },
+    { weights: ['100', '100', '100', '100'], score: '7.5' },
   ])('previews and explicitly saves $weights', async ({ weights, score }) => {
     const { round, save, onChanged } = await editGrading(weights);
     expect(

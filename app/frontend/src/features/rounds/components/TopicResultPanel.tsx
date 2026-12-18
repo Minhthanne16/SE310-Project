@@ -92,7 +92,7 @@ export const TopicResultPanel: React.FC<TopicResultPanelProps> = ({
       key: `${s.studentId}-${d.role}`,
       text: `${s.name}: ${d.role} ${formatComponentScore(
         s.scores[d.role],
-      )} lệch ${formatScore(d.diff)} so với điểm khóa luận`,
+      )} lệch ${formatDecimal(d.diff, 2)} so với điểm khóa luận`,
     })),
   );
 

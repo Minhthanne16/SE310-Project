@@ -85,8 +85,11 @@ public static class ScoreRules
 
         var total = items.Sum(i => i.Score ?? 0m);
         var scaled = template.MaxScore > 0 ? ThesisScore.ToScale10(total, template.MaxScore) : 0m;
-        return new ScoreEvaluation(errors, total, decimal.Round(scaled, 4, MidpointRounding.AwayFromZero), items);
+        return new ScoreEvaluation(errors, total, ToHalfPoint(scaled), items);
     }
+
+    // Điểm thành phần lẻ đến 0,5 (QĐ 159 Đ13, PDR-087): làm tròn nửa lên về bội số của 0,5.
+    public static decimal ToHalfPoint(decimal score) => Math.Round(score * 2, 0, MidpointRounding.AwayFromZero) / 2;
 
     // PDR-066: khi đủ bốn điểm, điểm thành phần lệch nếu |điểm − Điểm KL chưa làm tròn| ≥ ngưỡng của đợt.
     public static List<ScoreRole> Deviations(ScoreSet scores, RoundGradingConfig config)

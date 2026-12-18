@@ -61,9 +61,9 @@ public sealed class RoundGradingAndConfigTests : IDisposable
         Assert.Equal(7.50m, defaultScore);
 
         // Làm tròn nửa lên: ví dụ 1, 1, 1, 1 chia 4
-        // (8 + 7 + 8 + 6) / 4 = 29 / 4 = 7.25
+        // (8 + 7 + 8 + 6) / 4 = 29 / 4 = 7.25 → 7.3 (một chữ số)
         var equalCfg = new RoundGradingConfig { WeightChair = 1, WeightSecretary = 1, WeightSupervisor = 1, WeightReviewer = 1 };
-        Assert.Equal(7.25m, ThesisScore.Calculate(8m, 7m, 8m, 6m, equalCfg));
+        Assert.Equal(7.3m, ThesisScore.Calculate(8m, 7m, 8m, 6m, equalCfg));
     }
 
     [Theory]

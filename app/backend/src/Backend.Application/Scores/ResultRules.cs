@@ -26,9 +26,9 @@ public static class ResultRules
             : ThesisScore.WeightedAverage(scores[ScoreRole.Chair], scores[ScoreRole.Secretary], scores[ScoreRole.Supervisor],
                 scores[ScoreRole.Reviewer], cfg);
 
-    // Điểm KL làm tròn hai chữ số (PDR-008/065); null khi thiếu điểm.
+    // Điểm KL làm tròn một chữ số thập phân (QĐ 159 Đ13, PDR-087); null khi thiếu điểm.
     public static decimal? Final(IReadOnlyDictionary<ScoreRole, decimal> scores, RoundGradingConfig cfg) =>
-        Raw(scores, cfg) is { } raw ? Math.Round(raw, 2, MidpointRounding.AwayFromZero) : null;
+        Raw(scores, cfg) is { } raw ? Math.Round(raw, 1, MidpointRounding.AwayFromZero) : null;
 
     public sealed record Deviation(ScoreRole Role, decimal Diff);
 
@@ -95,6 +95,6 @@ public static class ResultRules
     // Dấu chấm thập phân (DESIGN/02, 2026-12-06), tối đa hai chữ số, không phụ thuộc văn hóa của máy chủ.
     public static string Format(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    // Điểm tổng (Điểm KL) luôn đủ hai chữ số thập phân: 9.00, 7.13 (DESIGN/02).
-    public static string FormatTotal(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+    // Điểm tổng (Điểm KL) luôn đủ một chữ số thập phân: 9.0, 7.1 (PDR-087).
+    public static string FormatTotal(decimal value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 }

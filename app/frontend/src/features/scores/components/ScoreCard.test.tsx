@@ -363,7 +363,7 @@ describe('ScoresTab · phiếu chấm', () => {
           code: '22520001',
           name: 'SV Một',
           scores: { CTHĐ: 8, TKHĐ: 9, CBHD: 8, CBPB: 8.5 },
-          total: 8.33,
+          total: 8.3,
           grade: 'Giỏi',
           deviations: [],
         },
@@ -378,7 +378,7 @@ describe('ScoresTab · phiếu chấm', () => {
 
     const mine = await screen.findByLabelText('Điểm của bạn');
     expect(mine).toHaveTextContent('CBPB8.5');
-    expect(mine).toHaveTextContent('Điểm khóa luận8.33 · Giỏi');
+    expect(mine).toHaveTextContent('Điểm khóa luận8.3 · Giỏi');
     expect(svc.getResult).toHaveBeenCalledWith('top-1');
     expect(svc.get).not.toHaveBeenCalled();
   });

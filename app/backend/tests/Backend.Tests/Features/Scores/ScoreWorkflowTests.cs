@@ -291,10 +291,10 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.Ok, last.Status);
         Assert.Equal(TopicStatus.Graded, (await Topic(t.Id)).Status);
         var view = await Result(t.Id, w.Staff);
-        // (8 + 9 + 2×8 + 2×8,5) / 6 = 8,333… → 8,33 Giỏi; (6 + 7 + 12 + 13) / 6 = 6,333… → 6,33 Trung bình.
-        Assert.Equal(8.33m, view.Students[0].Total);
+        // (8 + 9 + 2×8 + 2×8,5) / 6 = 8,333… → 8,3 Giỏi; (6 + 7 + 12 + 13) / 6 = 6,333… → 6,3 Trung bình.
+        Assert.Equal(8.3m, view.Students[0].Total);
         Assert.Equal("Giỏi", view.Students[0].Grade);
-        Assert.Equal(6.33m, view.Students[1].Total);
+        Assert.Equal(6.3m, view.Students[1].Total);
         Assert.Equal("Trung bình", view.Students[1].Grade);
         Assert.Equal(9m, view.Students[0].Scores["TKHĐ"]);
         var history = await History(t.Id);
@@ -312,21 +312,21 @@ public sealed class ScoreWorkflowTests : IDisposable
         await Ok(w, w.B, t, 0, "CBPB", 8);
         await Ok(w, w.D, t, 0, "TKHĐ", 8);
 
-        // Điểm KL = (c + 40) / 6; c = 5,6 lệch đúng 2,00 → chặn; 5,61 lệch 1,99 → lưu.
-        var atThreshold = await Save(w, w.D, t, 0, "CTHĐ", 5.6m);
+        // Điểm KL = (c + 40) / 6; c = 5,5 lệch 2,08 → chặn; c = 6 lệch 1,67 → lưu (điểm thành phần lẻ đến 0,5).
+        var atThreshold = await Save(w, w.D, t, 0, "CTHĐ", 5.5m);
         Assert.Equal(TopicResultStatus.Conflict, atThreshold.Status);
         Assert.Contains("lệch 2", atThreshold.Response.Message);
-        Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.D, t, 0, "CTHĐ", 5.61m)).Status);
+        Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.D, t, 0, "CTHĐ", 6m)).Status);
         Assert.Equal(TopicStatus.Graded, (await Topic(t.Id)).Status);
 
         // GVHD hạ điểm làm lộ điểm CTHĐ của hội đồng lệch: phiếu GVHD vẫn lưu, gắn cờ, báo cả Chủ tịch và Thư ký.
         var lower = await Save(w, w.A, t, 0, "CBHD", 6.5m);
         Assert.Equal(TopicResultStatus.Ok, lower.Status);
         Assert.Equal(TopicStatus.Graded, (await Topic(t.Id)).Status);
-        // KL = (5,61 + 8 + 13 + 19) / 6 = 7,6017: CTHĐ cách 1,99 → chưa lệch.
+        // KL = (6 + 8 + 13 + 19) / 6 = 7,667: CTHĐ cách 1,67 → chưa lệch.
         Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.B, t, 0, "CBPB", 9.5m)).Status);
         var flagged = await Save(w, w.A, t, 0, "CBHD", 9.5m);
-        // KL = (5,61 + 8 + 19 + 19) / 6 = 8,6017: CTHĐ cách 2,99 → lệch.
+        // KL = (6 + 8 + 19 + 19) / 6 = 8,667: CTHĐ cách 2,67 → lệch.
         Assert.Equal(TopicResultStatus.Ok, flagged.Status);
         Assert.Equal(TopicStatus.Deviation, (await Topic(t.Id)).Status);
         Assert.Equal(["Chair"], flagged.Response.Data!.Students.Single().DeviatedRoles);
@@ -358,12 +358,12 @@ public sealed class ScoreWorkflowTests : IDisposable
         await Ok(w, w.B, t, 0, "CBPB", 8);
         await Ok(w, w.D, t, 0, "TKHĐ", 8);
 
-        // Hệ số 1:1:1:1, ngưỡng 1,5: CT 6 → KL 7,5, lệch đúng 1,5 → chặn; CT 6,1 → lệch 1,425 → lưu, KL 7,53.
+        // Hệ số 1:1:1:1, ngưỡng 1,5: CT 6 → KL 7,5, lệch đúng 1,5 → chặn; CT 6,5 → lệch 1,125 → lưu, KL 7,6.
         Assert.Equal(TopicResultStatus.Conflict, (await Save(w, w.D, t, 0, "CTHĐ", 6)).Status);
-        var saved = await Save(w, w.D, t, 0, "CTHĐ", 6.1m);
+        var saved = await Save(w, w.D, t, 0, "CTHĐ", 6.5m);
         Assert.Equal(TopicResultStatus.Ok, saved.Status);
         var result = await Result(t.Id, w.Staff);
-        Assert.Equal(7.53m, result.Students[0].Total);
+        Assert.Equal(7.6m, result.Students[0].Total);
         Assert.Equal(1.5m, result.Config.DeviationThreshold);
     }
 
@@ -751,11 +751,11 @@ public sealed class ScoreWorkflowTests : IDisposable
     }
 
     [Theory]
-    [InlineData(7.125, 7.125, 7.125, 7.125, 7.13)]
-    [InlineData(7.124, 7.124, 7.124, 7.124, 7.12)]
+    [InlineData(7.15, 7.15, 7.15, 7.15, 7.2)]
+    [InlineData(7.149, 7.149, 7.149, 7.149, 7.1)]
     [InlineData(10, 10, 10, 10, 10)]
     [InlineData(0, 0, 0, 0, 0)]
-    public void FinalScoreRoundsHalfUpToTwoDecimals(decimal ct, decimal tk, decimal hd, decimal pb, decimal expected)
+    public void FinalScoreRoundsHalfUpToOneDecimal(decimal ct, decimal tk, decimal hd, decimal pb, decimal expected)
     {
         var scores = new Dictionary<ScoreRole, decimal>
             { [ScoreRole.Chair] = ct, [ScoreRole.Secretary] = tk, [ScoreRole.Supervisor] = hd, [ScoreRole.Reviewer] = pb };
@@ -767,12 +767,12 @@ public sealed class ScoreWorkflowTests : IDisposable
     [Fact]
     public void Pdr066ExampleFlagsOnlyTheChairScore()
     {
-        // Hệ số 1:1:2:2, CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7,33; chỉ CTHĐ lệch 2,33.
+        // Hệ số 1:1:2:2, CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7,3; chỉ CTHĐ lệch 2,33.
         var scores = new Dictionary<ScoreRole, decimal>
             { [ScoreRole.Chair] = 5, [ScoreRole.Secretary] = 7, [ScoreRole.Supervisor] = 8, [ScoreRole.Reviewer] = 8 };
         var deviation = Assert.Single(ResultRules.Deviations(scores, new RoundGradingConfig()));
         Assert.Equal(ScoreRole.Chair, deviation.Role);
         Assert.Equal(2.33m, deviation.Diff);
-        Assert.Equal(7.33m, ResultRules.Final(scores, new RoundGradingConfig()));
+        Assert.Equal(7.3m, ResultRules.Final(scores, new RoundGradingConfig()));
     }
 }

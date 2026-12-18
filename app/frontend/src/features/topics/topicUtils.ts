@@ -105,7 +105,7 @@ function weighted(
   return weight > 0 ? { sum, weight } : null;
 }
 
-// Điểm KL = Σ hệ số × điểm / Σ hệ số, làm tròn nửa lên hai chữ số (PDR-008/065);
+// Điểm KL = Σ hệ số × điểm / Σ hệ số, làm tròn nửa lên một chữ số (QĐ 159 Đ13, PDR-087);
 // chỉ tính khi đủ bốn phiếu.
 export function totalScore(
   scores: RoleScores,
@@ -113,7 +113,7 @@ export function totalScore(
 ): number | null {
   const w = weighted(scores, cfg);
   if (w === null) return null;
-  return Math.floor((2 * w.sum + w.weight) / (2 * w.weight)) / 100;
+  return Math.floor((2 * w.sum + 10 * w.weight) / (20 * w.weight)) / 10;
 }
 
 // PDR-066: một điểm lệch khi |điểm − Điểm KL chưa làm tròn| ≥ ngưỡng của đợt;

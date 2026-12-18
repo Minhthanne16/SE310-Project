@@ -139,13 +139,13 @@ public sealed class ScoreRulesTests
         Assert.Null(ResultRules.Final(three, noChair));
         Assert.Empty(ResultRules.Deviations(three, noChair));
 
-        // 1 : 1 : 1 : 1 → (7 + 7 + 7 + 7.5) / 4 = 7.125 → 7.13.
+        // 1 : 1 : 1 : 1 → (7 + 7 + 7 + 7.5) / 4 = 7.125 → 7.1.
         var equal = new RoundGradingConfig { WeightSupervisor = 1, WeightReviewer = 1 };
         var four = new Dictionary<ScoreRole, decimal>(three) { [ScoreRole.Chair] = 7.5m };
         Assert.Equal(7.125m, ResultRules.Raw(four, equal));
-        Assert.Equal(7.13m, ResultRules.Final(four, equal));
+        Assert.Equal(7.1m, ResultRules.Final(four, equal));
 
-        // Ngưỡng 0,374: 7.5 cách trung bình chưa làm tròn 0,375 (lệch), cách số đã làm tròn chỉ 0,37.
+        // Ngưỡng 0,374: 7.5 cách trung bình chưa làm tròn 0,375 (lệch), cách số đã làm tròn 7,1 là 0,4: vẫn xét trên giá trị chưa làm tròn.
         equal.DeviationThreshold = 0.374m;
         Assert.Contains(ResultRules.Deviations(four, equal), d => d.Role == ScoreRole.Chair);
     }

@@ -562,9 +562,9 @@ public sealed class EvaluationTemplateWorkflowTests : IDisposable
 public sealed class ThesisScoreTests
 {
     [Theory]
-    [InlineData(7.05, 8, 8.5, 8.5, 8.18)] // 49,05 / 6 = 8,175 → làm tròn nửa lên
+    [InlineData(7.05, 8, 8.5, 8.5, 8.2)] // 49,05 / 6 = 8,175 → làm tròn nửa lên một chữ số
     [InlineData(10, 10, 10, 10, 10)]
-    [InlineData(6, 7, 8, 9, 7.83)]
+    [InlineData(6, 7, 8, 9, 7.8)]
     public void CalculatesThesisScoreRoundingHalfAwayFromZero(double chair, double secretary, double supervisor, double reviewer, double expected) =>
         Assert.Equal((decimal)expected, ThesisScore.Calculate((decimal)chair, (decimal)secretary, (decimal)supervisor, (decimal)reviewer));
 
