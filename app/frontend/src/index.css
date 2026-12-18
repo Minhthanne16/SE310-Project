@@ -1710,6 +1710,7 @@ textarea:disabled,
 }
 
 .app-table-scroll {
+  position: relative; /* giữ chữ ẩn (absolute) trong khung cuộn, không làm trang tràn ngang */
   overflow-x: auto;
   border: 1px solid var(--table-line);
   border-radius: var(--table-radius);

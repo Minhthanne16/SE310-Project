@@ -143,8 +143,8 @@ public sealed class ScoreConcurrencyTests : IAsyncLifetime
             var saved = (await edit).Status == TopicResultStatus.Ok;
             var detail = await Query(db => db.TopicHistoryEntries
                 .Where(h => h.TopicId == t.Id && h.Action == "Xác nhận kết quả").Select(h => h.Detail!).SingleAsync());
-            // (8 + 8 + 2 × 9 + 2 × 8) / 6 = 8.33 nếu sửa kịp trước xác nhận.
-            Assert.Contains(saved ? "8.33" : "8.00", detail);
+            // (8 + 8 + 2 × 9 + 2 × 8) / 6 = 8.3 nếu sửa kịp trước xác nhận.
+            Assert.Contains(saved ? "8.3" : "8.0", detail);
             Assert.Equal(TopicStatus.Confirmed, await Query(db => db.ThesisTopics.Where(x => x.Id == t.Id).Select(x => x.Status).SingleAsync()));
         }
     }
