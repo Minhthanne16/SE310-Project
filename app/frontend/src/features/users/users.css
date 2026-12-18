@@ -1233,3 +1233,11 @@ tr.usr-row-new td {
   font-weight: 600;
   color: var(--ink);
 }
+
+.usr-dialog-title-tight {
+  gap: 4px;
+}
+
+.usr-dialog-title .usr-step-label {
+  font-weight: 600;
+}

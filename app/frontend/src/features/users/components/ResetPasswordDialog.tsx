@@ -116,7 +116,7 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
         onSubmit={handleSubmit}
         noValidate
       >
-        <div className="usr-dialog-title" style={{ gap: 4 }}>
+        <div className="usr-dialog-title usr-dialog-title-tight">
           <h2 id="reset-password-title" className="usr-h2-sm">
             Đặt lại mật khẩu
           </h2>
