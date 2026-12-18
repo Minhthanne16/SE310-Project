@@ -9,6 +9,10 @@ Ngày: 2026-12-17. Trạng thái: áp dụng. Nguồn: [Quy định KLTN của U
 3. Lệch điểm vẫn xét trên trung bình có hệ số chưa làm tròn (PDR-066, PDR-007 giữ nguyên).
 4. Độ lệch hiển thị vẫn hai chữ số (`2.33`); điểm trung bình thống kê giữ hai chữ số.
 
+5. Điểm CBPB **dưới 5** chỉ gửi thông báo trong hệ thống cho Giáo vụ (một lần khi điểm vừa xuống dưới 5), không chặn luồng chấm (OQ-044 c). Xử lý tiếp theo QĐ 159 Điều 13 do Khoa thực hiện ngoài hệ thống.
+6. Điểm lệch: giữ PDR-007 (chặn xác nhận tới khi sửa phiếu) (OQ-044 d).
+7. Đợt tạo mới mặc định mức tối đa **10 đề tài mỗi GVHD** (`RoundRules.DefaultLecturerLoadMax`, QĐ 159 Điều 4); vẫn chỉ cảnh báo như BUSINESS_RULES, Giáo vụ đổi được theo đợt. Không thêm trường học vị và quy tắc 1/3 thành viên ngoài (OQ-044 e, f).
+
 ## Hệ quả
 
 - Điểm biên đổi: ví dụ 4,96 trước đây là Không đạt, nay làm tròn thành 5,0 (Trung bình). Cận xếp loại của đợt (PDR-065) so với điểm đã làm tròn.

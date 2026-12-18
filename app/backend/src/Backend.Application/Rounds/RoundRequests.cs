@@ -48,6 +48,8 @@ public static class RoundRules
     public const int MaxTextLength = 200;
     public const int MaxCodesPerRequest = 500;
     public const int MaxLecturerLoad = 50;
+    // QĐ 159 Điều 4: mỗi CBHD tối đa 10 đề tài mỗi học kỳ; đợt mới mặc định mức này (chỉ cảnh báo, PDR-087).
+    public const int DefaultLecturerLoadMax = 10;
     // PDR-084 mục 3: trần chung MVP là 2 sinh viên/nhóm (khoảng 1–2, mặc định 2).
     public const int MinGroupSize = 1;
     public const int MaxGroupSizeLimit = 2;

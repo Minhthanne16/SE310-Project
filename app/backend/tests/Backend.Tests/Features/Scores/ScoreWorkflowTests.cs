@@ -341,6 +341,22 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Contains(await History(t.Id), h => h.Action == "Sửa điểm CTHĐ" && h.ActorUserId == w.C);
     }
 
+    // QĐ 159 Đ13 (PDR-087): CBPB dưới 5 chỉ báo Giáo vụ, không chặn và không báo lại khi sửa tiếp dưới 5.
+    [Fact]
+    public async Task ReviewerScoreBelowFiveNotifiesStaffOnceWithoutBlocking()
+    {
+        var w = await NewWorld();
+        var t = await NewTopic(w, 1);
+        Task<int> Warnings() => Read(db => db.Notifications.CountAsync(n => n.RecipientUserId == w.Staff && n.Text.Contains("dưới 5")));
+
+        await Ok(w, w.B, t, 0, "CBPB", 6);
+        Assert.Equal(0, await Warnings());
+        await Ok(w, w.B, t, 0, "CBPB", 4.5m);
+        Assert.Equal(1, await Warnings());
+        await Ok(w, w.B, t, 0, "CBPB", 4);
+        Assert.Equal(1, await Warnings());
+    }
+
     [Fact]
     public async Task DeviationUsesRoundWeightsAndThreshold()
     {

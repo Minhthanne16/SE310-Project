@@ -64,6 +64,8 @@ public class ScoreSheetRepository(ApplicationDbContext context) : IScoreSheetRep
             Round = round,
             Students = students,
             HasFinal = hasFinal,
+            StaffIds = await context.Users.AsNoTracking().Where(u => u.Role == UserRole.AcademicAffairs && u.IsActive)
+                .Select(u => u.Id).ToListAsync(cancellationToken),
             Council = council,
             AssignedTemplates = assignments.Where(a => templates.ContainsKey(a.TemplateId))
                 .ToDictionary(a => a.Role, a => templates[a.TemplateId]),
