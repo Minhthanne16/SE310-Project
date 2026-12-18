@@ -98,11 +98,12 @@ public sealed class GetRoundStatisticsHandler(
 
         var list = result.Response.Data;
         var rows = new List<TopicStatisticsRowDto>(list.Items.Count);
+        // Một truy vấn cho cả đợt thay vì một truy vấn mỗi đề tài.
+        var reportsByTopic = (await submissions.ListForTopicsAsync(list.Items.Where(t => t.Group.Count > 0).Select(t => t.Id).ToList(), cancellationToken))
+            .ToLookup(s => s.TopicId);
         foreach (var topic in list.Items)
         {
-            var reports = topic.Group.Count == 0
-                ? []
-                : await submissions.ListReportsAsync(topic.Id, cancellationToken);
+            var reports = reportsByTopic[topic.Id];
             var hasGroup = topic.Group.Count > 0 && topic.Status is not
                 ("Chờ GV duyệt" or "Bị từ chối" or "Đã hủy");
             var midterm = hasGroup && reports.Any(s => s.Kind == SubmissionKind.Midterm);
