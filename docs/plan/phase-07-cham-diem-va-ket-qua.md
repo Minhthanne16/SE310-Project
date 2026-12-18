@@ -33,7 +33,7 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [PDR-066](../decisions/PDR-066-lech-diem-so-voi-diem-khoa-luan.md) (thay PDR-007), [PDR-065](../decisions/PDR-065-cau-hinh-diem-theo-dot.md), [PDR-008](../decisions/PDR-008-lam-tron-diem-tong.md), R04/R09.
 
 **Công việc:**
-- [x] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065. *(Đồng bộ merge 02/12 trên nhánh `phuc`: cận xếp loại cấu hình theo đợt (PDR-065) đã nối vào kết quả: `ThesisGrade.Classify(điểm, cấu hình đợt)`; `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`, `RoundGradingAndConfigTests`.)*
+- [x] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065. *(Đồng bộ merge 02/12 trên nhánh `phuc`: cận xếp loại cấu hình theo đợt (PDR-065) đã nối vào kết quả: `ThesisGrade.Classify(điểm, cấu hình đợt)`; `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`, `RoundGradingAndConfigTests`.)* *(2026-12-17: quy tắc làm tròn đổi sang một chữ số, điểm thành phần lẻ 0,5 theo [PDR-087](../decisions/PDR-087-lam-tron-mot-chu-so-va-diem-le-nua.md); kiểm chứng `dotnet test` 855 qua với PostgreSQL tạm, Vitest 770 qua.)*
 - [x] Hiện thực xét lệch theo PDR-066: so từng điểm với điểm khóa luận có hệ số, ngưỡng theo đợt; cảnh báo trước khi lưu, chặn lưu khi điểm đang nhập lệch, lưu-gắn cờ-thông báo khi điểm người khác lệch; Giáo vụ không xác nhận được khi còn lệch.
 - [x] Tổng hợp trạng thái từng SV và đề tài khi một thành viên thiếu phiếu.
 

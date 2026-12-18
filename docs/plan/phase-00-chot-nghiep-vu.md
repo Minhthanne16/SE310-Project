@@ -49,7 +49,7 @@ Biến câu hỏi mở và các điểm bất nhất trong [REVIEW.md](REVIEW.md
 **Tham chiếu:** PDR-005–010/024–028/035–038/044/045/049/050; R02–R05, R08–R10, R14; [ROLES](../product/ROLES.md).
 
 **Công việc:**
-- [x] Giữ làm tròn theo PDR-008; áp dụng công thức có hệ số theo PDR-065 và xét từng điểm thành phần so với trung bình chưa làm tròn theo PDR-066 (thay PDR-007). Điểm hội đồng theo PDR-050/066; phạm vi quyền Chủ tịch còn OQ-034(a).
+- [x] Giữ làm tròn theo PDR-008; áp dụng công thức có hệ số theo PDR-065 và xét từng điểm thành phần so với trung bình chưa làm tròn theo PDR-066 (thay PDR-007). Điểm hội đồng theo PDR-050/066; phạm vi quyền Chủ tịch còn OQ-034(a). *(2026-12-17: quy tắc làm tròn đổi sang một chữ số, điểm thành phần lẻ 0,5 theo [PDR-087](../decisions/PDR-087-lam-tron-mot-chu-so-va-diem-le-nua.md); kiểm chứng `dotnet test` 855 qua với PostgreSQL tạm, Vitest 770 qua.)*
 - [x] Giữ PDR-024–028/035: Chủ tịch/Thư ký chung mẫu hội đồng nhưng phiếu riêng; mẫu đã gán đổi tiêu chí bằng phiên bản mới, khóa bản đang dùng từ phiếu đầu tiên, chỉ xóa Nháp chưa từng gán, Đóng chỉ ngăn gán mới; điểm phiếu cộng các tiêu chí cấp cuối có tổng tối đa 10.
 - [x] Giữ PDR-005 về mở lại trước công bố; áp dụng PDR-049 **thay PDR-009/010**: mỗi SV có bốn điểm riêng, nhưng chỉ xác nhận/công bố **cả đề tài** khi tất cả SV đủ điều kiện; xử lý lô và báo lý do theo **từng đề tài**.
 - [x] Đối chiếu quyền sửa họ tên theo PDR-036, phản hồi khôi phục mật khẩu theo PDR-037, thao tác ẩn thông báo theo PDR-038, giới hạn yêu cầu khôi phục theo PDR-044 và điều kiện tài khoản nhận thư theo PDR-045.
