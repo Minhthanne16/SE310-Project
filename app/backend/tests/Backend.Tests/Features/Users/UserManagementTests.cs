@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Backend.Application;
+using Backend.Application.Auth;
 using Backend.Application.Common.Security;
 using Backend.Application.Users;
 using Backend.Domain.Entities;
@@ -51,7 +52,7 @@ public sealed class UserManagementTests
     };
 
     [Fact]
-    public async Task CreateMakesAPendingAccountWithTheUserCodeAsInitialPassword()
+    public async Task CreateMakesAnAccountWithAOneTimeRandomPassword()
     {
         var result = await Create(new CreateUserDto
         {
@@ -70,7 +71,12 @@ public sealed class UserManagementTests
         // Trường không thuộc vai trò bị bỏ.
         Assert.Null(dto.Department);
         var saved = _users.All().Single(u => u.Id == dto.Id);
-        Assert.Equal("hash:22520001", saved.PasswordHash);
+        // PDR-088: mật khẩu ngẫu nhiên trả một lần, không phải mã sinh viên; có chữ và số, đạt chính sách.
+        Assert.NotNull(dto.InitialPassword);
+        Assert.Equal($"hash:{dto.InitialPassword}", saved.PasswordHash);
+        Assert.NotEqual("22520001", dto.InitialPassword);
+        Assert.InRange(dto.InitialPassword!.Length, PasswordPolicy.MinLength, PasswordPolicy.MaxLength);
+        Assert.True(PasswordPolicy.HasLetterAndDigit(dto.InitialPassword));
         var audit = Assert.Single(_users.Audits);
         Assert.Equal(UserAuditActions.Created, audit.Action);
         Assert.Equal(_staff.Id, audit.ActorUserId);
@@ -205,6 +211,7 @@ public sealed class UserManagementTests
         var created = (await Create(NewStudent())).Response.Data!;
         var user = _users.All().Single(u => u.Id == created.Id);
         var stamp = user.SecurityStamp;
+        var passwordHash = user.PasswordHash;
 
         var disabled = await _sender.Send(new SetUserStatusCommand(_staff.Id, created.Id, false));
         Assert.False(disabled.Response.Data!.IsActive);
@@ -212,7 +219,7 @@ public sealed class UserManagementTests
 
         var reactivated = await _sender.Send(new SetUserStatusCommand(_staff.Id, created.Id, true));
         Assert.True(reactivated.Response.Data!.IsActive);
-        Assert.Equal("hash:22520001", user.PasswordHash);
+        Assert.Equal(passwordHash, user.PasswordHash);
         Assert.Equal([UserAuditActions.Created, UserAuditActions.Disabled, UserAuditActions.Reactivated],
             _users.Audits.Select(a => a.Action));
     }
@@ -270,7 +277,7 @@ public sealed class UserManagementTests
     }
 
     [Fact]
-    public async Task ResetToUserCodeEndsOpenSessionsWithoutForcingAStudentToChange()
+    public async Task ResetToRandomPasswordEndsOpenSessionsWithoutForcingAStudentToChange()
     {
         var created = (await Create(NewStudent())).Response.Data!;
         var user = _users.All().Single(u => u.Id == created.Id);
@@ -282,7 +289,8 @@ public sealed class UserManagementTests
         var result = await _sender.Send(new ResetUserPasswordCommand(_staff.Id, created.Id, null));
 
         Assert.Equal(UserCommandStatus.Ok, result.Status);
-        Assert.Equal("hash:22520001", user.PasswordHash);
+        Assert.NotNull(result.Response.Data!.InitialPassword);
+        Assert.Equal($"hash:{result.Response.Data.InitialPassword}", user.PasswordHash);
         Assert.False(user.MustChangePassword); // sinh viên vào thẳng bằng mật khẩu mới (PDR-083)
         Assert.Null(user.ActivationCodeHash);
         Assert.NotEqual(stamp, user.SecurityStamp);

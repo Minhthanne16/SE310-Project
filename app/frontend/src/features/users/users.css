@@ -1241,3 +1241,17 @@ tr.usr-row-new td {
 .usr-dialog-title .usr-step-label {
   font-weight: 600;
 }
+
+.usr-issued-password {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: center;
+  user-select: all;
+}

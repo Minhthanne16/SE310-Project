@@ -11,8 +11,8 @@ interface ResetPasswordDialogProps {
   user: ManagedUser;
   userService: UserService;
   onClose: () => void;
-  // custom = Giáo vụ tự nhập mật khẩu mới; false = đặt về mã người dùng.
-  onDone: (custom: boolean) => void;
+  // generated = mật khẩu ngẫu nhiên backend sinh (hiện một lần); null = Giáo vụ tự nhập.
+  onDone: (generated: string | null) => void;
 }
 
 type Mode = 'default' | 'custom';
@@ -25,7 +25,7 @@ const RULE_LABELS = [
   'Hai ô khớp nhau',
 ];
 
-// Đặt lại mật khẩu cho người dùng: về mã người dùng (mật khẩu ban đầu) hoặc
+// Đặt lại mật khẩu cho người dùng: sinh ngẫu nhiên hoặc
 // nhập mật khẩu mới theo cùng quy tắc mật khẩu của hệ thống.
 export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
   user,
@@ -75,11 +75,12 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
     setSaving(true);
     setError(null);
     try {
-      await userService.resetPassword(
-        user.id,
-        mode === 'custom' ? next : undefined,
+      onDone(
+        await userService.resetPassword(
+          user.id,
+          mode === 'custom' ? next : undefined,
+        ),
       );
-      onDone(mode === 'custom');
     } catch (err: unknown) {
       setError(
         err instanceof Error && err.message
@@ -95,8 +96,8 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
   const options: Array<{ value: Mode; title: string; desc: string }> = [
     {
       value: 'default',
-      title: 'Đặt về mã người dùng',
-      desc: `Mật khẩu mới là ${user.userCode}.`,
+      title: 'Sinh mật khẩu ngẫu nhiên',
+      desc: 'Hệ thống sinh mật khẩu và hiện một lần để Giáo vụ báo lại.',
     },
     {
       value: 'custom',

@@ -8,6 +8,7 @@ import { FileUp, Plus, Search } from 'lucide-react';
 import { ROLE_LABEL } from '@/features/auth/roles';
 import { useSession } from '@/features/auth/session/SessionProvider';
 import { downloadErrorReport } from '@/features/users/csvReport';
+import { IssuedPasswordDialog } from '@/features/users/components/IssuedPasswordDialog';
 import { ResetPasswordDialog } from '@/features/users/components/ResetPasswordDialog';
 import { UserConfirmDialog } from '@/features/users/components/UserConfirmDialog';
 import { UserFormDrawer } from '@/features/users/components/UserFormDrawer';
@@ -87,6 +88,12 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
   const [importOpen, setImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Mật khẩu ngẫu nhiên vừa sinh, hiện một lần rồi xóa khỏi bộ nhớ (PDR-088).
+  const [issued, setIssued] = useState<{
+    fullName: string;
+    userCode: string;
+    password: string;
+  } | null>(null);
   // Tài khoản vừa tạo trong phiên, tô nền nhạt trong bảng.
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(new Set());
 
@@ -182,10 +189,17 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
   const closeImport = useCallback(() => setImportOpen(false), []);
 
   const handleSaved = (
-    saved: ManagedUser,
+    savedWithSecret: ManagedUser,
     mode: 'create' | 'edit',
     keepOpen = false,
   ) => {
+    const { initialPassword, ...saved } = savedWithSecret;
+    if (initialPassword)
+      setIssued({
+        fullName: saved.fullName,
+        userCode: saved.userCode,
+        password: initialPassword,
+      });
     setUsers((list) =>
       mode === 'create'
         ? [...list, saved]
@@ -196,7 +210,7 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
     notify({
       text:
         mode === 'create'
-          ? `Đã tạo tài khoản ${saved.userCode}. Mật khẩu ban đầu là mã người dùng.`
+          ? `Đã tạo tài khoản ${saved.userCode}.`
           : `Đã lưu thông tin ${saved.fullName}.`,
     });
   };
@@ -278,8 +292,8 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
           </div>
           <p>
             Tài khoản sinh viên, giảng viên và giáo vụ. Giáo vụ tạo tài khoản
-            trước khi ghi danh vào đợt; mật khẩu ban đầu là mã người dùng và
-            người dùng phải đổi ở lần đăng nhập đầu.
+            trước khi ghi danh vào đợt; mật khẩu ban đầu do hệ thống sinh ngẫu
+            nhiên (sinh viên) hoặc do Giáo vụ đặt, và hiện một lần để báo lại.
           </p>
         </div>
         <div className="usr-head-actions">
@@ -493,15 +507,25 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
         />
       )}
 
+      {issued && (
+        <IssuedPasswordDialog {...issued} onClose={() => setIssued(null)} />
+      )}
+
       {dialog?.kind === 'reset' && dialogUser && (
         <ResetPasswordDialog
           user={dialogUser}
           userService={userService}
           onClose={closeDialog}
-          onDone={(custom) => {
+          onDone={(generated) => {
             notify({
-              text: `Đã đặt lại mật khẩu cho ${dialogUser.fullName}${custom ? '.' : ' về mã người dùng.'}`,
+              text: `Đã đặt lại mật khẩu cho ${dialogUser.fullName}.`,
             });
+            if (generated)
+              setIssued({
+                fullName: dialogUser.fullName,
+                userCode: dialogUser.userCode,
+                password: generated,
+              });
             setUsers((list) =>
               list.map((u) =>
                 u.id === dialogUser.id

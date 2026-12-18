@@ -33,8 +33,8 @@ export interface UserService {
   setActive(id: string, active: boolean): Promise<ManagedUser>;
   // PDR-082: tham chiếu trả ApiError 409, không tự vô hiệu hóa; dùng setActive riêng.
   remove(id: string): Promise<'deleted'>;
-  // newPassword bỏ trống nghĩa là đặt về mã người dùng.
-  resetPassword(id: string, newPassword?: string): Promise<void>;
+  // newPassword bỏ trống: backend sinh mật khẩu ngẫu nhiên và trả về một lần.
+  resetPassword(id: string, newPassword?: string): Promise<string | null>;
   // Lịch sử thao tác trên tài khoản, mới nhất trước.
   getAudit(id: string): Promise<UserAuditEntry[]>;
   importPreview(file: File): Promise<UserImportReport>;
@@ -100,7 +100,7 @@ export function createUserService(): UserService {
             userCode: input.userCode,
             role: input.role,
             ...profileBody(input),
-            // Sinh viên dùng MSSV làm mật khẩu ban đầu và kích hoạt bằng OTP (PDR-055).
+            // Sinh viên: backend sinh mật khẩu ngẫu nhiên và trả về một lần (PDR-088).
             password: input.role === 'Student' ? null : input.password,
           }),
         ),
@@ -137,10 +137,11 @@ export function createUserService(): UserService {
     // POST /api/users/{id}/reset-password { newPassword | null }. Người dùng phải
     // đổi mật khẩu ở lần đăng nhập kế tiếp; phiên đang mở của họ hết hiệu lực.
     async resetPassword(id, newPassword) {
-      await apiRequest<ManagedUser>(
+      const user = await apiRequest<ManagedUser>(
         `/users/${encodeURIComponent(id)}/reset-password`,
         json('POST', { newPassword: newPassword ?? null }),
       );
+      return user.initialPassword ?? null;
     },
 
     // GET /api/users/{id}/audit → UserAuditEntryDto[].

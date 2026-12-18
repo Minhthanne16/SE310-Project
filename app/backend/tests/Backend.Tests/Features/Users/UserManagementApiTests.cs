@@ -177,7 +177,8 @@ public sealed class UserManagementApiTests : IClassFixture<AuthApiTests.AuthApiF
 
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, "/api/auth/me", targetCookie)).StatusCode);
-        var login = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = target.UserCode });
+        var generated = (await ReadJson(reset)).GetProperty("data").GetProperty("initialPassword").GetString();
+        var login = await Client().PostAsJsonAsync("/api/auth/login", new { email, password = generated });
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
         Assert.True((await ReadJson(login)).GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
 

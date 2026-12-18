@@ -245,7 +245,7 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
             ClassName = role == UserRole.Student ? UserFields.Clean(input.ClassName) : null,
             Department = role == UserRole.Lecturer ? UserFields.Clean(input.Department) : null,
             AcademicTitle = role == UserRole.Lecturer ? UserFields.Clean(input.AcademicTitle) : null,
-            // Sinh viên: mật khẩu ban đầu là mã, kích hoạt bằng OTP (PDR-004). Giảng viên, giáo vụ: dùng
+            // Sinh viên: mật khẩu ngẫu nhiên (PDR-088), đổi tự nguyện bằng OTP (PDR-083). Giảng viên, giáo vụ: dùng
             // ngay mật khẩu Giáo vụ đặt, không cần kích hoạt (PDR-055).
             IsActive = true,
             MustChangePassword = false,
@@ -259,9 +259,9 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
         if (await users.GetByEmailAsync(user.Email, cancellationToken) is not null)
             return UserCommandResult<UserDto>.Duplicate(UserFields.Email);
 
-        user.PasswordHash = PasswordPolicy.UsesActivationCode(role)
-            ? hasher.HashInitialPassword(user.UserCode)
-            : hasher.Hash(input.Password!);
+        // Sinh viên: mật khẩu ngẫu nhiên, trả về một lần cho Giáo vụ báo lại (PDR-088).
+        var generated = PasswordPolicy.UsesActivationCode(role) ? PasswordPolicy.Generate() : null;
+        user.PasswordHash = hasher.Hash(generated ?? input.Password!);
         try
         {
             await users.AddAsync(user, user.Audit(request.ActorId, UserAuditActions.Created, user.CreatedAt,
@@ -272,7 +272,9 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
             return UserCommandResult<UserDto>.Duplicate(
                 await users.DuplicateFieldAsync(user.UserCode, user.Email, null, cancellationToken));
         }
-        return UserCommandResult<UserDto>.Created(user.ToUserDto(hasData: false), "Đã thêm người dùng");
+        var created = user.ToUserDto(hasData: false);
+        created.InitialPassword = generated;
+        return UserCommandResult<UserDto>.Created(created, "Đã thêm người dùng");
     }
 }
 
@@ -406,9 +408,8 @@ public sealed class ResetUserPasswordHandler(IUserRepository users, IPasswordHas
             return UserCommandResult<UserDto>.Rejected("Mật khẩu mới phải khác mã người dùng.");
 
         var now = clock.GetUtcNow().UtcDateTime;
-        user.PasswordHash = request.NewPassword is null
-            ? hasher.HashInitialPassword(user.UserCode)
-            : hasher.Hash(request.NewPassword);
+        var generated = request.NewPassword is null ? PasswordPolicy.Generate() : null;
+        user.PasswordHash = hasher.Hash(generated ?? request.NewPassword!);
         // Giảng viên, Giáo vụ phải đổi lại mật khẩu ở lần đăng nhập kế tiếp; sinh viên vào thẳng bằng mật khẩu mới
         // (PDR-083). Phiên đang mở hết hiệu lực ngay.
         user.MustChangePassword = user.Role != UserRole.Student;
@@ -416,8 +417,9 @@ public sealed class ResetUserPasswordHandler(IUserRepository users, IPasswordHas
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.UpdatedAt = now;
         await users.UpdateAsync(user, user.Audit(request.ActorId, UserAuditActions.PasswordReset, now,
-            new { mode = request.NewPassword is null ? "userCode" : "custom" }), cancellationToken);
-        return UserCommandResult<UserDto>.Ok(user.ToUserDto(await users.HasDataAsync(user.Id, cancellationToken)),
-            "Đã đặt lại mật khẩu");
+            new { mode = generated is null ? "custom" : "generated" }), cancellationToken);
+        var result = user.ToUserDto(await users.HasDataAsync(user.Id, cancellationToken));
+        result.InitialPassword = generated;
+        return UserCommandResult<UserDto>.Ok(result, "Đã đặt lại mật khẩu");
     }, cancellationToken);
 }

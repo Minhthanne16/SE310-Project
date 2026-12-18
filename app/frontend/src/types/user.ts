@@ -17,6 +17,8 @@ export interface ManagedUser {
   mustChangePassword: boolean;
   // Đã phát sinh dữ liệu (đề tài, điểm...): chỉ được vô hiệu hóa, không xóa.
   hasData: boolean;
+  // Chỉ có trong phản hồi tạo/đặt lại mật khẩu ngẫu nhiên; hiện một lần, không lưu vào danh sách (PDR-088).
+  initialPassword?: string | null;
 }
 
 export type UserStatus = 'active' | 'pending' | 'disabled';
