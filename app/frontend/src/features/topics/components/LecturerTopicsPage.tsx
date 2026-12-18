@@ -511,9 +511,18 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
       )}
 
       {!current ? (
-        <p role="status" className="app-muted">
-          Đang tải đề tài...
-        </p>
+        <div className="tpc-tablebox">
+          <DataTable
+            framed={false}
+            minWidth={600}
+            aria-label="Đề tài của tôi"
+            columns={MY_TOPIC_COLUMNS}
+            loading
+            loadingLabel="Đang tải đề tài..."
+          >
+            {null}
+          </DataTable>
+        </div>
       ) : current.items.length === 0 ? (
         <section className="status-state app-empty">
           <h2>Chưa có đề tài</h2>

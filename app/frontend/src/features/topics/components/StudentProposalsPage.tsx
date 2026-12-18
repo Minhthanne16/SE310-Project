@@ -283,9 +283,18 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
         </div>
       )}
       {!data ? (
-        <p role="status" className="app-muted">
-          Đang tải đề xuất...
-        </p>
+        <div className="tpc-tablebox">
+          <DataTable
+            framed={false}
+            minWidth={1060}
+            aria-label="Đề xuất"
+            columns={ACTIVE_PROPOSAL_COLUMNS}
+            loading
+            loadingLabel="Đang tải đề xuất..."
+          >
+            {null}
+          </DataTable>
+        </div>
       ) : active.length === 0 ? (
         <section className="status-state app-empty">
           <h2>Chưa có đề xuất đang hoạt động</h2>

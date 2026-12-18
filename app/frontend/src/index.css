@@ -11,28 +11,29 @@
 :root {
   /* Màu */
   --p-white: #ffffff;
-  --p-gray-50: #fafaf9;
-  --p-gray-100: #f2f2f1;
-  --p-gray-150: #f0f0ef;
-  --p-gray-200: #ebebea;
-  --p-gray-300: #e5e5e5;
-  --p-gray-400: #d4d4d4;
-  --p-gray-500: #a3a3a3;
-  --p-gray-600: #737373;
-  --p-gray-700: #5c5c5c;
-  --p-gray-800: #3d3d3d;
-  --p-gray-900: #1a1a1a;
-  --p-gray-900-a10: rgba(26, 26, 26, 0.1);
-  --p-gray-900-a12: rgba(26, 26, 26, 0.12);
-  --p-gray-900-a18: rgba(26, 26, 26, 0.18);
-  --p-gray-900-a40: rgba(26, 26, 26, 0.4);
-  --p-lime-300: #d4f26a;
-  --p-lime-300-a33: rgba(212, 242, 106, 0.33);
+  --p-gray-50: #f8fafc;
+  --p-gray-100: #f1f5f9;
+  --p-gray-150: #eef2f6;
+  --p-gray-200: #e8edf3;
+  --p-gray-300: #e2e8f0;
+  --p-gray-400: #cbd5e1;
+  --p-gray-500: #94a3b8;
+  --p-gray-600: #64748b;
+  --p-gray-700: #475569;
+  --p-gray-800: #1e293b;
+  --p-gray-900: #0f172a;
+  --p-gray-900-a10: rgba(15, 23, 42, 0.1);
+  --p-gray-900-a12: rgba(15, 23, 42, 0.12);
+  --p-gray-900-a18: rgba(15, 23, 42, 0.18);
+  --p-gray-900-a40: rgba(15, 23, 42, 0.4);
+  --p-sky-300: #7dd3fc;
+  --p-sky-600-a10: rgba(2, 132, 199, 0.1);
   --p-blue-100: #e3ecfb;
   --p-blue-400: #5b8def;
-  --p-blue-700: #1f5fbf;
-  --p-blue-750: #1f4fa0;
-  --p-blue-800: #174a94;
+  --p-blue-600: #0054a6;
+  --p-blue-600-a25: rgba(0, 84, 166, 0.25);
+  --p-blue-750: #0b4a8f;
+  --p-blue-800: #003f7f;
   --p-amber-50: #fef4e2;
   --p-amber-200: #f0d9a8;
   --p-amber-800: #8a4b08;
@@ -95,11 +96,14 @@
   --canvas: var(--p-gray-50);
 
   /* Nhấn và liên kết */
-  --accent: var(--p-lime-300);
-  --link: var(--p-blue-700);
+  --accent: var(--p-sky-300);
+  /* Màu chủ đạo UIT: nút chính, liên kết, focus */
+  --primary: var(--p-blue-600);
+  --primary-hover: var(--p-blue-800);
+  --link: var(--primary);
   --link-hover: var(--p-blue-800);
   /* Nền cột tuần hiện tại trên Gantt */
-  --current-week-bg: var(--p-lime-300-a33);
+  --current-week-bg: var(--p-sky-600-a10);
 
   /* Trạng thái: chờ xử lý, cần chú ý, nháp */
   --warn-bg: var(--p-amber-50);
@@ -147,7 +151,7 @@
   --radius-control-sm: var(--p-radius-8);
   --radius-control: var(--p-radius-8);
   --radius-block: var(--p-radius-12);
-  --radius-card: var(--p-radius-16);
+  --radius-card: var(--p-radius-12);
   --radius-pill: var(--p-radius-999);
 
   /* Kích thước: vùng bấm tối thiểu 40px, hàng bấm được 44px */
@@ -166,7 +170,7 @@
   --shadow-menu: 0 10px 28px var(--p-gray-900-a10);
   --shadow-popup: 0 20px 48px var(--p-gray-900-a18);
   --shadow-drawer: -12px 0 32px var(--p-gray-900-a18);
-  --focus-ring: 0 0 0 3px var(--p-gray-900-a12);
+  --focus-ring: 0 0 0 3px var(--p-blue-600-a25);
   --overlay: var(--p-gray-900-a40);
 
   /* Phông (được nạp bằng next/font ở app/layout.tsx) */
@@ -185,8 +189,8 @@
   --button-ink: var(--ink);
   --button-line: var(--line-input);
   --button-radius: var(--radius-control-sm);
-  --button-primary-bg: var(--ink);
-  --button-primary-bg-hover: var(--ink-2);
+  --button-primary-bg: var(--primary);
+  --button-primary-bg-hover: var(--primary-hover);
   --button-primary-ink: var(--surface);
   --button-danger-bg-hover: var(--danger-bg-soft);
   --button-danger-ink: var(--danger-ink);
@@ -563,10 +567,14 @@ textarea:disabled,
 .login-submit {
   height: 48px;
   border-radius: 8px;
-  background: var(--ink);
+  background: var(--primary);
   color: var(--surface);
   font-size: var(--font-size-body);
   font-weight: 600;
+}
+
+.login-submit:hover:not(:disabled) {
+  background: var(--primary-hover);
 }
 
 .login-submit:disabled {
@@ -1731,6 +1739,63 @@ textarea:disabled,
 
 .app-table tbody tr:last-child td {
   border-bottom: none;
+}
+
+.app-table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.app-table tbody tr:hover {
+  background: var(--table-head-bg);
+}
+
+/* Đang tải: khối giữ chỗ, dùng chung cho bảng và thẻ */
+.app-skeleton {
+  display: block;
+  height: 16px;
+  width: 100%;
+  border-radius: var(--radius-control-sm);
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    var(--surface-3) 50%,
+    var(--surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: app-skeleton 1.2s ease-in-out infinite;
+}
+
+@keyframes app-skeleton {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-skeleton {
+    animation: none;
+  }
+}
+
+/* Bảng rỗng hoặc lỗi tải: nằm trong khung bảng, dưới hàng tiêu đề */
+.data-table-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  color: var(--muted);
+  font-size: var(--font-size-body);
+  text-align: center;
+}
+
+.data-table-state strong {
+  color: var(--ink);
+  font-size: var(--font-size-emphasis);
+}
+
+.data-table-state[role='alert'] p {
+  color: var(--danger-ink);
 }
 
 .data-table-bare {

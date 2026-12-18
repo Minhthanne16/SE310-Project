@@ -288,9 +288,18 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
         </div>
       )}
       {!data ? (
-        <p role="status" className="app-muted">
-          Đang tải đề xuất...
-        </p>
+        <div className="tpc-tablebox">
+          <DataTable
+            framed={false}
+            minWidth={1060}
+            aria-label="Đề xuất"
+            columns={LECTURER_PROPOSAL_COLUMNS}
+            loading
+            loadingLabel="Đang tải đề xuất..."
+          >
+            {null}
+          </DataTable>
+        </div>
       ) : displayed.length === 0 ? (
         <section className="status-state app-empty">
           <h2>

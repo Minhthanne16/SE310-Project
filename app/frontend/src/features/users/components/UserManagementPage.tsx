@@ -375,111 +375,99 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
         </div>
       </div>
 
-      {loading ? (
-        <p role="status" className="app-muted">
-          Đang tải danh sách người dùng...
-        </p>
-      ) : loadError ? (
-        <section className="status-state" role="alert">
-          <h2>Không tải được danh sách</h2>
-          <p>{loadError}</p>
-          <button type="button" className="usr-btn" onClick={() => void load()}>
-            Thử lại
-          </button>
-        </section>
-      ) : (
-        <div className="usr-table-box">
-          <div className="usr-table-scroll">
-            <DataTable
-              framed={false}
-              minWidth={928}
-              aria-label="Danh sách người dùng"
-              columns={USER_COLUMNS}
-            >
-              {visible.map((user) => {
-                const status = getUserStatus(user);
-                return (
-                  <tr
-                    key={user.id}
-                    className={freshIds.has(user.id) ? 'usr-row-new' : ''}
-                  >
-                    <td className="usr-code">{user.userCode}</td>
-                    <td>
-                      <span className="usr-person">
-                        <span className="usr-name">
-                          {user.fullName}
-                          {isSelf(user) && <span className="usr-me">Bạn</span>}
-                        </span>
-                        <span className="usr-email">{user.email}</span>
+      <div className="usr-table-box">
+        <div className="usr-table-scroll">
+          <DataTable
+            framed={false}
+            minWidth={928}
+            aria-label="Danh sách người dùng"
+            columns={USER_COLUMNS}
+            loading={loading}
+            error={loadError}
+            onRetry={() => void load()}
+            empty={{
+              title:
+                users.length === 0
+                  ? 'Chưa có người dùng nào. Thêm thủ công hoặc nhập từ tệp CSV.'
+                  : 'Không có người dùng nào khớp bộ lọc.',
+            }}
+          >
+            {visible.map((user) => {
+              const status = getUserStatus(user);
+              return (
+                <tr
+                  key={user.id}
+                  className={freshIds.has(user.id) ? 'usr-row-new' : ''}
+                >
+                  <td className="usr-code">{user.userCode}</td>
+                  <td>
+                    <span className="usr-person">
+                      <span className="usr-name">
+                        {user.fullName}
+                        {isSelf(user) && <span className="usr-me">Bạn</span>}
                       </span>
-                    </td>
-                    <td>
-                      <span className={`usr-role usr-role-${user.role}`}>
-                        {ROLE_LABEL[user.role]}
-                      </span>
-                    </td>
-                    <td>{orgOf(user)}</td>
-                    <td className="usr-tabular">
-                      {formatDateOrDash(user.dateOfBirth)}
-                    </td>
-                    <td>
-                      <span className={`usr-status usr-status-${status}`}>
-                        {USER_STATUS_LABEL[status]}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="usr-btn usr-btn-sm"
-                        aria-haspopup="dialog"
-                        aria-label={`Sửa ${user.fullName}`}
-                        onClick={() =>
-                          setDrawer({ mode: 'edit', userId: user.id })
-                        }
-                      >
-                        Sửa
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </DataTable>
-          </div>
-          {filtered.length === 0 && (
-            <div className="usr-empty">
-              {users.length === 0
-                ? 'Chưa có người dùng nào. Thêm thủ công hoặc nhập từ tệp CSV.'
-                : 'Không có người dùng nào khớp bộ lọc.'}
-            </div>
-          )}
-          <nav className="usr-table-foot" aria-label="Phân trang">
-            <span>
-              Hiển thị {visible.length} trên {filtered.length} người dùng
-            </span>
-            <span className="usr-pager">
-              <button
-                type="button"
-                className="usr-btn usr-btn-sm"
-                disabled={currentPage <= 1}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                Trước
-              </button>
-              <span>
-                Trang {currentPage} / {pageCount}
-              </span>
-              <button
-                type="button"
-                className="usr-btn usr-btn-sm"
-                disabled={currentPage >= pageCount}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                Sau
-              </button>
-            </span>
-          </nav>
+                      <span className="usr-email">{user.email}</span>
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`usr-role usr-role-${user.role}`}>
+                      {ROLE_LABEL[user.role]}
+                    </span>
+                  </td>
+                  <td>{orgOf(user)}</td>
+                  <td className="usr-tabular">
+                    {formatDateOrDash(user.dateOfBirth)}
+                  </td>
+                  <td>
+                    <span className={`usr-status usr-status-${status}`}>
+                      {USER_STATUS_LABEL[status]}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="usr-btn usr-btn-sm"
+                      aria-haspopup="dialog"
+                      aria-label={`Sửa ${user.fullName}`}
+                      onClick={() =>
+                        setDrawer({ mode: 'edit', userId: user.id })
+                      }
+                    >
+                      Sửa
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
         </div>
-      )}
+        <nav className="usr-table-foot" aria-label="Phân trang">
+          <span>
+            Hiển thị {visible.length} trên {filtered.length} người dùng
+          </span>
+          <span className="usr-pager">
+            <button
+              type="button"
+              className="usr-btn usr-btn-sm"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Trước
+            </button>
+            <span>
+              Trang {currentPage} / {pageCount}
+            </span>
+            <button
+              type="button"
+              className="usr-btn usr-btn-sm"
+              disabled={currentPage >= pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Sau
+            </button>
+          </span>
+        </nav>
+      </div>
 
       {drawer && (drawer.mode === 'create' || editingUser) && (
         <UserFormDrawer

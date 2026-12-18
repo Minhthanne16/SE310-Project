@@ -328,9 +328,18 @@ export const TopicListPage: React.FC<TopicListPageProps> = ({
           </button>
         </section>
       ) : !current ? (
-        <p role="status" className="app-muted">
-          Đang tải danh sách đề tài...
-        </p>
+        <div className="tpc-tablebox">
+          <DataTable
+            framed={false}
+            minWidth={928}
+            aria-label="Danh sách đề tài"
+            columns={TOPIC_LIST_COLUMNS}
+            loading
+            loadingLabel="Đang tải danh sách đề tài..."
+          >
+            {null}
+          </DataTable>
+        </div>
       ) : (
         <div className="tpc-tablebox" aria-busy={loading}>
           <DataTable framed={false} minWidth={928} columns={TOPIC_LIST_COLUMNS}>
