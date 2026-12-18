@@ -19,6 +19,8 @@ public class UserDto
     public bool MustChangePassword { get; set; }
     // Có bản ghi nghiệp vụ tham chiếu: chỉ được vô hiệu hóa, không xóa.
     public bool HasData { get; set; }
+    // Chỉ có trong phản hồi tạo/đặt lại mật khẩu ngẫu nhiên, hiện một lần cho Giáo vụ (PDR-088); không lưu dạng rõ.
+    public string? InitialPassword { get; set; }
 }
 
 public class CreateUserDto : IUserProfileInput
@@ -53,7 +55,7 @@ public class UserStatusDto
 
 public class ResetUserPasswordDto
 {
-    // null: đặt về mật khẩu ban đầu là mã người dùng.
+    // null: hệ thống sinh mật khẩu ngẫu nhiên, trả một lần (PDR-088).
     public string? NewPassword { get; set; }
 }
 

@@ -284,7 +284,7 @@ export const UserImportDialog: React.FC<UserImportDialogProps> = ({
         <div className="usr-dialog-head">
           <div className="usr-dialog-title">
             <h2 id="import-title">Nhập người dùng từ Excel hoặc CSV</h2>
-            <span style={{ fontWeight: 600 }}>{STEP_LABEL[step]}</span>
+            <span className="usr-step-label">{STEP_LABEL[step]}</span>
           </div>
           <button
             type="button"

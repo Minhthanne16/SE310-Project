@@ -130,7 +130,7 @@ it('lists supervised topics with stage chips, badges and filters', async () => {
   expect(row).toHaveTextContent('Nộp trễ12/11/2026');
   expect(row).toHaveTextContent('Chưa nộpHạn 21/12/2026');
   expect(row).toHaveTextContent('Chưa mở');
-  expect(within(table).getByText('8.50')).toBeInTheDocument();
+  expect(within(table).getByText('8.5')).toBeInTheDocument();
 
   fireEvent.change(
     screen.getByRole('combobox', { name: 'Lọc theo chương trình' }),

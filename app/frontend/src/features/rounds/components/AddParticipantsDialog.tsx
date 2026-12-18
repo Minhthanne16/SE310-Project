@@ -406,7 +406,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
                   <span>Trạng thái</span>
                 </div>
                 {shown.length === 0 && (
-                  <p className="rnd-hint" style={{ padding: '12px 16px' }}>
+                  <p className="rnd-hint rnd-hint-pad">
                     Không có người phù hợp bộ lọc.
                   </p>
                 )}
@@ -516,9 +516,7 @@ export const AddParticipantsDialog: React.FC<AddParticipantsDialogProps> = ({
                       <td>{i + 1}</td>
                       <td>{r.code}</td>
                       <td>
-                        <b style={{ fontWeight: 600 }}>
-                          {r.participant?.name ?? '—'}
-                        </b>
+                        <b>{r.participant?.name ?? '—'}</b>
                         {r.participant && (
                           <small className="rnd-meta">
                             {' '}

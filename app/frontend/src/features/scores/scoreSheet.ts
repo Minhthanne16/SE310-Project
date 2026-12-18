@@ -95,6 +95,9 @@ export function criterionTotal(
   return any ? Math.round(sum * 100) / 100 : null;
 }
 
+// Điểm thành phần lẻ đến 0,5, làm tròn nửa lên như ScoreRules.ToHalfPoint ở backend (PDR-087).
+export const toHalfPoint = (score: number) => Math.round(score * 2) / 2;
+
 // Quy tổng về thang 10 như backend (mẫu có thang khác 10).
 export function toScale10(total: number, maxScore: number): number {
   return maxScore === 10 ? total : (total * 10) / maxScore;

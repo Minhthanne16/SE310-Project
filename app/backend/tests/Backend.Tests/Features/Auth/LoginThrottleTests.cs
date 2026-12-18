@@ -291,7 +291,6 @@ public sealed class LoginThrottleTests : IDisposable
     {
         private readonly FakePasswordHasher _inner = new();
         public string Hash(string password) => _inner.Hash(password);
-        public string HashInitialPassword(string userCode) => _inner.HashInitialPassword(userCode);
         public bool Verify(string password, string hash)
         {
             arrived.Signal();

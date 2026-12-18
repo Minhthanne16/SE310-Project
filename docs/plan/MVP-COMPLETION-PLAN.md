@@ -306,7 +306,7 @@ Mỗi task dưới đây có kích thước S hoặc M. Khi thực hiện phải
 
 #### G7.2 — Công thức, cảnh báo và trạng thái đề tài
 
-- [x] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008). *(2026-12-01: `ScoreRules.Final`, `ThesisGrade.Classify`; test 7,125 → 7,13 và hệ số khác mặc định.)* *(Đồng bộ merge 02/12 trên nhánh `phuc`: xếp loại theo cận của đợt (PDR-065), `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`.)*
+- [x] Tính điểm khóa luận theo hệ số của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học hai chữ số, xếp loại theo bảng của đợt (PDR-065, PDR-008). *(2026-12-01: `ScoreRules.Final`, `ThesisGrade.Classify`; test 7,125 → 7,13 và hệ số khác mặc định.)* *(Đồng bộ merge 02/12 trên nhánh `phuc`: xếp loại theo cận của đợt (PDR-065), `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`.)* *(2026-12-17: quy tắc làm tròn đổi sang một chữ số, điểm thành phần lẻ 0,5 theo [PDR-087](../decisions/PDR-087-lam-tron-mot-chu-so-va-diem-le-nua.md); kiểm chứng `dotnet test` 855 qua với PostgreSQL tạm, Vitest 770 qua.)*
 - [x] Khi đủ bốn điểm, so từng điểm với điểm khóa luận có hệ số; lệch từ ngưỡng của đợt trở lên thì cảnh báo trước khi lưu, chặn lưu nếu điểm đang nhập bị lệch, lưu-gắn cờ-thông báo nếu điểm của người khác bị lệch; chặn Giáo vụ xác nhận đề tài khi còn lệch (PDR-066, PDR-049). *(2026-12-01: biên 2,00/1,99, chặn/gắn cờ/thông báo, chặn xác nhận có test backend và frontend.)*
 
 #### G7.3 — Xác nhận/công bố đơn lẻ và theo lô

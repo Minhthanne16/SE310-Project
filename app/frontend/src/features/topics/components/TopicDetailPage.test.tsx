@@ -225,8 +225,8 @@ it('shows per-role scores, the weighted total and the formula note', async () =>
   await renderDetail('t-vb1-25-01');
   tab('Điểm');
   const row = (await screen.findByText('Đinh Công Minh')).closest('tr')!;
-  // (8.5 + 8.5 + 2×9 + 2×8.5) / 6 = 8.67
-  for (const text of ['8.5', '9.0', '8.67'])
+  // (8.5 + 8.5 + 2×9 + 2×8.5) / 6 = 8.7
+  for (const text of ['8.5', '9.0', '8.7'])
     expect(within(row).getAllByText(text).length).toBeGreaterThan(0);
   expect(screen.getByText(/HD × 2/)).toBeInTheDocument();
   for (const name of [

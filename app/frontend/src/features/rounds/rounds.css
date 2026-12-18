@@ -2800,3 +2800,23 @@ button.rnd-link {
   justify-content: space-between;
   gap: 12px;
 }
+
+.rnd-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rnd-dialog-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rnd-span-all {
+  grid-column: 1 / -1;
+}
+
+.rnd-hint-pad {
+  padding: 12px 16px;
+}

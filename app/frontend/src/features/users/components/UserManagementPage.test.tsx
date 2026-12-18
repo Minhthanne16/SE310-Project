@@ -14,7 +14,10 @@ import {
   DuplicateUserError,
   type UserService,
 } from '@/features/users/services/userService';
-import { createFakeUserService } from '@/test/fakeUserService';
+import {
+  createFakeUserService,
+  FAKE_GENERATED_PASSWORD,
+} from '@/test/fakeUserService';
 import type { CurrentUser } from '@/types/auth';
 import type { UserImportReport } from '@/types/user';
 import { UserManagementPage } from './UserManagementPage';
@@ -152,8 +155,14 @@ it('reports duplicate code and duplicate email with the owning account', async (
   fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
   expect(await screen.findByText('22529999')).toBeInTheDocument();
   expect(await screen.findByRole('status')).toHaveTextContent(
-    'Đã tạo tài khoản 22529999. Mật khẩu ban đầu là mã người dùng.',
+    'Đã tạo tài khoản 22529999.',
   );
+  // Sinh viên mới tạo: mật khẩu ngẫu nhiên hiện một lần (PDR-088).
+  expect(
+    within(
+      await screen.findByRole('dialog', { name: 'Mật khẩu ban đầu' }),
+    ).getByText(FAKE_GENERATED_PASSWORD),
+  ).toBeVisible();
 });
 
 it('shows the service duplicate error when the backend rejects after the pre-check', async () => {
@@ -277,7 +286,7 @@ it('reactivates a disabled account through the status endpoint', async () => {
   ).toMatchObject({ isActive: true });
 });
 
-it('resets a password to the user code without typing anything', async () => {
+it('resets a password to a generated one shown once, without typing anything', async () => {
   const service = await renderPage();
   const reset = vi.spyOn(service, 'resetPassword');
   edit('Lê Thị Bình');
@@ -289,9 +298,16 @@ it('resets a password to the user code without typing anything', async () => {
   await waitFor(() =>
     expect(reset).toHaveBeenCalledWith(expect.any(String), undefined),
   );
-  expect(await screen.findByRole('status')).toHaveTextContent(
-    'Đã đặt lại mật khẩu cho Lê Thị Bình về mã người dùng.',
+  const issued = await screen.findByRole('dialog', {
+    name: 'Mật khẩu ban đầu',
+  });
+  expect(within(issued).getByText(FAKE_GENERATED_PASSWORD)).toBeVisible();
+  fireEvent.click(
+    within(issued).getByRole('button', { name: 'Đã báo cho người dùng' }),
   );
+  expect(
+    screen.queryByRole('dialog', { name: 'Mật khẩu ban đầu' }),
+  ).not.toBeInTheDocument();
 });
 
 it('resets a password to a custom value only when it follows the rules', async () => {

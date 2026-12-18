@@ -147,7 +147,7 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         var name = $"Đợt tải {Guid.NewGuid().ToString("N")[..8]}";
         var created = await ReadJson(await Send(HttpMethod.Post, "/api/rounds", cookie, new { name, program = "Văn bằng 1", periodLabel = "K1" }));
         var id = created.GetProperty("data").GetProperty("id").GetGuid();
-        Assert.Equal(0, created.GetProperty("data").GetProperty("lecturerLoadMax").GetInt32());
+        Assert.Equal(10, created.GetProperty("data").GetProperty("lecturerLoadMax").GetInt32());
 
         var saved = await Send(HttpMethod.Put, $"/api/rounds/{id}", cookie,
             new { name, program = "Văn bằng 1", periodLabel = "K1", lecturerLoadMin = 2, lecturerLoadMax = 5 });

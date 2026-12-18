@@ -235,7 +235,7 @@ export function calculateWeightedScore(
     scores.supervisor * weights.weightSupervisor +
     scores.reviewer * weights.weightReviewer;
   const raw = weighted / sumWeights;
-  return Math.round((raw + Number.EPSILON) * 100) / 100;
+  return Math.round((raw + Number.EPSILON) * 10) / 10;
 }
 
 export interface RoundLecturerRole {

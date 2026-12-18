@@ -102,7 +102,6 @@ public sealed class DataSeederTests : IDisposable
     private sealed class TestPasswordHasher : IPasswordHasher
     {
         public string Hash(string password) => $"hash:{password}";
-        public string HashInitialPassword(string userCode) => $"hash:{userCode}";
         public bool Verify(string password, string hash) => hash == $"hash:{password}";
     }
 }

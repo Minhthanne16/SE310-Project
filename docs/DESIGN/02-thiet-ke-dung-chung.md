@@ -68,7 +68,7 @@ Bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md) (nguồn chuẩ
 ## Định dạng số và ngày
 
 - **Ngày** hiển thị `dd/mm/yyyy` (giờ `HH:mm` khi cần).
-- **Dấu thập phân là dấu chấm** (quyết định 2026-12-06 15:06): điểm và mọi số lẻ hiển thị `7.13`, `3.25`, `1.25`, `9.00`, không dùng dấu phẩy. Điểm hiển thị đủ hai chữ số thập phân khi là điểm tổng; ô nhập và ô tổng dùng cùng một dạng. Áp dụng cho màn hình, bảng, thống kê và file xuất. Không dùng dấu phẩy phân tách hàng nghìn trong điểm.
+- **Dấu thập phân là dấu chấm** (quyết định 2026-12-06 15:06): điểm và mọi số lẻ hiển thị `7.1` (điểm tổng một chữ số, PDR-087), `3.25`, `1.25`, `9.0`, không dùng dấu phẩy. Điểm hiển thị đủ hai chữ số thập phân khi là điểm tổng; ô nhập và ô tổng dùng cùng một dạng. Áp dụng cho màn hình, bảng, thống kê và file xuất. Không dùng dấu phẩy phân tách hàng nghìn trong điểm.
 
 ## Điểm cần thống nhất khi dựng
 

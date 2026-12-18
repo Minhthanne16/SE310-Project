@@ -57,6 +57,17 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
                 e.Metadata.GetMetadata<IAllowAnonymous>() is not null);
         }).ToList();
 
+    // Kho lưu trữ công khai bị giới hạn 60 lượt/phút/IP: lượt thứ 61 nhận 429.
+    [Fact]
+    public async Task PublicArchiveIsRateLimitedPerIp()
+    {
+        using var client = _factory.WithWebHostBuilder(_ => { }).CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var codes = new List<System.Net.HttpStatusCode>();
+        for (var i = 0; i < 61; i++) codes.Add((await client.GetAsync("/api/topics/archive")).StatusCode);
+        Assert.All(codes.Take(60), c => Assert.NotEqual(System.Net.HttpStatusCode.TooManyRequests, c));
+        Assert.Equal(System.Net.HttpStatusCode.TooManyRequests, codes[60]);
+    }
+
     private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
     // Endpoint nhận tệp trả 415 cho thân JSON ngay ở định tuyến, trước khi kiểm quyền; gửi lại dạng multipart.

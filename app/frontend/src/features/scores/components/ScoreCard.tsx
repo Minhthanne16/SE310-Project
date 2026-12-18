@@ -15,6 +15,7 @@ import {
   isDirty,
   templateOf,
   toInput,
+  toHalfPoint,
   toScale10,
 } from '@/features/scores/scoreSheet';
 import type { ScoreBoard, ScoreRole, ScoreTemplate } from '@/types/score';
@@ -243,7 +244,7 @@ const ScoreSheetBody: React.FC<BodyProps> = ({
       Object.keys(check.invalid).length > 0
     )
       return [];
-    const score = toScale10(check.total, template.maxScore);
+    const score = toHalfPoint(toScale10(check.total, template.maxScore));
     const diff = ownDeviation(board, s.id, role, score);
     return diff === null
       ? []
@@ -401,7 +402,10 @@ const ScoreSheetBody: React.FC<BodyProps> = ({
                     {formatScore(value)}
                     {value !== null && template.maxScore !== 10 && (
                       <span className="scr-sub">
-                        {formatScore(toScale10(value, template.maxScore))}/10
+                        {formatScore(
+                          toHalfPoint(toScale10(value, template.maxScore)),
+                        )}
+                        /10
                       </span>
                     )}
                   </td>

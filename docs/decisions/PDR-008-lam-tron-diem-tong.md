@@ -2,7 +2,7 @@
 
 ## Trạng thái
 
-Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-10-28. **Ngày 2026-11-23, [PDR-065](PDR-065-cau-hinh-diem-theo-dot.md) thay công thức cố định bằng công thức có hệ số cấu hình theo đợt; quy tắc làm tròn ở đây giữ nguyên, và cảnh báo lệch theo [PDR-066](PDR-066-lech-diem-so-voi-diem-khoa-luan.md).**
+**Ngày 2026-12-17, [PDR-087](PDR-087-lam-tron-mot-chu-so-va-diem-le-nua.md) đổi làm tròn điểm tổng sang một chữ số thập phân theo QĐ 159 của UIT.** Đã chấp nhận theo xác nhận trực tiếp của người dùng ngày 2026-10-28. **Ngày 2026-11-23, [PDR-065](PDR-065-cau-hinh-diem-theo-dot.md) thay công thức cố định bằng công thức có hệ số cấu hình theo đợt; quy tắc làm tròn ở đây giữ nguyên, và cảnh báo lệch theo [PDR-066](PDR-066-lech-diem-so-voi-diem-khoa-luan.md).**
 
 ## Bối cảnh
 

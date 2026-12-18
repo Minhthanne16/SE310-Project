@@ -16,6 +16,7 @@ public sealed class TopicsController(ISender sender) : ControllerBase
 {
     [HttpGet("archive")]
     [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("public-archive")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<Backend.Domain.Interfaces.PublicTopicSummary>>>> Archive(
         [FromQuery] string? search, CancellationToken cancellationToken)
     {

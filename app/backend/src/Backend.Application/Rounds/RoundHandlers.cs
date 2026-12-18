@@ -226,7 +226,7 @@ internal static class RoundMapping
             Program = program,
             PeriodLabel = periodLabel,
             LecturerLoadMin = source?.LecturerLoadMin ?? 0,
-            LecturerLoadMax = source?.LecturerLoadMax ?? 0,
+            LecturerLoadMax = source?.LecturerLoadMax ?? RoundRules.DefaultLecturerLoadMax,
             MaxGroupSize = RoundRules.EffectiveMaxGroupSize(source?.MaxGroupSize ?? defaults?.MaxGroupSize ?? RoundRules.DefaultMaxGroupSize),
             GradingConfig = source?.GradingConfig.Clone() ?? (defaults is not null ? new RoundGradingConfig
             {

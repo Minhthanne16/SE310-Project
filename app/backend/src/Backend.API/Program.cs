@@ -15,6 +15,14 @@ builder.Services.AddHostedService<Backend.API.ThesisFinalizationJob>();
 builder.Services.AddHostedService<Backend.API.MilestoneReminderJob>();
 builder.Services.AddHostedService<Backend.API.ReservationExpiryJob>();
 builder.Services.AddControllers();
+// Endpoint kho lưu trữ công khai (không đăng nhập): giới hạn theo IP để tránh quét hàng loạt.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("public-archive", http => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
+});
 builder.Services.AddOpenApi();
 builder.Services.AddJwtCookieAuthentication(builder.Configuration);
 // Chỉ đọc X-Forwarded-For khi request đến từ proxy được khai báo tin cậy (PDR-044: nguồn
@@ -47,6 +55,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 app.UseCors("Frontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

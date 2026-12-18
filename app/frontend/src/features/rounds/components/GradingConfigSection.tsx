@@ -407,7 +407,7 @@ export const GradingConfigSection: React.FC<GradingConfigSectionProps> = ({
             ))}
           </DataTable>
           <p>
-            Điểm khóa luận của ví dụ: <b>{exampleScore.toFixed(2)}</b> &rarr;
+            Điểm khóa luận của ví dụ: <b>{exampleScore.toFixed(1)}</b> &rarr;
             Xếp loại: <b data-testid="example-grade">{exampleGrade}</b>
           </p>
         </div>

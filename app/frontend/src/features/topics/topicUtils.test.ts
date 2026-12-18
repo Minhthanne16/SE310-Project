@@ -32,13 +32,13 @@ const find = (code: string): Topic =>
 
 it('computes the weighted total with two-decimal rounding', () => {
   // (8 + 8.5 + 18 + 17) / 6 = 8.5833...
-  expect(totalScore({ CTHĐ: 8, TKHĐ: 8.5, CBHD: 9, CBPB: 8.5 })).toBe(8.58);
+  expect(totalScore({ CTHĐ: 8, TKHĐ: 8.5, CBHD: 9, CBPB: 8.5 })).toBe(8.6);
   // 50 / 6 = 8.3333...
-  expect(totalScore({ CTHĐ: 7, TKHĐ: 8, CBHD: 8.5, CBPB: 9 })).toBe(8.33);
+  expect(totalScore({ CTHĐ: 7, TKHĐ: 8, CBHD: 8.5, CBPB: 9 })).toBe(8.3);
   // 11 / 6 = 1.8333...
-  expect(totalScore({ CTHĐ: 0, TKHĐ: 1, CBHD: 2, CBPB: 3 })).toBe(1.83);
-  // Hòa ở nửa trăm: (705 + 800 + 1700 + 1700) / 6 = 817.5 → 8.18.
-  expect(totalScore({ CTHĐ: 7.05, TKHĐ: 8, CBHD: 8.5, CBPB: 8.5 })).toBe(8.18);
+  expect(totalScore({ CTHĐ: 0, TKHĐ: 1, CBHD: 2, CBPB: 3 })).toBe(1.8);
+  // Hòa ở nửa trăm: (705 + 800 + 1700 + 1700) / 6 = 817.5 → 8.2.
+  expect(totalScore({ CTHĐ: 7.05, TKHĐ: 8, CBHD: 8.5, CBPB: 8.5 })).toBe(8.2);
   expect(totalScore({ CTHĐ: 5, TKHĐ: 5, CBHD: 5, CBPB: 5 })).toBe(5);
   expect(totalScore({ CTHĐ: 10, TKHĐ: 10, CBHD: 10, CBPB: 10 })).toBe(10);
 });
@@ -51,7 +51,7 @@ it('returns null unless all four scores are present', () => {
 });
 
 it('formats scores with a decimal point', () => {
-  expect(formatScore(8.5)).toBe('8.50');
+  expect(formatScore(8.5)).toBe('8.5');
   expect(formatScore(null)).toBe('—');
 });
 
@@ -137,11 +137,11 @@ it('flags a score whose gap to the unrounded thesis score reaches the threshold 
 });
 
 it('follows the PDR-066 example and skips incomplete sheets', () => {
-  // CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7.33; chỉ CTHĐ lệch 2.33.
+  // CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7.3; chỉ CTHĐ lệch 2.33.
   expect(scoreDeviations(sc(5, 7, 8, 8)).items).toEqual([
     { role: 'CTHĐ', diff: 2.33 },
   ]);
-  expect(totalScore(sc(5, 7, 8, 8))).toBe(7.33);
+  expect(totalScore(sc(5, 7, 8, 8))).toBe(7.3);
   expect(scoreDeviations(sc(5, null, null, 9)).items).toHaveLength(0);
   expect(scoreDeviations(sc(7, 7, 7, 7)).items).toHaveLength(0);
 });
@@ -158,7 +158,7 @@ it('uses the round weights and threshold', () => {
   expect(scoreDeviations(sc(6, 8, 8, 8), cfg).items).toEqual([
     { role: 'CTHĐ', diff: 1.5 },
   ]);
-  expect(totalScore(sc(6.1, 8, 8, 8), cfg)).toBe(7.53);
+  expect(totalScore(sc(6.1, 8, 8, 8), cfg)).toBe(7.5);
 });
 
 it('prefers the totals and deviations computed by the server', () => {
