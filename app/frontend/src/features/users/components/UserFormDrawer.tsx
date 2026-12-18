@@ -344,11 +344,7 @@ export const UserFormDrawer: React.FC<UserFormDrawerProps> = ({
               label="Mã người dùng"
               value={values.userCode}
               error={errors.userCode}
-              hint={
-                editing
-                  ? 'Không đổi được sau khi tạo'
-                  : 'Cũng là mật khẩu ban đầu'
-              }
+              hint="Không đổi được sau khi tạo"
               placeholder={CODE_PLACEHOLDER[role]}
               readOnly={editing}
               required
