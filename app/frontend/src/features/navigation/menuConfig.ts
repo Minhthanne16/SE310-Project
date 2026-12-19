@@ -4,21 +4,22 @@ import {
   CalendarRange,
   ClipboardList,
   FileSearch,
-  FileText,
   FolderOpen,
   House,
   Inbox,
   Presentation,
-  Search,
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import type { StudentContextData } from '@/features/student-home/studentContext';
 import type { UserRole } from '@/types/auth';
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  // Tiền tố đường dẫn cũng làm mục này sáng (ví dụ trang đợt có id đổi theo đợt).
+  match?: string[];
 }
 
 export interface NavSection {
@@ -31,21 +32,8 @@ export interface NavSection {
 // trong 01-sitemap.md. Giáo vụ theo canvas TrangChu (PDR-079): phản biện, hội
 // đồng, kết quả, thông báo nằm trong trang đợt /giao-vu/dot/{id}. Ẩn menu không phải phân quyền; quyền kiểm tra ở backend.
 export const ROLE_MENUS: Record<UserRole, NavSection[]> = {
-  Student: [
-    {
-      title: 'Khóa luận',
-      items: [
-        { href: '/sv', label: 'Trang chủ', icon: House },
-        { href: '/sv/dang-ky', label: 'Đăng ký đề tài', icon: Search },
-        {
-          href: '/sv/don-dang-ky',
-          label: 'Đơn đăng ký của tôi',
-          icon: FileText,
-        },
-        { href: '/sv/de-tai', label: 'Đề tài của tôi', icon: FolderOpen },
-      ],
-    },
-  ],
+  // Menu Sinh viên phụ thuộc đợt và đề tài của nhóm nên dựng bằng studentMenu (PDR-089).
+  Student: [],
   Lecturer: [
     {
       title: 'Đề tài',
@@ -92,6 +80,30 @@ export const ROLE_MENUS: Record<UserRole, NavSection[]> = {
   ],
 };
 
+// PDR-089: chỉ "Đợt khóa luận" (khi có đợt) và "Không gian đề tài" (khi nhóm có đề tài dùng được).
+export function studentMenu(
+  context: Pick<StudentContextData, 'current' | 'topic'> | null,
+): NavSection[] {
+  const items: NavItem[] = [];
+  if (context?.current)
+    items.push({
+      href: `/sv/dot/${context.current.id}`,
+      label: 'Đợt khóa luận',
+      icon: CalendarRange,
+      match: ['/sv/dot', '/sv/dang-ky'],
+    });
+  if (context?.topic)
+    items.push({
+      href: `/de-tai/${context.topic.id}`,
+      label: 'Không gian đề tài',
+      icon: FolderOpen,
+    });
+  return items.length ? [{ title: 'Khóa luận', items }] : [];
+}
+
+const underPrefix = (pathname: string, prefix: string) =>
+  pathname === prefix || pathname.startsWith(`${prefix}/`);
+
 // Trang chủ khớp chính xác; mục khác khớp cả màn con (ví dụ chi tiết đề tài).
 export function isNavItemActive(
   item: NavItem,
@@ -99,14 +111,19 @@ export function isNavItemActive(
   homeHref: string,
 ): boolean {
   if (item.href === homeHref) return pathname === homeHref;
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return (
+    underPrefix(pathname, item.href) ||
+    (item.match?.some((prefix) => underPrefix(pathname, prefix)) ?? false)
+  );
 }
 
 export function findNavItem(
-  role: UserRole,
+  sections: NavSection[],
   pathname: string,
 ): NavItem | undefined {
-  return ROLE_MENUS[role]
-    .flatMap((section) => section.items)
-    .find((item) => item.href === pathname);
+  const items = sections.flatMap((section) => section.items);
+  return (
+    items.find((item) => item.href === pathname) ??
+    items.find((item) => item.match?.some((p) => underPrefix(pathname, p)))
+  );
 }

@@ -124,7 +124,7 @@ it('redirects a user who already has a valid session', async () => {
   auth.getCurrentUser = vi.fn().mockResolvedValue(student);
   render(<LoginPage authService={auth} />);
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/sv'));
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
 });
 
 it('shows one generic message for wrong credentials', async () => {

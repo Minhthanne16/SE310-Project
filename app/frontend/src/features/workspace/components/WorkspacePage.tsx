@@ -115,8 +115,8 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
       : null;
   const pathname = usePathname() ?? '';
 
-  let notFoundHref = '/sv/dang-ky';
-  let notFoundLabel = 'Về trang danh sách đề tài';
+  let notFoundHref = '/';
+  let notFoundLabel = 'Về trang chủ';
   if (currentUser?.role === 'Lecturer' || pathname.startsWith('/gv')) {
     notFoundHref = '/gv/dang-huong-dan';
     notFoundLabel = 'Về Đề tài đang hướng dẫn';

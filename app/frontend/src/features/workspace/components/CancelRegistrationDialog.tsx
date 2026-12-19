@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { useOptionalStudentContext } from '@/features/student-home/StudentContext';
 import type { TopicDetailDto } from '@/types/topic';
 
 interface CancelRegistrationDialogProps {
@@ -16,6 +17,7 @@ export const CancelRegistrationDialog: React.FC<
   CancelRegistrationDialogProps
 > = ({ topic, onCancel, onConfirmCancel }) => {
   const router = useRouter();
+  const studentContext = useOptionalStudentContext();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,7 +27,9 @@ export const CancelRegistrationDialog: React.FC<
     try {
       await onConfirmCancel(topic.id);
       toast.success(`Đã hủy ghi danh đề tài ${topic.code}.`);
-      router.replace('/sv/de-tai');
+      // Hủy xong không còn đề tài: về tab Đề tài của đợt và làm mới menu Sinh viên.
+      router.replace(`/sv/dot/${encodeURIComponent(topic.roundId)}?tab=de-tai`);
+      void studentContext?.refresh();
     } catch (err: unknown) {
       setError(
         err instanceof Error && err.message

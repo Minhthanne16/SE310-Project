@@ -283,9 +283,10 @@ describe('WorkspacePage', () => {
         'Đề tài không tồn tại hoặc bạn không có quyền xem đề tài này.',
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Về trang danh sách đề tài' }),
-    ).toHaveAttribute('href', '/sv/dang-ky');
+    expect(screen.getByRole('link', { name: 'Về trang chủ' })).toHaveAttribute(
+      'href',
+      '/',
+    );
   });
 
   it('R2: hiển thị link về Đề tài đang hướng dẫn khi giảng viên gặp màn không tìm thấy đề tài', async () => {
@@ -382,7 +383,7 @@ describe('WorkspacePage', () => {
       expect(toast.success).toHaveBeenCalledWith(
         'Đã hủy ghi danh đề tài SE101.',
       );
-      expect(replace).toHaveBeenCalledWith('/sv/de-tai');
+      expect(replace).toHaveBeenCalledWith('/sv/dot/rnd-1?tab=de-tai');
     });
   });
 
