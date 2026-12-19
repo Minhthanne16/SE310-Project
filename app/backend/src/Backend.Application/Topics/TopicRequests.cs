@@ -341,7 +341,7 @@ public sealed class DeleteTopicHandler(IRoundRepository rounds, ITopicRepository
         {
             BatchId = topic.Id, RecipientUserId = r.StudentId, SenderUserId = request.LecturerId,
             Kind = NotificationKinds.Reservation, CreatedAt = now,
-            Text = $"Đề tài “{topic.Title}” đã bị xóa nên lời mời giữ chỗ của bạn bị hủy.", Href = "/sv/don-dang-ky"
+            Text = $"Đề tài “{topic.Title}” đã bị xóa nên lời mời giữ chỗ của bạn bị hủy.", Href = RoundMapping.StudentRoundHref(topic.RoundId, "de-tai")
         }).ToList();
         return await topics.DeleteAsync(topic, () => RoundRules.TodayVietnam(clock), notices, cancellationToken)
             ? TopicResult<bool>.Ok(true, "Đã xóa đề tài")
