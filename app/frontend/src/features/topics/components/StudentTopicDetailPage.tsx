@@ -7,6 +7,7 @@ import { ArrowLeft, Info } from 'lucide-react';
 import '@/features/topics/topics.css';
 import '@/features/rounds/rounds.css';
 import { useSession } from '@/features/auth/session/SessionProvider';
+import { useOptionalStudentContext } from '@/features/student-home/StudentContext';
 import { RoundModal } from '@/features/rounds/components/RoundModal';
 import {
   effectiveMaxGroupSize,
@@ -40,7 +41,10 @@ type LoadState =
   | { kind: 'error'; message: string }
   | { kind: 'ready'; topic: TopicDetailDto; mine: MyRegistration };
 
-const LIST_HREF = '/sv/dang-ky';
+// Chi tiết đề tài vẫn ở /sv/dang-ky/{id}; danh sách đề tài nằm ở tab Đề tài của trang đợt (PDR-089).
+const DETAIL_PREFIX = '/sv/dang-ky';
+const roundTopicsHref = (roundId: string) =>
+  `/sv/dot/${encodeURIComponent(roundId)}?tab=de-tai`;
 
 const errorText = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
@@ -65,7 +69,7 @@ const HistoryList: React.FC<{ items: RegistrationHistoryItem[] }> = ({
     <ul className="tpc-reg-history" aria-label="Lịch sử ghi danh">
       {items.map((h) => (
         <li key={`${h.topicId}-${h.registeredAt}`}>
-          <Link href={`${LIST_HREF}/${h.topicId}`} className="tpc-reg-link">
+          <Link href={`${DETAIL_PREFIX}/${h.topicId}`} className="tpc-reg-link">
             {`${h.topicCode} · ${h.topicTitle}`}
           </Link>
           <span>{`Ghi danh ${formatDateTime(h.registeredAt)} bởi ${h.registeredBy}`}</span>
@@ -88,6 +92,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
   viewerId,
   service = defaultService,
 }) => {
+  const studentContext = useOptionalStudentContext();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [memberCodes, setMemberCodes] = useState<string[]>([]);
   const [memberError, setMemberError] = useState<string | null>(null);
@@ -126,6 +131,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
       setMemberCodes([]);
       toast.success(success);
       setState({ kind: 'ready', topic: fresh, mine: next });
+      void studentContext?.refresh();
     } catch (err: unknown) {
       setDialog(null);
       if (err instanceof RegistrationError && err.kind === 'member') {
@@ -143,10 +149,13 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
     }
   };
 
+  const listHref =
+    state.kind === 'ready' ? roundTopicsHref(state.topic.roundId) : '/';
   const back = (
     <nav className="tpc-crumb" aria-label="Điều hướng">
-      <Link href={LIST_HREF} className="tpc-crumb-back">
-        <ArrowLeft size={16} aria-hidden="true" /> Đăng ký đề tài
+      <Link href={listHref} className="tpc-crumb-back">
+        <ArrowLeft size={16} aria-hidden="true" />{' '}
+        {state.kind === 'ready' ? 'Đề tài của đợt' : 'Về trang chủ'}
       </Link>
     </nav>
   );
@@ -238,7 +247,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
           <p>
             Nhóm của bạn đang ghi danh đề tài{' '}
             <Link
-              href={`${LIST_HREF}/${otherTopic.id}`}
+              href={`${DETAIL_PREFIX}/${otherTopic.id}`}
               className="tpc-reg-link"
             >
               {`${otherTopic.code} · ${otherTopic.title}`}
@@ -254,7 +263,7 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
           <h2 id="reg-title">Đề tài đã có nhóm</h2>
           <p>Đề tài này đã có nhóm nhận. Hãy chọn đề tài khác còn trống.</p>
           <div className="tpc-actions">
-            <Link href={LIST_HREF} className="rnd-btn">
+            <Link href={listHref} className="rnd-btn">
               Về danh sách đề tài
             </Link>
           </div>
@@ -267,14 +276,14 @@ export const StudentTopicDetailPage: React.FC<StudentTopicDetailPageProps> = ({
           <p className="tpc-note">
             <Info size={16} aria-hidden="true" />
             Giảng viên đã mời sinh viên giữ chỗ ở đề tài này nên tạm không nhận
-            ghi danh. Nếu bạn là người được mời, hãy xác nhận lời mời ở trang
-            Đơn đăng ký.
+            ghi danh. Nếu bạn là người được mời, hãy xác nhận lời mời ở tab Đề
+            tài của đợt.
           </p>
           <div className="tpc-actions">
-            <Link href="/sv/don-dang-ky" className="rnd-btn">
+            <Link href={listHref} className="rnd-btn">
               Xem lời mời giữ chỗ
             </Link>
-            <Link href={LIST_HREF} className="rnd-btn">
+            <Link href={listHref} className="rnd-btn">
               Về danh sách đề tài
             </Link>
           </div>

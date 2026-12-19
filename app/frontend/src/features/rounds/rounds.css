@@ -2826,3 +2826,10 @@ button.rnd-link {
 .rnd-hint-pad {
   padding: 12px 16px;
 }
+
+/* Dòng phụ dưới tên ở tab Thành viên (PDR-089): mã người dùng. */
+.rnd-member-sub {
+  display: block;
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+}

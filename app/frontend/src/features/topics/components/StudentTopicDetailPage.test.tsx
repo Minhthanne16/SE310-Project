@@ -237,7 +237,7 @@ it('tells the loser of a race the topic was just taken, reloads it and offers to
   ).not.toBeInTheDocument();
   expect(
     screen.getByRole('link', { name: 'Về danh sách đề tài' }),
-  ).toHaveAttribute('href', '/sv/dang-ky');
+  ).toHaveAttribute('href', '/sv/dot/r1?tab=de-tai');
 });
 
 it('hides registration when another group holds the topic', async () => {
@@ -270,7 +270,7 @@ it('locks registration while a reservation invitation still holds the topic (QA-
   ).not.toBeInTheDocument();
   expect(
     screen.getByRole('link', { name: 'Xem lời mời giữ chỗ' }),
-  ).toHaveAttribute('href', '/sv/don-dang-ky');
+  ).toHaveAttribute('href', '/sv/dot/r1?tab=de-tai');
   expect(service.register).not.toHaveBeenCalled();
 });
 

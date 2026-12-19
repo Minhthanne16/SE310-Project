@@ -207,3 +207,46 @@ it('still lists topics when the group status cannot be read', async () => {
     screen.getByText(/Không đọc được tình trạng nhóm của bạn/),
   ).toBeInTheDocument();
 });
+
+it('embeds in the round page with the given round, no heading and a propose button', async () => {
+  const service = fakeService();
+  const onPropose = vi.fn();
+  render(
+    <StudentTopicsPage
+      service={service}
+      round={round()}
+      embedded
+      onPropose={onPropose}
+    />,
+  );
+
+  expect(
+    await screen.findByText('Hệ thống gợi ý khóa học'),
+  ).toBeInTheDocument();
+  expect(service.listRounds).not.toHaveBeenCalled();
+  expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất' }));
+  expect(onPropose).toHaveBeenCalledTimes(1);
+});
+
+it('has no propose button when the page is not given a handler', async () => {
+  render(<StudentTopicsPage service={fakeService()} />);
+  await screen.findByText('Hệ thống gợi ý khóa học');
+  expect(
+    screen.queryByRole('button', { name: 'Gửi đề xuất' }),
+  ).not.toBeInTheDocument();
+});
+
+it('reloads the list when the reload key changes', async () => {
+  const service = fakeService();
+  const { rerender } = render(
+    <StudentTopicsPage service={service} round={round()} reloadKey={0} />,
+  );
+  await screen.findByText('Hệ thống gợi ý khóa học');
+  rerender(
+    <StudentTopicsPage service={service} round={round()} reloadKey={1} />,
+  );
+  await vi.waitFor(() =>
+    expect(service.listPublished).toHaveBeenCalledTimes(2),
+  );
+});
