@@ -95,7 +95,7 @@ public static class ReminderRules
     }
 
     public static string Href(ParticipantKind kind, Guid roundId) =>
-        kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(roundId) : $"/sv?dot={roundId}";
+        kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(roundId) : RoundMapping.StudentRoundHref(roundId);
 }
 
 public sealed class SendDueMilestoneRemindersHandler(IRoundRepository rounds, IReminderRepository reminders, TimeProvider clock,

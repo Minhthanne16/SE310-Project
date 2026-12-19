@@ -214,6 +214,7 @@ public sealed class GroupRegistrationTests : IDisposable
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var note = await db.Notifications.SingleAsync(n => n.RecipientUserId == partner.Id && n.Text.Contains("đã thêm bạn vào nhóm"));
         Assert.Equal(rep.Id, note.SenderUserId);
+        Assert.Equal($"/de-tai/{w.Topics[0]}", note.Href);
     }
 
     [Theory]

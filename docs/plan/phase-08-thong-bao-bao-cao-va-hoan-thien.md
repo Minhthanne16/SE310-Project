@@ -101,3 +101,5 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 - [ ] Các câu hỏi mở ảnh hưởng sản phẩm đã có quyết định và test; giới hạn còn lại được ghi rõ, không trình bày như đã hoàn thành.
 
 **Ghi chú 10/12/2026** (nhánh `feat/phan-4-hoan-thien`): đã sửa QA-03/06/15/16, thêm test quyền, migration và PostgreSQL trong CI. Không tick thêm mục nào của Phase 08; CP08 chưa đạt. Bằng chứng và phần còn mở ở [kế hoạch phần 4](hoan-thien-sau-qa-2026-12-09/04-thong-bao-bao-cao-va-nghiem-thu.md).
+
+> **Ghi chú 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** Href thông báo gửi Sinh viên đổi sang `/sv/dot/{id}` và `/de-tai/{id}`; thêm `GET /api/rounds/{id}/members`. Không tick thêm mục Phase 08; nghiệm thu giao diện thật ở G8.6.

@@ -7,7 +7,7 @@ import { submissionService } from '@/features/submissions/services/submissionApi
 import { studentTopicService } from '@/features/topics/services/topicApiService';
 import type { Outline, OutlineViewerRole } from '@/types/outline';
 import type { TopicSubmissions } from '@/types/submission';
-import type { TopicDetailDto } from '@/types/topic';
+import type { RegistrationHistoryItem, TopicDetailDto } from '@/types/topic';
 
 export class WorkspaceNotFoundError extends Error {
   constructor(message = 'Không tìm thấy đề tài.') {
@@ -24,15 +24,19 @@ export interface WorkspaceData {
   submissionsError?: string | null;
   viewerRole: OutlineViewerRole;
   canCancel: boolean;
+  // Lịch sử ghi danh của nhóm, chỉ có khi người xem là thành viên nhóm (PDR-089).
+  registrationHistory: RegistrationHistoryItem[];
 }
 
 export interface WorkspaceServiceDependencies {
   getTopic?: (topicId: string) => Promise<TopicDetailDto>;
   getOutline?: (topicId: string) => Promise<Outline>;
   getSubmissions?: (topicId: string) => Promise<TopicSubmissions>;
-  myRegistration?: (
-    roundId: string,
-  ) => Promise<{ canCancel: boolean; topic?: { id: string } | null }>;
+  myRegistration?: (roundId: string) => Promise<{
+    canCancel: boolean;
+    topic?: { id: string } | null;
+    history?: RegistrationHistoryItem[];
+  }>;
   cancelRegistration?: (topicId: string) => Promise<void>;
 }
 
@@ -116,10 +120,12 @@ export function createWorkspaceService(
 
       // 2. Nếu là thành viên nhóm (member), gọi thêm myRegistration để biết canCancel
       let canCancel = false;
+      let registrationHistory: RegistrationHistoryItem[] = [];
       if (viewerRole === 'member' && topic.round?.id) {
         try {
           const reg = await getMyReg(topic.round.id);
           canCancel = Boolean(reg.canCancel && reg.topic?.id === topic.id);
+          registrationHistory = reg.history ?? [];
         } catch {
           canCancel = false;
         }
@@ -133,6 +139,7 @@ export function createWorkspaceService(
         submissionsError,
         viewerRole,
         canCancel,
+        registrationHistory,
       };
     },
 

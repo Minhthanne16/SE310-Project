@@ -193,6 +193,29 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
     }
 
+    // PDR-089: tab Thành viên của trang đợt Sinh viên; chỉ Sinh viên của đợt, không lộ email.
+    [Fact]
+    public async Task StudentRoundMembersOverHttp()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var student = await Login(UserRole.Student);
+        var outsider = await Login(UserRole.Student);
+        var roundId = await RunningRound(staff, [lecturer.Code], [student.Code]);
+        var url = $"/api/rounds/{roundId}/members";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, url, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, staff)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, url, outsider)).StatusCode);
+        var ok = await Send(HttpMethod.Get, url, student);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var data = (await ReadJson(ok)).GetProperty("data");
+        Assert.Equal(student.Code, data.GetProperty("students")[0].GetProperty("code").GetString());
+        Assert.Equal(lecturer.Code, data.GetProperty("lecturers")[0].GetProperty("code").GetString());
+        Assert.DoesNotContain("email", data.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
     // PDR-079 (P6a): Xuất hồ sơ đợt chỉ Giáo vụ; điểm/PDF bị chặn 409 kèm dữ liệu khi chưa xác nhận hết.
     [Fact]
     public async Task RoundDossierExportOverHttp()

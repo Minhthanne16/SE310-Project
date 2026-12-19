@@ -157,11 +157,11 @@ internal static class ReservationPlanner
         {
             BatchId = batch, RecipientUserId = id, SenderUserId = lecturerId, Kind = NotificationKinds.Reservation, CreatedAt = now,
             Text = $"{lecturer} mời bạn giữ chỗ ở đề tài “{topic.Title}”. Xác nhận hoặc từ chối trong thời gian đăng ký.",
-            Href = "/sv/don-dang-ky"
+            Href = RoundMapping.StudentRoundHref(round.Id, "de-tai")
         }).Concat(plan.Cancel.Select(c => new Notification
         {
             BatchId = batch, RecipientUserId = c.StudentId, SenderUserId = lecturerId, Kind = NotificationKinds.Reservation, CreatedAt = now,
-            Text = $"{lecturer} đã hủy lời mời giữ chỗ ở đề tài “{topic.Title}”.", Href = "/sv/don-dang-ky"
+            Text = $"{lecturer} đã hủy lời mời giữ chỗ ở đề tài “{topic.Title}”.", Href = RoundMapping.StudentRoundHref(round.Id, "de-tai")
         })).ToList();
         var added = plan.Add.Select(id => new TopicReservation
         {

@@ -522,6 +522,7 @@ public sealed class TopicWorkflowTests : IDisposable
         var notices = (await Send(new Backend.Application.Notifications.ListMyNotificationsQuery(w.Student))).Data!;
         var notice = Assert.Single(notices, n => n.Text.Contains("bị từ chối"));
         Assert.Equal(NotificationKinds.Reject, notice.Kind);
+        Assert.Equal($"/sv/dot/{w.RoundId}?tab=de-xuat", notice.Href);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new RejectProposalCommand(w.Lecturer, proposal.Id, "Lặp lại"))).Status);
         Assert.Single((await Send(new Backend.Application.Notifications.ListMyNotificationsQuery(w.Student))).Data!,
             n => n.Text.Contains("bị từ chối"));
@@ -559,6 +560,9 @@ public sealed class TopicWorkflowTests : IDisposable
         var accepted = await Send(new AcceptProposalCommand(w.Lecturer, proposal.Id));
         Assert.Equal(TopicResultStatus.Ok, accepted.Status);
         Assert.Equal("Đã đăng ký", accepted.Response.Data!.Status);
+        var acceptedNotice = Assert.Single((await Send(new Backend.Application.Notifications.ListMyNotificationsQuery(w.Student))).Data!,
+            n => n.Text.Contains("đã được chấp nhận"));
+        Assert.Equal($"/de-tai/{proposal.Id}", acceptedNotice.Href);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new AcceptProposalCommand(w.Lecturer, proposal.Id))).Status);
 
         var detail = (await Send(new GetTopicQuery(proposal.Id, Guid.Empty, ViewerRole.AcademicAffairs))).Response.Data!;

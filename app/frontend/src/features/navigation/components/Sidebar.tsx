@@ -3,7 +3,11 @@
 import React from 'react';
 import Link from 'next/link';
 import { ROLE_HOME } from '@/features/auth/roles';
-import { ROLE_MENUS, isNavItemActive } from '@/features/navigation/menuConfig';
+import {
+  ROLE_MENUS,
+  isNavItemActive,
+  type NavSection,
+} from '@/features/navigation/menuConfig';
 import type { CurrentUser } from '@/types/auth';
 import { AccountMenu } from './AccountMenu';
 
@@ -11,6 +15,8 @@ interface SidebarProps {
   id?: string;
   user: CurrentUser;
   pathname: string;
+  // Menu của người dùng; bỏ trống thì dùng menu tĩnh theo vai trò (Sinh viên truyền menu động).
+  sections?: NavSection[];
   open?: boolean;
   loggingOut?: boolean;
   onNavigate?: () => void;
@@ -23,6 +29,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   id,
   user,
   pathname,
+  sections,
   open = false,
   loggingOut,
   onNavigate,
@@ -43,7 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </Link>
 
       <nav className="app-nav" aria-label="Điều hướng chính">
-        {ROLE_MENUS[user.role].map((section, index) => (
+        {(sections ?? ROLE_MENUS[user.role]).map((section, index) => (
           <div className="app-nav-section" key={section.title ?? index}>
             {section.title && <p className="app-nav-title">{section.title}</p>}
             <ul>

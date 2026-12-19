@@ -11,3 +11,5 @@ Kho tham khảo chỉ đọc đề tài có trạng thái lưu `Đã hoàn tất
 Phạm vi thông tin trường hiện là đoạn giới thiệu ngắn và liên kết tới `uit.edu.vn`, `daa.uit.edu.vn`; nội dung và logo chính thức sẽ được người dùng cung cấp/chốt sau. Chữ UIT hiện là dấu hiệu kiểu chữ của bản thử nghiệm, chưa dùng tệp logo chính thức.
 
 Giới hạn bản đầu: API trả tối đa 100 kết quả cho mỗi từ khóa; chưa phân trang hay chuẩn hóa từ điển `Field`. Khi dữ liệu đủ lớn để vượt giới hạn thường xuyên, bổ sung phân trang. Products cũ và các endpoint ẩn danh đã được gỡ theo PDR-080; OQ-026 đã đóng.
+
+**Cập nhật 2026-12-19 ([PDR-089](PDR-089-luong-sinh-vien-landing-trang-dot.md)):** trang `/` có thêm chế độ đã đăng nhập cho Sinh viên (khối "Khóa luận của bạn"); khách và Giảng viên/Giáo vụ giữ trang công khai, Giảng viên/Giáo vụ có nút "Vào trang làm việc".

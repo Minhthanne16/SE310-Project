@@ -111,3 +111,5 @@ Như một lớp học: Giáo vụ quản lý các đợt khóa luận; Giảng 
 ## Bổ sung quyền tab Sinh viên — 13/12/2026
 
 Người dùng xác nhận: Giảng viên tham gia đợt với bất kỳ vai trò Hướng dẫn, Phản biện hoặc Hội đồng đều được xem tab Sinh viên và danh sách trạng thái nhóm của Sinh viên trong đợt. `GET /api/rounds/{id}/students/status` áp dụng cùng quyền đọc này. Mã đề tài trong danh sách chỉ hiện cho nhóm do chính Giảng viên đó hướng dẫn; nhóm khác chỉ hiện trạng thái, không mở thêm quyền gửi đề tài, duyệt đề xuất hoặc giữ chỗ cho vai trò Phản biện/Hội đồng. Giảng viên không tham gia đợt vẫn nhận 404; tài khoản không phải Giảng viên nhận 403.
+
+**Cập nhật 2026-12-19 ([PDR-089](PDR-089-luong-sinh-vien-landing-trang-dot.md)):** phần "Phía Sinh viên (làm ở vòng sau)" nay nằm ở PDR-089 (landing làm không gian làm việc, trang đợt `/sv/dot/{id}`, sidebar còn hai mục).

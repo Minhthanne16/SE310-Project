@@ -91,6 +91,8 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 ## Trang chủ
 
+> **Cập nhật 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** Sinh viên không còn Trang chủ `/sv`; thẻ đợt, việc cần làm và thông báo mới nhất nằm ở khối "Khóa luận của bạn" của landing `/`. Xem mục "Thay đổi 2026-12-19" cuối file.
+
 > **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** Trang chủ Giáo vụ và Giảng viên đổi cấu trúc; xem mục "Thay đổi 2026-12-06" cuối file. Thẻ đợt mở thẳng trang đợt (`/giao-vu/dot/{id}`, `/gv/dot/{id}`), không còn `?dot=`.
 
 - **Vai trò:** Chung (3 vai trò)
@@ -200,6 +202,8 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Ghi chú triển khai frontend: bố cục cả trang theo artboard (chữ 404, ô biểu tượng, nhãn, tiêu đề, hai nút). Nút "Về trang chủ" của `not-found` dẫn về trang đăng nhập vì trang này không biết vai trò.
 
 ## Tìm đề tài (đăng ký)
+
+> **Cập nhật 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** màn này thành tab "Đề tài" của trang đợt `/sv/dot/{id}` (không còn mục sidebar `/sv/dang-ky`); nút "Gửi đề xuất" thay ghi chú dẫn sang Đơn đăng ký. Chi tiết đề tài vẫn ở `/sv/dang-ky/{id}`.
 - **Vai trò:** Sinh viên
 - **Route gợi ý:** `/sv/dang-ky`
 - **Artboard:** `project/SV-DangKy.dc.html`
@@ -263,6 +267,9 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Quy tắc nghiệp vụ**
 
 - Lỗi cần có: đề tài vừa có nhóm khác nhận, MSSV không hợp lệ, đợt đã đóng.
+
+> **Cập nhật 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md) mục 5):** đề tài nhóm đang giữ không mở màn này nữa mà chuyển sang Không gian đề tài `/de-tai/{id}` (kể cả ngay sau khi ghi danh); thẻ "Nhóm bạn đã ghi danh đề tài này", nút Hủy ghi danh và mục "Lịch sử ghi danh của nhóm" bỏ khỏi màn này. Lịch sử ghi danh nằm ở tab Tổng quan của Không gian đề tài; hủy ghi danh ở đầu Không gian đề tài.
+
 - Ghi chú triển khai (2026-11-07): backend ghi danh/hủy/tình trạng nhóm đã có theo [PDR-054](../decisions/PDR-054-ghi-danh-nhom-de-tai-cong-bo.md) (người bấm ghi danh là đại diện; thành viên thứ hai nhập mã vào nhóm ngay và nhận thông báo; nhóm cũ chỉ đại diện ghi danh lại). Màn `/sv/dang-ky/[id]` đã dựng ngày 2026-11-08 với đủ các trạng thái trên, thêm hộp "Xác nhận ghi danh", "Ghi danh bằng nhóm này" cho đại diện nhóm cũ và mục "Lịch sử ghi danh của nhóm" (chi tiết tại [PDR-054 · Giao diện sinh viên](../decisions/PDR-054-ghi-danh-nhom-de-tai-cong-bo.md#giao-diện-sinh-viên-2026-11-08)). Chưa hiện mức tối đa của GV vì API sinh viên không trả mức đề tài (PDR-053).
 
 ## Đề xuất đề tài (overlay)
@@ -293,6 +300,8 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Chỉ mở được khi đợt đã công bố danh sách đề tài.
 
 ## Đơn đăng ký của tôi
+
+> **Cập nhật 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** màn này thành tab "Đề xuất của tôi" của trang đợt; lời mời giữ chỗ chuyển lên tab "Đề tài". Route `/sv/don-dang-ky` chuyển hướng.
 - **Vai trò:** Sinh viên
 - **Route gợi ý:** `/sv/don-dang-ky`
 - **Artboard:** `project/DonDangKy.dc.html`
@@ -313,6 +322,8 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Danh sách đang hoạt động: Chờ GV duyệt, Đã đăng ký, Bị từ chối. Đề xuất Đã hủy chỉ hiện ở lịch sử; không có Chờ Khoa duyệt (PDR-012).
 
 ## Không gian đề tài (sinh viên)
+
+> **Cập nhật 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** Sinh viên vào bằng nút chính ở landing, dải "Đề tài của nhóm" ở trang đợt hoặc mục sidebar "Không gian đề tài"; liên kết quay lại về trang đợt `/sv/dot/{id}`. Route `/sv/de-tai` chuyển hướng tới `/de-tai/{id}`. Hủy ghi danh vẫn ở đây; sau khi hủy về tab Đề tài của đợt.
 - **Vai trò:** Sinh viên (dùng chung với giảng viên)
 - **Route gợi ý:** `/de-tai/[id]`
 - **Artboard:** `project/KhongGianDeTai.dc.html`
@@ -353,7 +364,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Sinh viên chỉ thấy điểm sau khi giáo vụ công bố kết quả.
 - Ghi chú triển khai (2026-12-01, P07-S03): thẻ Kết quả của tab Điểm số đọc `GET /api/topics/{id}/results` (Giáo vụ, giảng viên chấm của đề tài và sinh viên thuộc nhóm đọc được; sinh viên khác và giảng viên khác nhận 404; sinh viên chỉ thấy dòng của mình, sau khi công bố). Chưa công bố thì không có dòng điểm; đã công bố thì hiện điểm HD, PB, CTHĐ, TKHĐ, Điểm khóa luận và xếp loại của chính Sinh viên đó (việc Sinh viên thấy bốn điểm thành phần là tạm, chờ người dùng xác nhận: [OQ-039](../OPEN_QUESTIONS.md)c). Mục lịch sử loại `Điểm` (điểm số, lý do hủy xác nhận, nhắc lệch) không bao giờ trả cho Sinh viên ở chi tiết đề tài lẫn danh sách đề xuất của tôi.
 - Có nút Hủy ghi danh cho mỗi thành viên khi còn mở đăng ký và chưa nộp đề cương; hủy xong nhóm vẫn tồn tại để ghi danh lại theo PDR-047.
-- Ghi chú triển khai (2026-11-16, [PDR-061](../decisions/PDR-061-khong-gian-de-tai-khung-va-tab.md), cập nhật theo [PDR-060](../decisions/PDR-060-nhan-xet-va-yeu-cau-chinh-sua-giua-ky-cuoi-ky.md)): `/de-tai/[id]` dùng chung cho nhóm (`member`), GVHD (`supervisor`) và Giáo vụ (`staff`, chỉ xem); `/sv/de-tai` mở không gian của nhóm trong đợt Đang diễn ra (`embedded=true`). Màn hình bao gồm: khung tiến độ 6 chặng (thu gọn/mở rộng, tính toán từ dữ liệu API); 4 tab Tổng quan đề tài, Thông báo (trạng thái trống khi chưa có dữ liệu nhóm), Hoạt động (chặng Đề cương, Báo cáo giữa kỳ và Báo cáo cuối kỳ/khóa luận theo PDR-057/058/060, với nhận xét và checklist yêu cầu chỉnh sửa ở cả 3 chặng), Điểm số (phù hợp vai trò người xem); cột thông tin bên phải (aside) cho GVHD, nhóm, GV phản biện và Hội đồng; nút Hủy ghi danh cho thành viên nhóm khi đủ điều kiện (PDR-047). Chốt bản cuối thuộc P04-S03; phản biện và hội đồng mở rộng ở Phase 05–06.
+- Ghi chú triển khai (2026-11-16, [PDR-061](../decisions/PDR-061-khong-gian-de-tai-khung-va-tab.md), cập nhật theo [PDR-060](../decisions/PDR-060-nhan-xet-va-yeu-cau-chinh-sua-giua-ky-cuoi-ky.md)): `/de-tai/[id]` dùng chung cho nhóm (`member`), GVHD (`supervisor`) và Giáo vụ (`staff`, chỉ xem); `/sv/de-tai` mở không gian của nhóm trong đợt Đang diễn ra (`embedded=true`). Màn hình bao gồm: khung tiến độ 6 chặng (thu gọn/mở rộng, tính toán từ dữ liệu API); 4 tab Tổng quan đề tài, Thông báo (trạng thái trống khi chưa có dữ liệu nhóm), Hoạt động (chặng Đề cương, Báo cáo giữa kỳ và Báo cáo cuối kỳ/khóa luận theo PDR-057/058/060, với nhận xét và checklist yêu cầu chỉnh sửa ở cả 3 chặng), Điểm số (phù hợp vai trò người xem); cột thông tin bên phải (aside) cho GVHD, nhóm, GV phản biện và Hội đồng; nút Hủy ghi danh cho thành viên nhóm khi đủ điều kiện (PDR-047). Chốt bản cuối thuộc P04-S03; phản biện và hội đồng mở rộng ở Phase 05–06. Từ 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md) mục 5) tab Tổng quan đề tài có thêm "Lịch sử ghi danh của nhóm" (chỉ thành viên nhóm); trong tab Hoạt động, Đề cương và hai Báo cáo nằm thẳng trong accordion, không còn khung và tiêu đề lặp bên trong.
 
 ## Đề tài của tôi
 
@@ -930,3 +941,34 @@ Năm tab, đợt gắn sẵn cho mọi thao tác trong trang:
 
 - Giáo vụ: Trang chủ, Đợt khóa luận, Phiếu đánh giá, Người dùng, Đề tài, Thống kê.
 - Giảng viên: Trang chủ, Đề tài đang hướng dẫn, Đề xuất từ SV, Phản biện, Hội đồng.
+
+## Thay đổi 2026-12-19 chưa có canvas
+
+Theo [PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md). Khi canvas và quyết định khác nhau, theo quyết định. Các điểm tạm ở [OQ-045](../OPEN_QUESTIONS.md).
+
+### Landing `/` khi Sinh viên đã đăng nhập
+
+- Header: giữ liên kết Kho đề tài, Về UIT, Liên hệ; thay nút Đăng nhập bằng chuông thông báo, liên kết "Hồ sơ" (`/ho-so`) và nút "Đăng xuất" (lỗi báo bằng toast). Giảng viên và Giáo vụ thấy nút "Vào trang làm việc" (về `/gv`, `/giao-vu`) thay Đăng nhập và vẫn thấy hero.
+- Khối "Khóa luận của bạn" thay hero, `h1` cùng tên:
+  - Thẻ đợt hiện tại (đợt Đang diễn ra; không có thì đợt Đã kết thúc muộn nhất): tên, chip trạng thái, mốc đang chạy kèm ngày, ba thông báo mới nhất (tiêu đề và ngày `dd/mm/yyyy`) và liên kết "Xem tất cả thông báo" tới `?tab=tong-quan`.
+  - **Một nút chính** theo giai đoạn, ưu tiên từ trên xuống: Xác nhận lời mời (có lời mời giữ chỗ chờ xác nhận, kèm "Hạn xác nhận dd/mm/yyyy"), Xem điểm (kết quả đã công bố), Vào không gian đề tài, Xem đề xuất (đề xuất đang chờ GV duyệt), Đăng ký đề tài (đăng ký đang mở và chưa có đề tài), Mở trang đợt. Đề xuất bị từ chối không tính là có đề tài.
+  - "Việc cần làm" (ngưỡng 7 ngày, OQ-045(b)): lời mời giữ chỗ còn hạn, hạn đăng ký khi chưa có đề tài, mốc nộp sắp hết hạn mà chưa có bản nộp, yêu cầu chỉnh sửa đang mở, lịch bảo vệ đã công bố. Mỗi dòng là liên kết cao tối thiểu 44px có chip loại và hạn; sắp theo hạn gần nhất. Rỗng: "Không có việc nào sắp đến hạn trong 7 ngày tới."
+  - "Các đợt khác": liên kết gọn khi Sinh viên thuộc nhiều đợt.
+  - Không có đợt: trạng thái trống "Bạn chưa thuộc đợt khóa luận nào đã mở. Liên hệ Giáo vụ Khoa."
+  - Mỗi phần tải độc lập; lỗi một phần hiện tại chỗ (`role="alert"`), lỗi tải đợt có nút Thử lại.
+- Kho đề tài các năm giữ nguyên bên dưới (không đổi API, không có tệp báo cáo cuối, OQ-045(d)).
+
+### Trang đợt của Sinh viên (`/sv/dot/{id}`)
+
+- Khung như trang đợt của Giảng viên: breadcrumb "Trang chủ / tên đợt", `h1` kèm chip trạng thái, bốn tab `role="tab"` (mũi tên, Home, End). Mọi lần chọn tab ghi `?tab=` (`tong-quan`, `de-tai`, `de-xuat`, `thanh-vien`). Tab mặc định: Đề tài khi đăng ký đang mở, ngược lại Tổng quan.
+- Khi nhóm có đề tài dùng được: dải `role="note"` "Đề tài của nhóm: mã · tên" kèm nút "Mở không gian đề tài".
+- **Tổng quan:** Gantt chỉ đọc (nút "Mở" ở mốc đăng ký dẫn tab Đề tài; mốc đề cương, giữa kỳ, cuối kỳ, chốt bản cuối dẫn `/de-tai/{id}?tab=hoat-dong` khi có đề tài) và "Thông báo của đợt" (không có bộ lọc "Tôi đã gửi").
+- **Đề tài:** lời mời giữ chỗ ở trên cùng (xác nhận/từ chối), danh sách đề tài công bố để vào chi tiết và ghi danh, nút "Gửi đề xuất" mở tab Đề xuất với hộp thoại tạo; không mở được thì báo lý do bằng toast.
+- **Đề xuất của tôi:** như màn Đơn đăng ký cũ, không có lời mời giữ chỗ.
+- **Thành viên:** ô tìm theo tên hoặc mã (không phân biệt dấu), nhóm lựa chọn "Giảng viên (n)" và "Sinh viên (n)". Giảng viên: tên kèm học hàm, mã, bộ môn, vai trò Hướng dẫn, Phản biện, Hội đồng (chip có chữ), lọc theo bộ môn bằng bộ lọc chung. Sinh viên: tên, mã, lớp. Không email, số điện thoại hay trạng thái nhóm (OQ-045(c)).
+- Đợt không tồn tại hoặc Sinh viên không tham gia: trạng thái "Không tìm thấy đợt", nút "← Về trang chủ".
+
+### Sidebar sinh viên sau thay đổi
+
+- "Đợt khóa luận" (tới đợt hiện tại; sáng cả ở danh sách và chi tiết đề tài của đợt), "Không gian đề tài" (khi có đề tài dùng được). Chưa thuộc đợt nào: sidebar không có mục (OQ-045(h)).
+

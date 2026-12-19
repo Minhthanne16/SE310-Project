@@ -1,10 +1,12 @@
-import { Suspense } from 'react';
-import { RoundHomePage } from '@/features/rounds/components/RoundHomePage';
+import { redirect } from 'next/navigation';
+import { legacyStudentHomeTarget } from '@/features/student-home/legacyStudentTarget';
 
-export default function Home() {
-  return (
-    <Suspense fallback={null}>
-      <RoundHomePage />
-    </Suspense>
-  );
+// Trang chủ Sinh viên đã bỏ (PDR-089): /sv về landing `/`; liên kết cũ /sv?dot={id} tới trang đợt.
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ dot?: string | string[] }>;
+}) {
+  const { dot } = await searchParams;
+  redirect(legacyStudentHomeTarget(dot));
 }

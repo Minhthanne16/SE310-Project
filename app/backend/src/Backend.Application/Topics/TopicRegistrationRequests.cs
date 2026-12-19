@@ -146,7 +146,7 @@ public sealed class RegisterTopicHandler(
             Text = newGroup
                 ? $"{myName} đã thêm bạn vào nhóm và ghi danh đề tài {topic.Code} “{topic.Title}”."
                 : $"{myName} đã ghi danh lại cho nhóm đề tài {topic.Code} “{topic.Title}”.",
-            Href = "/sv/dang-ky",
+            Href = $"/de-tai/{topic.Id}",
             CreatedAt = now
         }).ToList();
         var registration = new TopicRegistration { TopicId = topic.Id, GroupId = group.Id, RegisteredById = me, CreatedAt = now };

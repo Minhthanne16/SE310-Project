@@ -115,6 +115,8 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(0, dto.OpenSeats);
         Assert.Equal(["Pending", "Pending"], dto.Reservations!.Select(r => r.Status));
         Assert.Equal(2, await Read(db => db.Notifications.CountAsync(n => n.Kind == NotificationKinds.Reservation)));
+        Assert.All(await Read(db => db.Notifications.Where(n => n.Kind == NotificationKinds.Reservation).Select(n => n.Href).ToListAsync()),
+            href => Assert.Equal($"/sv/dot/{w.RoundId}?tab=de-tai", href));
         Assert.Contains(await Read(db => db.TopicHistoryEntries.Where(h => h.TopicId == dto.Id).Select(h => h.Action).ToListAsync()),
             a => a == ReservationRules.Invite);
 
@@ -276,6 +278,8 @@ public sealed class TopicReservationTests : IDisposable
         Assert.Equal(TopicResultStatus.Ok, (await Send(new DeleteTopicCommand(w.A, topic.Id))).Status);
         Assert.Empty(await Read(db => db.TopicReservations.ToListAsync()));
         Assert.Equal(2, await Read(db => db.Notifications.CountAsync(n => n.RecipientUserId == s[0] && n.Kind == NotificationKinds.Reservation)));
+        Assert.All(await Read(db => db.Notifications.Where(n => n.RecipientUserId == s[0]).Select(n => n.Href).ToListAsync()),
+            href => Assert.Equal($"/sv/dot/{w.RoundId}?tab=de-tai", href));
     }
 
     private Task<int> SetMax(ScoreWorkflowTests.World w, int max) => Read(async db =>

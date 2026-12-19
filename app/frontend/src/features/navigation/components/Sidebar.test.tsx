@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ROLE_MENUS } from '@/features/navigation/menuConfig';
+import { ROLE_MENUS, studentMenu } from '@/features/navigation/menuConfig';
 import type { CurrentUser, UserRole } from '@/types/auth';
 import { Sidebar } from './Sidebar';
 
@@ -34,7 +34,6 @@ const renderSidebar = (role: UserRole, pathname: string) =>
   );
 
 describe.each<[UserRole, string, string[]]>([
-  ['Student', '/sv', []],
   ['Lecturer', '/gv', ['Đề tài', 'Đánh giá']],
   ['AcademicAffairs', '/giao-vu', ['Quản lý', 'Báo cáo']],
 ])('menu for %s', (role, home, groups) => {
@@ -49,6 +48,64 @@ describe.each<[UserRole, string, string[]]>([
     for (const group of groups) {
       expect(within(nav).getByText(group)).toBeInTheDocument();
     }
+  });
+});
+
+describe('student menu (PDR-089)', () => {
+  const round = { id: 'r1' } as never;
+  const topic = { id: 't1' } as never;
+  const links = (sections: ReturnType<typeof studentMenu>, path: string) => {
+    render(
+      <Sidebar
+        user={userWithRole('Student')}
+        pathname={path}
+        sections={sections}
+        onLogout={vi.fn()}
+      />,
+    );
+    return within(
+      screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+    ).queryAllByRole('link');
+  };
+
+  it('has no static items; the logo goes back to the landing page', () => {
+    expect(ROLE_MENUS.Student).toEqual([]);
+    expect(links([], '/sv/dot/r1')).toEqual([]);
+    expect(screen.getByRole('link', { name: /QLKLTN/ })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
+  it('shows the round, and the workspace only when the group has a topic', () => {
+    expect(
+      studentMenu({ current: round, topic: null })
+        .flatMap((s) => s.items)
+        .map((i) => [i.label, i.href]),
+    ).toEqual([['Đợt khóa luận', '/sv/dot/r1']]);
+    expect(
+      studentMenu({ current: round, topic })
+        .flatMap((s) => s.items)
+        .map((i) => [i.label, i.href]),
+    ).toEqual([
+      ['Đợt khóa luận', '/sv/dot/r1'],
+      ['Không gian đề tài', '/de-tai/t1'],
+    ]);
+    expect(studentMenu({ current: null, topic: null })).toEqual([]);
+    expect(studentMenu(null)).toEqual([]);
+  });
+
+  it('keeps "Đợt khóa luận" active on the topic list and detail pages', () => {
+    const sections = studentMenu({ current: round, topic });
+    const found = links(sections, '/sv/dang-ky/abc');
+    expect(found[0]).toHaveAttribute('aria-current', 'page');
+    expect(found[1]).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks the workspace active on its sub pages', () => {
+    const found = links(studentMenu({ current: round, topic }), '/de-tai/t1');
+    expect(found[0]).not.toHaveAttribute('aria-current');
+    expect(found[1]).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -93,7 +150,7 @@ it('opens the account menu with profile and logout', () => {
   render(
     <Sidebar
       user={userWithRole('Student')}
-      pathname="/sv"
+      pathname="/sv/dot/r1"
       onLogout={onLogout}
     />,
   );

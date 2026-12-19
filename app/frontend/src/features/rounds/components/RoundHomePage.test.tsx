@@ -342,10 +342,7 @@ const renderParticipantHome = async (role: UserRole, assigned = true) => {
   return withParticipants;
 };
 
-it.each([
-  ['Student', '/sv/de-tai'],
-  ['Lecturer', '/gv/dang-huong-dan'],
-] as const)(
+it.each([['Lecturer', '/gv/dang-huong-dan']] as const)(
   'shows only assigned opened rounds and safe actions for %s',
   async (role, actionHref) => {
     const round = await renderParticipantHome(role);
@@ -392,8 +389,8 @@ it.each([
   },
 );
 
-it('hides drafts and unrelated rounds even if a service returns them for a student', async () => {
-  await renderParticipantHome('Student', false);
+it('hides drafts and unrelated rounds even if a service returns them for a lecturer', async () => {
+  await renderParticipantHome('Lecturer', false);
   expect(screen.getByText('Chưa có đợt nào')).toBeInTheDocument();
   expect(
     screen.getByText('Bạn chưa được phân công vào đợt khóa luận nào đã mở.'),

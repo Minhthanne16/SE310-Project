@@ -16,7 +16,7 @@ Quyết định này thay thế phần dùng MSSV làm mật khẩu ban đầu v
 
 - **Mật khẩu ban đầu của sinh viên do Giáo vụ đặt sẵn trong tệp import** (quyết định 2026-12-17): tệp gồm mã số sinh viên, tài khoản và mật khẩu của từng sinh viên; dòng thiếu mật khẩu bị từ chối, không dùng mã số sinh viên làm dự phòng. Mật khẩu theo cùng quy tắc với giảng viên và Giáo vụ (tối thiểu độ dài, có chữ và số, khác mã người dùng). Tạo thủ công từng sinh viên vẫn băm mã số sinh viên (chưa đổi, chờ quyết định).
 - **Gmail nhận OTP** là địa chỉ email Giáo vụ nhập khi tạo thủ công hoặc nhập tệp, đúng trường email đang dùng để đăng nhập, quên mật khẩu; không thêm trường mới. Thông số OTP (hiệu lực 10 phút, gửi lại sau 60 giây, tối đa 5 lần sai) dùng nguyên của [PDR-003](PDR-003-otp-kich-hoat-qua-email.md).
-- **Sinh viên không bao giờ bị bắt đổi mật khẩu.** Tạo mới, nhập tệp và Giáo vụ đặt lại không còn đặt cờ “bắt buộc đổi” cho sinh viên; tài khoản sinh viên cũ đang mang cờ này được bỏ qua khi đăng nhập, cấp token, quên mật khẩu và hiển thị (`User.PasswordChangeRequired`), không sửa dữ liệu cũ, không migration.
+- **Sinh viên không bao giờ bị bắt đổi mật khẩu.** Tạo mới, nhập tệp và Giáo vụ đặt lại không còn đặt cờ “bắt buộc đổi” cho sinh viên; tài khoản sinh viên cũ đang mang cờ này được bỏ qua khi đăng nhập, cấp token, quên mật khẩu và hiển thị (`User.PasswordChangeRequired`), không sửa dữ liệu cũ, không migration. Ngoại lệ (2026-12-19): sinh viên cũ còn cờ này mà đăng nhập bằng đúng MSSV (mật khẩu ban đầu kiểu cũ, công khai) bị từ chối, kèm hướng dẫn dùng Quên mật khẩu hoặc nhờ Giáo vụ đặt lại (`LoginHandler.LegacyInitialPasswordMessage`). Mật khẩu mới không được trùng mã nên chặn này hết tác dụng ngay khi họ đặt lại. Tài khoản mẫu phát triển (không mang cờ) không bị ảnh hưởng.
 - **Đổi mật khẩu tự nguyện của sinh viên** ở Hồ sơ gồm hai bước: `POST /api/auth/activation-code` gửi OTP tới email tài khoản, rồi `POST /api/auth/change-password` nhận thêm `activationCode`. Chỉ đổi khi OTP đúng, còn hạn, chưa dùng. Giảng viên và Giáo vụ đổi như cũ, không OTP.
 - **Giảng viên, Giáo vụ** được Giáo vụ đặt lại mật khẩu vẫn phải đổi ở lần đăng nhập kế tiếp (`change-initial-password`, không OTP).
 - Sinh viên không có email: không gửi OTP, trả lỗi rõ. (Email là trường bắt buộc nên chỉ là chốt chặn phòng dữ liệu hỏng.)
@@ -24,7 +24,7 @@ Quyết định này thay thế phần dùng MSSV làm mật khẩu ban đầu v
 
 ## Phần triển khai còn mở
 
-- Đối chiếu luồng cấp và nhập mật khẩu sinh viên với dữ liệu của trường. Xác định cách xử lý tài khoản sinh viên cũ đang chờ đổi mật khẩu.
+- Đối chiếu luồng cấp và nhập mật khẩu sinh viên với dữ liệu của trường. Tài khoản sinh viên cũ đang chờ đổi mật khẩu: đã xử lý 2026-12-19 bằng chặn đăng nhập bằng MSSV (xem trên); sinh viên cũ không có email chỉ còn cách nhờ Giáo vụ đặt lại.
 - Xác định địa chỉ Gmail dùng để nhận OTP và vòng đời OTP cho thao tác đổi mật khẩu tự nguyện.
 - Luồng quên mật khẩu, đặt lại mật khẩu bởi Giáo vụ và chính sách của tài khoản Giáo vụ tiếp tục theo quyết định tương ứng.
 

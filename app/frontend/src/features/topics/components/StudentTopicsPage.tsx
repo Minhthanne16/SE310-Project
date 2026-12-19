@@ -25,6 +25,12 @@ const STUDENT_TOPIC_COLUMNS: DataTableColumn[] = [
 
 interface StudentTopicsPageProps {
   service?: StudentTopicService;
+  // Trang đợt của Sinh viên (PDR-089) truyền đợt sẵn, ẩn h1 và có nút Gửi đề xuất.
+  round?: Round;
+  embedded?: boolean;
+  onPropose?: () => void;
+  // Đổi giá trị để tải lại danh sách (sau khi xác nhận lời mời giữ chỗ).
+  reloadKey?: number;
 }
 
 type State =
@@ -75,16 +81,16 @@ const MyGroupLine: React.FC<{ mine: MyRegistration | null }> = ({ mine }) => {
           ? `Nhóm của bạn (${memberNames(mine)}) đang ghi danh ${mine.topic.code} · ${mine.topic.title}.${closed}`
           : `Nhóm của bạn (${memberNames(mine)}) chưa giữ đề tài nào; đại diện ${representative?.name ?? ''} ghi danh lại được đề tài còn trống.${closed}`}
       </span>
-      {mine.topic && (
-        <Link href={`/sv/dang-ky/${mine.topic.id}`} className="tpc-reg-link">
-          Xem đề tài của nhóm
-        </Link>
-      )}
+      {/* Lối vào Không gian đề tài nằm ở dải "Đề tài của nhóm" đầu trang đợt (PDR-089). */}
     </p>
   );
 };
 export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
   service = defaultService,
+  round: givenRound,
+  embedded = false,
+  onPropose,
+  reloadKey = 0,
 }) => {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [search, setSearch] = useState('');
@@ -93,8 +99,9 @@ export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
     let cancelled = false;
     (async () => {
       try {
-        const rounds = await service.listRounds();
-        const round = rounds.find((r) => r.status === 'Đang diễn ra');
+        const round =
+          givenRound ??
+          (await service.listRounds()).find((r) => r.status === 'Đang diễn ra');
         if (cancelled) return;
         if (!round) return setState({ kind: 'no-round' });
         if (!round.topicsPublishedAt)
@@ -115,7 +122,7 @@ export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [service]);
+  }, [service, givenRound, reloadKey]);
 
   const items = useMemo(() => {
     if (state.kind !== 'list') return [];
@@ -130,7 +137,7 @@ export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
     );
   }, [state, search]);
 
-  const heading = (
+  const heading = embedded ? null : (
     <div className="tpc-head">
       <div className="tpc-head-text">
         <h1>Đăng ký đề tài</h1>
@@ -197,13 +204,21 @@ export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
           : '.'}
       </p>
       <MyGroupLine mine={state.mine} />
-      <p className="tpc-note">
-        <span>
-          Chưa thấy đề tài phù hợp? Đề xuất đề tài của riêng nhóm kèm giảng viên
-          hướng dẫn ở trang{' '}
-          <Link href="/sv/don-dang-ky">Đơn đăng ký của tôi</Link>.
-        </span>
-      </p>
+      {onPropose && (
+        <p className="tpc-note">
+          <span>
+            Chưa thấy đề tài phù hợp? Đề xuất đề tài của riêng nhóm kèm giảng
+            viên hướng dẫn.
+          </span>
+          <button
+            type="button"
+            className="app-button app-button-small"
+            onClick={onPropose}
+          >
+            Gửi đề xuất
+          </button>
+        </p>
+      )}
 
       <div className="tpc-filters">
         <label className="tpc-search">
@@ -265,7 +280,12 @@ export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
                 </td>
                 <td>
                   <Link
-                    href={`/sv/dang-ky/${topic.id}`}
+                    // Đề tài của nhóm mở Không gian đề tài (PDR-089).
+                    href={
+                      state.mine?.topic?.id === topic.id
+                        ? `/de-tai/${topic.id}`
+                        : `/sv/dang-ky/${topic.id}`
+                    }
                     className="tpc-btn tpc-btn-sm"
                     aria-label={`Xem chi tiết ${topic.code}`}
                   >

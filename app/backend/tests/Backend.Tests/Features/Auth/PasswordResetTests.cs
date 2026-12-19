@@ -220,6 +220,21 @@ public sealed partial class PasswordResetTests
     }
 
     [Fact]
+    public async Task LegacyStudentRefusedWithMssvRecoversThroughForgotPassword()
+    {
+        // Sinh viên nhập trước PDR-083: cờ cũ + mật khẩu MSSV bị chặn đăng nhập, Quên mật khẩu là đường thoát.
+        var legacy = _users.Add("22520009", "legacy@truong.edu.vn", "22520009", UserRole.Student, mustChange: true);
+        LoginCommand login(string password) => new(new LoginDto { Email = legacy.Email, Password = password });
+        Assert.False((await _sender.Send(login("22520009"))).Success);
+
+        await Request(legacy.Email);
+        Assert.True((await Reset(LastToken())).Success);
+
+        Assert.True((await _sender.Send(login("MatKhauMoi9"))).Success);
+        Assert.False((await _sender.Send(login("22520009"))).Success);
+    }
+
+    [Fact]
     public async Task LinkCannotBypassActivationWhenStaffResetThePasswordAfterIssue()
     {
         await Request(_active.Email);

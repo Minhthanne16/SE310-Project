@@ -530,3 +530,25 @@ export interface OverviewStatistics {
   // Mới nhất trước; bản cũ của API có thể chưa có.
   feed?: OverviewFeedItem[];
 }
+
+// Tab Thành viên của trang đợt Sinh viên (PDR-089): GET /api/rounds/{id}/members.
+// Không có email, số điện thoại hay trạng thái nhóm.
+export interface RoundMemberLecturer {
+  id: string;
+  code: string;
+  name: string;
+  department: string;
+  academicTitle: string;
+}
+
+export interface RoundMemberStudent {
+  id: string;
+  code: string;
+  name: string;
+  className: string;
+}
+
+export interface RoundMembers {
+  lecturers: RoundMemberLecturer[];
+  students: RoundMemberStudent[];
+}

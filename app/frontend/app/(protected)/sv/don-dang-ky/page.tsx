@@ -1,5 +1,6 @@
-import { StudentProposalsPage } from '@/features/topics/components/StudentProposalsPage';
+import { StudentLegacyRedirect } from '@/features/student-home/StudentLegacyRedirect';
 
-export default function StudentProposalTrackingPage() {
-  return <StudentProposalsPage />;
+// Route đã bỏ (PDR-089): chuyển tới trang đợt hoặc không gian đề tài.
+export default function Page() {
+  return <StudentLegacyRedirect kind="don-dang-ky" />;
 }
