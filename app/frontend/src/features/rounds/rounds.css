@@ -1197,6 +1197,12 @@
   min-width: 760px;
 }
 
+/* Cột Mục đủ rộng để tên mốc không bị bẻ từng từ khi bảng cuộn ngang. */
+.rnd-table-ms thead th:first-child,
+.rnd-table-ms tbody th {
+  min-width: 144px;
+}
+
 .rnd-table-ms thead th:first-child,
 .rnd-table-ms tbody th {
   padding-left: 24px;
