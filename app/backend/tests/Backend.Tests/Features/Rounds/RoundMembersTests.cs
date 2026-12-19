@@ -90,6 +90,8 @@ public sealed class RoundMembersTests : IDisposable
         var json = System.Text.Json.JsonSerializer.Serialize(data);
         Assert.DoesNotContain("@example.com", json);
         Assert.DoesNotContain("mail", json, StringComparison.OrdinalIgnoreCase);
+        // Vai trò HD/PB/HĐ của Giảng viên không lộ cho Sinh viên (OQ-045(c)).
+        Assert.DoesNotContain("Reviewer", json, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

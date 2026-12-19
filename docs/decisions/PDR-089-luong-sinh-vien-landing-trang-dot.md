@@ -16,7 +16,7 @@ Phía Sinh viên còn theo sitemap cũ: Trang chủ `/sv` dùng chung `RoundHome
 3. **Giảng viên và Giáo vụ** vẫn vào dashboard cũ (`/gv`, `/giao-vu`); trên landing, nút Đăng nhập đổi thành "Vào trang làm việc". Sau đăng nhập Sinh viên về `/`.
 4. **Trang đợt Sinh viên `/sv/dot/{id}`** có bốn tab: Tổng quan (tiến độ và mốc, thông báo của đợt, không có "Tôi đã gửi"); Đề tài (lời mời giữ chỗ ở trên cùng, danh sách đề tài để ghi danh, nút "Gửi đề xuất"); Đề xuất của tôi; Thành viên (Giảng viên và Sinh viên trong một tab, tìm theo tên, lọc Giảng viên theo bộ môn). Tab mặc định là Đề tài khi đăng ký đang mở, ngược lại Tổng quan. Khi nhóm đã có đề tài, đầu trang có dải "Đề tài của nhóm: … · Mở không gian đề tài".
 5. **Sidebar Sinh viên** chỉ còn "Đợt khóa luận" và "Không gian đề tài" (ẩn khi chưa có đề tài dùng được). Logo về landing. Hủy ghi danh vẫn ở không gian đề tài.
-6. **API mới:** `GET /api/rounds/{id}/members` (chỉ Sinh viên của đợt) trả Giảng viên (mã, tên, bộ môn, học hàm, vai trò) và Sinh viên (mã, tên, lớp). Không trả email, số điện thoại hay trạng thái nhóm. Không có migration.
+6. **API mới:** `GET /api/rounds/{id}/members` (chỉ Sinh viên của đợt) trả Giảng viên (mã, tên, bộ môn, học hàm; không trả vai trò HD/PB/HĐ trong đợt, người dùng chốt 2026-12-19) và Sinh viên (mã, tên, lớp). Không trả email, số điện thoại hay trạng thái nhóm. Không có migration.
 7. **Liên kết trong thông báo hệ thống gửi Sinh viên** trỏ về route mới (bảng Href bên dưới). Href đã lưu trong CSDL dựa vào bảng chuyển hướng.
 
 ### Bảng chuyển hướng (route cũ)

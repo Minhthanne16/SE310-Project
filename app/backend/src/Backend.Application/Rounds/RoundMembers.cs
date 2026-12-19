@@ -13,9 +13,7 @@ public sealed class RoundMemberLecturerDto
     public string Name { get; set; } = string.Empty;
     public string Department { get; set; } = string.Empty;
     public string AcademicTitle { get; set; } = string.Empty;
-    public bool IsSupervisor { get; set; }
-    public bool IsReviewer { get; set; }
-    public bool IsCommittee { get; set; }
+    // Không trả vai trò HD/PB/HĐ của Giảng viên cho Sinh viên (người dùng chốt 2026-12-19, OQ-045(c)).
 }
 
 public sealed class RoundMemberStudentDto
@@ -48,8 +46,7 @@ public sealed class GetRoundMembersHandler(IRoundRepository rounds) : IRequestHa
             .Select(p => new RoundMemberLecturerDto
             {
                 Id = p.User!.Id, Code = p.User.UserCode, Name = p.User.FullName,
-                Department = p.User.Department ?? string.Empty, AcademicTitle = p.User.AcademicTitle ?? string.Empty,
-                IsSupervisor = p.IsSupervisor, IsReviewer = p.IsReviewer, IsCommittee = p.IsCommittee
+                Department = p.User.Department ?? string.Empty, AcademicTitle = p.User.AcademicTitle ?? string.Empty
             }).ToList();
         var students = round.Participants.Where(p => p.Kind == ParticipantKind.Student && p.User is not null)
             .OrderBy(p => p.User!.UserCode, StringComparer.Ordinal)

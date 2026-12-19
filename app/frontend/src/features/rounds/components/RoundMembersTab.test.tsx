@@ -20,9 +20,6 @@ const members: RoundMembers = {
       name: 'Trần Thị Bình',
       department: 'Kỹ thuật phần mềm',
       academicTitle: 'TS.',
-      isSupervisor: true,
-      isReviewer: false,
-      isCommittee: true,
     },
     {
       id: 'gv2',
@@ -30,9 +27,6 @@ const members: RoundMembers = {
       name: 'Đỗ Văn Cường',
       department: 'Khoa học máy tính',
       academicTitle: '',
-      isSupervisor: false,
-      isReviewer: true,
-      isCommittee: false,
     },
   ],
   students: [
@@ -60,9 +54,8 @@ it('lists lecturers first with department and role chips', async () => {
   expect(service.list).toHaveBeenCalledWith('r1');
   expect(within(table).getByText('TS. Trần Thị Bình')).toBeInTheDocument();
   expect(within(table).getByText('Kỹ thuật phần mềm')).toBeInTheDocument();
-  expect(within(table).getByText('Hướng dẫn')).toBeInTheDocument();
-  expect(within(table).getByText('Hội đồng')).toBeInTheDocument();
-  expect(within(table).getByText('Phản biện')).toBeInTheDocument();
+  // Vai trò HD/PB/HĐ của Giảng viên không hiện cho Sinh viên (OQ-045(c)).
+  expect(within(table).queryByText('Phản biện')).not.toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: 'Giảng viên (2)' }),
   ).toHaveAttribute('aria-pressed', 'true');

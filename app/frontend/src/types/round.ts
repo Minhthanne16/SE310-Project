@@ -539,9 +539,6 @@ export interface RoundMemberLecturer {
   name: string;
   department: string;
   academicTitle: string;
-  isSupervisor: boolean;
-  isReviewer: boolean;
-  isCommittee: boolean;
 }
 
 export interface RoundMemberStudent {

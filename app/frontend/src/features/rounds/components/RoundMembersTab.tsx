@@ -9,7 +9,7 @@ import {
   roundMemberService as defaultService,
   type RoundMemberService,
 } from '@/features/rounds/services/roundMemberService';
-import type { RoundMemberLecturer, RoundMembers } from '@/types/round';
+import type { RoundMembers } from '@/types/round';
 
 type View = 'lecturers' | 'students';
 
@@ -18,7 +18,6 @@ const ALL_DEPARTMENTS = '';
 const LECTURER_COLUMNS: DataTableColumn[] = [
   { key: 'name', header: 'Giảng viên' },
   { key: 'department', header: 'Bộ môn' },
-  { key: 'roles', header: 'Vai trò' },
 ];
 
 const STUDENT_COLUMNS: DataTableColumn[] = [
@@ -35,13 +34,6 @@ const fold = (text: string) =>
     .replace(/Đ/g, 'D')
     .toLowerCase()
     .trim();
-
-const rolesOf = (l: RoundMemberLecturer): string[] =>
-  [
-    l.isSupervisor && 'Hướng dẫn',
-    l.isReviewer && 'Phản biện',
-    l.isCommittee && 'Hội đồng',
-  ].filter(Boolean) as string[];
 
 interface RoundMembersTabProps {
   roundId: string;
@@ -195,7 +187,6 @@ export const RoundMembersTab: React.FC<RoundMembersTabProps> = ({
           }}
         >
           {lecturers.map((l) => {
-            const roles = rolesOf(l);
             return (
               <tr key={l.id}>
                 <td>
@@ -205,15 +196,6 @@ export const RoundMembersTab: React.FC<RoundMembersTabProps> = ({
                   <span className="rnd-member-sub">{l.code}</span>
                 </td>
                 <td>{l.department || '—'}</td>
-                <td>
-                  {roles.length === 0
-                    ? '—'
-                    : roles.map((role) => (
-                        <span key={role} className="app-chip app-chip-info">
-                          {role}
-                        </span>
-                      ))}
-                </td>
               </tr>
             );
           })}
