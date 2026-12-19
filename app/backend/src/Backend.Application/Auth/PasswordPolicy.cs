@@ -12,6 +12,9 @@ public static class PasswordPolicy
     public static bool HasLetterAndDigit(string password) =>
         password.Any(char.IsAsciiLetter) && password.Any(char.IsAsciiDigit);
 
+    public static bool IsAcceptable(string password, string userCode) =>
+        password.Length is >= MinLength and <= MaxLength && HasLetterAndDigit(password) && !SameAsUserCode(password, userCode);
+
     public static bool SameAsUserCode(string password, string userCode) =>
         string.Equals(password, userCode.Trim(), StringComparison.OrdinalIgnoreCase);
 

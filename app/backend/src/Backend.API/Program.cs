@@ -66,8 +66,17 @@ if (app.Configuration.GetValue<bool>("InitializeDatabase"))
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
 }
+if (app.Configuration["Bootstrap:StaffEmail"] is { Length: > 0 } staffEmail)
+{
+    var boot = app.Configuration.GetSection("Bootstrap");
+    await DataSeeder.EnsureInitialStaffAsync(app.Services, boot["StaffCode"] ?? "GVU0001",
+        boot["StaffFullName"] ?? "Giáo vụ", staffEmail, boot["StaffPassword"] ?? string.Empty);
+}
 if (app.Configuration.GetValue<bool>("SeedDevelopmentUsers"))
 {
+    // Tài khoản mẫu có mật khẩu bằng mã người dùng: tuyệt đối không bật khi triển khai thật.
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("SeedDevelopmentUsers chỉ được bật khi ASPNETCORE_ENVIRONMENT=Development.");
     await DataSeeder.SeedDevelopmentUsersAsync(app.Services);
 }
 

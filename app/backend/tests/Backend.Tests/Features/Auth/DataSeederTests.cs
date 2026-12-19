@@ -93,6 +93,31 @@ public sealed class DataSeederTests : IDisposable
         Assert.Null(academicAffairs.ActivationCodeExpiresAt);
     }
 
+    [Fact]
+    public async Task BootstrapCreatesTheFirstStaffOnceAndForcesAPasswordChange()
+    {
+        Assert.True(await DataSeeder.EnsureInitialStaffAsync(_provider, "GVU9000", "Giáo vụ đầu tiên", "Admin@Truong.edu.vn", "Khoi-tao-123"));
+        Assert.False(await DataSeeder.EnsureInitialStaffAsync(_provider, "GVU9001", "Người khác", "khac@truong.edu.vn", "Khoi-tao-123"));
+
+        using var scope = _provider.CreateScope();
+        var staff = Assert.Single(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.ToListAsync());
+        Assert.Equal(("GVU9000", "admin@truong.edu.vn", UserRole.AcademicAffairs), (staff.UserCode, staff.Email, staff.Role));
+        Assert.Equal("hash:Khoi-tao-123", staff.PasswordHash);
+        Assert.True(staff.MustChangePassword);
+    }
+
+    [Theory]
+    [InlineData("ngan1")]
+    [InlineData("chiCoChuCaiThoi")]
+    [InlineData("GVU9000")]
+    public async Task BootstrapRejectsAWeakPasswordBeforeTouchingTheDatabase(string password)
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            DataSeeder.EnsureInitialStaffAsync(_provider, "GVU9000", "Giáo vụ", "admin@truong.edu.vn", password));
+        using var scope = _provider.CreateScope();
+        Assert.Empty(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.ToListAsync());
+    }
+
     public void Dispose()
     {
         _provider.Dispose();
