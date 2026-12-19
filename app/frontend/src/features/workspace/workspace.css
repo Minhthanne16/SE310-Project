@@ -676,3 +676,19 @@
   font-size: var(--font-size-caption);
   color: var(--muted);
 }
+
+/* Đề cương / Báo cáo trong accordion: accordion đã là khung và đã có tiêu đề + chip,
+   nên bỏ khung và tiêu đề lặp của OutlineSection / SubmissionPanel khi lồng vào đây. */
+.wsp-accordion-content .otl-section,
+.wsp-accordion-content .sub-kind {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 16px 0 0;
+}
+
+.wsp-accordion-content .otl-section > .app-card-header,
+.wsp-accordion-content .sub-kind-head {
+  display: none;
+}
