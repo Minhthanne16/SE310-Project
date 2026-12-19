@@ -44,7 +44,7 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 - [ ] Kết nối cấu hình mốc của đợt với nhận/từ chối nộp, nhãn nộp trễ và lỗi file. *(Audit 29/11: SubmissionRules chưa xử lý mốc chưa cấu hình theo PDR-067. )*
 
 **Acceptance criteria:**
-- [ ] Tệp không phải PDF, giả PDF, quá 20 MB hoặc vượt quyền bị từ chối; PDF hợp lệ có thể tải lại, mọi phiên bản cũ còn nguyên sau khi đợt kết thúc.
+- [ ] Tệp không phải PDF, giả PDF, quá 20 MB hoặc vượt quyền bị từ chối; PDF hợp lệ có thể tải lại, mọi phiên bản cũ còn nguyên sau khi đợt kết thúc. *(2026-12-19, một phần: E2E `app/scripts/e2e-phan-2-luong-chinh.py` trên Postgres + MinIO thật 36/36 qua; file giả PDF và quá 20 MB bị 400, chưa đăng nhập không tải được, bản cũ vẫn tải được. Còn thiếu: kiểm tra sau khi đợt kết thúc.)*
 - [ ] Trước, đúng và sau hạn cho kết quả theo quyết định; thao tác thất bại không để bản ghi/tệp mồ côi.
 
 **Verification:** Test upload thật trên storage test, quyền tải của SV/GVHD/GVPB/Giáo vụ và tình huống lỗi storage.
@@ -59,13 +59,13 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 
 **Công việc:**
 - [ ] Giữ PDR-011: không có bản nào lúc hết hạn → chờ ngoại lệ; Giáo vụ cấp hạn bổ sung riêng **một lần** ưu tiên cấu hình nộp trễ chung; nhóm tự chốt hoặc hệ thống chốt bản mới nhất khi hết hạn; nếu vẫn không có bản, Giáo vụ kết thúc đề tài ở trạng thái riêng `Không đủ điều kiện công bố` có lý do, không tự đánh không đạt và không mở lại bằng thao tác thường. *(Audit 29/11: PDR-060 còn race với yêu cầu sửa báo cáo cuối kỳ và chốt bản. )*
-- [ ] Triển khai chốt thủ công/tự động theo quyết định; idempotent để job chạy lặp không tạo nhiều bản cuối. *(Audit 29/11: SubmissionRepository có race giữa upload và chốt, cần test PostgreSQL. )*
+- [ ] Triển khai chốt thủ công/tự động theo quyết định; idempotent để job chạy lặp không tạo nhiều bản cuối. *(Audit 29/11: SubmissionRepository có race giữa upload và chốt, cần test PostgreSQL. )* *(2026-12-19, một phần: E2E `app/scripts/e2e-phan-2-luong-chinh.py` trên Postgres + MinIO thật 36/36 qua; job chạy lặp không nhân đôi lịch sử chốt, chốt thủ công bị chặn khi còn yêu cầu sửa. Còn thiếu: test PostgreSQL đua upload/chốt (chưa có `Submission*ConcurrencyTests`).)*
 - [x] Hiển thị trạng thái bản cuối và trường hợp chờ xử lý ngoại lệ cho Giáo vụ.
 
 **Acceptance criteria:**
 - [x] Chỉ một phiên bản được đánh dấu bản cuối; bản trước còn tra cứu được; trường hợp không có bản được xử lý rõ theo OQ-002.
 - [x] Hạn bổ sung của một nhóm không mở quyền nộp cho nhóm khác; nhóm được cấp hạn nhìn thấy thời điểm kết thúc và lý do.
-- [ ] Nếu nhóm đã nộp trong hạn bổ sung nhưng chưa tự chốt, hệ thống chốt đúng bản mới nhất khi hết hạn; job chạy lại không đổi bản cuối hoặc nhân đôi lịch sử. *(Audit 29/11: Có nguy cơ chọn bản cũ nếu job chờ giao dịch upload. )*
+- [ ] Nếu nhóm đã nộp trong hạn bổ sung nhưng chưa tự chốt, hệ thống chốt đúng bản mới nhất khi hết hạn; job chạy lại không đổi bản cuối hoặc nhân đôi lịch sử. *(Audit 29/11: Có nguy cơ chọn bản cũ nếu job chờ giao dịch upload. )* *(2026-12-19, một phần: E2E `app/scripts/e2e-phan-2-luong-chinh.py` trên Postgres + MinIO thật 36/36 qua; job tự chốt đúng bản mới nhất khi hết hạn mốc, chạy lặp không đổi bản cuối. Còn thiếu: kịch bản hạn bổ sung do Giáo vụ cấp và đua với giao dịch upload.)*
 - [ ] Khi hết hạn bổ sung mà vẫn không có bản, hệ thống không tự kết thúc; chỉ Giáo vụ được ghi quyết định “Không đủ điều kiện công bố”, có lý do và lịch sử, không xuất thành điểm không đạt. *(Audit 29/11: Có nguy cơ xác định thiếu bản trong lúc upload đang commit. )*
 - [x] Quyết định kết thúc đưa đề tài vào trạng thái riêng, không vào `Đã hoàn tất`; hạn riêng cho đúng nhóm vẫn nhận nộp khi cấu hình nộp trễ chung tắt.
 - [x] Sau khi đã cấp hạn bổ sung một lần, yêu cầu cấp lần hai cho cùng nhóm/đề tài bị từ chối và lịch sử lần đầu vẫn còn.
