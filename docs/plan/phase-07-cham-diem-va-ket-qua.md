@@ -85,6 +85,6 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 
 **Đối chiếu 02/12/2026, HEAD `9476c1c`:** 21/25 ô đã tick nhờ PR #54/#55; không tick thêm. `StatisticsController.Grades` vẫn trả 409 nên tiêu chí P07-S02 về API/UI/xuất dữ liệu còn mở. Cả ba ô CP07 vẫn mở vì chưa có E2E một và hai SV qua UI→API→DB, chưa kiểm được build/backend suite mới trong lượt audit, và OQ-034/PDR-035 còn chưa chốt/đáp ứng đầy đủ. Frontend typecheck/lint và 655/655 test đạt; chi tiết ở [audit 02/12](AUDIT-2026-12-02.md).
 
-- [ ] Một đề tài 1 SV và một đề tài 2 SV đi hết luồng chấm → xác nhận → công bố. *(2026-12-01: đạt ở mức handler/HTTP với DB thật — `ScoreWorkflowTests`, `ScoreConcurrencyTests`; chưa chạy E2E qua giao diện trên môi trường test.)*
+- [ ] Một đề tài 1 SV và một đề tài 2 SV đi hết luồng chấm → xác nhận → công bố. *(2026-12-01: đạt ở mức handler/HTTP với DB thật — `ScoreWorkflowTests`, `ScoreConcurrencyTests`; chưa chạy E2E qua giao diện trên môi trường test.)* *(2026-12-19, một phần: đề tài nhóm 2 SV chạy thật trên Postgres + MinIO qua API và giao diện: 4 phiếu → cờ lệch điểm CBHD 2.67/CBPB 2.33 chặn xác nhận → sửa phiếu → xác nhận → công bố; tổng 7.8/7.3, Thống kê khớp (TB 7.55). Còn thiếu: nhóm 1 SV và kiểm tra thao tác của Chủ tịch sửa điểm lệch.)*
 - [ ] Công thức, cảnh báo, quyền xem/sửa và lịch sử có test với dữ liệu thực tế.
 - [ ] R01–R04/R09 đã chốt; không còn hai điều kiện công bố khác nhau giữa tài liệu và hệ thống.
