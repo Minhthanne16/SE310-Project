@@ -29,6 +29,7 @@
 | [DESIGN/04-dac-ta-thanh-phan.md](DESIGN/04-dac-ta-thanh-phan.md) | Đặc tả thành phần giao diện dùng chung theo mã hiện có: lớp, token, kích thước, trạng thái, truy cập và khoảng trống. |
 | [`plan/`](plan/README.md) | Rà soát điểm bất nhất và lộ trình phase đề xuất để hoàn thiện QLKLTN; không thay thế quyết định nghiệp vụ. |
 | [NEON.md](NEON.md) | Hướng dẫn kỹ thuật có sẵn cho PostgreSQL/Neon của repo; không thay thế yêu cầu QLKLTN. |
+| [DEPLOY.md](DEPLOY.md) | Hướng dẫn triển khai: biến môi trường production, tạo Giáo vụ đầu tiên, danh sách kiểm tra, quay lui. |
 
 ## Nguồn và quy ước
 

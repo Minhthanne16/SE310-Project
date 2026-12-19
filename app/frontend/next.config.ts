@@ -10,6 +10,24 @@ const nextConfig: NextConfig = {
     // (PDR-040) + phần đầu multipart, khớp RequestSizeLimit của OutlineController.
     proxyClientMaxBodySize: '21mb',
   },
+  // Header chống nhúng khung và đoán kiểu nội dung; HSTS đặt ở proxy HTTPS. Chưa có CSP vì Next.js
+  // cần script nội tuyến (shortcut: thêm CSP có nonce khi cần siết thêm).
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=()',
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       {
