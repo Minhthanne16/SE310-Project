@@ -277,7 +277,11 @@ export const StudentRoundPage: React.FC<StudentRoundPageProps> = ({
               round={round}
               embedded
               reloadKey={listVersion}
-              onPropose={() => router.push(`${pathname}?tab=de-xuat&moi=1`)}
+              onPropose={
+                topic
+                  ? undefined
+                  : () => router.push(`${pathname}?tab=de-xuat&moi=1`)
+              }
             />
           </div>
         )}
@@ -287,6 +291,7 @@ export const StudentRoundPage: React.FC<StudentRoundPageProps> = ({
             round={round}
             embedded
             showInvites={false}
+            groupHasTopic={!!topic}
             openCreate={moi === '1'}
             onCreateOpened={() => setMoi(null, 'replace')}
           />

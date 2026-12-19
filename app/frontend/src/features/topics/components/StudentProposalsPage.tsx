@@ -54,6 +54,8 @@ interface StudentProposalsPageProps {
   openCreate?: boolean;
   onCreateOpened?: () => void;
   showInvites?: boolean;
+  // Nhóm đã ghi danh đề tài (đề tài dùng được): máy chủ từ chối đề xuất mới nên khóa nút.
+  groupHasTopic?: boolean;
 }
 
 type Dialog =
@@ -157,6 +159,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
   openCreate = false,
   onCreateOpened,
   showInvites = true,
+  groupHasTopic = false,
 }) => {
   const studentContext = useOptionalStudentContext();
   const { session } = useSession();
@@ -224,6 +227,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
   const canCreate =
     !!data &&
     data.registrationOpen &&
+    !groupHasTopic &&
     active.length === 0 &&
     (!data.group || representative);
 
@@ -245,11 +249,18 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
       toast.error(
         !data.registrationOpen
           ? 'Đã hết thời gian đăng ký nên không gửi được đề xuất.'
-          : active.length > 0
+          : groupHasTopic || active.length > 0
             ? 'Nhóm đã có đề xuất hoặc đề tài đang hoạt động.'
             : 'Chỉ đại diện nhóm gửi được đề xuất.',
       );
-  }, [openCreate, data, canCreate, active.length, onCreateOpened]);
+  }, [
+    openCreate,
+    data,
+    canCreate,
+    groupHasTopic,
+    active.length,
+    onCreateOpened,
+  ]);
 
   if (round === undefined)
     return (

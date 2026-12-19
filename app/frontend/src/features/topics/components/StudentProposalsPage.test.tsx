@@ -235,3 +235,21 @@ it('explains with a toast why the dialog does not open when proposing is not pos
   ).toBeInTheDocument();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it('does not open the create dialog when the group already has a registered topic', async () => {
+  const service = fakeService({ ...data([]), group: null });
+  render(
+    <StudentProposalsPage
+      service={service}
+      round={round()}
+      embedded
+      showInvites={false}
+      openCreate
+      groupHasTopic
+    />,
+  );
+
+  await screen.findByText('Chưa có đề xuất đang hoạt động');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Đề xuất đề tài' })).toBeDisabled();
+});

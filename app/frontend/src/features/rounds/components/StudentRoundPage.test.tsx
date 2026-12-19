@@ -31,9 +31,11 @@ vi.mock('@/features/topics/components/StudentTopicsPage', () => ({
   }) => (
     <div data-testid="topics-page">
       {`topics ${props.round?.id} embedded=${String(props.embedded)} reload=${props.reloadKey}`}
-      <button type="button" onClick={props.onPropose}>
-        Gửi đề xuất
-      </button>
+      {props.onPropose && (
+        <button type="button" onClick={props.onPropose}>
+          Gửi đề xuất
+        </button>
+      )}
     </div>
   ),
 }));
@@ -41,10 +43,11 @@ vi.mock('@/features/topics/components/StudentProposalsPage', () => ({
   StudentProposalsPage: (props: {
     openCreate?: boolean;
     showInvites?: boolean;
+    groupHasTopic?: boolean;
     onCreateOpened?: () => void;
   }) => (
     <div data-testid="proposals-page">
-      {`proposals open=${String(props.openCreate)} invites=${String(props.showInvites)}`}
+      {`proposals open=${String(props.openCreate)} invites=${String(props.showInvites)} hasTopic=${String(props.groupHasTopic)}`}
       <button type="button" onClick={props.onCreateOpened}>
         đã mở
       </button>
@@ -155,6 +158,30 @@ it('shows the members tab from ?tab=thanh-vien', async () => {
 
   expect(await screen.findByText('Trần Thị Bình')).toBeInTheDocument();
   expect(tab('Thành viên')).toHaveAttribute('aria-selected', 'true');
+});
+
+// Nhóm đã ghi danh đề tài thì máy chủ từ chối đề xuất mới: không mời gửi đề xuất nữa.
+it('hides "Gửi đề xuất" and locks proposals once the group has a usable topic', async () => {
+  await renderPage(
+    registration({
+      registrationOpen: true,
+      topic: {
+        id: 't1',
+        code: 'DT-001',
+        title: 'Hệ thống gợi ý',
+        status: 'Đã đăng ký',
+      } as MyRegistration['topic'],
+    }),
+  );
+  await screen.findByTestId('topics-page');
+  expect(
+    screen.queryByRole('button', { name: 'Gửi đề xuất' }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(tab('Đề xuất của tôi'));
+  expect(await screen.findByTestId('proposals-page')).toHaveTextContent(
+    'hasTopic=true',
+  );
 });
 
 it('shows the topic strip only for a usable topic, not for a waiting proposal', async () => {
