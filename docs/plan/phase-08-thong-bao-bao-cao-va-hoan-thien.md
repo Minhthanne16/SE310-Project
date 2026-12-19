@@ -71,7 +71,7 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 **Công việc:**
 - [ ] Chạy kịch bản một đợt từ tạo tài khoản đến công bố cho nhóm 1/2 SV và các ngoại lệ đã chốt; kiểm tra vai trò trực tiếp ở backend.
 - [ ] Kiểm tra dữ liệu và quyền qua luồng UI→API→DB trên môi trường test; xác nhận bài nộp, điểm và lịch sử còn đúng sau khởi động lại ứng dụng.
-- [ ] Kiểm tra CI, build, migration SQL, cấu hình email/storage/DB, secret và hướng dẫn vận hành; loại kho demo khỏi các luồng đã nghiệm thu.
+- [ ] Kiểm tra CI, build, migration SQL, cấu hình email/storage/DB, secret và hướng dẫn vận hành; loại kho demo khỏi các luồng đã nghiệm thu. *(2026-12-19, một phần: CI xanh trên PR #75/#76, [DEPLOY.md](../DEPLOY.md) nêu cấu hình production/email/storage/DB, tạo Giáo vụ đầu tiên và danh sách kiểm tra; còn thiếu kiểm tra migration SQL trên bản sao dữ liệu thật và thử gửi thư/tệp trên môi trường đích.)*
 - [ ] Rà lại `docs/CONTENT.md`, `OPEN_QUESTIONS.md`, quyết định và màn hình để không còn khác hệ thống đã giao.
 
 **Acceptance criteria:**
