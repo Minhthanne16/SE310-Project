@@ -94,22 +94,12 @@ const STATUS_CLASS: Record<RoundStatus, string> = {
   'Đã kết thúc': 'is-ended',
 };
 
-const PARTICIPANT_ACTIONS: Record<
-  'Student' | 'Lecturer',
-  Partial<Record<MilestoneKey, string>>
-> = {
-  Student: {
-    topicRegistration: '/sv/dang-ky',
-    outline: '/sv/de-tai',
-    midterm: '/sv/de-tai',
-    final: '/sv/de-tai',
-  },
-  Lecturer: {
-    topicSubmission: '/gv/dang-huong-dan',
-    outline: '/gv/dang-huong-dan',
-    midterm: '/gv/dang-huong-dan',
-    final: '/gv/dang-huong-dan',
-  },
+// Sinh viên không còn dùng trang này: landing `/` và trang đợt /sv/dot/{id} (PDR-089).
+const LECTURER_ACTIONS: Partial<Record<MilestoneKey, string>> = {
+  topicSubmission: '/gv/dang-huong-dan',
+  outline: '/gv/dang-huong-dan',
+  midterm: '/gv/dang-huong-dan',
+  final: '/gv/dang-huong-dan',
 };
 
 function participantReminders(round: Round, today: string) {
@@ -522,9 +512,8 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
     (r) =>
       staff ||
       (r.status !== 'Nháp' &&
-        (role === 'Student'
-          ? r.studentIds.includes(user!.id)
-          : role === 'Lecturer' && r.lecturerIds.includes(user!.id))),
+        role === 'Lecturer' &&
+        r.lecturerIds.includes(user!.id)),
   );
   const selected =
     dotId && !staff ? visibleRounds.find((r) => r.id === dotId) : undefined;
@@ -568,10 +557,7 @@ export const RoundHomePage: React.FC<RoundHomePageProps> = ({
 
   if (selected) {
     const reminders = participantReminders(selected, today);
-    const actionHrefs =
-      role === 'Student' || role === 'Lecturer'
-        ? PARTICIPANT_ACTIONS[role]
-        : undefined;
+    const actionHrefs = role === 'Lecturer' ? LECTURER_ACTIONS : undefined;
     return (
       <>
         <TopbarContent>
