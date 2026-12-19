@@ -130,9 +130,6 @@ export const LecturerCouncilPage: React.FC<LecturerCouncilPageProps> = ({
         </section>
       ) : (
         <>
-          <p role="note" className="cnc-hint">
-            Chức năng nhập điểm và lọc theo điểm chưa khả dụng.
-          </p>
           {data.councils.map((council) => (
             <CouncilBlock key={council.id} council={council} />
           ))}

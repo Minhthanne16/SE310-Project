@@ -99,9 +99,7 @@ it('thư ký thấy thông tin hội đồng, giờ, khóa luận và liên kế
   expect(
     screen.queryByRole('group', { name: 'Lọc đề tài' }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole('note')).toHaveTextContent(
-    'Chức năng nhập điểm và lọc theo điểm chưa khả dụng.',
-  );
+  expect(screen.queryByText(/chưa khả dụng/)).not.toBeInTheDocument();
 });
 
 it('chủ tịch chỉ xem điểm và thấy đính chính', async () => {
