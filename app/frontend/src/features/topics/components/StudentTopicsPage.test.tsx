@@ -187,8 +187,8 @@ it("shows the student's group, its topic and marks that row", async () => {
     'Nhóm của bạn (Nguyễn Văn An (đại diện), Lê Thị Bích) đang ghi danh DT-002 · Phân tích log.',
   );
   expect(
-    screen.getByRole('link', { name: 'Xem đề tài của nhóm' }),
-  ).toHaveAttribute('href', '/sv/dang-ky/t2');
+    screen.getByRole('link', { name: 'Vào không gian đề tài' }),
+  ).toHaveAttribute('href', '/de-tai/t2');
   expect(screen.getByText('Nhóm bạn')).toBeInTheDocument();
 });
 

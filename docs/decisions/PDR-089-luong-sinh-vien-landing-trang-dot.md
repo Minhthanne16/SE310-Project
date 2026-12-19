@@ -16,6 +16,7 @@ Phía Sinh viên còn theo sitemap cũ: Trang chủ `/sv` dùng chung `RoundHome
 3. **Giảng viên và Giáo vụ** vẫn vào dashboard cũ (`/gv`, `/giao-vu`); trên landing, nút Đăng nhập đổi thành "Vào trang làm việc". Sau đăng nhập Sinh viên về `/`.
 4. **Trang đợt Sinh viên `/sv/dot/{id}`** có bốn tab: Tổng quan (tiến độ và mốc, thông báo của đợt, không có "Tôi đã gửi"); Đề tài (lời mời giữ chỗ ở trên cùng, danh sách đề tài để ghi danh, nút "Gửi đề xuất"); Đề xuất của tôi; Thành viên (Giảng viên và Sinh viên trong một tab, tìm theo tên, lọc Giảng viên theo bộ môn). Tab mặc định là Đề tài khi đăng ký đang mở, ngược lại Tổng quan. Khi nhóm đã có đề tài, đầu trang có dải "Đề tài của nhóm: … · Mở không gian đề tài".
 5. **Sidebar Sinh viên** chỉ còn "Đợt khóa luận" và "Không gian đề tài" (ẩn khi chưa có đề tài dùng được). Logo về landing. Hủy ghi danh vẫn ở không gian đề tài.
+   - **Bổ sung 2026-12-19 (người dùng chốt):** trang chi tiết `/sv/dang-ky/{id}` của chính đề tài nhóm đang giữ trùng với Không gian đề tài và gây nhầm với nút "Không gian đề tài", nên bỏ. Mở đề tài của nhóm (dòng "Nhóm của bạn…", nút "Chi tiết" ở tab Đề tài, liên kết "Bạn đã có nhóm") và ghi danh xong đều vào thẳng `/de-tai/{id}`. Mục "Lịch sử ghi danh của nhóm" chuyển sang tab Tổng quan của Không gian đề tài (chỉ thành viên nhóm thấy). Trang `/sv/dang-ky/{id}` chỉ còn để xem và ghi danh đề tài chưa phải của nhóm.
 6. **API mới:** `GET /api/rounds/{id}/members` (chỉ Sinh viên của đợt) trả Giảng viên (mã, tên, bộ môn, học hàm; không trả vai trò HD/PB/HĐ trong đợt, người dùng chốt 2026-12-19) và Sinh viên (mã, tên, lớp). Không trả email, số điện thoại hay trạng thái nhóm. Không có migration.
 7. **Liên kết trong thông báo hệ thống gửi Sinh viên** trỏ về route mới (bảng Href bên dưới). Href đã lưu trong CSDL dựa vào bảng chuyển hướng.
 
@@ -28,7 +29,7 @@ Phía Sinh viên còn theo sitemap cũ: Trang chủ `/sv` dùng chung `RoundHome
 | `/sv/dang-ky` | `/sv/dot/{hiện tại}?tab=de-tai` (không có đợt: `/`) |
 | `/sv/don-dang-ky` | `/sv/dot/{hiện tại}?tab=de-xuat` (không có đợt: `/`) |
 | `/sv/de-tai` | `/de-tai/{id}` nếu có đề tài dùng được, không thì `/sv/dot/{hiện tại}`, không thì `/` |
-| `/sv/dang-ky/{topicId}` | giữ nguyên (chi tiết đề tài và ghi danh) |
+| `/sv/dang-ky/{topicId}` | giữ nguyên để xem và ghi danh đề tài khác; đề tài nhóm đang giữ thì chuyển sang `/de-tai/{topicId}` (bổ sung 2026-12-19) |
 | `/sv/dot` | đợt hiện tại hoặc `/` |
 | Đăng nhập, người dùng sai khu vực (Sinh viên) | `/` |
 

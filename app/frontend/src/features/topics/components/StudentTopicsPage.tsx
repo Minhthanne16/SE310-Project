@@ -82,8 +82,8 @@ const MyGroupLine: React.FC<{ mine: MyRegistration | null }> = ({ mine }) => {
           : `Nhóm của bạn (${memberNames(mine)}) chưa giữ đề tài nào; đại diện ${representative?.name ?? ''} ghi danh lại được đề tài còn trống.${closed}`}
       </span>
       {mine.topic && (
-        <Link href={`/sv/dang-ky/${mine.topic.id}`} className="tpc-reg-link">
-          Xem đề tài của nhóm
+        <Link href={`/de-tai/${mine.topic.id}`} className="tpc-reg-link">
+          Vào không gian đề tài
         </Link>
       )}
     </p>
@@ -284,7 +284,12 @@ export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
                 </td>
                 <td>
                   <Link
-                    href={`/sv/dang-ky/${topic.id}`}
+                    // Đề tài của nhóm mở Không gian đề tài (PDR-089).
+                    href={
+                      state.mine?.topic?.id === topic.id
+                        ? `/de-tai/${topic.id}`
+                        : `/sv/dang-ky/${topic.id}`
+                    }
                     className="tpc-btn tpc-btn-sm"
                     aria-label={`Xem chi tiết ${topic.code}`}
                   >

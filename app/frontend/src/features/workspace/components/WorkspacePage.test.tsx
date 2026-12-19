@@ -217,6 +217,7 @@ function createMockService(
     submissionsError: null,
     viewerRole: 'member',
     canCancel: false,
+    registrationHistory: [],
     ...overrides,
   };
 
@@ -385,6 +386,30 @@ describe('WorkspacePage', () => {
       );
       expect(replace).toHaveBeenCalledWith('/sv/dot/rnd-1?tab=de-tai');
     });
+  });
+
+  it('tab Tổng quan hiện lịch sử ghi danh của nhóm (PDR-089)', async () => {
+    setUrl('/de-tai/top-1?tab=tong-quan');
+    const service = createMockService({
+      registrationHistory: [
+        {
+          topicId: 'top-1',
+          topicCode: 'DT-001',
+          topicTitle: 'Hệ thống Quản lý Khóa luận Tốt nghiệp',
+          registeredAt: '2026-12-19T13:52:00Z',
+          registeredBy: 'Nguyễn Văn An',
+          cancelledAt: null,
+          cancelledBy: null,
+        },
+      ],
+    });
+    render(<WorkspacePage topicId="top-1" service={service} />);
+
+    const history = await screen.findByRole('list', {
+      name: 'Lịch sử ghi danh',
+    });
+    expect(history).toHaveTextContent(/Ghi danh .* bởi Nguyễn Văn An/);
+    expect(history).toHaveTextContent('Đang hiệu lực');
   });
 
   it('nút Hủy ghi danh không xuất hiện khi canCancel = false', async () => {

@@ -154,11 +154,11 @@ export function PublicHome({
               className="app-button app-button-primary public-login"
               href={ROLE_HOME[user.role]}
             >
-              Vào trang làm việc <ArrowUpRight size={16} />
+              Vào trang làm việc <ArrowUpRight size={16} aria-hidden="true" />
             </Link>
           ) : (
             <Link className="app-button public-login" href="/login">
-              Đăng nhập <ArrowUpRight size={16} />
+              Đăng nhập <ArrowUpRight size={16} aria-hidden="true" />
             </Link>
           )}
         </nav>
@@ -182,7 +182,7 @@ export function PublicHome({
               vực bạn quan tâm và bắt đầu hành trình khóa luận của riêng mình.
             </p>
             <a className="app-button app-button-primary" href="#kho-de-tai">
-              Khám phá đề tài <ArrowDown size={16} />
+              Khám phá đề tài <ArrowDown size={16} aria-hidden="true" />
             </a>
           </div>
           <div className="public-hero-art" aria-hidden="true">
@@ -323,7 +323,7 @@ export function PublicHome({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Tìm hiểu thêm về UIT <ArrowUpRight size={16} />
+            Tìm hiểu thêm về UIT <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>
       </section>
@@ -339,14 +339,14 @@ export function PublicHome({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Website UIT <ArrowUpRight size={16} />
+            Website UIT <ArrowUpRight size={16} aria-hidden="true" />
           </a>
           <a
             href="https://daa.uit.edu.vn/"
             target="_blank"
             rel="noopener noreferrer"
           >
-            Phòng Đào tạo UIT <ArrowUpRight size={16} />
+            Phòng Đào tạo UIT <ArrowUpRight size={16} aria-hidden="true" />
           </a>
         </div>
         <p>

@@ -174,6 +174,7 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
     submissionsError,
     viewerRole,
     canCancel,
+    registrationHistory,
   } = state.data;
   const noGroup = topic.status === 'Không có nhóm';
   const progressRows = buildProgress({ topic, outline, submissions });
@@ -246,7 +247,9 @@ const WorkspaceInner: React.FC<WorkspacePageProps> = ({
 
       <div className="wsp-layout">
         <div className="wsp-main-col">
-          {activeTab === 'tong-quan' && <OverviewTab topic={topic} />}
+          {activeTab === 'tong-quan' && (
+            <OverviewTab topic={topic} history={registrationHistory} />
+          )}
           {activeTab === 'thong-bao' && (
             <NoticeTab
               viewerRole={viewerRole}

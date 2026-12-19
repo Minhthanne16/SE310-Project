@@ -439,6 +439,40 @@
   margin-bottom: 12px;
 }
 
+/* Lịch sử ghi danh của nhóm ở Tổng quan (PDR-089; chuyển từ trang chi tiết đề tài SV). */
+.wsp-reg-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wsp-reg-history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--font-size-body);
+  color: var(--ink-2);
+}
+
+.wsp-reg-history li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.wsp-reg-history strong {
+  color: var(--ink);
+}
+
+.wsp-reg-active {
+  color: var(--ok-ink);
+  font-weight: 600;
+}
+
 .wsp-overview-text {
   font-size: var(--font-size-body);
   color: var(--ink-2);
