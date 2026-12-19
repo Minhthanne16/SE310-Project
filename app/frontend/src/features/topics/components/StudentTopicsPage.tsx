@@ -81,11 +81,7 @@ const MyGroupLine: React.FC<{ mine: MyRegistration | null }> = ({ mine }) => {
           ? `Nhóm của bạn (${memberNames(mine)}) đang ghi danh ${mine.topic.code} · ${mine.topic.title}.${closed}`
           : `Nhóm của bạn (${memberNames(mine)}) chưa giữ đề tài nào; đại diện ${representative?.name ?? ''} ghi danh lại được đề tài còn trống.${closed}`}
       </span>
-      {mine.topic && (
-        <Link href={`/de-tai/${mine.topic.id}`} className="tpc-reg-link">
-          Vào không gian đề tài
-        </Link>
-      )}
+      {/* Lối vào Không gian đề tài nằm ở dải "Đề tài của nhóm" đầu trang đợt (PDR-089). */}
     </p>
   );
 };
