@@ -9,6 +9,8 @@
     <PackageReference Include="MediatR" Version="14.2.0" />
     <PackageReference Include="FluentValidation" Version="12.1.1" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.1.1" />
+    <!-- Ghim bản vá GHSA-jhxf-6qff-p2jg (DoS trong .NET 10.0.0-10.0.15); phụ thuộc bắc cầu từ MediatR/JWT kéo bản 10.0.2. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <PropertyGroup>
