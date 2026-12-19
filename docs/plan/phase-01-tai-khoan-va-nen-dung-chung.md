@@ -18,6 +18,8 @@ Trên PostgreSQL/MinIO/Mailpit cô lập, full backend **686/686 pass, 0 skip** 
 
 **Cập nhật 2026-12-15 (audit B02):** Mã nguồn đã theo PDR-083: sinh viên vào thẳng bằng mật khẩu ban đầu (tạm là mã số sinh viên, nguồn thật vẫn chờ chốt), cờ “bắt buộc đổi” của sinh viên cũ bị bỏ qua, đổi mật khẩu tự nguyện của sinh viên cần OTP qua email, giảng viên không OTP. Bằng chứng: `AuthWorkflowTests`, `AuthApiTests` (`StudentWithInitialPasswordEntersDirectlyAndChangesPasswordWithOtp`), `UserManagementTests`, `UserImportTests`, `PasswordResetTests`, `LoginPage.test.tsx`, `ChangePasswordDialog.test.tsx` (SQLite/in-memory). **Chưa tick** các mục dưới vì chưa chạy lại test đồng thời trên PostgreSQL thật và chưa kiểm UI→API trên trình duyệt.
 
+**Cập nhật 2026-12-19:** sinh viên cũ còn cờ “bắt buộc đổi” mà đăng nhập bằng đúng MSSV bị từ chối, đường thoát là Quên mật khẩu hoặc Giáo vụ đặt lại (PDR-083). Bằng chứng: `AuthWorkflowTests.StudentWithLegacyFlagAndMssvPasswordIsRefused`, `StudentWithoutLegacyFlagMayStillUseMssvPassword`, `PasswordResetTests.LegacyStudentRefusedWithMssvRecoversThroughForgotPassword`; BE 864/864 đạt kể cả PostgreSQL. Chưa kiểm UI→API trên trình duyệt nên không đổi tick.
+
 **Tham chiếu:** [PDR-001](../decisions/PDR-001-vai-tro-va-quy-trinh-co-kiem-soat.md), [PDR-002](../decisions/PDR-002-xac-thuc-va-lo-trinh-ma-nguon.md), [PDR-003](../decisions/PDR-003-otp-kich-hoat-qua-email.md), [PDR-004](../decisions/PDR-004-nhap-tai-khoan-csv.md).
 
 **Công việc:**

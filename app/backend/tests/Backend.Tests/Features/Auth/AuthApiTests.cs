@@ -139,8 +139,8 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
     [Fact]
     public async Task StudentWithInitialPasswordEntersDirectlyAndChangesPasswordWithOtp()
     {
-        // mustChange: true mô phỏng tài khoản sinh viên cũ còn cờ bắt đổi mật khẩu.
-        var email = _factory.AddUser(UserRole.Student, "22520001", mustChange: true, code: "22520001");
+        // Sinh viên không mang cờ cũ (như tài khoản mẫu); cờ cũ kèm mật khẩu MSSV bị chặn ở LoginHandler.
+        var email = _factory.AddUser(UserRole.Student, "22520001", mustChange: false, code: "22520001");
         var cookie = await LoginCookie(email, "22520001");
 
         var me = await Send(HttpMethod.Get, "/api/auth/me", cookie);
@@ -190,7 +190,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
     [Fact]
     public async Task ChangeInitialPasswordWithWrongCurrentPasswordReturns400()
     {
-        var email = _factory.AddUser(UserRole.Student, "22520001", mustChange: true, code: "22520001");
+        var email = _factory.AddUser(UserRole.Student, "22520001", mustChange: false, code: "22520001");
         var cookie = await LoginCookie(email, "22520001");
 
         await Send(HttpMethod.Post, "/api/auth/activation-code", cookie);
@@ -205,7 +205,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
     [Fact]
     public async Task ResendingActivationCodeTooSoonReturns429()
     {
-        var cookie = await LoginCookie(_factory.AddUser(UserRole.Student, "22520001", mustChange: true, code: "22520001"), "22520001");
+        var cookie = await LoginCookie(_factory.AddUser(UserRole.Student, "22520001", mustChange: false, code: "22520001"), "22520001");
 
         var first = await Send(HttpMethod.Post, "/api/auth/activation-code", cookie);
         var second = await Send(HttpMethod.Post, "/api/auth/activation-code", cookie);
@@ -231,7 +231,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiTests.AuthApiFactory>
     [Fact]
     public async Task ActivationCodeEmailFailureReturns503()
     {
-        var cookie = await LoginCookie(_factory.AddUser(UserRole.Student, "22520001", mustChange: true, code: "22520001"), "22520001");
+        var cookie = await LoginCookie(_factory.AddUser(UserRole.Student, "22520001", mustChange: false, code: "22520001"), "22520001");
         _factory.Emails.FailNext = true;
 
         var response = await Send(HttpMethod.Post, "/api/auth/activation-code", cookie);
