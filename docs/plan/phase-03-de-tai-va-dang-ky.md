@@ -84,3 +84,5 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 - [ ] Một nhóm 1 SV và một nhóm 2 SV đi hết luồng ghi danh hoặc đề xuất; lỗi cạnh tranh được xử lý nhất quán.
 - [ ] Giáo vụ/GV/SV thấy cùng trạng thái và lịch sử tương ứng với quyền.
 - [ ] PDR-012 và R12 đã được xử lý trong tài liệu và test.
+
+> **Ghi chú 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** các route Sinh viên nêu ở mục này (`/sv/dang-ky`, `/sv/don-dang-ky`, `/sv/de-tai`) nay chuyển hướng; danh sách đề tài và đề xuất của Sinh viên là tab của `/sv/dot/{id}`. Trạng thái các bước phía trên không đổi.

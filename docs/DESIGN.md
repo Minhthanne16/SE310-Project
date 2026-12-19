@@ -29,7 +29,7 @@ Canvas **QLKLTN – Sitemap & UI mẫu** là bản UI mẫu chuẩn của dự �
 | Màn hình | Artboard (`project/…`) |
 | --- | --- |
 | Đăng nhập, quên mật khẩu | `DangNhap`, `QuenMatKhau` |
-| Trang chủ (thẻ đợt), Gantt đợt, menu thông báo | `TrangChu`, `GanttDot`, `ThongBaoMenu` |
+| Trang chủ (thẻ đợt), Gantt đợt, menu thông báo | `TrangChu`, `GanttDot`, `ThongBaoMenu` (Sinh viên không còn Trang chủ riêng từ 2026-12-19: PDR-089) |
 | Hồ sơ cá nhân | `HoSo` (SV), `HoSo-GV`, `HoSo-GiaoVu` |
 | 404 | `Trang404` |
 | Bộ lọc (nút, hộp nổi, chip) | `BoLoc` |
@@ -246,6 +246,7 @@ Hộp thoại cho xác nhận hoặc nhập ngắn; ngăn kéo cho form dài. Ti
 
 - Chỉnh bố cục các màn ngoài chi tiết đợt (và hai mục Phản biện, Hội đồng) theo canvas.
 - Trang `/` công khai UIT-ĐKKLTN (PDR-081) dùng bố cục cuộn riêng trong `features/public-home/`, nhưng giữ token và thành phần `app-*` hiện có. Dấu chữ UIT trên trang là tạm; chưa có tệp logo chính thức.
+- Landing `/` ở chế độ Sinh viên đã đăng nhập (khối "Khóa luận của bạn", lớp `public-workspace*`) và trang đợt Sinh viên `/sv/dot/{id}` chưa có canvas ([PDR-089](decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md), [OQ-045](OPEN_QUESTIONS.md)); dùng token và thành phần `app-*`, khung trang đợt như trang đợt Giảng viên.
 - Sidebar thu gọn chỉ còn biểu tượng và chip đếm "Đề xuất từ SV" chưa dựng (đã ghi ở `DESIGN/03`).
 
 ## Phần cũ không dùng làm mẫu
