@@ -1,6 +1,8 @@
 /* Không gian đề tài (PDR-061) */
 
 .wsp-page {
+  /* margin auto trong flex cột bỏ giãn ngang; thiếu width thì thanh tab đẩy trang tràn trên mobile. */
+  width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
 }
