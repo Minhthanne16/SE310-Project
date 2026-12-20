@@ -57,3 +57,13 @@ API tạo đúng một Giáo vụ nếu chưa có ai, buộc đổi mật khẩu
 ## 5. Quay lui
 
 Triển khai ảnh theo `sha` nên quay lui là chạy lại ảnh `sha` cũ. Migration đã áp dụng không tự lùi: khôi phục từ branch Neon sao lưu trước khi migrate.
+
+## 6. Bản demo trên Vercel
+
+Đang chạy tại <https://qlkltn-se310.vercel.app>, dùng cho demo và bảo vệ đồ án. Mục 1–5 vẫn là hướng dẫn cho máy chủ riêng.
+
+- Cấu hình: `app/vercel.json` gồm service `web` (Next.js) và `api` (container từ `app/backend/Dockerfile.vercel`), vùng `sin1`. Project Vercel đặt **Root Directory** = `app`.
+- Database: Neon. Tệp: Cloudflare R2 (bucket riêng tư). Biến môi trường như mục 2, đặt cho Production, thêm `PORT=8080`, `Storage__UseSsl=true` và `ForwardedHeaders__TrustedProxies=0.0.0.0/0,::/0` (container chỉ nhận request qua Vercel).
+- Cập nhật: merge vào `main` là Vercel tự build và deploy. Bản preview của nhánh khác không có biến môi trường nên API không chạy.
+- **Migration không tự chạy** (`InitializeDatabase=false`): PR có migration mới thì tạo branch sao lưu trên Neon và áp dụng migration bằng kết nối trực tiếp (NEON.md) trước khi merge.
+- Giới hạn đã chấp nhận cho bản demo: tệp tải lên tối đa khoảng 4,5 MB (hệ thống cho phép 20 MB); API tự tắt khi không có truy cập nên job nền chỉ chạy lúc API đang thức; container và Services của Vercel còn ở bản Beta.
