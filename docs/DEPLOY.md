@@ -39,17 +39,17 @@ Database mới chưa có tài khoản nào. Lần chạy đầu đặt thêm:
 Bootstrap__StaffEmail=giaovu@truong.edu.vn
 Bootstrap__StaffCode=GVU0001
 Bootstrap__StaffFullName=Họ và tên Giáo vụ
-Bootstrap__StaffPassword=<mật khẩu tạm 8-64 ký tự, có chữ và số, khác mã>
+Bootstrap__StaffPassword=<mật khẩu 8-64 ký tự, có chữ và số, khác mã>
 ```
 
-API tạo đúng một Giáo vụ nếu chưa có ai, buộc đổi mật khẩu ở lần đăng nhập đầu. Khởi động lại không tạo thêm. Sau khi đăng nhập và đổi mật khẩu, **xóa bốn biến này**. Các tài khoản còn lại do Giáo vụ tạo hoặc nhập tệp trong màn Người dùng.
+API tạo đúng một Giáo vụ nếu chưa có ai; đăng nhập dùng ngay mật khẩu đã đặt, không bắt đổi (người dùng chốt 2026-12-20). Vì vậy hãy đặt mật khẩu đủ mạnh. Khởi động lại không tạo thêm. Sau khi đăng nhập được, **xóa bốn biến này**. Các tài khoản còn lại do Giáo vụ tạo hoặc nhập tệp trong màn Người dùng.
 
 ## 4. Danh sách kiểm tra trước khi mở cho người dùng
 
 - [ ] CI xanh trên `main` (backend, frontend, quét secret) và ảnh GHCR của đúng commit đã đẩy xong.
 - [ ] `dotnet test` đầy đủ với PostgreSQL: `app/scripts/test-ghi-danh.ps1 -All` (dựng PostgreSQL tạm, không đụng dữ liệu thật).
 - [ ] Neon: branch sao lưu trước khi chạy migration mới (xem NEON.md); `InitializeDatabase=true` chỉ trên đúng branch.
-- [ ] Đăng nhập Giáo vụ đầu tiên, đổi mật khẩu, tạo thử một giảng viên và một sinh viên, kiểm tra thư tới hộp thật (OTP/đặt lại mật khẩu).
+- [ ] Đăng nhập Giáo vụ đầu tiên, tạo thử một giảng viên và một sinh viên, kiểm tra thư tới hộp thật (OTP/đặt lại mật khẩu).
 - [ ] Tải lên và tải xuống một tệp PDF (kiểm tra `Storage__*` và giới hạn 20 MB).
 - [ ] `GET /health` trả 200; kho lưu trữ công khai `GET /api/topics/archive` giới hạn 60 lượt/phút/IP.
 - [ ] Đã xóa biến `Bootstrap__*`; `SeedDevelopmentUsers=false`.

@@ -94,7 +94,7 @@ public sealed class DataSeederTests : IDisposable
     }
 
     [Fact]
-    public async Task BootstrapCreatesTheFirstStaffOnceAndForcesAPasswordChange()
+    public async Task BootstrapCreatesTheFirstStaffOnceWithoutForcingAPasswordChange()
     {
         Assert.True(await DataSeeder.EnsureInitialStaffAsync(_provider, "GVU9000", "Giáo vụ đầu tiên", "Admin@Truong.edu.vn", "Khoi-tao-123"));
         Assert.False(await DataSeeder.EnsureInitialStaffAsync(_provider, "GVU9001", "Người khác", "khac@truong.edu.vn", "Khoi-tao-123"));
@@ -103,7 +103,7 @@ public sealed class DataSeederTests : IDisposable
         var staff = Assert.Single(await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.ToListAsync());
         Assert.Equal(("GVU9000", "admin@truong.edu.vn", UserRole.AcademicAffairs), (staff.UserCode, staff.Email, staff.Role));
         Assert.Equal("hash:Khoi-tao-123", staff.PasswordHash);
-        Assert.True(staff.MustChangePassword);
+        Assert.False(staff.MustChangePassword);
     }
 
     [Theory]
