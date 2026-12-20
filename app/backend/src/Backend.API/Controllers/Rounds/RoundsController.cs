@@ -93,6 +93,12 @@ public sealed class RoundsController(ISender sender) : ControllerBase
         };
     }
 
+    // Tab Thành viên ở trang đợt của Sinh viên (PDR-089): chỉ Sinh viên của đợt; không thuộc đợt hoặc đợt Nháp trả 404.
+    [HttpGet("{id:guid}/members")]
+    [Authorize(Roles = AppRoles.Student)]
+    public async Task<ActionResult<ApiResponse<RoundMembersDto>>> Members(Guid id, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new GetRoundMembersQuery(id, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
+
     // Xuất hồ sơ đợt (PDR-079): sections = topics,scores,councils,lecturers,files. Không có files → .xlsx,
     // có files → .zip. 409 kèm danh sách đề tài chưa xác nhận khi đòi điểm/PDF mà đợt chưa xác nhận hết.
     [HttpGet("{id:guid}/export")]

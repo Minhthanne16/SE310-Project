@@ -12,6 +12,8 @@ Kế hoạch triển khai tổng hợp có thứ tự phụ thuộc, baseline hi
 
 Plan code Trang đợt là trung tâm, luồng Giảng viên và Giáo vụ (06/12, PDR-079, OQ-041/042): [dot-gv-giao-vu-06-12.md](dot-gv-giao-vu-06-12.md).
 
+Plan code luồng Sinh viên landing, trang đợt, không gian đề tài (19/12, PDR-089, OQ-045): [sinh-vien-19-12.md](sinh-vien-19-12.md).
+
 **Audit 02/12/2026:** [AUDIT-2026-12-02.md](AUDIT-2026-12-02.md) đối chiếu checklist Phase 00–08, MVP và PR #58. [AUDIT-2026-11-29.md](AUDIT-2026-11-29.md) và [AUDIT-REVIEW-2026-11-29.md](AUDIT-REVIEW-2026-11-29.md) giữ bằng chứng lịch sử.
 
 **Đối chiếu sau merge 09/12/2026 (`96d8259`, `origin/main` `da441f6`):** Phase 00–08 có **121/222** checkbox đã tick, còn 101; lần lượt 15/24, 15/42, 9/25, 12/22, 14/23, 10/20, 14/21, 21/25, 11/20. Backlog MVP G0–G8 **46/81**, còn 35; bốn ô phê duyệt mục 9 vẫn mở. Không tick thêm chỉ do merge. Trang `/` công khai theo PDR-081 và phần gỡ Products của PDR-080; P08-S03/CP08 vẫn mở vì chưa nghiệm thu E2E ba vai trò. Chi tiết phát hiện cần xác minh nằm trong [QA 09/12](QA-2026-12-09.md).

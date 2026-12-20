@@ -90,6 +90,7 @@ public sealed class LoginHandler(
 {
     // Thiết kế màn Đăng nhập: một dòng lỗi chung, không nói ô nào sai.
     public const string InvalidCredentialsMessage = "Email hoặc mật khẩu không đúng. Kiểm tra lại hoặc dùng Quên mật khẩu.";
+    public const string LegacyInitialPasswordMessage = "Mật khẩu ban đầu (MSSV) không còn dùng được. Bấm Quên mật khẩu để nhận link đặt lại qua email, hoặc liên hệ Giáo vụ.";
     // PDR-082 (A05): phản hồi trung tính khi vượt ngưỡng thử đăng nhập (429).
     public const string TooManyAttemptsMessage = "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau 15 phút.";
 
@@ -119,6 +120,15 @@ public sealed class LoginHandler(
             {
                 succeeded = false;
                 return ApiResponse<AuthenticatedSession>.Fail(InvalidCredentialsMessage);
+            }
+
+            // Sinh viên nhập trước PDR-083 còn cờ cũ và mật khẩu ban đầu là MSSV (công khai): không cho vào thẳng.
+            // Mật khẩu mới không được trùng mã nên điều kiện này hết đúng ngay khi họ đặt lại mật khẩu.
+            if (user is { Role: UserRole.Student, MustChangePassword: true }
+                && PasswordPolicy.SameAsUserCode(request.Credentials.Password, user.UserCode))
+            {
+                succeeded = false;
+                return ApiResponse<AuthenticatedSession>.Fail(LegacyInitialPasswordMessage);
             }
 
             user.LastLoginAt = now;

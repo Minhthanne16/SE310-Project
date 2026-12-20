@@ -330,7 +330,7 @@ internal static class ProposalDecision
             BatchId = batch, RecipientUserId = m.StudentId, SenderUserId = lecturerId, TopicId = proposal.Id,
             Kind = accepted ? NotificationKinds.Success : NotificationKinds.Reject,
             Text = accepted ? $"Đề xuất “{proposal.Title}” đã được chấp nhận." : $"Đề xuất “{proposal.Title}” bị từ chối.",
-            Href = "/sv/don-dang-ky", CreatedAt = now
+            Href = accepted ? $"/de-tai/{proposal.Id}" : RoundMapping.StudentRoundHref(proposal.RoundId, "de-xuat"), CreatedAt = now
         }).ToList();
         if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken, notices,
                 () => RoundRules.TodayVietnam(clock)))

@@ -11,7 +11,16 @@ import {
   SessionProvider,
   useSession,
 } from '@/features/auth/session/SessionProvider';
-import { findNavItem } from '@/features/navigation/menuConfig';
+import {
+  ROLE_MENUS,
+  findNavItem,
+  studentMenu,
+} from '@/features/navigation/menuConfig';
+import {
+  StudentContextProvider,
+  useOptionalStudentContext,
+} from '@/features/student-home/StudentContext';
+import type { StudentContextDeps } from '@/features/student-home/studentContext';
 import type { UserRole } from '@/types/auth';
 import { NotificationBell } from './NotificationBell';
 import { Sidebar } from './Sidebar';
@@ -21,6 +30,8 @@ interface AppShellProps {
   // Khu vực của route (/sv, /gv, /giao-vu). Bỏ trống với trang dùng chung.
   area?: UserRole;
   authService?: AuthService;
+  // Chỉ để test: nguồn dữ liệu đợt và đề tài của Sinh viên cho menu.
+  studentDeps?: StudentContextDeps;
   children: React.ReactNode;
 }
 
@@ -28,11 +39,11 @@ const SIDEBAR_ID = 'app-sidebar';
 
 // Điều hướng phía client chỉ để trải nghiệm đúng vai trò; quyền thật vẫn do
 // backend kiểm tra ở từng API.
-const ShellContent: React.FC<Omit<AppShellProps, 'authService'>> = ({
-  area,
-  children,
-}) => {
+const ShellContent: React.FC<
+  Omit<AppShellProps, 'authService' | 'studentDeps'>
+> = ({ area, children }) => {
   const { session, refresh, logout } = useSession();
+  const studentContext = useOptionalStudentContext();
   const router = useRouter();
   const pathname = usePathname() ?? '';
   const [menuOpen, setMenuOpen] = useState(false);
@@ -145,7 +156,12 @@ const ShellContent: React.FC<Omit<AppShellProps, 'authService'>> = ({
     );
   }
 
-  const current = findNavItem(user.role, pathname);
+  // Sinh viên: menu theo đợt và đề tài của nhóm (đang tải thì chưa có mục nào).
+  const sections =
+    user.role === 'Student'
+      ? studentMenu(studentContext?.state.data ?? null)
+      : ROLE_MENUS[user.role];
+  const current = findNavItem(sections, pathname);
   const home = ROLE_HOME[user.role];
   const title =
     pathname === home
@@ -158,6 +174,7 @@ const ShellContent: React.FC<Omit<AppShellProps, 'authService'>> = ({
         id={SIDEBAR_ID}
         user={user}
         pathname={pathname}
+        sections={sections}
         open={menuOpen}
         loggingOut={loggingOut}
         onNavigate={() => setMenuOpen(false)}
@@ -205,11 +222,33 @@ const ShellContent: React.FC<Omit<AppShellProps, 'authService'>> = ({
   );
 };
 
+// Sinh viên đăng nhập hợp lệ trong khu vực của mình thì bọc ngữ cảnh đợt/đề tài cho menu và các trang con.
+const StudentScope: React.FC<{
+  area?: UserRole;
+  deps?: StudentContextDeps;
+  children: React.ReactNode;
+}> = ({ area, deps, children }) => {
+  const { session } = useSession();
+  const active =
+    session.status === 'authenticated' &&
+    session.user.role === 'Student' &&
+    !session.user.mustChangePassword &&
+    (!area || area === 'Student');
+  return active ? (
+    <StudentContextProvider deps={deps}>{children}</StudentContextProvider>
+  ) : (
+    <>{children}</>
+  );
+};
+
 export const AppShell: React.FC<AppShellProps> = ({
   authService,
+  studentDeps,
   ...props
 }) => (
   <SessionProvider authService={authService}>
-    <ShellContent {...props} />
+    <StudentScope area={props.area} deps={studentDeps}>
+      <ShellContent {...props} />
+    </StudentScope>
   </SessionProvider>
 );

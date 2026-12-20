@@ -59,29 +59,27 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
 
 ## Tầng 1 · Sinh viên
 
-### Trang chủ
-- Route gợi ý: `/sv`
-- Artboard: `TrangChu`
-  - Thẻ các đợt SV tham gia _(tab / khối)_
-  - Việc cần làm, Bảng thông báo, Gantt _(tab / khối)_
+> **Cập nhật 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** bỏ Trang chủ `/sv` và ba mục sidebar Đăng ký đề tài (`/sv/dang-ky`), Đơn đăng ký của tôi (`/sv/don-dang-ky`), Đề tài của tôi (`/sv/de-tai`). Sidebar Sinh viên chỉ còn "Đợt khóa luận" và "Không gian đề tài" (ẩn khi chưa có đề tài dùng được); logo và đăng nhập về landing `/`. Route cũ chuyển hướng (bảng ở PDR-089). Mô tả canvas cũ của các trang bỏ nằm trong file 03 (giữ làm lịch sử).
 
-### Đăng ký đề tài
-- Route gợi ý: `/sv/dang-ky`
-- Artboard: `SV-DangKy · SV-DangKy-ChuaMo`
-  - Chưa mở đăng ký (danh sách chưa công bố) _(popup / trạng thái)_
-  - Chi tiết đề tài _(trang riêng)_
-  - Ghi danh (đại diện nhóm) _(popup / trạng thái)_
-  - Đề xuất đề tài mới _(popup / trạng thái)_
-  - Hủy ghi danh _(popup / trạng thái)_
+### Trang chủ (landing `/`, chế độ Sinh viên đã đăng nhập)
+- Route: `/` _(trang công khai của PDR-081; Sinh viên đăng nhập thấy thêm khối làm việc)_
+- Artboard: chưa có canvas
+  - Khối "Khóa luận của bạn" thay hero: thẻ đợt hiện tại (tên, trạng thái, mốc đang chạy, 3 thông báo mới nhất), một nút chính theo giai đoạn, "Việc cần làm" _(tab / khối)_
+  - Kho đề tài các năm giữ nguyên bên dưới _(tab / khối)_
+  - Header: chuông thông báo, Hồ sơ, Đăng xuất _(tab / khối)_
 
-### Đơn đăng ký của tôi
-- Route gợi ý: `/sv/don-dang-ky`
-- Artboard: `DonDangKy`
-  - Chờ GV duyệt · Đã đăng ký · Bị từ chối _(tab / khối)_
-  - Hủy đơn đang chờ _(popup / trạng thái)_
+### Trang đợt
+- Route: `/sv/dot/{id}` _(trang riêng, không có mục sidebar riêng cho từng đợt; vào từ thẻ đợt ở landing)_
+- Artboard: chưa có canvas (dựa `SV-DangKy`, `DonDangKy`, `GV-ChiTietDot`)
+  - Tổng quan: tiến độ và mốc, thông báo của đợt _(tab / khối)_
+  - Đề tài: lời mời giữ chỗ, danh sách đề tài để ghi danh, nút "Gửi đề xuất" _(tab / khối)_
+  - Đề xuất của tôi: chờ GV duyệt · đã đăng ký · bị từ chối, hủy đơn đang chờ _(tab / khối)_
+  - Thành viên: Giảng viên và Sinh viên của đợt, tìm theo tên, lọc Giảng viên theo bộ môn _(tab / khối)_
+  - Chi tiết đề tài và ghi danh `/sv/dang-ky/{id}` _(trang riêng)_
+  - Ghi danh (đại diện nhóm), đề xuất đề tài mới, hủy ghi danh _(popup / trạng thái)_
 
-### Đề tài của tôi
-- Route gợi ý: `/sv/de-tai`
+### Không gian đề tài
+- Route: `/de-tai/{id}` _(vào từ dải "Đề tài của nhóm" ở trang đợt, nút chính ở landing hoặc mục sidebar "Không gian đề tài")_
 - Artboard: `KhongGianDeTai`
   - Khung tiến độ 6 chặng _(tab / khối)_
   - Tổng quan đề tài _(tab / khối)_
@@ -90,6 +88,7 @@ Ký hiệu tầng 3: **trang riêng** (một màn trên canvas) · *tab / khối
   - Nộp bài (PDF, nộp trễ) _(popup / trạng thái)_
   - Chốt bản cuối _(popup / trạng thái)_
   - Điểm số và kết quả _(tab / khối)_
+  - Hủy ghi danh _(popup / trạng thái)_
 
 ## Tầng 1 · Giảng viên
 

@@ -439,6 +439,40 @@
   margin-bottom: 12px;
 }
 
+/* Lịch sử ghi danh của nhóm ở Tổng quan (PDR-089; chuyển từ trang chi tiết đề tài SV). */
+.wsp-reg-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wsp-reg-history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--font-size-body);
+  color: var(--ink-2);
+}
+
+.wsp-reg-history li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.wsp-reg-history strong {
+  color: var(--ink);
+}
+
+.wsp-reg-active {
+  color: var(--ok-ink);
+  font-weight: 600;
+}
+
 .wsp-overview-text {
   font-size: var(--font-size-body);
   color: var(--ink-2);
@@ -675,4 +709,20 @@
 .wsp-member-score-status {
   font-size: var(--font-size-caption);
   color: var(--muted);
+}
+
+/* Đề cương / Báo cáo trong accordion: accordion đã là khung và đã có tiêu đề + chip,
+   nên bỏ khung và tiêu đề lặp của OutlineSection / SubmissionPanel khi lồng vào đây. */
+.wsp-accordion-content .otl-section,
+.wsp-accordion-content .sub-kind {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 16px 0 0;
+}
+
+.wsp-accordion-content .otl-section > .app-card-header,
+.wsp-accordion-content .sub-kind-head {
+  display: none;
 }

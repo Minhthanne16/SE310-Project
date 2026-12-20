@@ -53,16 +53,39 @@ public sealed class AuthWorkflowTests
     [Fact]
     public async Task StudentWithLegacyMustChangeFlagLogsStraightIn()
     {
-        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
+        // Sinh viên cũ đã có mật khẩu khác MSSV: cờ cũ bị bỏ qua (PDR-083).
+        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: true);
 
-        var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "22520001" }));
-        var again = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "22520001" }));
+        var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "matkhau123" }));
 
         Assert.True(result.Success);
         Assert.False(result.Data!.User.MustChangePassword);
         Assert.Equal("Đăng nhập thành công", result.Message);
-        Assert.True(again.Success);
         Assert.True(user.MustChangePassword); // dữ liệu cũ không bị sửa
+    }
+
+    [Fact]
+    public async Task StudentWithLegacyFlagAndMssvPasswordIsRefused()
+    {
+        // MSSV công khai nên không đủ làm mật khẩu; sinh viên dùng Quên mật khẩu hoặc nhờ Giáo vụ đặt lại.
+        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
+
+        var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "22520001" }));
+
+        Assert.False(result.Success);
+        Assert.Equal(LoginHandler.LegacyInitialPasswordMessage, result.Message);
+        Assert.Null(user.LastLoginAt);
+    }
+
+    [Fact]
+    public async Task StudentWithoutLegacyFlagMayStillUseMssvPassword()
+    {
+        // Tài khoản mẫu phát triển (DataSeeder) có mật khẩu bằng mã nhưng không mang cờ cũ.
+        _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: false);
+
+        var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "22520001" }));
+
+        Assert.True(result.Success);
     }
 
     [Fact]

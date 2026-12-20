@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { StatusState } from '@/components/ui/StatusState';
 import { ROLE_HOME } from '@/features/auth/roles';
 import { useSession } from '@/features/auth/session/SessionProvider';
-import { findNavItem } from '@/features/navigation/menuConfig';
+import { ROLE_MENUS, findNavItem } from '@/features/navigation/menuConfig';
 
 // Hiển thị cho route của vai trò chưa có trang thật: mục có trong menu là
 // "Đang xây dựng", đường dẫn lạ là "Không tìm thấy". Trang thật đặt tại
@@ -16,7 +16,7 @@ export const SectionPlaceholder: React.FC = () => {
   if (session.status !== 'authenticated') return null;
 
   const { user } = session;
-  const item = findNavItem(user.role, pathname);
+  const item = findNavItem(ROLE_MENUS[user.role], pathname);
   const home = ROLE_HOME[user.role];
 
   if (pathname === home) {

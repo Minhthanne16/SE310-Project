@@ -171,3 +171,85 @@ it('lets any group member cancel a pending proposal and refreshes the tracking d
   expect(service.cancel).toHaveBeenCalledWith('p1');
   expect(service.listMine).toHaveBeenCalledTimes(2);
 });
+
+it('embeds in the round page: no page heading, no invitations, uses the given round', async () => {
+  const service = fakeService(data([proposal()]));
+  render(
+    <StudentProposalsPage
+      service={service}
+      round={round()}
+      embedded
+      showInvites={false}
+    />,
+  );
+
+  await screen.findByText('Đề tài đang chờ');
+  expect(service.listRounds).not.toHaveBeenCalled();
+  expect(service.listMine).toHaveBeenCalledWith('r1');
+  expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  expect(screen.queryByText('Lời mời giữ chỗ')).not.toBeInTheDocument();
+});
+
+it('opens the create dialog once when asked to and the group may propose', async () => {
+  const onCreateOpened = vi.fn();
+  const service = fakeService({ ...data([]), group: null });
+  const { rerender } = render(
+    <StudentProposalsPage
+      service={service}
+      round={round()}
+      embedded
+      openCreate
+      onCreateOpened={onCreateOpened}
+    />,
+  );
+
+  expect(
+    await screen.findByRole('dialog', { name: /đề xuất/i }),
+  ).toBeInTheDocument();
+  expect(onCreateOpened).toHaveBeenCalledTimes(1);
+  rerender(
+    <StudentProposalsPage
+      service={service}
+      round={round()}
+      embedded
+      openCreate
+      onCreateOpened={onCreateOpened}
+    />,
+  );
+  expect(onCreateOpened).toHaveBeenCalledTimes(1);
+});
+
+it('explains with a toast why the dialog does not open when proposing is not possible', async () => {
+  const service = fakeService(data([proposal()]));
+  render(
+    <StudentProposalsPage
+      service={service}
+      round={round()}
+      embedded
+      openCreate
+    />,
+  );
+
+  expect(
+    await screen.findByText('Nhóm đã có đề xuất hoặc đề tài đang hoạt động.'),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('does not open the create dialog when the group already has a registered topic', async () => {
+  const service = fakeService({ ...data([]), group: null });
+  render(
+    <StudentProposalsPage
+      service={service}
+      round={round()}
+      embedded
+      showInvites={false}
+      openCreate
+      groupHasTopic
+    />,
+  );
+
+  await screen.findByText('Chưa có đề xuất đang hoạt động');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Đề xuất đề tài' })).toBeDisabled();
+});

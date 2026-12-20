@@ -187,8 +187,8 @@ it("shows the student's group, its topic and marks that row", async () => {
     'Nhóm của bạn (Nguyễn Văn An (đại diện), Lê Thị Bích) đang ghi danh DT-002 · Phân tích log.',
   );
   expect(
-    screen.getByRole('link', { name: 'Xem đề tài của nhóm' }),
-  ).toHaveAttribute('href', '/sv/dang-ky/t2');
+    screen.getByRole('link', { name: 'Xem chi tiết DT-002' }),
+  ).toHaveAttribute('href', '/de-tai/t2');
   expect(screen.getByText('Nhóm bạn')).toBeInTheDocument();
 });
 
@@ -206,4 +206,47 @@ it('still lists topics when the group status cannot be read', async () => {
   expect(
     screen.getByText(/Không đọc được tình trạng nhóm của bạn/),
   ).toBeInTheDocument();
+});
+
+it('embeds in the round page with the given round, no heading and a propose button', async () => {
+  const service = fakeService();
+  const onPropose = vi.fn();
+  render(
+    <StudentTopicsPage
+      service={service}
+      round={round()}
+      embedded
+      onPropose={onPropose}
+    />,
+  );
+
+  expect(
+    await screen.findByText('Hệ thống gợi ý khóa học'),
+  ).toBeInTheDocument();
+  expect(service.listRounds).not.toHaveBeenCalled();
+  expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Gửi đề xuất' }));
+  expect(onPropose).toHaveBeenCalledTimes(1);
+});
+
+it('has no propose button when the page is not given a handler', async () => {
+  render(<StudentTopicsPage service={fakeService()} />);
+  await screen.findByText('Hệ thống gợi ý khóa học');
+  expect(
+    screen.queryByRole('button', { name: 'Gửi đề xuất' }),
+  ).not.toBeInTheDocument();
+});
+
+it('reloads the list when the reload key changes', async () => {
+  const service = fakeService();
+  const { rerender } = render(
+    <StudentTopicsPage service={service} round={round()} reloadKey={0} />,
+  );
+  await screen.findByText('Hệ thống gợi ý khóa học');
+  rerender(
+    <StudentTopicsPage service={service} round={round()} reloadKey={1} />,
+  );
+  await vi.waitFor(() =>
+    expect(service.listPublished).toHaveBeenCalledTimes(2),
+  );
 });

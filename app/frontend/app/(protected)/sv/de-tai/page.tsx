@@ -1,10 +1,6 @@
-import type { Metadata } from 'next';
-import { StudentMyTopicPage } from '@/features/outline/components/StudentMyTopicPage';
+import { StudentLegacyRedirect } from '@/features/student-home/StudentLegacyRedirect';
 
-export const metadata: Metadata = {
-  title: 'Đề tài của tôi · QLKLTN',
-};
-
+// Route đã bỏ (PDR-089): chuyển tới trang đợt hoặc không gian đề tài.
 export default function Page() {
-  return <StudentMyTopicPage />;
+  return <StudentLegacyRedirect kind="de-tai" />;
 }

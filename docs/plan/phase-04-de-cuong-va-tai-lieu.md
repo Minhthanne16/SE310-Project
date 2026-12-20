@@ -82,3 +82,5 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 
 - [ ] Đề cương duyệt/chỉnh sửa, báo cáo nhiều phiên bản và bản cuối hoạt động trên dữ liệu thật.
 - [ ] PDR-011/013/039–042 được đối chiếu; quyền tải và lỗi tệp có bằng chứng kiểm thử.
+
+> **Ghi chú 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** các route Sinh viên nêu ở mục này (`/sv/dang-ky`, `/sv/don-dang-ky`, `/sv/de-tai`) nay chuyển hướng; danh sách đề tài và đề xuất của Sinh viên là tab của `/sv/dot/{id}`. Trạng thái các bước phía trên không đổi.

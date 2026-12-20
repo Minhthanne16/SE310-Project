@@ -1,14 +1,19 @@
 'use client';
 
 import React from 'react';
-import { formatDate } from '@/features/rounds/roundUtils';
-import type { TopicDetailDto } from '@/types/topic';
+import { formatDate, formatDateTime } from '@/features/rounds/roundUtils';
+import type { RegistrationHistoryItem, TopicDetailDto } from '@/types/topic';
 
 interface OverviewTabProps {
   topic: TopicDetailDto;
+  // Lịch sử ghi danh của nhóm (mới nhất trước); rỗng khi người xem không phải thành viên.
+  history?: RegistrationHistoryItem[];
 }
 
-export const OverviewTab: React.FC<OverviewTabProps> = ({ topic }) => {
+export const OverviewTab: React.FC<OverviewTabProps> = ({
+  topic,
+  history = [],
+}) => {
   const isProposal = topic.source === 'SV đề xuất';
   let sourceText = isProposal ? 'Sinh viên đề xuất' : 'Giảng viên gửi';
   if (topic.history && topic.history.length > 0) {
@@ -83,6 +88,30 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ topic }) => {
           <ul className="wsp-requirements-list">
             {requirementsList.map((req, idx) => (
               <li key={idx}>{req}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {history.length > 0 && (
+        <section
+          className="wsp-overview-section"
+          aria-labelledby="wsp-reg-history-title"
+        >
+          <h2 id="wsp-reg-history-title" className="wsp-overview-section-title">
+            Lịch sử ghi danh của nhóm
+          </h2>
+          <ul className="wsp-reg-history" aria-label="Lịch sử ghi danh">
+            {history.map((h) => (
+              <li key={`${h.topicId}-${h.registeredAt}`}>
+                <strong>{`${h.topicCode} · ${h.topicTitle}`}</strong>
+                <span>{`Ghi danh ${formatDateTime(h.registeredAt)} bởi ${h.registeredBy}`}</span>
+                <span className={h.cancelledAt ? undefined : 'wsp-reg-active'}>
+                  {h.cancelledAt
+                    ? `Đã hủy ${formatDateTime(h.cancelledAt)} bởi ${h.cancelledBy ?? ''}`
+                    : 'Đang hiệu lực'}
+                </span>
+              </li>
             ))}
           </ul>
         </section>

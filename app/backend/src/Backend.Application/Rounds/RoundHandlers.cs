@@ -60,7 +60,7 @@ internal static class RoundMapping
             RecipientUserId = p.UserId,
             Kind = NotificationKinds.Schedule,
             Text = $"Đợt khóa luận “{round.Name}” đã mở.",
-            Href = p.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : "/sv",
+            Href = p.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : RoundMapping.StudentRoundHref(round.Id),
             CreatedAt = now
         }).ToList();
     }
@@ -92,7 +92,7 @@ internal static class RoundMapping
                 SenderUserId = actorId,
                 Kind = NotificationKinds.Deadline,
                 Text = $"Đợt “{round.Name}” đổi mốc: {string.Join("; ", x.Lines)}.",
-                Href = x.Participant.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : "/sv",
+                Href = x.Participant.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : RoundMapping.StudentRoundHref(round.Id),
                 CreatedAt = now
             }).ToList();
     }
@@ -100,6 +100,10 @@ internal static class RoundMapping
     // Đợt Nháp chỉ Giáo vụ thấy (docs/DESIGN/03); GV/SV thấy đợt đã mở mà mình có tên.
     // Trang đợt của Giảng viên (PDR-079, P7); liên kết cũ /gv?dot= vẫn được chuyển hướng ở frontend.
     public static string LecturerRoundHref(Guid roundId) => $"/gv/dot/{roundId}";
+
+    // Trang đợt của Sinh viên (PDR-089); href cũ (/sv, /sv/dang-ky, /sv/don-dang-ky) vẫn được frontend chuyển hướng.
+    public static string StudentRoundHref(Guid roundId, string? tab = null) =>
+        tab is null ? $"/sv/dot/{roundId}" : $"/sv/dot/{roundId}?tab={tab}";
 
     public static bool CanView(ThesisRound round, Guid? viewerId) =>
         viewerId is not { } id || (round.Status != RoundStatus.Draft && round.Participants.Any(p => p.UserId == id));
