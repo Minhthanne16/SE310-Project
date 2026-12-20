@@ -1,0 +1,12 @@
+{
+  "regions": ["sin1"],
+  "services": {
+    "web": { "root": "frontend", "framework": "nextjs" },
+    "api": { "root": "backend", "runtime": "container", "entrypoint": "Dockerfile.vercel" }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/health", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}
