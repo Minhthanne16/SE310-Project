@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AuthService } from '@/features/auth/services/authService';
-import type { StudentContextDeps } from '@/features/student-home/studentContext';
+import type { StudentContextDeps } from '@/features/student-home/studentContextData';
 import type { Round } from '@/types/round';
 import type { CurrentUser } from '@/types/auth';
 import type { MyRegistration } from '@/types/topic';

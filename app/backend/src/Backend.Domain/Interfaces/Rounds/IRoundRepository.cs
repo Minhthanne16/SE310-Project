@@ -46,7 +46,7 @@ public interface IRoundRepository
     Task<FinishRoundOutcome> FinishAsync(Guid roundId, DateTime now, Guid? actorId,
         Func<ThesisRound, IReadOnlyList<string>> pendingTopics, CancellationToken cancellationToken = default);
     // Xóa đợt cùng mốc và người tham gia.
-    Task DeleteAsync(ThesisRound round, CancellationToken cancellationToken = default);
+    Task DeleteAsync(ThesisRound round, DateTime now, CancellationToken cancellationToken = default);
 
     Task<AddParticipantsOutcome> AddParticipantsAsync(IReadOnlyList<RoundParticipant> participants, Guid? actorId, DateTime now, CancellationToken cancellationToken = default);
     // null = đã gỡ; chuỗi = lý do từ chối, kể cả khi dữ liệu vừa thay đổi.

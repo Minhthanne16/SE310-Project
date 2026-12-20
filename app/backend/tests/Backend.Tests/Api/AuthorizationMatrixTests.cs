@@ -22,6 +22,7 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
     private static readonly string[] Anonymous =
     [
         "GET api/topics/archive", // PDR-081: trang chủ công khai
+        "GET api/demo/clock", // Giờ giả lập (chỉ dev): ai cũng đọc được; tắt thì 404
         "POST api/Auth/forgot-password", "POST api/Auth/login", "POST api/Auth/logout",
         "POST api/Auth/reset-password", "POST api/Auth/reset-password/check"
     ];
@@ -29,6 +30,7 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
     // Chỉ đòi đăng nhập, không giới hạn vai trò: quyền theo đối tượng phải do handler kiểm.
     private static readonly string[] AnyRole =
     [
+        "DELETE api/demo/clock", "PUT api/demo/clock", // Giờ giả lập (chỉ dev): mọi tài khoản đăng nhập đổi được
         "DELETE api/profile/avatar", "GET api/Auth/me", "GET api/notifications/me", "GET api/notifications/posts",
         "GET api/profile", "GET api/profile/avatar", "GET api/topics/{}/notices", "GET api/topics/{}/score-sheets",
         "POST api/Auth/activation-code", "POST api/Auth/change-initial-password", "POST api/Auth/change-password",

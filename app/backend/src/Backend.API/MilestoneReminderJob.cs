@@ -4,7 +4,7 @@ using MediatR;
 namespace Backend.API;
 
 // Nhắc trước hạn theo mốc (PDR-077). Chạy lặp an toàn vì dấu đã nhắc được lưu ở database.
-public sealed class MilestoneReminderJob(IServiceScopeFactory scopes, ILogger<MilestoneReminderJob> logger) : BackgroundService
+public sealed class MilestoneReminderJob(IServiceScopeFactory scopes, JobWakeup wakeup, ILogger<MilestoneReminderJob> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -19,7 +19,7 @@ public sealed class MilestoneReminderJob(IServiceScopeFactory scopes, ILogger<Mi
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception error) { logger.LogError(error, "Milestone reminder job failed"); }
-            await Task.Delay(TimeSpan.FromMinutes(5), stoppingToken);
+            await wakeup.DelayAsync(TimeSpan.FromMinutes(5), stoppingToken);
         }
     }
 }

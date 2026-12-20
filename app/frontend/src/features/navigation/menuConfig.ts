@@ -11,7 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import type { StudentContextData } from '@/features/student-home/studentContext';
+import type { StudentContextData } from '@/features/student-home/studentContextData';
 import type { UserRole } from '@/types/auth';
 
 export interface NavItem {

@@ -4,7 +4,7 @@ import { replace, resetNavigation } from '@/test/navigationMock';
 import type { Round } from '@/types/round';
 import type { MyRegistration } from '@/types/topic';
 import { StudentContextProvider } from './StudentContext';
-import type { StudentContextDeps } from './studentContext';
+import type { StudentContextDeps } from './studentContextData';
 import { StudentLegacyRedirect } from './StudentLegacyRedirect';
 
 vi.mock('next/navigation', async () => {

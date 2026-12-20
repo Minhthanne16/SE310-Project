@@ -3,7 +3,7 @@ using MediatR;
 
 namespace Backend.API;
 
-public sealed class ThesisFinalizationJob(IServiceScopeFactory scopes, ILogger<ThesisFinalizationJob> logger) : BackgroundService
+public sealed class ThesisFinalizationJob(IServiceScopeFactory scopes, JobWakeup wakeup, ILogger<ThesisFinalizationJob> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -18,7 +18,7 @@ public sealed class ThesisFinalizationJob(IServiceScopeFactory scopes, ILogger<T
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception error) { logger.LogError(error, "Thesis finalization job failed"); }
-            await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+            await wakeup.DelayAsync(TimeSpan.FromMinutes(1), stoppingToken);
         }
     }
 }

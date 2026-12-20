@@ -194,7 +194,7 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
         return true;
     }
 
-    public async Task DeleteAsync(ThesisRound round, CancellationToken cancellationToken = default)
+    public async Task DeleteAsync(ThesisRound round, DateTime now, CancellationToken cancellationToken = default)
     {
         var roundId = round.Id.ToString();
         var assignments = await context.EvaluationTemplateAssignments
@@ -202,7 +202,6 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
         var history = await context.EvaluationTemplateAssignmentHistory
             .Where(h => h.RoundId == roundId && h.EndedAt == null && !h.IsLegacyUncertain)
             .ToListAsync(cancellationToken);
-        var now = DateTime.UtcNow;
         foreach (var entry in history) entry.EndedAt = now;
         context.EvaluationTemplateAssignments.RemoveRange(assignments);
         context.ThesisRounds.Remove(round);

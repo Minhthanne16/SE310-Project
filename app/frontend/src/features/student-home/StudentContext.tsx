@@ -14,7 +14,7 @@ import {
   loadStudentContext,
   type StudentContextData,
   type StudentContextDeps,
-} from './studentContext';
+} from './studentContextData';
 
 export type StudentContextState =
   | { status: 'loading'; data: null }

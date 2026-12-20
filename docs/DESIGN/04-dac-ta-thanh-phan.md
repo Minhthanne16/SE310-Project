@@ -87,7 +87,7 @@
 </div>
 ```
 
-**Token và kích thước:** khung cuộn ngang, viền 1px `--table-line` (`--line`), bo `--table-radius` (`--radius-card`, 16px), nền `--table-bg`. Bảng rộng 100%, chữ 14px; ô đệm 12×16 (`data-table`: ngang 12px, hai mép 16px), căn trái, `vertical-align: top`, kẻ dưới 1px `--table-line` (hàng cuối bỏ kẻ). Tiêu đề nền `--table-head-bg` (`--canvas`), chữ `--table-head-ink` (`--muted`) 14px đậm 600.
+**Token và kích thước:** khung cuộn ngang, viền 1px `--table-line` (`--line`), bo `--table-radius` (`--radius-card`, 12px), nền `--table-bg`. Bảng rộng 100%, chữ 14px; ô đệm 12×16 (`data-table`: ngang 12px, hai mép 16px), căn trái, `vertical-align: top`, kẻ dưới 1px `--table-line` (hàng cuối bỏ kẻ). Tiêu đề nền `--table-head-bg` (`--canvas`), chữ `--table-head-ink` (`--muted`) 14px đậm 600.
 
 | Trạng thái | Kiểu |
 | --- | --- |
@@ -138,7 +138,7 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 | `dialog-actions` | các nút dồn phải, cách 12px |
 | `dialog-actions dialog-actions-split` | nút an toàn sát trái, nút hành động sát phải |
 
-**Token và kích thước:** nền mờ `--overlay`, `z-index: 50`, đệm 16px, căn giữa. Hộp rộng 100%, cao tối đa `100vh - 32px` (cuộn trong hộp), đệm 24px, bo `--dialog-radius` (`--radius-card`, 16px), nền `--dialog-bg`, chữ `--dialog-ink`, bóng `--dialog-shadow` (`--shadow-popup`). Tiêu đề `.dialog .login-heading h2` 20px. `login-form` giới hạn nội dung 400px và cách khối 24px.
+**Token và kích thước:** nền mờ `--overlay`, `z-index: 50`, đệm 16px, căn giữa. Hộp rộng 100%, cao tối đa `100vh - 32px` (cuộn trong hộp), đệm 24px, bo `--dialog-radius` (`--radius-card`, 12px), nền `--dialog-bg`, chữ `--dialog-ink`, bóng `--dialog-shadow` (`--shadow-popup`). Tiêu đề `.dialog .login-heading h2` 20px. `login-form` giới hạn nội dung 400px và cách khối 24px.
 
 | Trạng thái | Kiểu |
 | --- | --- |

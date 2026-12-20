@@ -78,7 +78,7 @@
 
 .ntc-head h2 {
   margin: 0;
-  font-size: var(--font-size-emphasis);
+  font-size: var(--font-size-section);
 }
 
 .ntc-foot p {
@@ -123,7 +123,7 @@
 
 .ntc-sent h2 {
   margin: 0;
-  font-size: var(--font-size-emphasis);
+  font-size: var(--font-size-section);
 }
 
 .ntc-sent ul {

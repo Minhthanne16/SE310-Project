@@ -140,7 +140,8 @@ Chưa có token khoảng cách; viết số theo lưới.
 | --- | --- | --- |
 | `--radius-control-sm`, `--radius-control` | 8px | nút, ô nhập, mục menu |
 | `--radius-block` | 12px | khối, hộp nổi, dải lọc, ghi chú |
-| `--radius-card` | 16px | thẻ lớn, khung bảng, hộp thoại |
+| `--radius-card` | 12px | thẻ lớn, khung bảng, hộp thoại |
+| `--check-size` | 16px | ô tick, radio: một cỡ ở mọi nơi (quy tắc chung trong `index.css`); vùng bấm là nhãn bao quanh, không phóng to ô |
 | `--radius-pill` | 999px | chip, nhãn trạng thái |
 | `--btn-h-sm`, `--btn-h`, `--btn-h-lg` | 40, 44, 48px | chiều cao nút |
 | `--field-h-sm`, `--field-h` | 40, 44px | ô nhập, select |
@@ -154,7 +155,9 @@ Chưa có token khoảng cách; viết số theo lưới.
 
 - **Khung:** sidebar 256px; thanh trên 64px; nội dung `app-content` tối đa `--page-max`, lề `32px 40px 56px` (hẹp `24px 16px 40px`), giữa các khối 20px. Dưới 900px sidebar thành ngăn trượt.
 - **Đầu trang:** `app-page-heading` (h1 28px, mô tả 14px `--muted`); chip trạng thái của đối tượng nằm cạnh h1, nút hành động cả trang ở cuối dòng. Trang con có breadcrumb 14px phía trên.
-- **Khối mục:** `app-card` (viền 1px `--line`, bo 16, đệm 24, cách 20, **không bóng**), tiêu đề `h2` 18px.
+- **Khối mục:** `app-card` (viền 1px `--line`, bo 12, đệm 24, cách 20, **không bóng**), tiêu đề `h2` 18px (mọi tiêu đề thẻ, kể cả thẻ gập mở).
+- **Không lồng khung:** trong một thẻ, form, danh sách mục và trạng thái trống không có viền, nền hay đệm riêng; mục danh sách cách nhau bằng đường kẻ `--line` (`.x + .x { border-top }`, đệm dọc 12). Chỉ bảng (`app-table-scroll`) và hộp nổi được có khung trong thẻ.
+- **Bo góc:** chỉ dùng `var(--radius-control|block|card|pill)`, không viết số px.
 - **Bảng:** `DataTable` đệm ngang ô 12px, hai mép 16px; `minWidth` không vượt 928px nếu bảng phải vừa màn 1280px. Khung cuộn ngang có `position: relative`, nếu không nhãn `app-visually-hidden` làm cả trang cuộn ngang trên điện thoại.
 - Số viết trong TSX phải khớp CSS: cột tuần Gantt 40px (`RoundGantt.tsx` và `.rnd-gantt-row`).
 - Chữ trên nút và nhãn ô tick không xuống dòng; nhiều ô tick trong một ô bảng thì xếp dọc. Ô ngày trong bảng rộng tối thiểu 156px.
@@ -174,7 +177,7 @@ CSS ở `index.css`, React ở `app/frontend/src/components/ui/`. **Dùng lại,
 | Bộ lọc | `app-filter`, `app-filter-anchor`, `-button`, `-count`, `-popover`, `-group`, `-option`, `-footer`, `-clear`, `-chip` | `FilterPopover` | theo artboard `BoLoc`; xem [Bộ lọc](#bộ-lọc) |
 | Thẻ số liệu đầu mục | `app-stats` | `StatCards` | thẻ viền, nhãn 12px, số 20px; tông `info`, `warn`, `danger` chỉ nhấn thêm |
 | Dải lọc, chuyển chế độ | `app-segmented` (`aria-pressed`) | | một nhóm ít lựa chọn, luôn hiện |
-| Popup | `dialog-backdrop` + `dialog` (`dialog-medium`, `dialog-wide`, `dialog-actions`, `dialog-actions-split`) | `ConfirmDialog` | đệm 24, bo 16, tiêu đề 20px |
+| Popup | `dialog-backdrop` + `dialog` (`dialog-medium`, `dialog-wide`, `dialog-actions`, `dialog-actions-split`) | `ConfirmDialog` | đệm 24, bo 12, tiêu đề 20px |
 | Ngăn kéo | `app-drawer-backdrop` + `app-drawer` | | form thêm/sửa; tiêu đề 20px |
 | Giải thích | `app-title-row`, `app-info-*` | `InfoTip` | nút ⓘ cạnh tiêu đề; không đặt đoạn giải thích dài thẳng lên trang |
 | Ghi chú trạng thái | `rnd-note-info` | | ghi chú cần ở lại, nền `--info-bg` |
@@ -237,7 +240,7 @@ Hộp thoại cho xác nhận hoặc nhập ngắn; ngăn kéo cho form dài. Ti
 
 - Popup `role="dialog"` (xác nhận nguy hiểm `alertdialog`) + `aria-modal`, có tên (`aria-labelledby`); Escape đóng, trả tiêu điểm về nút mở.
 - Lỗi theo ô `role="alert"` + `aria-invalid` + `aria-describedby`; kết quả thao tác `role="status"`; mục hiện tại `aria-current="page"`; nút bật tắt `aria-pressed`.
-- Vùng bấm tối thiểu 40px, hàng và mục menu 44px. Chỉ avatar, logo, spinner, thanh Gantt, ô tick 20px (trong nhãn bấm được) được nhỏ hơn.
+- Vùng bấm tối thiểu 40px, hàng và mục menu 44px. Chỉ avatar, logo, spinner, thanh Gantt, ô tick và radio 16px (`--check-size`, trong nhãn bấm được) được nhỏ hơn.
 - Tương phản WCAG AA: chữ thường tối thiểu 4.5:1. Dùng đúng cặp nền/chữ trạng thái; `--muted-3`, `--accent` không làm màu chữ trên nền sáng.
 - Nút chỉ có biểu tượng bắt buộc `aria-label`; biểu tượng trang trí `aria-hidden`.
 - Không tắt viền focus bàn phím; tôn trọng `prefers-reduced-motion`.
@@ -281,6 +284,6 @@ npm run typecheck && npm run lint && npm run format:check && npm test
 Kết quả mong đợi:
 
 - Lệnh 1–4 không in gì (lệnh đếm dấu `PRIMITIVE` in `2`; thiếu dấu `END` thì lệnh màu bỏ qua phần còn lại của tệp). Lệnh màu chỉ bắt hex, `rgb`/`hsl`/`oklch`, `white`, `black`; tên màu khác phải tự xem.
-- Lệnh 5 chỉ được in những thứ không phải vùng bấm riêng: ô tick, radio 20px trong nhãn bấm được, chấm số (`.bell-badge`, `.app-filter-count`), spinner, logo, avatar, biểu tượng, thanh tiến độ, thanh Gantt. Dòng mới nào là nút, nhãn bấm được hay ô nhập thì phải đạt 40px.
+- Lệnh 5 chỉ được in những thứ không phải vùng bấm riêng: ô tick, radio 16px trong nhãn bấm được, chấm số (`.bell-badge`, `.app-filter-count`), spinner, logo, avatar, biểu tượng, thanh tiến độ, thanh Gantt. Dòng mới nào là nút, nhãn bấm được hay ô nhập thì phải đạt 40px.
 
 Với thay đổi nhìn thấy được, mở trang bằng `chay-du-an.bat` hoặc `npm run dev` và xem ở bề rộng điện thoại (lề 16px, không cuộn ngang trang) lẫn máy tính.

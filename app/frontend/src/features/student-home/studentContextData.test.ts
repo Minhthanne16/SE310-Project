@@ -5,7 +5,7 @@ import {
   loadStudentContext,
   pickCurrentRound,
   usableTopic,
-} from './studentContext';
+} from './studentContextData';
 
 const round = (
   id: string,
