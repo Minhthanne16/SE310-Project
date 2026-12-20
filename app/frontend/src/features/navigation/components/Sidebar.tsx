@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { ROLE_HOME } from '@/features/auth/roles';
 import {
   ROLE_MENUS,
@@ -45,7 +46,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       aria-label={open ? 'Menu điều hướng' : undefined}
     >
       <Link href={home} className="app-logo" onClick={onNavigate}>
-        <span aria-hidden="true">Q</span>
+        <Image src="/uit-mark.png" alt="" width={320} height={182} />
         QLKLTN
       </Link>
 

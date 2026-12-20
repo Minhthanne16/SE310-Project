@@ -13,3 +13,5 @@ Phạm vi thông tin trường hiện là đoạn giới thiệu ngắn và liê
 Giới hạn bản đầu: API trả tối đa 100 kết quả cho mỗi từ khóa; chưa phân trang hay chuẩn hóa từ điển `Field`. Khi dữ liệu đủ lớn để vượt giới hạn thường xuyên, bổ sung phân trang. Products cũ và các endpoint ẩn danh đã được gỡ theo PDR-080; OQ-026 đã đóng.
 
 **Cập nhật 2026-12-19 ([PDR-089](PDR-089-luong-sinh-vien-landing-trang-dot.md)):** trang `/` có thêm chế độ đã đăng nhập cho Sinh viên (khối "Khóa luận của bạn"); khách và Giảng viên/Giáo vụ giữ trang công khai, Giảng viên/Giáo vụ có nút "Vào trang làm việc".
+
+**Cập nhật 2026-12-20 (người dùng chốt):** dùng logo UIT 20 năm (`app/frontend/public/uit-logo.png`, `uit-mark.png`) thống nhất ở trang `/`, đăng nhập, menu và favicon. Trang `/` lọc kho theo học kỳ và lĩnh vực, có danh sách website UIT. Để demo tra cứu, database bản demo có 4 đợt "(minh họa)" với 32 đề tài và 2 giảng viên minh họa bị vô hiệu hóa; điều này thay câu "không dùng đề tài giả" cho bản demo, và chân trang ghi rõ đây là dữ liệu minh họa.

@@ -2,8 +2,9 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import toast from 'react-hot-toast';
-import { ArrowDown, ArrowUpRight, BookOpen, Search } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Search } from 'lucide-react';
 import { apiRequest } from '@/api/request';
 import { AppToaster } from '@/components/ui/AppToaster';
 import { ROLE_HOME } from '@/features/auth/roles';
@@ -19,6 +20,7 @@ import {
   type StudentHomeData,
 } from '@/features/student-home/studentHome';
 import type { CurrentUser } from '@/types/auth';
+import { UIT_LINK_GROUPS } from './uitLinks';
 import './public-home.css';
 
 type PublicTopic = { id: string; title: string; field: string; period: string };
@@ -30,6 +32,8 @@ interface PublicHomeProps {
   // Hôm nay (yyyy-MM-dd); mặc định theo đồng hồ của roundService.
   today?: string;
 }
+
+const periodOf = (topic: PublicTopic) => topic.period || 'Đợt khóa luận trước';
 
 const defaultLoadStudent = () => loadStudentHome();
 
@@ -46,6 +50,7 @@ export function PublicHome({
   const [query, setQuery] = useState('');
   const [retry, setRetry] = useState(0);
   const [field, setField] = useState('');
+  const [period, setPeriod] = useState('');
   const [topics, setTopics] = useState<PublicTopic[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -107,13 +112,18 @@ export function PublicHome({
       ),
     [topics],
   );
-  const visible = field
-    ? topics.filter((topic) => topic.field === field)
-    : topics;
+  // API trả đợt mới nhất trước, nên thứ tự nhóm giữ nguyên thứ tự xuất hiện.
+  const periods = [...new Set(topics.map(periodOf))];
+  const visible = topics.filter(
+    (topic) =>
+      (!field || topic.field === field) &&
+      (!period || periodOf(topic) === period),
+  );
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setField('');
+    setPeriod('');
     setQuery(input.trim());
   }
 
@@ -125,7 +135,7 @@ export function PublicHome({
           href="/"
           aria-label="UIT-ĐKKLTN, về trang chủ"
         >
-          <span className="public-brand-mark">UIT</span>
+          <Image src="/uit-mark.png" alt="" width={320} height={182} priority />
           <span>
             ĐĂNG KÝ KHÓA LUẬN
             <br />
@@ -134,8 +144,7 @@ export function PublicHome({
         </Link>
         <nav aria-label="Điều hướng chính">
           <a href="#kho-de-tai">Kho đề tài</a>
-          <a href="#ve-uit">Về UIT</a>
-          <a href="#lien-he">Liên hệ</a>
+          <a href="#trang-uit">Các trang UIT</a>
           {user?.role === 'Student' ? (
             <span className="public-account">
               <NotificationBell />
@@ -169,28 +178,26 @@ export function PublicHome({
       ) : (
         <section className="public-hero" aria-labelledby="public-title">
           <div className="public-hero-copy">
-            <p className="public-eyebrow">
-              TRƯỜNG ĐẠI HỌC CÔNG NGHỆ THÔNG TIN · UIT
-            </p>
-            <h1 id="public-title">
-              Mỗi khóa luận
-              <br />
-              mở ra một <em>hướng đi.</em>
-            </h1>
+            <h1 id="public-title">Mỗi khóa luận mở ra một hướng đi.</h1>
             <p>
-              Khám phá những đề tài đã hoàn tất, tìm ý tưởng phù hợp với lĩnh
-              vực bạn quan tâm và bắt đầu hành trình khóa luận của riêng mình.
+              Tra cứu đề tài khóa luận tốt nghiệp các năm trước của sinh viên
+              Trường Đại học Công nghệ Thông tin, rồi tìm hướng đi cho đề tài
+              của bạn.
             </p>
             <a className="app-button app-button-primary" href="#kho-de-tai">
-              Khám phá đề tài <ArrowDown size={16} aria-hidden="true" />
+              Tra cứu đề tài các năm trước{' '}
+              <ArrowDown size={16} aria-hidden="true" />
             </a>
           </div>
-          <div className="public-hero-art" aria-hidden="true">
-            <span>01 / KHÁM PHÁ</span>
-            <strong>
-              K<span>L</span>
-            </strong>
-            <span>Ý TƯỞNG BẮT ĐẦU TỪ SỰ TÒ MÒ</span>
+          <div className="public-orbit">
+            <span className="public-orbit-ring" aria-hidden="true" />
+            <Image
+              src="/uit-logo.png"
+              alt="Logo 20 năm Trường Đại học Công nghệ Thông tin, 2006 – 2026"
+              width={960}
+              height={649}
+              priority
+            />
           </div>
         </section>
       )}
@@ -200,13 +207,10 @@ export function PublicHome({
         aria-labelledby="archive-title"
       >
         <div className="public-section-head">
-          <div>
-            <p className="public-eyebrow">TƯ LIỆU KHÓA LUẬN</p>
-            <h2 id="archive-title">Tìm một điểm khởi đầu.</h2>
-          </div>
+          <h2 id="archive-title">Kho đề tài các năm trước</h2>
           <p>
-            Tra cứu các đề tài đã hoàn tất từ những đợt trước. Dùng tên đề tài
-            hoặc lĩnh vực để tìm kiếm.
+            Tìm theo tên đề tài hoặc lĩnh vực, rồi lọc theo học kỳ. Chỉ đề tài
+            đã hoàn tất mới có trong kho.
           </p>
         </div>
         <form className="public-search" onSubmit={submit} role="search">
@@ -225,6 +229,24 @@ export function PublicHome({
             Tìm kiếm
           </button>
         </form>
+        {periods.length > 1 && (
+          <div
+            className="public-fields app-segmented"
+            role="group"
+            aria-label="Lọc theo học kỳ"
+          >
+            {['', ...periods].map((name) => (
+              <button
+                aria-pressed={period === name}
+                onClick={() => setPeriod(name)}
+                type="button"
+                key={name}
+              >
+                {name || 'Mọi học kỳ'}
+              </button>
+            ))}
+          </div>
+        )}
         {fields.length > 0 && (
           <div
             className="public-fields app-segmented"
@@ -236,7 +258,7 @@ export function PublicHome({
               onClick={() => setField('')}
               type="button"
             >
-              Tất cả
+              Mọi lĩnh vực
             </button>
             {fields.map((name) => (
               <button
@@ -278,21 +300,26 @@ export function PublicHome({
             <p className="public-count" role="status">
               {visible.length} đề tài tham khảo
             </p>
-            <div className="public-topic-grid">
-              {visible.map((topic, index) => (
-                <article className="app-card public-topic" key={topic.id}>
-                  <div className="public-topic-top">
-                    <span>{String(index + 1).padStart(2, '0')}</span>
-                    <BookOpen size={20} aria-hidden="true" />
-                  </div>
-                  <p className="public-topic-field">{topic.field}</p>
-                  <h3>{topic.title}</h3>
-                  <p className="public-topic-period">
-                    {topic.period || 'Đợt khóa luận trước'}
-                  </p>
-                </article>
-              ))}
-            </div>
+            {periods.map((name) => {
+              const rows = visible.filter((topic) => periodOf(topic) === name);
+              return rows.length === 0 ? null : (
+                <section className="public-period" key={name}>
+                  <h3>
+                    {name} <span>{rows.length} đề tài</span>
+                  </h3>
+                  <ul>
+                    {rows.map((topic) => (
+                      <li key={topic.id}>
+                        <h4>{topic.title}</h4>
+                        <span className="app-chip app-chip-info">
+                          {topic.field}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
             {topics.length === 100 && (
               <p className="public-limit">
                 Hiển thị 100 kết quả đầu tiên. Hãy nhập từ khóa để tìm chính xác
@@ -303,54 +330,41 @@ export function PublicHome({
         )}
       </section>
       <section
-        className="public-about"
-        id="ve-uit"
-        aria-labelledby="about-title"
+        className="public-links"
+        id="trang-uit"
+        aria-labelledby="links-title"
       >
-        <div>
-          <p className="public-eyebrow">VỀ NHÀ TRƯỜNG</p>
-          <h2 id="about-title">Học tập, nghiên cứu và tạo nên điều mới.</h2>
-        </div>
-        <div>
-          <p>
-            Trường Đại học Công nghệ Thông tin (UIT) là nơi đào tạo và nghiên
-            cứu trong lĩnh vực công nghệ thông tin. Trang UIT-ĐKKLTN giúp sinh
-            viên theo dõi quá trình khóa luận và tham khảo đề tài từ các khóa
-            trước.
-          </p>
-          <a
-            href="https://www.uit.edu.vn/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Tìm hiểu thêm về UIT <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
+        <h2 id="links-title">Các trang của UIT</h2>
+        <div className="public-link-groups">
+          {UIT_LINK_GROUPS.map((group) => (
+            <div key={group.title}>
+              <h3>{group.title}</h3>
+              <ul>
+                {group.links.map((link) => (
+                  <li key={link.host}>
+                    <a
+                      href={`https://${link.host}/`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>
+                        {link.name}
+                        <small>{link.host}</small>
+                      </span>
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
       </section>
-      <footer className="public-footer" id="lien-he">
-        <div>
-          <strong>UIT-ĐKKLTN</strong>
-          <p>Không gian khóa luận tốt nghiệp dành cho cộng đồng UIT.</p>
-        </div>
-        <div>
-          <span>THÔNG TIN & LIÊN HỆ</span>
-          <a
-            href="https://www.uit.edu.vn/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Website UIT <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
-          <a
-            href="https://daa.uit.edu.vn/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Phòng Đào tạo UIT <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
-        </div>
+      <footer className="public-footer">
+        <strong>UIT-ĐKKLTN</strong>
         <p>
-          Thông tin chính thức của trường được cập nhật tại các website UIT.
+          Đồ án môn SE310, không phải cổng thông tin chính thức của trường. Kho
+          đề tài hiện chứa dữ liệu minh họa.
         </p>
       </footer>
     </main>
