@@ -39,17 +39,17 @@ Database mới chưa có tài khoản nào. Lần chạy đầu đặt thêm:
 Bootstrap__StaffEmail=giaovu@truong.edu.vn
 Bootstrap__StaffCode=GVU0001
 Bootstrap__StaffFullName=Họ và tên Giáo vụ
-Bootstrap__StaffPassword=<mật khẩu tạm 8-64 ký tự, có chữ và số, khác mã>
+Bootstrap__StaffPassword=<mật khẩu 8-64 ký tự, có chữ và số, khác mã>
 ```
 
-API tạo đúng một Giáo vụ nếu chưa có ai, buộc đổi mật khẩu ở lần đăng nhập đầu. Khởi động lại không tạo thêm. Sau khi đăng nhập và đổi mật khẩu, **xóa bốn biến này**. Các tài khoản còn lại do Giáo vụ tạo hoặc nhập tệp trong màn Người dùng.
+API tạo đúng một Giáo vụ nếu chưa có ai; đăng nhập dùng ngay mật khẩu đã đặt, không bắt đổi (người dùng chốt 2026-12-20). Vì vậy hãy đặt mật khẩu đủ mạnh. Khởi động lại không tạo thêm. Sau khi đăng nhập được, **xóa bốn biến này**. Các tài khoản còn lại do Giáo vụ tạo hoặc nhập tệp trong màn Người dùng.
 
 ## 4. Danh sách kiểm tra trước khi mở cho người dùng
 
 - [ ] CI xanh trên `main` (backend, frontend, quét secret) và ảnh GHCR của đúng commit đã đẩy xong.
 - [ ] `dotnet test` đầy đủ với PostgreSQL: `app/scripts/test-ghi-danh.ps1 -All` (dựng PostgreSQL tạm, không đụng dữ liệu thật).
 - [ ] Neon: branch sao lưu trước khi chạy migration mới (xem NEON.md); `InitializeDatabase=true` chỉ trên đúng branch.
-- [ ] Đăng nhập Giáo vụ đầu tiên, đổi mật khẩu, tạo thử một giảng viên và một sinh viên, kiểm tra thư tới hộp thật (OTP/đặt lại mật khẩu).
+- [ ] Đăng nhập Giáo vụ đầu tiên, tạo thử một giảng viên và một sinh viên, kiểm tra thư tới hộp thật (OTP/đặt lại mật khẩu).
 - [ ] Tải lên và tải xuống một tệp PDF (kiểm tra `Storage__*` và giới hạn 20 MB).
 - [ ] `GET /health` trả 200; kho lưu trữ công khai `GET /api/topics/archive` giới hạn 60 lượt/phút/IP.
 - [ ] Đã xóa biến `Bootstrap__*`; `SeedDevelopmentUsers=false`.
@@ -57,3 +57,13 @@ API tạo đúng một Giáo vụ nếu chưa có ai, buộc đổi mật khẩu
 ## 5. Quay lui
 
 Triển khai ảnh theo `sha` nên quay lui là chạy lại ảnh `sha` cũ. Migration đã áp dụng không tự lùi: khôi phục từ branch Neon sao lưu trước khi migrate.
+
+## 6. Bản demo trên Vercel
+
+Đang chạy tại <https://qlkltn-se310.vercel.app>, dùng cho demo và bảo vệ đồ án. Mục 1–5 vẫn là hướng dẫn cho máy chủ riêng.
+
+- Cấu hình: `app/vercel.json` gồm service `web` (Next.js) và `api` (container từ `app/backend/Dockerfile.vercel`), vùng `sin1`. Project Vercel đặt **Root Directory** = `app`.
+- Database: Neon. Tệp: Cloudflare R2 (bucket riêng tư). Biến môi trường như mục 2, đặt cho Production, thêm `PORT=8080`, `Storage__UseSsl=true` và `ForwardedHeaders__TrustedProxies=0.0.0.0/0,::/0` (container chỉ nhận request qua Vercel).
+- Cập nhật: merge vào `main` là Vercel tự build và deploy. Bản preview của nhánh khác không có biến môi trường nên API không chạy.
+- **Migration không tự chạy** (`InitializeDatabase=false`): PR có migration mới thì tạo branch sao lưu trên Neon và áp dụng migration bằng kết nối trực tiếp (NEON.md) trước khi merge.
+- Giới hạn đã chấp nhận cho bản demo: tệp tải lên tối đa khoảng 4,5 MB (hệ thống cho phép 20 MB); API tự tắt khi không có truy cập nên job nền chỉ chạy lúc API đang thức; container và Services của Vercel còn ở bản Beta.

@@ -19,6 +19,7 @@ Quyết định này thay thế phần dùng MSSV làm mật khẩu ban đầu v
 - **Sinh viên không bao giờ bị bắt đổi mật khẩu.** Tạo mới, nhập tệp và Giáo vụ đặt lại không còn đặt cờ “bắt buộc đổi” cho sinh viên; tài khoản sinh viên cũ đang mang cờ này được bỏ qua khi đăng nhập, cấp token, quên mật khẩu và hiển thị (`User.PasswordChangeRequired`), không sửa dữ liệu cũ, không migration. Ngoại lệ (2026-12-19): sinh viên cũ còn cờ này mà đăng nhập bằng đúng MSSV (mật khẩu ban đầu kiểu cũ, công khai) bị từ chối, kèm hướng dẫn dùng Quên mật khẩu hoặc nhờ Giáo vụ đặt lại (`LoginHandler.LegacyInitialPasswordMessage`). Mật khẩu mới không được trùng mã nên chặn này hết tác dụng ngay khi họ đặt lại. Tài khoản mẫu phát triển (không mang cờ) không bị ảnh hưởng.
 - **Đổi mật khẩu tự nguyện của sinh viên** ở Hồ sơ gồm hai bước: `POST /api/auth/activation-code` gửi OTP tới email tài khoản, rồi `POST /api/auth/change-password` nhận thêm `activationCode`. Chỉ đổi khi OTP đúng, còn hạn, chưa dùng. Giảng viên và Giáo vụ đổi như cũ, không OTP.
 - **Giảng viên, Giáo vụ** được Giáo vụ đặt lại mật khẩu vẫn phải đổi ở lần đăng nhập kế tiếp (`change-initial-password`, không OTP).
+- **Giáo vụ đầu tiên** tạo từ `Bootstrap__*` không bị bắt đổi mật khẩu (người dùng chốt 2026-12-20). Việc bắt đổi sau khi được đặt lại ở trên giữ nguyên.
 - Sinh viên không có email: không gửi OTP, trả lỗi rõ. (Email là trường bắt buộc nên chỉ là chốt chặn phòng dữ liệu hỏng.)
 - **Còn mở:** nguồn mật khẩu thật do trường cấp; chạy lại test đồng thời trên PostgreSQL thật; kiểm tra UI→API thật trên trình duyệt.
 

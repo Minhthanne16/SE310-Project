@@ -8,7 +8,7 @@ namespace Backend.Infrastructure.Data;
 public static class DataSeeder
 {
     // Triển khai thật: database mới chưa có ai đăng nhập được. Tạo đúng một Giáo vụ đầu tiên từ cấu hình
-    // (Bootstrap__StaffCode/FullName/Email/Password) khi chưa có Giáo vụ nào; buộc đổi mật khẩu ở lần đăng nhập đầu.
+    // (Bootstrap__StaffCode/FullName/Email/Password) khi chưa có Giáo vụ nào; dùng ngay mật khẩu đã đặt, không bắt đổi.
     // Lặp lại khi khởi động không tạo thêm; sau khi có Giáo vụ nên xóa các biến này.
     public static async Task<bool> EnsureInitialStaffAsync(IServiceProvider serviceProvider,
         string code, string fullName, string email, string password)
@@ -26,7 +26,7 @@ public static class DataSeeder
             Email = User.NormalizeEmail(email),
             PasswordHash = scope.ServiceProvider.GetRequiredService<IPasswordHasher>().Hash(password),
             Role = UserRole.AcademicAffairs,
-            MustChangePassword = true
+            MustChangePassword = false
         });
         await context.SaveChangesAsync();
         return true;
