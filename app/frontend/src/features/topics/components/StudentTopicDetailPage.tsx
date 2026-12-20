@@ -8,7 +8,7 @@ import { ArrowLeft, Info } from 'lucide-react';
 import '@/features/topics/topics.css';
 import '@/features/rounds/rounds.css';
 import { useSession } from '@/features/auth/session/SessionProvider';
-import { useOptionalStudentContext } from '@/features/student-home/StudentContext';
+import { useOptionalStudentContext } from '@/features/student-home/StudentContextProvider';
 import { RoundModal } from '@/features/rounds/components/RoundModal';
 import {
   effectiveMaxGroupSize,

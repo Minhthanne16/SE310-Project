@@ -52,6 +52,9 @@
   --p-red-100: #fdecea;
   --p-red-300: #e8b4ae;
   --p-red-800: #a8281c;
+  /* Cam, vàng cam của logo UIT */
+  --p-orange-500: #f25a29;
+  --p-orange-400: #f58220;
 
   /* Cỡ chữ (PDR-076) */
   --p-font-size-12: 12px;
@@ -98,6 +101,9 @@
 
   /* Nhấn và liên kết */
   --accent: var(--p-sky-300);
+  /* Chỉ để trang trí theo logo UIT, không dùng cho chữ */
+  --uit-orange: var(--p-orange-500);
+  --uit-amber: var(--p-orange-400);
   /* Màu chủ đạo UIT: nút chính, liên kết, focus */
   --primary: var(--p-blue-600);
   --primary-hover: var(--p-blue-800);
@@ -363,8 +369,9 @@ textarea:disabled,
 
 .login-brand {
   flex: 1 1 440px;
-  background: var(--ink);
-  color: var(--line);
+  background: var(--canvas);
+  border-right: 1px solid var(--line);
+  color: var(--ink);
   padding: 48px 56px;
   display: flex;
   flex-direction: column;
@@ -373,25 +380,8 @@ textarea:disabled,
 }
 
 .login-brand-logo {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: var(--font-size-emphasis);
-  font-weight: 700;
-  color: var(--surface);
-}
-
-.login-brand-logo span {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-control);
-  background: var(--login-accent);
-  color: var(--ink);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--font-size-dialog);
-  font-weight: 800;
+  width: 200px;
+  height: auto;
 }
 
 .login-brand-copy {
@@ -405,23 +395,23 @@ textarea:disabled,
   font-size: 48px;
   line-height: 1.1;
   font-weight: 700;
-  color: var(--surface);
+  color: var(--primary-hover);
 }
 
 .login-brand-copy em {
   font-style: normal;
-  color: var(--login-accent);
+  color: var(--primary-hover);
 }
 
 .login-brand-copy p {
   font-size: var(--font-size-emphasis);
   line-height: 1.6;
-  color: var(--muted-3);
+  color: var(--muted);
 }
 
 .login-brand-footer {
   font-size: var(--font-size-body);
-  color: var(--muted-3);
+  color: var(--muted);
 }
 
 .login-main {
@@ -986,16 +976,9 @@ textarea:disabled,
   text-decoration: none;
 }
 
-.app-logo span {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-control);
-  background: var(--accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--font-size-dialog);
-  font-weight: 800;
+.app-logo img {
+  width: 64px;
+  height: auto;
 }
 
 .app-nav {

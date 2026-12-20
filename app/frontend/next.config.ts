@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(',').map((o) =>
     o.trim(),
   ) ?? ['192.168.*.*', '10.*.*.*', '172.*.*.*'],
+  // Vercel Services không phục vụ /_next/image (404) nên ảnh tĩnh được trả thẳng.
+  images: { unoptimized: true },
   // unzipper (qua exceljs) require tùy chọn @aws-sdk/client-s3 mà dự án không cài;
   // để Node nạp exceljs thay vì đóng gói thì bản build máy chủ không phải phân giải nó.
   serverExternalPackages: ['exceljs'],

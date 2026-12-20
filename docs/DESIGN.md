@@ -287,3 +287,7 @@ Kết quả mong đợi:
 - Lệnh 5 chỉ được in những thứ không phải vùng bấm riêng: ô tick, radio 16px trong nhãn bấm được, chấm số (`.bell-badge`, `.app-filter-count`), spinner, logo, avatar, biểu tượng, thanh tiến độ, thanh Gantt. Dòng mới nào là nút, nhãn bấm được hay ô nhập thì phải đạt 40px.
 
 Với thay đổi nhìn thấy được, mở trang bằng `chay-du-an.bat` hoặc `npm run dev` và xem ở bề rộng điện thoại (lề 16px, không cuộn ngang trang) lẫn máy tính.
+
+## Logo và màu UIT (2026-12-20)
+
+Logo: `app/frontend/public/uit-logo.png` (đầy đủ) và `uit-mark.png` (chỉ biểu tượng, dùng ở header và menu); chỉ đặt trên nền sáng. Token `--uit-orange`, `--uit-amber` chỉ dùng trang trí (quỹ đạo, đường kẻ), không dùng cho chữ.

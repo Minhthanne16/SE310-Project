@@ -16,7 +16,7 @@ import {
   type RoundService,
 } from '@/features/rounds/services/roundService';
 import type { RoundMemberService } from '@/features/rounds/services/roundMemberService';
-import { useOptionalStudentContext } from '@/features/student-home/StudentContext';
+import { useOptionalStudentContext } from '@/features/student-home/StudentContextProvider';
 import { usableTopic } from '@/features/student-home/studentContextData';
 import { ReservationInvites } from '@/features/topics/components/ReservationInvites';
 import type { ReservationService } from '@/features/topics/components/ReservationInvites';

@@ -13,7 +13,7 @@ import '@/features/topics/topics.css';
 import { formatDateTime } from '@/features/rounds/roundUtils';
 import { ReservationInvites } from '@/features/topics/components/ReservationInvites';
 import { useSession } from '@/features/auth/session/SessionProvider';
-import { useOptionalStudentContext } from '@/features/student-home/StudentContext';
+import { useOptionalStudentContext } from '@/features/student-home/StudentContextProvider';
 import { TopicStatusChip } from '@/features/topics/components/TopicChips';
 import { ProposalFormDialog } from '@/features/topics/components/ProposalFormDialog';
 import {
