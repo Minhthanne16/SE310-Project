@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Vercel Services không phục vụ /_next/image (404) nên ảnh tĩnh được trả thẳng.
+  images: { unoptimized: true },
   // unzipper (qua exceljs) require tùy chọn @aws-sdk/client-s3 mà dự án không cài;
   // để Node nạp exceljs thay vì đóng gói thì bản build máy chủ không phải phân giải nó.
   serverExternalPackages: ['exceljs'],
