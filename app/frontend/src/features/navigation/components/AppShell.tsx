@@ -19,7 +19,7 @@ import {
 import {
   StudentContextProvider,
   useOptionalStudentContext,
-} from '@/features/student-home/StudentContext';
+} from '@/features/student-home/StudentContextProvider';
 import type { StudentContextDeps } from '@/features/student-home/studentContext';
 import type { UserRole } from '@/types/auth';
 import { NotificationBell } from './NotificationBell';

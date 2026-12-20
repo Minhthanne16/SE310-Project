@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { useOptionalStudentContext } from '@/features/student-home/StudentContext';
+import { useOptionalStudentContext } from '@/features/student-home/StudentContextProvider';
 import type { TopicDetailDto } from '@/types/topic';
 
 interface CancelRegistrationDialogProps {
