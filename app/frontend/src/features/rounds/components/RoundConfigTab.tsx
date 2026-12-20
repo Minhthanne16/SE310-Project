@@ -288,6 +288,42 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     return false;
   };
 
+  // PDR-091: chế độ demo chỉ hiện khi bản build bật NEXT_PUBLIC_DEMO_MODE; backend vẫn tự chặn bằng DEMO_MODE.
+  const demoMode =
+    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+    round.status === 'Đang diễn ra';
+  const [jumpKey, setJumpKey] = useState<Milestone['key']>(
+    round.milestones[0]?.key ?? 'topicSubmission',
+  );
+  const [jumping, setJumping] = useState(false);
+
+  const handleJump = async () => {
+    const name = draft.find((m) => m.key === jumpKey)?.name ?? '';
+    if (
+      !window.confirm(
+        `Dời cả lịch của đợt để “${name}” bắt đầu từ hôm nay? Bài nộp, điểm đã có giữ nguyên.`,
+      )
+    )
+      return;
+    setJumping(true);
+    try {
+      const updated = await inOrder(() =>
+        roundService.jumpToMilestone(round.id, jumpKey),
+      );
+      setDraft(updated.milestones);
+      onSaved(updated);
+      toast.success(`Đã đặt “${name}” làm mốc hiện tại.`);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không đặt được mốc hiện tại. Thử lại sau.',
+      );
+    } finally {
+      setJumping(false);
+    }
+  };
+
   const handleAutofill = () => {
     if (!autofillStart) {
       toast.error('Vui lòng chọn ngày bắt đầu đợt trước khi tự điền.');
@@ -586,6 +622,33 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
               onClick={handleAutofill}
             >
               Tự điền 9 mốc
+            </button>
+          </div>
+        )}
+        {demoMode && !msEdit.editing && (
+          <div className="rnd-autofill-bar">
+            <label className="rnd-label">
+              Chế độ demo: mốc hiện tại
+              <select
+                className="rnd-select"
+                value={jumpKey}
+                disabled={jumping}
+                onChange={(e) => setJumpKey(e.target.value as Milestone['key'])}
+              >
+                {draft.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="app-button"
+              disabled={jumping}
+              onClick={handleJump}
+            >
+              {jumping ? 'Đang dời lịch…' : 'Đặt làm mốc hiện tại'}
             </button>
           </div>
         )}

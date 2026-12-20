@@ -8,6 +8,8 @@ import {
   MAX_GROUP_SIZE_LIMIT,
   MAX_GROUP_SIZE_RANGE_MESSAGE,
   MIN_GROUP_SIZE,
+  addDays,
+  daysBetween,
   effectiveMaxGroupSize,
   finishBlockedMessage,
   formatDate,
@@ -650,6 +652,25 @@ export function createRoundService(
         milestones: round.milestones.map((m) =>
           m.key === 'topicRegistration' ? { ...m, endDate: newEndDate } : m,
         ),
+      });
+    },
+
+    async jumpToMilestone(id, key) {
+      const round = find(id);
+      if (round.status !== 'Đang diễn ra')
+        throw new RoundRuleError('Chỉ đặt mốc hiện tại cho đợt đang diễn ra.');
+      const start = round.milestones.find((m) => m.key === key)?.startDate;
+      if (!start) throw new RoundRuleError('Mốc chưa có ngày bắt đầu.');
+      const days = daysBetween(start, today);
+      const shift = (d?: string) => (d ? addDays(d, days) : d);
+      return save({
+        ...round,
+        milestones: round.milestones.map((m) => ({
+          ...m,
+          startDate: shift(m.startDate) ?? '',
+          endDate: shift(m.endDate) ?? '',
+          lateEndDate: shift(m.lateEndDate),
+        })),
       });
     },
 
