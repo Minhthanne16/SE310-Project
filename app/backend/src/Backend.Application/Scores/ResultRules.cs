@@ -63,7 +63,7 @@ public static class ResultRules
 
     // Lý do không xác nhận được (PDR-049/066); null = xác nhận được. Tính lại từ phiếu, không tin trạng thái đã lưu.
     public static string? ConfirmBlocker(TopicStatus effective, IReadOnlyCollection<Student> students, IReadOnlyCollection<ScoreSheet> sheets,
-        RoundGradingConfig cfg)
+        RoundGradingConfig cfg, bool finalLocked)
     {
         switch (effective)
         {
@@ -74,12 +74,16 @@ public static class ResultRules
         if (!Derivable(effective) || students.Count == 0) return "Chưa có điểm.";
         return Derive(effective, students.Select(s => s.Id).ToList(), sheets, cfg) switch
         {
-            TopicStatus.Graded => null,
+            // PDR-090: cần bản cuối (nhóm chốt hoặc hệ thống tự chốt bản báo cáo cuối kỳ mới nhất khi hết hạn).
+            TopicStatus.Graded => finalLocked ? null : FinalNotLockedMessage,
             TopicStatus.Deviation => "Còn điểm lệch so với điểm khóa luận. Giảng viên sửa phiếu hết lệch mới xác nhận được.",
             TopicStatus.Grading => $"Chưa đủ điểm. {MissingText(students, sheets)}.",
             _ => "Chưa có điểm."
         };
     }
+
+    public const string FinalNotLockedMessage =
+        "Nhóm chưa chốt bản cuối. Chờ nhóm bấm Chốt bản cuối hoặc hệ thống tự chốt bản báo cáo cuối kỳ mới nhất khi hết hạn nộp.";
 
     // Lý do không công bố được (PDR-049/011/059); null = công bố được.
     public static string? PublishBlocker(TopicStatus effective, bool hasThesis, bool finalLocked, bool finalizeClosed)
@@ -87,8 +91,8 @@ public static class ResultRules
         if (effective == TopicStatus.Completed) return "Đã công bố.";
         if (effective == TopicStatus.Ineligible) return "Đề tài đã kết thúc Không đủ điều kiện công bố.";
         if (effective != TopicStatus.Confirmed) return "Chưa xác nhận kết quả. Xác nhận trước rồi mới công bố.";
-        if (!hasThesis) return "Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ (PDR-011).";
-        if (!finalLocked && !finalizeClosed) return "Nhóm chưa chốt bản khóa luận cuối và chưa hết hạn chốt.";
+        if (!hasThesis) return "Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ (PDR-011).";
+        if (!finalLocked && !finalizeClosed) return "Nhóm chưa chốt bản cuối và chưa hết hạn nộp báo cáo cuối kỳ.";
         return null;
     }
 

@@ -70,6 +70,7 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 - Điều kiện xác nhận/công bố tính lại từ phiếu trong khóa dòng đề tài. Trạng thái chuyển bằng UPDATE có điều kiện, nên bấm lặp hay bấm đồng thời chỉ ghi một lần.
 - Hủy xác nhận giữ lần xác nhận cũ và điểm trong lịch sử; sau công bố thì bị từ chối (PDR-005).
 - Công bố cần có bản khóa luận, và nhóm đã chốt bản cuối hoặc đã hết hạn chốt (PDR-059). Công bố xong thì gửi thông báo cho SV của nhóm.
+- (2026-12-20, PDR-090) Xác nhận kết quả cần bản cuối (nhóm chốt hoặc hệ thống tự chốt bản báo cáo cuối kỳ mới nhất khi hết hạn). Kiểm chứng: `ScoreWorkflowTests.ConfirmNeedsTheLockedFinalVersion`, `topicUtils.test.ts`, `RoundTopicsTab.test.tsx`.
 - Tab Đề tài của Chi tiết đợt dùng API thật.
 - Theo review PR #55: cột điểm hiện hệ số thực của đợt, và lời nhắc lệch điểm dùng ngưỡng của đợt và cách xét của PDR-066 (`TopicResultPanel.test.tsx`).
 - Migration `AddTopicResults` chỉ thêm `ResultConfirmedAt/ById` và `ResultPublishedAt/ById`.

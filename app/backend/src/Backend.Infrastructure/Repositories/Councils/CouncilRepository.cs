@@ -63,7 +63,7 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
     {
         if (topicIds.Count == 0) return new Dictionary<Guid, int>();
         var counts = await context.TopicSubmissions.AsNoTracking()
-            .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Thesis)
+            .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Final)
             .GroupBy(s => s.TopicId).Select(g => new { TopicId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
         return counts.ToDictionary(c => c.TopicId, c => c.Count);

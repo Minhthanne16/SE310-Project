@@ -2,7 +2,7 @@ import { apiRequest } from '@/api/request';
 
 // "Đề tài đang hướng dẫn" (PDR-079, P8): GET /api/topics/supervised,
 // GET /api/topics/{id}/supervision, POST /api/topics/{id}/seen (chỉ Giảng viên).
-export type SupervisionStageKind = 'Outline' | 'Midterm' | 'Final' | 'Thesis';
+export type SupervisionStageKind = 'Outline' | 'Midterm' | 'Final';
 export type SupervisionStageState =
   'Submitted' | 'Late' | 'NotSubmitted' | 'NotOpen';
 
@@ -81,7 +81,6 @@ export const STAGE_NAME: Record<SupervisionStageKind, string> = {
   Outline: 'Đề cương',
   Midterm: 'Giữa kỳ',
   Final: 'Cuối kỳ',
-  Thesis: 'Bản cuối',
 };
 
 export const STAGE_STATE: Record<

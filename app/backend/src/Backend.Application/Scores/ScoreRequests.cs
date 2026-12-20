@@ -131,7 +131,7 @@ public sealed class ResultHandler(ITopicRepository topics, IRoundRepository roun
         };
         if (request.Role == ViewerRole.AcademicAffairs)
         {
-            dto.ConfirmBlocker = ResultRules.ConfirmBlocker(c.Effective, c.Students, c.Sheets, c.Config);
+            dto.ConfirmBlocker = ResultRules.ConfirmBlocker(c.Effective, c.Students, c.Sheets, c.Config, c.Topic.FinalThesisSubmissionId is not null);
             dto.PublishBlocker = await PublishBlocker(c, ct);
         }
         return TopicResult<TopicResultDto>.Ok(dto);
@@ -142,9 +142,9 @@ public sealed class ResultHandler(ITopicRepository topics, IRoundRepository roun
     private async Task<string?> PublishBlocker(ResultContext c, CancellationToken ct)
     {
         var hasThesis = (await submissions.ListThesesForTopicsAsync([c.Topic.Id], ct)).Count > 0;
-        var milestone = c.Round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.Finalize);
+        var milestone = c.Round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.Final);
         var closed = milestone?.EndDate is not null &&
-            SubmissionRules.Window(c.Topic, milestone, SubmissionKind.Thesis, Today) == SubmissionWindow.Closed;
+            SubmissionRules.Window(c.Topic, milestone, SubmissionKind.Final, Today) == SubmissionWindow.Closed;
         return ResultRules.PublishBlocker(c.Effective, hasThesis, c.Topic.FinalThesisSubmissionId is not null, closed);
     }
 
@@ -191,7 +191,7 @@ public sealed class ResultHandler(ITopicRepository topics, IRoundRepository roun
     public Task<TopicResult<IReadOnlyList<ResultOutcomeDto>>> Handle(ConfirmResultsCommand request, CancellationToken ct) =>
         Batch(request.TopicIds, async c =>
         {
-            if (ResultRules.ConfirmBlocker(c.Effective, c.Students, c.Sheets, c.Config) is { } why) return ScoreMapping.Outcome(c.Topic, false, why);
+            if (ResultRules.ConfirmBlocker(c.Effective, c.Students, c.Sheets, c.Config, c.Topic.FinalThesisSubmissionId is not null) is { } why) return ScoreMapping.Outcome(c.Topic, false, why);
             var now = Now;
             var history = TopicMapping.History(c.Topic, request.ActorId, TopicHistoryCategories.Score, "Xác nhận kết quả", now, ScoreMapping.Totals(c));
             return await scores.TransitionAsync(c.Topic.Id, TopicStatus.Graded, TopicStatus.Confirmed, request.ActorId, now, history, [], ct)

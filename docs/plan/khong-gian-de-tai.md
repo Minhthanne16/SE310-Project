@@ -443,7 +443,7 @@ Review bản Gemini đã code: backend đạt, frontend còn 2 việc cần sử
 
 ## Phụ lục: Quyết định giữ `Thesis` như main (16/11/2026)
 
-Sau khi gộp PR #38 của main ([PDR-059 — chốt bản khóa luận cuối](../decisions/PDR-059-chot-ban-khoa-luan-cuoi.md)), người dùng chốt **giữ như main**: vẫn có loại nộp `Thesis` (`SubmissionKind.Thesis`), nhóm chốt bằng `POST /api/topics/{id}/thesis/lock`, Giáo vụ cấp hạn bổ sung hoặc đánh dấu không đủ điều kiện. **Quyết định Q1 (bỏ `Thesis`, chốt bản cuối bằng một phiên bản Báo cáo cuối kỳ) không còn hiệu lực.** PDR Không gian đề tài nay là [PDR-061](../decisions/PDR-061-khong-gian-de-tai-khung-va-tab.md) vì PDR-059 đã dùng.
+Sau khi gộp PR #38 của main ([PDR-059 — chốt bản khóa luận cuối](../decisions/PDR-059-chot-ban-khoa-luan-cuoi.md)), người dùng chốt **giữ như main**: vẫn có loại nộp `Thesis` (`SubmissionKind.Thesis`), nhóm chốt bằng `POST /api/topics/{id}/thesis/lock`, Giáo vụ cấp hạn bổ sung hoặc đánh dấu không đủ điều kiện. **Quyết định Q1 (bỏ `Thesis`, chốt bản cuối bằng một phiên bản Báo cáo cuối kỳ) không còn hiệu lực.** *(Cập nhật 2026-12-20: người dùng chốt lại theo hướng Q1, xem [PDR-090](../decisions/PDR-090-chot-ban-cuoi-trong-bao-cao-cuoi-ky.md).)* PDR Không gian đề tài nay là [PDR-061](../decisions/PDR-061-khong-gian-de-tai-khung-va-tab.md) vì PDR-059 đã dùng.
 
 ### R3. B1 chặn chốt khi còn yêu cầu chỉnh sửa Cuối kỳ mở (đã làm 2026-11-16)
 

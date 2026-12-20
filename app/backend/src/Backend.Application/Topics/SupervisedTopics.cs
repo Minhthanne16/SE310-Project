@@ -99,7 +99,7 @@ public static class SupervisionRules
     private static readonly (SubmissionKind Kind, MilestoneKey Milestone)[] Stages =
     [
         (SubmissionKind.Outline, MilestoneKey.Outline), (SubmissionKind.Midterm, MilestoneKey.Midterm),
-        (SubmissionKind.Final, MilestoneKey.Final), (SubmissionKind.Thesis, MilestoneKey.Finalize)
+        (SubmissionKind.Final, MilestoneKey.Final)
     ];
 
     public static string KindName(SubmissionKind kind) => kind switch

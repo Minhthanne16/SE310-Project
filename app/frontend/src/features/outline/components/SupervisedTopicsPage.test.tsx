@@ -47,7 +47,6 @@ const topic = (over: Partial<SupervisedTopic>): SupervisedTopic => ({
       dueDate: '2026-11-10',
     },
     { kind: 'Final', state: 'NotSubmitted', dueDate: '2026-12-21' },
-    { kind: 'Thesis', state: 'NotOpen', dueDate: '2027-01-18' },
   ],
   unseenCount: 2,
   openRequestCount: 1,
@@ -129,7 +128,6 @@ it('lists supervised topics with stage chips, badges and filters', async () => {
   expect(row).toHaveTextContent('Đã nộp12/10/2026');
   expect(row).toHaveTextContent('Nộp trễ12/11/2026');
   expect(row).toHaveTextContent('Chưa nộpHạn 21/12/2026');
-  expect(row).toHaveTextContent('Chưa mở');
   expect(within(table).getByText('8.5')).toBeInTheDocument();
 
   fireEvent.change(

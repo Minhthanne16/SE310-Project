@@ -238,7 +238,7 @@ const KindSection: React.FC<KindSectionProps> = ({
     try {
       onSubmitted(await onLock(locking));
       setLocking(null);
-      toast.success('Đã chốt bản khóa luận cuối.');
+      toast.success('Đã chốt bản cuối.');
     } catch (error) {
       setFailure(errorText(error, 'Không chốt được bản cuối.'));
       toast.error(errorText(error, 'Không chốt được bản cuối.'));
@@ -317,7 +317,7 @@ const KindSection: React.FC<KindSectionProps> = ({
         ) : null}
       </header>
       <p className="sub-muted">{deadlineText(kind)}</p>
-      {kind.kind === 'thesis' && kind.extensionDeadline ? (
+      {kind.kind === 'final' && kind.extensionDeadline ? (
         <p className="sub-banner sub-banner-warn" role="note">
           Hạn bổ sung riêng: hết ngày{' '}
           {kind.extensionDeadline.split('-').reverse().join('/')} · Lý do:{' '}
@@ -326,7 +326,7 @@ const KindSection: React.FC<KindSectionProps> = ({
       ) : null}
       {kind.waitingException ? (
         <p className="sub-banner sub-banner-warn" role="note">
-          Chưa có bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.
+          Chưa có báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ.
         </p>
       ) : null}
       {kind.ineligibleReason ? (
@@ -334,7 +334,7 @@ const KindSection: React.FC<KindSectionProps> = ({
           Không đủ điều kiện công bố · Lý do: {kind.ineligibleReason}
         </p>
       ) : null}
-      {kind.kind === 'thesis' && kind.versions.some((v) => v.isFinal) ? (
+      {kind.kind === 'final' && kind.versions.some((v) => v.isFinal) ? (
         <span className="sub-chip sub-chip-ok">Đã chốt bản cuối</span>
       ) : null}
       {kind.canGrantExtension || kind.canMarkIneligible ? (
@@ -491,6 +491,12 @@ const KindSection: React.FC<KindSectionProps> = ({
         <p className="sub-banner">{kind.blockedReason}</p>
       ) : null}
 
+      {kind.canLock ? (
+        <p className="sub-muted">
+          Nộp xong bản báo cáo cuối kỳ cuối cùng thì bấm Chốt bản cuối. Nếu nhóm
+          không chốt, hết hạn nộp hệ thống tự lấy bản mới nhất làm bản cuối.
+        </p>
+      ) : null}
       {kind.lockBlockedReason ? (
         <p className="sub-banner sub-banner-warn" role="note">
           {kind.lockBlockedReason}
@@ -508,7 +514,7 @@ const KindSection: React.FC<KindSectionProps> = ({
               kindName={kind.name}
               canReview={kind.canReview}
               onComment={(comment) => handleComment(v.id, comment)}
-              canLock={kind.canLock}
+              canLock={kind.canLock && v.isLatest}
               sending={sending}
               onLockClick={() => setLocking(v.id)}
             />
@@ -528,8 +534,8 @@ const KindSection: React.FC<KindSectionProps> = ({
       />
       {locking ? (
         <ConfirmDialog
-          title="Chốt bản khóa luận cuối"
-          description="Sau khi chốt, nhóm không thể nộp thêm hoặc chọn lại bản khác."
+          title="Chốt bản cuối"
+          description="Bản mới nhất sẽ là bản cuối của nhóm. Sau khi chốt, nhóm không nộp thêm báo cáo cuối kỳ được."
           cancelLabel="Giữ chưa chốt"
           confirmLabel="Chốt bản cuối"
           busy={sending}
@@ -672,7 +678,7 @@ const VersionItem: React.FC<VersionItemProps> = ({
           disabled={sending}
           onClick={onLockClick}
         >
-          {`Chốt bản ${v.version}`}
+          Chốt bản cuối
         </button>
       ) : null}
     </li>

@@ -225,13 +225,11 @@ export const SupervisedTopicsPage: React.FC<SupervisedTopicsPageProps> = ({
                 <th scope="col">Chương trình · đợt</th>
                 <th scope="col">Đề tài</th>
                 <th scope="col">Thành viên</th>
-                {(['Outline', 'Midterm', 'Final', 'Thesis'] as const).map(
-                  (k) => (
-                    <th key={k} scope="col">
-                      {STAGE_NAME[k]}
-                    </th>
-                  ),
-                )}
+                {(['Outline', 'Midterm', 'Final'] as const).map((k) => (
+                  <th key={k} scope="col">
+                    {STAGE_NAME[k]}
+                  </th>
+                ))}
                 <th scope="col">Điểm</th>
               </tr>
             </thead>

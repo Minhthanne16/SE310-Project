@@ -200,7 +200,12 @@ public sealed class ScoreWorkflowTests : IDisposable
                 db.DefenseSlots.Add(new DefenseSlot { CouncilId = w.CouncilId, TopicId = topic.Id, Order = w.Topics,
                     StartTime = new TimeOnly(7 + w.Topics, 0), EndTime = new TimeOnly(7 + w.Topics, 45) });
             await db.SaveChangesAsync();
-            if (finalReport) await AddSubmission(db, topic.Id, SubmissionKind.Final, ids[0]);
+            if (finalReport)
+            {
+                // Bản cuối là bản báo cáo cuối kỳ đã chốt (PDR-090); xác nhận kết quả cần bản này.
+                topic.FinalThesisSubmissionId = await AddSubmission(db, topic.Id, SubmissionKind.Final, ids[0]);
+                await db.SaveChangesAsync();
+            }
             return new TopicInfo(topic.Id, [.. ids]);
         }
     }
@@ -501,7 +506,7 @@ public sealed class ScoreWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task UnconfirmBeforePublishNeedsReasonKeepsTraceAndPublishNeedsThesis()
+    public async Task UnconfirmBeforePublishNeedsReasonAndKeepsTrace()
     {
         var w = await NewWorld();
         var t = await NewTopic(w, 2);
@@ -522,17 +527,6 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Contains(history, h => h.Action == "Sửa điểm TKHĐ" && h.Detail!.Contains("8 → 7.5"));
         Assert.Equal(8, await Read(db => db.ScoreSheets.CountAsync(s => s.TopicId == t.Id)));
 
-        // Chưa có bản khóa luận: không công bố (PDR-011); có bản nhưng chưa chốt và chưa hết hạn chốt: không công bố.
-        Assert.StartsWith("Nhóm chưa nộp bản khóa luận", (await Publish(w, t.Id)).Single().Message);
-        Guid thesis = default;
-        await Db(async db => thesis = await AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]));
-        Assert.Equal("Nhóm chưa chốt bản khóa luận cuối và chưa hết hạn chốt.", (await Publish(w, t.Id)).Single().Message);
-        await Db(async db =>
-        {
-            var row = await db.ThesisTopics.SingleAsync(x => x.Id == t.Id);
-            row.FinalThesisSubmissionId = thesis;
-            await db.SaveChangesAsync();
-        });
         Assert.True((await Publish(w, t.Id)).Single().Ok);
         Assert.Equal(TopicStatus.Completed, (await Topic(t.Id)).Status);
         Assert.Equal(2, await Read(db => db.Notifications.CountAsync(n => n.Text.Contains("Đã công bố kết quả") && t.Students.Contains(n.RecipientUserId))));
@@ -544,7 +538,34 @@ public sealed class ScoreWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task PublishAfterFinalizeDeadlineNeedsAnyThesisAndOnlyConfirmedTopics()
+    public async Task ConfirmNeedsTheLockedFinalVersion()
+    {
+        var w = await NewWorld();
+        var t = await NewTopic(w, 1);
+        await GradeAll(w, t);
+        await Db(async db =>
+        {
+            (await db.ThesisTopics.SingleAsync(x => x.Id == t.Id)).FinalThesisSubmissionId = null;
+            await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(ResultRules.FinalNotLockedMessage, (await Result(t.Id, w.Staff)).ConfirmBlocker);
+        var blocked = (await Confirm(w, t.Id)).Single();
+        Assert.False(blocked.Ok);
+        Assert.Equal(ResultRules.FinalNotLockedMessage, blocked.Message);
+
+        await Db(async db =>
+        {
+            var row = await db.ThesisTopics.SingleAsync(x => x.Id == t.Id);
+            row.FinalThesisSubmissionId = await db.TopicSubmissions.Where(x => x.TopicId == t.Id && x.Kind == SubmissionKind.Final)
+                .Select(x => x.Id).SingleAsync();
+            await db.SaveChangesAsync();
+        });
+        Assert.True((await Confirm(w, t.Id)).Single().Ok);
+    }
+
+    [Fact]
+    public async Task PublishOnlyConfirmedTopics()
     {
         var w = await NewWorld();
         var withThesis = await NewTopic(w, 1);
@@ -552,8 +573,6 @@ public sealed class ScoreWorkflowTests : IDisposable
         await GradeAll(w, withThesis);
         await GradeAll(w, notConfirmed);
         Assert.True((await Confirm(w, withThesis.Id)).Single().Ok);
-        await Db(db => AddSubmission(db, withThesis.Id, SubmissionKind.Thesis, withThesis.Students[0]));
-        _clock.Set(new DateTimeOffset(2026, 12, 21, 3, 0, 0, TimeSpan.Zero));
 
         var outcomes = await Publish(w, withThesis.Id, notConfirmed.Id);
 
@@ -576,12 +595,6 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.NotFound, (await Send(new GetTopicResultQuery(t.Id, other.Students[0], ViewerRole.Student))).Status);
 
         Assert.True((await Confirm(w, t.Id)).Single().Ok);
-        await Db(async db =>
-        {
-            var id = await AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]);
-            (await db.ThesisTopics.SingleAsync(x => x.Id == t.Id)).FinalThesisSubmissionId = id;
-            await db.SaveChangesAsync();
-        });
         Assert.True((await Publish(w, t.Id)).Single().Ok);
 
         var mine = (await Send(new GetTopicResultQuery(t.Id, t.Students[1], ViewerRole.Student))).Response.Data!;
@@ -702,9 +715,7 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.True((await Confirm(w, pair.Id, published.Id)).All(o => o.Ok));
         await Db(async db =>
         {
-            var thesis = await AddSubmission(db, published.Id, SubmissionKind.Thesis, published.Students[0]);
             var row = await db.ThesisTopics.SingleAsync(x => x.Id == published.Id);
-            row.FinalThesisSubmissionId = thesis;
             row.Title = "=HYPERLINK(\"http://x\")";
             await db.SaveChangesAsync();
         });

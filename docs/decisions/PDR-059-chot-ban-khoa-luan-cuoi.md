@@ -4,6 +4,8 @@
 
 Đã xác nhận trực tiếp ngày 2026-11-15 khi triển khai P04-S03; cụ thể hóa PDR-011 và PDR-041.
 
+**Thay một phần ngày 2026-12-20 ([PDR-090](PDR-090-chot-ban-cuoi-trong-bao-cao-cuoi-ky.md)):** bỏ loại nộp `Thesis` riêng và hạn nộp ở mốc 9. Bản cuối là phiên bản Báo cáo cuối kỳ mới nhất do nhóm chốt hoặc hệ thống tự chốt khi hết hạn mốc 5; Giáo vụ chỉ xác nhận kết quả khi đã có bản cuối. Các ý còn lại (con trỏ một lần, job, hạn bổ sung một lần, `Không đủ điều kiện công bố`) giữ nguyên nhưng áp cho Báo cáo cuối kỳ.
+
 ## Quyết định
 
 - **Bản khóa luận** là `SubmissionKind.Thesis`, tách khỏi **Báo cáo cuối kỳ** (`Final`). Bản khóa luận dùng mốc 9 “Chốt bản cuối · công bố”; báo cáo cuối kỳ dùng mốc 5.

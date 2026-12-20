@@ -75,8 +75,8 @@ internal static class TopicMapping
         dto.FinalLockedVersionNo = versions.FirstOrDefault(s => s.Id == topic.FinalThesisSubmissionId)?.VersionNo;
         dto.ThesisWaitingException = topic.GroupId is not null && versions.Count == 0 &&
             topic.Status is not (TopicStatus.Ineligible or TopicStatus.Completed) &&
-            round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.Finalize) is { EndDate: { } } milestone &&
-            SubmissionRules.Window(topic, milestone, SubmissionKind.Thesis, today) == SubmissionWindow.Closed;
+            round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.Final) is { EndDate: { } } milestone &&
+            SubmissionRules.Window(topic, milestone, SubmissionKind.Final, today) == SubmissionWindow.Closed;
         return dto;
     }
 
@@ -370,7 +370,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
         var items = visible.Select(t =>
             {
                 var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today,
-                    versions[t.Id].Where(s => s.Kind == SubmissionKind.Thesis));
+                    versions[t.Id].Where(s => s.Kind == SubmissionKind.Final));
                 dto.LateUnreviewed = TopicMapping.LateUnreviewed(versions[t.Id]);
                 dto.Scores = Backend.Application.Scores.ScoreMapping.Rows(dto.Group, sheets[t.Id].ToList(), round.GradingConfig);
                 dto.Council = councils.GetValueOrDefault(t.Id);
@@ -492,7 +492,7 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
             detail.Defense = await DefenseOf(defense, defenseCouncil, cancellationToken);
         if (request.Role == ViewerRole.AcademicAffairs || isSupervisor || isReviewer || isCouncil || ownGroup)
             TopicMapping.FillThesis(detail, topic, round, today,
-                (await submissions.ListReportsAsync(topic.Id, cancellationToken)).Where(s => s.Kind == SubmissionKind.Thesis));
+                (await submissions.ListReportsAsync(topic.Id, cancellationToken)).Where(s => s.Kind == SubmissionKind.Final));
         if (request.Role != ViewerRole.Student || (topic.Source == TopicSource.StudentProposal && ownGroup))
         {
             var names = await topics.GetUserNamesAsync(

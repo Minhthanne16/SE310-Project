@@ -371,6 +371,9 @@ export function missingScoresText(topic: Topic): string {
 
 // Lý do không xác nhận được (null = xác nhận được). Suy lại từ phiếu điểm
 // chứ không tin trạng thái đã lưu (PDR-049).
+export const FINAL_NOT_LOCKED =
+  'Nhóm chưa chốt bản cuối. Chờ nhóm bấm Chốt bản cuối hoặc hệ thống tự chốt bản báo cáo cuối kỳ mới nhất khi hết hạn nộp.';
+
 export function confirmResultBlocker(topic: Topic): string | null {
   switch (topic.status) {
     case 'Đã xác nhận':
@@ -390,7 +393,8 @@ export function confirmResultBlocker(topic: Topic): string | null {
   }
   switch (gradingStatus(topic)) {
     case 'Đã cho điểm':
-      return null;
+      // PDR-090: cần bản cuối (nhóm chốt hoặc hệ thống tự chốt khi hết hạn nộp cuối kỳ).
+      return topic.finalLockedVersionNo == null ? FINAL_NOT_LOCKED : null;
     case 'Có lệch điểm':
       return 'Còn điểm lệch so với điểm khóa luận. Giảng viên sửa phiếu hết lệch mới xác nhận được.';
     case 'Đang cho điểm':
@@ -419,10 +423,10 @@ export function publishResultBlocker(
     topic.thesisVersionCount ??
     topic.submissions.filter((x) => x.kind === 'Bản khóa luận').length;
   if (theses === 0)
-    return 'Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.';
+    return 'Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ.';
   return topic.finalLockedVersionNo !== null || finalLockClosed
     ? null
-    : 'Nhóm chưa chốt bản khóa luận cuối và chưa hết hạn chốt.';
+    : 'Nhóm chưa chốt bản cuối và chưa hết hạn nộp báo cáo cuối kỳ.';
 }
 
 // Lý do không gửi nhắc được (null = gửi được): chỉ khi đủ điểm mà còn lệch.
