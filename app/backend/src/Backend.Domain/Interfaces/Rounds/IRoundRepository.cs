@@ -35,6 +35,8 @@ public interface IRoundRepository
     // Thêm thông báo để ghi cùng lần SaveAsync kế tiếp.
     void AddNotifications(IEnumerable<Notification> notifications);
     void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details);
+    // PDR-091: chỉ đánh dấu (lưu cùng SaveAsync) việc dời ngày bảo vệ của mọi hội đồng trong đợt.
+    Task StageCouncilDateShiftAsync(Guid roundId, int days, CancellationToken cancellationToken = default);
     void AuditRegistrationExtended(Guid roundId, Guid? actorId, DateTime now, string details);
     // Ghi và lưu ngay một dòng "Xuất hồ sơ đợt" (PDR-079): người xuất và các mục, không ghi nội dung.
     Task AuditExportAsync(Guid roundId, Guid actorId, DateTime now, string sections, CancellationToken cancellationToken = default);

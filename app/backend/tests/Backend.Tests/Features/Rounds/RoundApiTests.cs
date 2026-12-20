@@ -83,6 +83,26 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
     }
 
+    // PDR-091: không bật DEMO_MODE thì endpoint đặt mốc hiện tại trả 404; bật thì chạy tới handler (đợt Nháp → 409).
+    [Fact]
+    public async Task DemoJumpOnlyExistsWhenDemoModeIsOn()
+    {
+        var cookie = await LoginAs(UserRole.AcademicAffairs);
+        var created = await Send(HttpMethod.Post, "/api/rounds", cookie, new { name = $"Đợt {Guid.NewGuid():N}", program = "Văn bằng 1", periodLabel = "HK1" });
+        var id = (await ReadJson(created)).GetProperty("data").GetProperty("id").GetGuid();
+        var url = $"/api/rounds/{id}/demo/current-milestone";
+
+        var off = await Send(HttpMethod.Post, url, cookie, new { key = "outline" });
+        Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
+        Assert.False((await ReadJson(off)).GetProperty("success").GetBoolean());
+
+        using var demo = _factory.WithWebHostBuilder(b => b.UseSetting("DEMO_MODE", "true"))
+            .CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(new { key = "outline" }) };
+        request.Headers.Add("Cookie", $"{CookieName}={cookie}");
+        Assert.Equal(HttpStatusCode.Conflict, (await demo.SendAsync(request)).StatusCode);
+    }
+
     [Theory]
     [InlineData(0, 1, 2, 2, true)]
     [InlineData(100, 100, 100, 100, true)]

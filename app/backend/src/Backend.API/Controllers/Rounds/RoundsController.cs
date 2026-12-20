@@ -67,6 +67,25 @@ public sealed class RoundsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<RoundDto>>> ExtendRegistration(Guid id, ExtendRegistrationDto dto, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new ExtendRegistrationCommand(id, dto, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken));
 
+    // PDR-091: chỉ có khi biến môi trường DEMO_MODE=true; tắt thì trả 404 như không có route.
+    [HttpPost("{id:guid}/demo/current-milestone")]
+    [Authorize(Roles = AppRoles.AcademicAffairs)]
+    public async Task<ActionResult<ApiResponse<RoundDto>>> JumpToMilestone(Guid id, JumpToMilestoneDto dto,
+        [FromServices] IConfiguration configuration, CancellationToken cancellationToken)
+    {
+        if (!configuration.GetValue<bool>("DEMO_MODE"))
+            return NotFound(ApiResponse<RoundDto>.Fail("Chế độ demo đang tắt."));
+        var result = await sender.Send(new JumpToMilestoneCommand(id, dto.Key, Guid.Parse(User.FindFirst(AppClaims.UserId)!.Value)), cancellationToken);
+        if (result.Status == RoundResultStatus.Ok)
+        {
+            // Chạy ngay các job theo ngày (chốt bản cuối, hết hạn giữ chỗ, đóng đăng ký) thay vì chờ chu kỳ 1–5 phút.
+            await sender.Send(new Backend.Application.Submissions.FinalizeExpiredThesesCommand(), cancellationToken);
+            await sender.Send(new Backend.Application.Topics.ExpireReservationsCommand(), cancellationToken);
+            await sender.Send(new Backend.Application.Topics.CloseRegistrationsCommand(), cancellationToken);
+        }
+        return ToAction(result);
+    }
+
     [HttpPost("{id:guid}/open")]
     [Authorize(Roles = AppRoles.AcademicAffairs)]
     public async Task<ActionResult<ApiResponse<RoundDto>>> Open(Guid id, CancellationToken cancellationToken) =>

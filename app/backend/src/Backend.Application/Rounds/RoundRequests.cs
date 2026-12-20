@@ -27,6 +27,8 @@ public record UpdateRoundGradingCommand(Guid Id, UpdateRoundGradingDto Input, Gu
 public record GetProgramDefaultsQuery(string Program) : IRequest<ApiResponse<ProgramRoundDefaultsDto>>;
 public record UpdateRoundMilestonesCommand(Guid Id, RoundMilestonesInputDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record ExtendRegistrationCommand(Guid Id, ExtendRegistrationDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
+// PDR-091: chế độ demo, dời cả lịch của đợt để mốc Key bắt đầu từ hôm nay.
+public record JumpToMilestoneCommand(Guid Id, string Key, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record OpenRoundCommand(Guid Id, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record FinishRoundCommand(Guid Id, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 // ActorId: Giáo vụ công bố, ghi vào lịch sử từng đề tài (null = Hệ thống).

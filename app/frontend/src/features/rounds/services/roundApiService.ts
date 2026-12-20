@@ -184,6 +184,11 @@ export function createApiRoundService(): RoundService {
         `/rounds/${enc(id)}/extend-registration`,
         json('POST', { newEndDate, reason }),
       ),
+    jumpToMilestone: (id, key) =>
+      call<Round>(
+        `/rounds/${enc(id)}/demo/current-milestone`,
+        json('POST', { key }),
+      ),
     remindUnassignedStudents: (id) =>
       call<ReminderResult>(
         `/rounds/${enc(id)}/reminders/unassigned-students`,
