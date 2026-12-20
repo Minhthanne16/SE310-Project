@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useStudentContext } from './StudentContext';
+import { useStudentContext } from './StudentContextProvider';
 import {
   legacyStudentTarget,
   type LegacyStudentKind,
