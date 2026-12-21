@@ -253,3 +253,20 @@ it('does not open the create dialog when the group already has a registered topi
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Đề xuất đề tài' })).toBeDisabled();
 });
+
+it('lets the representative propose again after every lecturer rejected', async () => {
+  render(
+    <StudentProposalsPage
+      service={fakeService({
+        ...data([proposal({ status: 'Bị từ chối' })]),
+        group: { id: 'g1', representativeId: 'sv2', members: proposal().group },
+      })}
+      round={round()}
+      embedded
+      showInvites={false}
+    />,
+  );
+
+  await screen.findByText('Đề tài đang chờ');
+  expect(screen.getByRole('button', { name: 'Đề xuất đề tài' })).toBeEnabled();
+});

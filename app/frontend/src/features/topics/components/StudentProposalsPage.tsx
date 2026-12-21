@@ -244,11 +244,13 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
     [data],
   );
   const representative = !!me && data?.group?.representativeId === me.id;
+  // Đề xuất bị từ chối vẫn nằm trong danh sách nhưng không chặn đề xuất mới (PDR-093).
+  const blocking = active.some((proposal) => proposal.status !== 'Bị từ chối');
   const canCreate =
     !!data &&
     data.registrationOpen &&
     !groupHasTopic &&
-    active.length === 0 &&
+    !blocking &&
     (!data.group || representative);
 
   const afterChange = async (message: string) => {
@@ -269,18 +271,11 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
       toast.error(
         !data.registrationOpen
           ? 'Đã hết thời gian đăng ký nên không gửi được đề xuất.'
-          : groupHasTopic || active.length > 0
+          : groupHasTopic || blocking
             ? 'Nhóm đã có đề xuất hoặc đề tài đang hoạt động.'
             : 'Chỉ đại diện nhóm gửi được đề xuất.',
       );
-  }, [
-    openCreate,
-    data,
-    canCreate,
-    groupHasTopic,
-    active.length,
-    onCreateOpened,
-  ]);
+  }, [openCreate, data, canCreate, groupHasTopic, blocking, onCreateOpened]);
 
   if (round === undefined)
     return (
@@ -353,7 +348,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
             .join(', ')}
           .
           {!representative &&
-            active.length === 0 &&
+            !blocking &&
             ' Chỉ đại diện nhóm có thể gửi đề xuất.'}
         </p>
       )}

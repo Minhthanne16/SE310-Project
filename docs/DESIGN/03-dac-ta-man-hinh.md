@@ -322,6 +322,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 **Quy tắc nghiệp vụ**
 
 - Danh sách đang hoạt động: Chờ GV duyệt, Đã đăng ký, Bị từ chối. Đề xuất Đã hủy chỉ hiện ở lịch sử; không có Chờ Khoa duyệt (PDR-012).
+- Đề xuất Bị từ chối vẫn hiện trong danh sách nhưng không chặn: đại diện được gửi đề xuất mới hoặc ghi danh đề tài khác khi đợt còn mở ([PDR-093](../decisions/PDR-093-de-xuat-bi-tu-choi-khong-chan-nhom.md)).
 
 ## Không gian đề tài (sinh viên)
 

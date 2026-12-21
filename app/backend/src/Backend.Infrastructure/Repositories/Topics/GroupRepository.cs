@@ -24,7 +24,8 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
 
     public Task<ThesisTopic?> GetTopicOfGroupAsync(Guid groupId, CancellationToken cancellationToken = default) =>
         context.ThesisTopics.AsNoTracking().Include(t => t.Supervisor)
-            .FirstOrDefaultAsync(t => t.GroupId == groupId && t.Status != TopicStatus.Cancelled, cancellationToken);
+            .FirstOrDefaultAsync(t => t.GroupId == groupId
+                && t.Status != TopicStatus.Cancelled && t.Status != TopicStatus.Rejected, cancellationToken);
 
     public async Task<IReadOnlyList<(TopicRegistration Registration, ThesisTopic Topic)>> ListRegistrationsAsync(Guid groupId, CancellationToken cancellationToken = default)
     {
