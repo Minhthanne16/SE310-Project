@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { X } from 'lucide-react';
 import { effectiveMaxGroupSize } from '@/features/rounds/roundUtils';
 import { useDialogFocus } from '@/lib/useDialogFocus';
 import type {
@@ -53,6 +54,17 @@ const refusedLecturers = (proposal?: TopicDetailDto): Set<string> =>
       .map((i) => i.lecturer.id),
   );
 
+// Khớp với ProposalValidation.MaxLecturers ở backend.
+const MAX_LECTURERS = 10;
+
+// Tìm tên không dấu: "quan" khớp "Quân".
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase();
+
 const errorText = (error: unknown) =>
   error instanceof Error && error.message
     ? error.message
@@ -87,13 +99,29 @@ export const ProposalFormDialog: React.FC<ProposalFormDialogProps> = ({
   const [lecturers, setLecturers] = useState<string[]>(() =>
     initialLecturers(proposal),
   );
+  const [query, setQuery] = useState('');
   const refused = refusedLecturers(proposal);
+  const chosen = lecturers
+    .map((id) => supervisors.find((person) => person.id === id))
+    .filter((person): person is TopicPerson => !!person);
+  const full = lecturers.length >= MAX_LECTURERS;
+  const needle = fold(query.trim());
+  const suggestions = needle
+    ? supervisors
+        .filter(
+          (person) =>
+            !lecturers.includes(person.id) &&
+            (fold(person.name).includes(needle) ||
+              fold(person.code).includes(needle)),
+        )
+        .slice(0, 8)
+    : [];
   const dialogRef = useDialogFocus<HTMLDivElement>();
   const editing = !!proposal;
 
-  const toggleLecturer = (id: string, checked: boolean) => {
+  const toggleLecturer = (id: string, add: boolean) => {
     setLecturers((cur) =>
-      checked ? [...cur, id] : cur.filter((item) => item !== id),
+      add ? [...cur, id] : cur.filter((item) => item !== id),
     );
     setErrors((current) => ({ ...current, supervisorIds: undefined }));
     setServerError(null);
@@ -208,40 +236,98 @@ export const ProposalFormDialog: React.FC<ProposalFormDialogProps> = ({
           {field('field', 'Lĩnh vực', false, true)}
           {field('description', 'Mô tả', true, true)}
           {field('requirements', 'Yêu cầu', true)}
-          <fieldset
-            className="tpc-form-field tpc-lecturer-pick"
-            aria-describedby={
-              errors.supervisorIds ? 'proposal-supervisor-error' : undefined
-            }
-          >
-            <legend>
-              Giảng viên hướng dẫn <span aria-hidden="true">*</span>
-            </legend>
-            <p className="tpc-sub">
-              Chọn một hoặc nhiều giảng viên. Mỗi người nhận một lời mời; ai
-              đồng ý trước sẽ hướng dẫn, lời mời còn lại tự hủy.
+          <div className="tpc-form-field">
+            <label htmlFor="proposal-lecturer-q">
+              Giảng viên hướng dẫn ({lecturers.length}/{MAX_LECTURERS}){' '}
+              <span aria-hidden="true">*</span>
+            </label>
+            <p className="tpc-sub" id="proposal-lecturer-hint">
+              Tìm theo tên và chọn một hoặc nhiều giảng viên. Mỗi người nhận một
+              lời mời; ai đồng ý trước sẽ hướng dẫn, lời mời còn lại tự hủy.
             </p>
-            {supervisors.length === 0 && (
-              <p className="tpc-sub">Đợt chưa có giảng viên hướng dẫn.</p>
+            {chosen.length > 0 && (
+              <ul className="tpc-picked" aria-label="Giảng viên đã chọn">
+                {chosen.map((person) => (
+                  <li key={person.id} className="app-chip tpc-picked-chip">
+                    {person.name} · {person.code}
+                    <button
+                      type="button"
+                      className="tpc-picked-remove"
+                      aria-label={`Bỏ ${person.name}`}
+                      disabled={saving}
+                      onClick={() => toggleLecturer(person.id, false)}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-            <div className="tpc-check-list">
-              {supervisors.map((person) => (
-                <label key={person.id} className="tpc-check">
-                  <input
-                    type="checkbox"
-                    checked={lecturers.includes(person.id)}
-                    disabled={saving || refused.has(person.id)}
-                    onChange={(event) =>
-                      toggleLecturer(person.id, event.target.checked)
-                    }
-                  />
-                  <span>
-                    {person.code} · {person.name}
-                    {refused.has(person.id) ? ' (đã từ chối)' : ''}
-                  </span>
-                </label>
-              ))}
-            </div>
+            <input
+              id="proposal-lecturer-q"
+              type="search"
+              role="combobox"
+              aria-expanded={suggestions.length > 0}
+              aria-controls="proposal-lecturer-list"
+              aria-autocomplete="list"
+              aria-describedby={[
+                'proposal-lecturer-hint',
+                errors.supervisorIds ? 'proposal-supervisor-error' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              placeholder={
+                supervisors.length === 0
+                  ? 'Đợt chưa có giảng viên hướng dẫn'
+                  : 'Tìm theo tên giảng viên'
+              }
+              autoComplete="off"
+              value={query}
+              disabled={saving || supervisors.length === 0}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && query) {
+                  event.stopPropagation();
+                  setQuery('');
+                }
+              }}
+            />
+            {query.trim() && (
+              <ul
+                id="proposal-lecturer-list"
+                className="tpc-suggest"
+                aria-label="Gợi ý giảng viên"
+              >
+                {suggestions.length === 0 && (
+                  <li className="tpc-sub">Không có giảng viên nào khớp.</li>
+                )}
+                {suggestions.map((person) => {
+                  const blocked = refused.has(person.id);
+                  return (
+                    <li key={person.id}>
+                      <button
+                        type="button"
+                        className="tpc-suggest-item"
+                        disabled={saving || blocked || full}
+                        onClick={() => {
+                          toggleLecturer(person.id, true);
+                          setQuery('');
+                        }}
+                      >
+                        <span>
+                          <b>{person.name}</b> · {person.code}
+                        </span>
+                        {blocked && (
+                          <span className="app-chip app-chip-error">
+                            Đã từ chối
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {errors.supervisorIds && (
               <p
                 id="proposal-supervisor-error"
@@ -251,7 +337,7 @@ export const ProposalFormDialog: React.FC<ProposalFormDialogProps> = ({
                 {errors.supervisorIds}
               </p>
             )}
-          </fieldset>
+          </div>
           {!editing && !existingGroup && (
             <div className="tpc-form-field">
               {Array.from(

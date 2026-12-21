@@ -18,9 +18,20 @@ const STATUS_CLASS: Record<TopicStatus, string> = {
   'Không có nhóm': 'tpc-chip-nogroup',
 };
 
-export const TopicStatusChip: React.FC<{ status: TopicStatus }> = ({
-  status,
-}) => <span className={`tpc-chip ${STATUS_CLASS[status]}`}>{status}</span>;
+// Đề xuất của SV (PDR-092): nói rõ đang chờ GV nhận hay đã có GV nhận.
+const PROPOSAL_LABEL: Partial<Record<TopicStatus, string>> = {
+  'Chờ GV duyệt': 'Chờ GV nhận',
+  'Đã đăng ký': 'GV đã nhận',
+};
+
+export const TopicStatusChip: React.FC<{
+  status: TopicStatus;
+  source?: TopicSource;
+}> = ({ status, source }) => (
+  <span className={`tpc-chip ${STATUS_CLASS[status]}`}>
+    {(source === 'SV đề xuất' && PROPOSAL_LABEL[status]) || status}
+  </span>
+);
 
 export const TopicSourceChip: React.FC<{ source: TopicSource }> = ({
   source,

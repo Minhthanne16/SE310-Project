@@ -274,7 +274,7 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 ## Đề xuất đề tài (overlay)
 
-> **Cập nhật 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** ô chọn GV hướng dẫn thành danh sách ô tick (chọn một hoặc nhiều, GV đã từ chối bị khóa khi sửa). Bảng đề xuất của nhóm có cột "Giảng viên được mời": mỗi GV một dòng kèm chip Chờ trả lời / Đã nhận / Từ chối (lý do) / Đã hủy.
+> **Cập nhật 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** ô chọn GV hướng dẫn thành ô tìm theo tên (gợi ý dạng `tpc-suggest`, chọn thành chip như ô chọn Sinh viên giữ chỗ; GV đã từ chối bị khóa khi sửa). Bảng đề xuất của nhóm gọn lại: tên đề tài mở Không gian đề tài, cột Trạng thái là "Chờ GV nhận" (x/y GV chưa trả lời) hoặc "GV đã nhận" (tên GVHD). Giảng viên được mời và Lịch sử xử lý nằm ở tab Tổng quan của Không gian đề tài.
 - **Vai trò:** Sinh viên
 - **Route gợi ý:** `(popup mở từ Tìm đề tài)`
 - **Artboard:** `project/DeXuatModal.dc.html`

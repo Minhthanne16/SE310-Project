@@ -514,6 +514,9 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
                     Detail = h.Detail
                 }).ToList();
         }
+        // Lời mời đề xuất (PDR-092): nhóm, Giáo vụ và GVHD xem ở tab Tổng quan của không gian đề tài.
+        if (topic.Source == TopicSource.StudentProposal && (request.Role == ViewerRole.AcademicAffairs || isSupervisor || ownGroup))
+            detail.Invitations = ProposalMapping.Invitations(topic);
         if (request.Role == ViewerRole.AcademicAffairs)
             detail.Scores = Backend.Application.Scores.ScoreMapping.Rows(detail.Group, await scores.ListByTopicsAsync([topic.Id], cancellationToken),
                 round.GradingConfig);

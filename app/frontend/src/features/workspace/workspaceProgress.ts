@@ -47,8 +47,11 @@ export function buildProgress(input: BuildProgressInput): ProgressRow[] {
 
   // 1. ĐĂNG KÝ
   const isProposal = topic.source === 'SV đề xuất';
-  const regStepText = isProposal ? 'Đề xuất được chấp nhận' : 'Đã ghi danh';
-  const regDone = topic.group && topic.group.length > 0;
+  // Đề xuất còn chờ GV nhận (PDR-092) thì chưa tính là đã đăng ký.
+  const waiting = topic.status === 'Chờ GV duyệt';
+  let regStepText = isProposal ? 'Đề xuất được chấp nhận' : 'Đã ghi danh';
+  if (waiting) regStepText = 'Chờ giảng viên nhận';
+  const regDone = !waiting && topic.group && topic.group.length > 0;
   rows.push({
     key: 'registration',
     label: 'ĐĂNG KÝ',

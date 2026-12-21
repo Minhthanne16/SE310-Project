@@ -732,3 +732,11 @@
 .wsp-accordion-content .sub-kind-head {
   display: none;
 }
+
+/* Giảng viên được mời của đề xuất (PDR-092): tên và trạng thái trên một dòng. */
+.wsp-invite-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

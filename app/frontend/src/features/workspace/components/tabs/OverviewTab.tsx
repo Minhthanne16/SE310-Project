@@ -2,7 +2,21 @@
 
 import React from 'react';
 import { formatDate, formatDateTime } from '@/features/rounds/roundUtils';
-import type { RegistrationHistoryItem, TopicDetailDto } from '@/types/topic';
+import type {
+  ProposalInvitationStatus,
+  RegistrationHistoryItem,
+  TopicDetailDto,
+} from '@/types/topic';
+
+const INVITATION_LABEL: Record<
+  ProposalInvitationStatus,
+  { text: string; tone: string }
+> = {
+  Pending: { text: 'Chờ trả lời', tone: 'app-chip-pending' },
+  Accepted: { text: 'Đã nhận', tone: 'app-chip-active' },
+  Rejected: { text: 'Từ chối', tone: 'app-chip-error' },
+  Cancelled: { text: 'Đã hủy', tone: 'app-chip-disabled' },
+};
 
 interface OverviewTabProps {
   topic: TopicDetailDto;
@@ -15,6 +29,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   history = [],
 }) => {
   const isProposal = topic.source === 'SV đề xuất';
+  const invitations = topic.invitations ?? [];
   let sourceText = isProposal ? 'Sinh viên đề xuất' : 'Giảng viên gửi';
   if (topic.history && topic.history.length > 0) {
     if (isProposal) {
@@ -88,6 +103,58 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           <ul className="wsp-requirements-list">
             {requirementsList.map((req, idx) => (
               <li key={idx}>{req}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {invitations.length > 0 && (
+        <section
+          className="wsp-overview-section"
+          aria-labelledby="wsp-invites-title"
+        >
+          <h2 id="wsp-invites-title" className="wsp-overview-section-title">
+            Giảng viên được mời
+          </h2>
+          <ul className="wsp-reg-history" aria-label="Giảng viên được mời">
+            {invitations.map((item) => (
+              <li key={item.lecturer.id}>
+                <span className="wsp-invite-head">
+                  <strong>{`${item.lecturer.name} · ${item.lecturer.code}`}</strong>
+                  <span
+                    className={`app-chip ${INVITATION_LABEL[item.status].tone}`}
+                  >
+                    {INVITATION_LABEL[item.status].text}
+                  </span>
+                </span>
+                {item.respondedAt && item.status !== 'Cancelled' && (
+                  <span>{`Trả lời ${formatDateTime(item.respondedAt)}`}</span>
+                )}
+                {item.reason && <span>{`Lý do: ${item.reason}`}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {isProposal && (topic.history ?? []).length > 0 && (
+        <section
+          className="wsp-overview-section"
+          aria-labelledby="wsp-proposal-history-title"
+        >
+          <h2
+            id="wsp-proposal-history-title"
+            className="wsp-overview-section-title"
+          >
+            Lịch sử xử lý
+          </h2>
+          <ul className="wsp-reg-history" aria-label="Lịch sử xử lý">
+            {topic.history.map((entry) => (
+              <li key={entry.id}>
+                <strong>{entry.action}</strong>
+                <span>{`${formatDateTime(entry.at)} · ${entry.actor}`}</span>
+                {entry.detail && <span>{entry.detail}</span>}
+              </li>
             ))}
           </ul>
         </section>

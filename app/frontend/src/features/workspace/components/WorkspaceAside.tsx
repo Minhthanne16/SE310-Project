@@ -35,25 +35,35 @@ export const WorkspaceAside: React.FC<WorkspaceAsideProps> = ({
         <>
           <section className="app-card wsp-aside-card">
             <h2 className="wsp-aside-heading">GIẢNG VIÊN HƯỚNG DẪN</h2>
-            <div className="wsp-person-item">
-              <div className="wsp-person-avatar" aria-hidden="true">
-                {initials(topic.supervisor.name)}
-              </div>
-              <div className="wsp-person-info">
-                <div className="wsp-person-name">{topic.supervisor.name}</div>
-                <div className="wsp-person-meta">
-                  {supervisorRoleLabel} · {topic.supervisor.code}
+            {topic.status === 'Chờ GV duyệt' ? (
+              <>
+                <div className="wsp-aside-empty-label">Chờ giảng viên nhận</div>
+                <p className="wsp-aside-note">
+                  Giảng viên đồng ý trước sẽ hướng dẫn nhóm. Trạng thái từng lời
+                  mời ở mục Giảng viên được mời.
+                </p>
+              </>
+            ) : (
+              <div className="wsp-person-item">
+                <div className="wsp-person-avatar" aria-hidden="true">
+                  {initials(topic.supervisor.name)}
                 </div>
-                {topic.supervisor.email && (
-                  <a
-                    href={`mailto:${topic.supervisor.email}`}
-                    className="wsp-person-email"
-                  >
-                    {topic.supervisor.email}
-                  </a>
-                )}
+                <div className="wsp-person-info">
+                  <div className="wsp-person-name">{topic.supervisor.name}</div>
+                  <div className="wsp-person-meta">
+                    {supervisorRoleLabel} · {topic.supervisor.code}
+                  </div>
+                  {topic.supervisor.email && (
+                    <a
+                      href={`mailto:${topic.supervisor.email}`}
+                      className="wsp-person-email"
+                    >
+                      {topic.supervisor.email}
+                    </a>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </section>
 
           <section className="app-card wsp-aside-card">
