@@ -137,6 +137,9 @@ export interface RoundService {
     newEndDate: string,
     reason: string,
   ): Promise<Round>;
+  // PDR-091 (chỉ khi bật chế độ demo): dời cả lịch của đợt đang diễn ra để mốc
+  // key bắt đầu từ hôm nay. Ném RoundRuleError khi đợt không Đang diễn ra.
+  jumpToMilestone(id: string, key: Milestone['key']): Promise<Round>;
   // Nhắc thủ công (PDR-077): máy chủ tự tính người nhận, mỗi người tối đa một
   // lần mỗi ngày. Ném RoundRuleError khi không còn ai để nhắc hoặc ngoài hạn.
   remindUnassignedStudents(id: string): Promise<ReminderResult>;

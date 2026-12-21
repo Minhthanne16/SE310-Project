@@ -130,6 +130,12 @@ public sealed class ExtendRegistrationDto
     public string Reason { get; set; } = string.Empty;
 }
 
+// PDR-091: khóa mốc dạng camelCase như RoundMilestoneDto.Key, ví dụ "outline".
+public sealed class JumpToMilestoneDto
+{
+    public string Key { get; set; } = string.Empty;
+}
+
 public sealed class RoundMilestonesInputDto
 {
     public List<RoundMilestoneInputDto> Milestones { get; set; } = [];

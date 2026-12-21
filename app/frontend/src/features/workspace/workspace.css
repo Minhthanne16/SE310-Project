@@ -7,6 +7,7 @@
 }
 
 .wsp-page {
+  /* thiếu width thì thanh tab đẩy trang tràn trên mobile. */
   width: 100%;
 }
 

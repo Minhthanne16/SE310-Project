@@ -453,6 +453,52 @@ public sealed class UpdateRoundMilestonesHandler(IRoundRepository repository, Ti
     }
 }
 
+// PDR-091 (chỉ chạy khi bật DEMO_MODE, controller chặn): dời mọi ngày theo lịch của đợt cùng một số ngày để mốc được chọn
+// bắt đầu từ hôm nay. Thứ tự mốc giữ nguyên nên không cần kiểm lại; dữ liệu đã có (bài nộp, điểm) không bị hoàn tác.
+// Không gửi thông báo đổi lịch vì người demo có thể nhảy qua lại nhiều lần.
+public sealed class JumpToMilestoneHandler(IRoundRepository repository, TimeProvider clock)
+    : IRequestHandler<JumpToMilestoneCommand, RoundResult<RoundDto>>
+{
+    public async Task<RoundResult<RoundDto>> Handle(JumpToMilestoneCommand request, CancellationToken cancellationToken)
+    {
+        if (!RoundRules.TryParseKey(request.Key, out var key))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, $"Khóa mốc không hợp lệ: {request.Key}.");
+        var round = await repository.GetByIdAsync(request.Id, cancellationToken);
+        if (round is null)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.NotFound, RoundRules.NotFoundMessage);
+        if (round.Status != RoundStatus.Running)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, "Chỉ đặt mốc hiện tại cho đợt đang diễn ra.");
+        if (round.Milestones.FirstOrDefault(m => m.Key == key)?.StartDate is not { } start)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, $"Mốc “{RoundRules.Name(key)}” chưa có ngày bắt đầu.");
+
+        var today = RoundRules.TodayVietnam(clock);
+        var days = today.DayNumber - start.DayNumber;
+        if (days == 0)
+            return RoundResult<RoundDto>.Ok(RoundMapping.ToDto(round, today), $"“{RoundRules.Name(key)}” đã là mốc hiện tại");
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var previous = RoundMapping.ToDto(round, today).Milestones;
+        foreach (var m in round.Milestones)
+        {
+            m.StartDate = m.StartDate?.AddDays(days);
+            m.EndDate = m.EndDate?.AddDays(days);
+            m.LateEndDate = m.LateEndDate?.AddDays(days);
+            m.UpdatedAt = now;
+        }
+        foreach (var topic in round.Topics.Where(t => t.ThesisExtensionEnd is not null))
+            topic.ThesisExtensionEnd = topic.ThesisExtensionEnd!.Value.AddDays(days);
+        await repository.StageCouncilDateShiftAsync(round.Id, days, cancellationToken);
+        round.UpdatedAt = now;
+        var updated = RoundMapping.ToDto(round, today);
+        repository.AuditMilestones(round.Id, request.ActorId, now, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Demo = true, Key = RoundRules.KeyName(key), Days = days, Before = previous, After = updated.Milestones
+        }));
+        await repository.SaveAsync(cancellationToken);
+        return RoundResult<RoundDto>.Ok(updated, $"Đã đặt “{RoundRules.Name(key)}” làm mốc hiện tại");
+    }
+}
+
 // PDR-085 câu 16: dời ngày kết thúc mốc đăng ký khi lỡ công bố. Chỉ đổi đúng một ngày của mốc; trạng thái đề tài,
 // nhóm, giữ chỗ đã chuyển theo hạn cũ và lịch sử của chúng không bị đụng tới (chưa mở lại dữ liệu cũ).
 // shortcut: kiểm tra "chưa công bố" ngoài khóa, công bố chen giữa vẫn chỉ làm hạn dời đi mà không hại dữ liệu; nâng lên khóa đợt nếu cần.

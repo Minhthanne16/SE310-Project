@@ -66,6 +66,12 @@ public class RoundRepository(ApplicationDbContext context) : IRoundRepository
     public void AuditMilestones(Guid roundId, Guid? actorId, DateTime now, string details) =>
         Audit(roundId, actorId, "MilestonesUpdated", now, details: details);
 
+    public async Task StageCouncilDateShiftAsync(Guid roundId, int days, CancellationToken cancellationToken = default)
+    {
+        foreach (var council in await context.DefenseCouncils.Where(c => c.RoundId == roundId && c.DefenseDate != null).ToListAsync(cancellationToken))
+            council.DefenseDate = council.DefenseDate!.Value.AddDays(days);
+    }
+
     public void AuditRegistrationExtended(Guid roundId, Guid? actorId, DateTime now, string details) =>
         Audit(roundId, actorId, "RegistrationExtended", now, details: details);
 

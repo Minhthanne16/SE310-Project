@@ -14,6 +14,44 @@ import { RoundGantt } from './RoundGantt';
 
 afterEach(cleanup);
 
+// PDR-091: chỉ hiện khi bật NEXT_PUBLIC_DEMO_MODE; dời lịch để mốc chọn bắt đầu hôm nay.
+it('jumps the running round to the chosen milestone only in demo mode', async () => {
+  const round = seedRounds()[0];
+  const service = createRoundService({ rounds: [round] });
+  const onSaved = vi.fn();
+  render(
+    <RoundConfigTab round={round} roundService={service} onSaved={onSaved} />,
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Đặt làm mốc hiện tại' }),
+  ).toBeNull();
+  cleanup();
+
+  vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', 'true');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  try {
+    render(
+      <RoundConfigTab round={round} roundService={service} onSaved={onSaved} />,
+    );
+    const outline = round.milestones.find((m) => m.key === 'outline')!;
+    fireEvent.change(screen.getByLabelText(/Chế độ demo/), {
+      target: { value: 'outline' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Đặt làm mốc hiện tại' }),
+    );
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    const saved = onSaved.mock.calls[0][0] as typeof round;
+    expect(saved.milestones.find((m) => m.key === 'outline')!.startDate).toBe(
+      service.today,
+    );
+    expect(outline.startDate).not.toBe(service.today);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  }
+});
+
 it.each([
   ['2026-12-28', '2026-12-21', '2026-12-31', '2027-01-07'],
   ['2024-02-28', '2024-02-21', '2024-02-29', '2024-03-07'],

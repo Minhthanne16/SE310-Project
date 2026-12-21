@@ -437,6 +437,33 @@ public sealed class RoundWorkflowTests : IDisposable
         Assert.Equal("Draft", await StatusOf(draft.Id));
     }
 
+    // PDR-091: dời cả lịch cùng số ngày để mốc chọn bắt đầu hôm nay; tiến hay lùi đều được, thứ tự mốc giữ nguyên.
+    [Fact]
+    public async Task DemoJumpShiftsTheWholeScheduleSoTheChosenMilestoneStartsToday()
+    {
+        var round = await Open("Đợt demo");
+        var today = RoundRules.TodayVietnam(TimeProvider.System).ToString("yyyy-MM-dd");
+
+        foreach (var key in new[] { "outline", "topicSubmission", "grading" })
+        {
+            var result = await Send(new JumpToMilestoneCommand(round.Id, key));
+            Assert.Equal(RoundResultStatus.Ok, result.Status);
+            var ms = result.Response.Data!.Milestones;
+            Assert.Equal(today, ms.Single(m => m.Key == key).StartDate);
+            // Khoảng cách giữa các mốc như lịch gốc của Dated(): mỗi mốc cách nhau 7 ngày, dài 5 ngày, hạn trễ +1.
+            var first = DateOnly.Parse(ms[0].StartDate);
+            for (var i = 0; i < ms.Count; i++)
+            {
+                Assert.Equal(first.AddDays(i * 7).ToString("yyyy-MM-dd"), ms[i].StartDate);
+                Assert.Equal(first.AddDays(i * 7 + 5).ToString("yyyy-MM-dd"), ms[i].EndDate);
+            }
+        }
+
+        var draft = await CreateConfigured("Đợt nháp demo");
+        Assert.Equal(RoundResultStatus.Conflict, (await Send(new JumpToMilestoneCommand(draft.Id, "outline"))).Status);
+        Assert.Equal(RoundResultStatus.Invalid, (await Send(new JumpToMilestoneCommand(round.Id, "khong-co"))).Status);
+    }
+
     [Fact]
     public async Task AddToRunningRoundIsBlockedByOtherRunningRoundButDraftAllows()
     {
