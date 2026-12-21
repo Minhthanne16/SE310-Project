@@ -148,6 +148,17 @@ public sealed class TopicsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<TopicDto>>> Create(TopicInputDto dto, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new CreateTopicCommand(CurrentUserId, dto), cancellationToken));
 
+    // PDR-092: nhập đề tài từ Excel. preview chỉ kiểm tra; import gửi các dòng hợp lệ, dòng lỗi bỏ qua.
+    [HttpPost("import/preview")]
+    [Authorize(Roles = AppRoles.Lecturer)]
+    public async Task<ActionResult<ApiResponse<TopicImportResultDto>>> PreviewImport(TopicImportDto dto, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new ImportTopicsCommand(CurrentUserId, dto, DryRun: true), cancellationToken));
+
+    [HttpPost("import")]
+    [Authorize(Roles = AppRoles.Lecturer)]
+    public async Task<ActionResult<ApiResponse<TopicImportResultDto>>> Import(TopicImportDto dto, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new ImportTopicsCommand(CurrentUserId, dto, DryRun: false), cancellationToken));
+
     [HttpPut("{id:guid}")]
     [Authorize(Roles = AppRoles.Lecturer)]
     public async Task<ActionResult<ApiResponse<TopicDto>>> Update(Guid id, TopicInputDto dto, CancellationToken cancellationToken) =>

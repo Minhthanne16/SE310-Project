@@ -507,7 +507,6 @@ public sealed class TopicWorkflowTests : IDisposable
         }))).Response.Data!;
 
         Assert.Equal(TopicResultStatus.Forbidden, (await Send(new AcceptProposalCommand(w.OtherLecturer, proposal.Id))).Status);
-        await Assert.ThrowsAsync<ValidationException>(() => Send(new RejectProposalCommand(w.Lecturer, proposal.Id, " ")));
 
         var rejected = await Send(new RejectProposalCommand(w.Lecturer, proposal.Id, "Trùng với đề tài đã có."));
         Assert.Equal(TopicResultStatus.Ok, rejected.Status);
@@ -520,12 +519,12 @@ public sealed class TopicWorkflowTests : IDisposable
         Assert.StartsWith("Người GV", decision.Actor);
         // P08-S01: nhóm nhận thông báo kết quả xét đề xuất (một lần, kể cả khi thao tác lặp bị chặn).
         var notices = (await Send(new Backend.Application.Notifications.ListMyNotificationsQuery(w.Student))).Data!;
-        var notice = Assert.Single(notices, n => n.Text.Contains("bị từ chối"));
+        var notice = Assert.Single(notices, n => n.Text.Contains("từ chối đề xuất"));
         Assert.Equal(NotificationKinds.Reject, notice.Kind);
         Assert.Equal($"/sv/dot/{w.RoundId}?tab=de-xuat", notice.Href);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new RejectProposalCommand(w.Lecturer, proposal.Id, "Lặp lại"))).Status);
         Assert.Single((await Send(new Backend.Application.Notifications.ListMyNotificationsQuery(w.Student))).Data!,
-            n => n.Text.Contains("bị từ chối"));
+            n => n.Text.Contains("từ chối đề xuất"));
     }
 
     [Fact]
@@ -581,6 +580,102 @@ public sealed class TopicWorkflowTests : IDisposable
 
         Assert.Equal(RoundResultStatus.Conflict, removed.Status);
         Assert.Equal(RoundResultStatus.Ok, other.Status);
+    }
+
+    [Fact]
+    public async Task AProposalSentToSeveralLecturersGoesToTheFirstWhoAcceptsAndCancelsTheOthers()
+    {
+        var w = await OpenRound();
+        await Submit(w);
+        await Publish(w);
+        var proposal = (await Send(new CreateProposalCommand(w.Student, new ProposalInputDto
+        {
+            RoundId = w.RoundId, SupervisorIds = [w.Lecturer, w.OtherLecturer],
+            Title = "Đề xuất gửi hai GV", Field = "CNPM", Description = "Mô tả"
+        }))).Response.Data!;
+        foreach (var lecturer in new[] { w.Lecturer, w.OtherLecturer })
+        {
+            var inbox = (await Send(new ListLecturerProposalsQuery(lecturer, w.RoundId))).Response.Data!;
+            Assert.Equal("Pending", Assert.Single(Assert.Single(inbox.Items).Invitations).Status);
+            Assert.Contains((await Send(new Backend.Application.Notifications.ListMyNotificationsQuery(lecturer))).Data!,
+                n => n.Text.Contains("mời bạn hướng dẫn"));
+            // Đề xuất chưa có GV nhận thì chưa nằm trong "Đề tài của tôi".
+            Assert.DoesNotContain((await Send(new ListMyTopicsQuery(lecturer, w.RoundId))).Response.Data!.Items, t => t.Id == proposal.Id);
+        }
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var accepted = await Send(new AcceptProposalCommand(w.OtherLecturer, proposal.Id));
+        Assert.Equal(TopicResultStatus.Ok, accepted.Status);
+        Assert.Equal(w.OtherLecturer, accepted.Response.Data!.Supervisor.Id);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new AcceptProposalCommand(w.Lecturer, proposal.Id))).Status);
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(new RejectProposalCommand(w.Lecturer, proposal.Id, null))).Status);
+
+        var mine = (await Send(new ListMyProposalsQuery(w.Student, w.RoundId))).Response.Data!.Items.Single();
+        Assert.Equal("Đã đăng ký", mine.Status);
+        Assert.Equal(["Cancelled", "Accepted"], mine.Invitations.OrderBy(i => i.Lecturer.Id == w.OtherLecturer).Select(i => i.Status));
+        Assert.Contains((await Send(new ListMyTopicsQuery(w.OtherLecturer, w.RoundId))).Response.Data!.Items, t => t.Id == proposal.Id);
+        Assert.DoesNotContain((await Send(new ListMyTopicsQuery(w.Lecturer, w.RoundId))).Response.Data!.Items, t => t.Id == proposal.Id);
+        Assert.Contains((await Send(new Backend.Application.Notifications.ListMyNotificationsQuery(w.Student))).Data!,
+            n => n.Text.Contains("đã được chấp nhận") && n.Text.Contains("đã hủy"));
+    }
+
+    [Fact]
+    public async Task EachRejectionNotifiesTheGroupAndTheProposalIsRejectedOnlyWhenNoLecturerIsLeft()
+    {
+        var w = await OpenRound();
+        await Submit(w);
+        await Publish(w);
+        var proposal = (await Send(new CreateProposalCommand(w.Student, new ProposalInputDto
+        {
+            RoundId = w.RoundId, SupervisorIds = [w.Lecturer, w.OtherLecturer],
+            Title = "Đề xuất bị từ chối", Field = "CNPM", Description = "Mô tả"
+        }))).Response.Data!;
+
+        var first = await Send(new RejectProposalCommand(w.Lecturer, proposal.Id, "Đã đủ nhóm."));
+        Assert.Equal("Chờ GV duyệt", first.Response.Data!.Status);
+        var second = await Send(new RejectProposalCommand(w.OtherLecturer, proposal.Id, null));
+        Assert.Equal("Bị từ chối", second.Response.Data!.Status);
+
+        var mine = (await Send(new ListMyProposalsQuery(w.Student, w.RoundId))).Response.Data!.Items.Single();
+        Assert.All(mine.Invitations, i => Assert.Equal("Rejected", i.Status));
+        Assert.Equal("Đã đủ nhóm.", mine.Invitations.Single(i => i.Lecturer.Id == w.Lecturer).Reason);
+        var notices = (await Send(new Backend.Application.Notifications.ListMyNotificationsQuery(w.Student))).Data!
+            .Where(n => n.Text.Contains("từ chối đề xuất")).ToList();
+        Assert.Equal(2, notices.Count);
+        Assert.Contains(notices, n => n.Text.Contains("Lý do: Đã đủ nhóm."));
+        Assert.Contains(notices, n => n.Text.Contains("không còn giảng viên"));
+    }
+
+    [Fact]
+    public async Task ImportSkipsRowsWithStudentCodesOutsideTheRoundAndSendsTheRest()
+    {
+        var w = await OpenRound();
+        var import = new TopicImportDto
+        {
+            RoundId = w.RoundId,
+            Rows =
+            [
+                new() { Row = 2, Title = "Đề tài nhập 1", Field = "CNPM", Description = "Mô tả", StudentCodes = [w.PartnerCode.ToLowerInvariant()] },
+                new() { Row = 3, Title = "Đề tài MSSV sai", Field = "CNPM", Description = "Mô tả", StudentCodes = ["SV000000"] },
+                new() { Row = 4, Title = "", Field = "CNPM", Description = "Mô tả" },
+                new() { Row = 5, Title = "Đề tài nhập 2", Field = "AI", Description = "Mô tả" }
+            ]
+        };
+
+        var preview = (await Send(new ImportTopicsCommand(w.Lecturer, import, DryRun: true))).Response.Data!;
+        Assert.Equal(0, preview.Created);
+        Assert.Empty((await Send(new ListMyTopicsQuery(w.Lecturer, w.RoundId))).Response.Data!.Items);
+        Assert.Equal(w.Partner, Assert.Single(preview.Items[0].Students).Id);
+        Assert.Contains("MSSV SV000000 không có trong danh sách sinh viên của đợt.", preview.Items[1].Errors);
+        Assert.Contains("Nhập tên đề tài.", preview.Items[2].Errors);
+        Assert.Empty(preview.Items[3].Errors);
+
+        var done = (await Send(new ImportTopicsCommand(w.Lecturer, import, DryRun: false))).Response.Data!;
+        Assert.Equal(2, done.Created);
+        var mine = (await Send(new ListMyTopicsQuery(w.Lecturer, w.RoundId))).Response.Data!.Items;
+        Assert.Equal(["Đề tài nhập 1", "Đề tài nhập 2"], mine.Select(t => t.Title).Order());
+        Assert.Equal(w.Partner, Assert.Single(mine.Single(t => t.Title == "Đề tài nhập 1").Reservations!).StudentId);
+        Assert.Equal(TopicResultStatus.Forbidden, (await Send(new ImportTopicsCommand(w.Outsider, import, DryRun: true))).Status);
     }
 
     private async Task SetStatus(Guid topicId, TopicStatus status)

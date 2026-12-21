@@ -164,7 +164,7 @@ public sealed class GetLecturerHomeHandler(
             if (participant.IsSupervisor
                 && await sender.Send(new ListLecturerProposalsQuery(me, round.Id), ct) is { Response.Data: { } proposals })
             {
-                var pending = proposals.Items.Count(i => i.Status == TopicRules.Label(TopicStatus.PendingApproval));
+                var pending = proposals.Items.Count(i => i.Invitations.Any(x => x.Status == nameof(ProposalInvitationStatus.Pending)));
                 if (pending > 0)
                     dto.Tasks.Add(Task(LecturerHomeTaskKinds.ProposalPending, LecturerHomeRoles.Supervisor,
                         $"{pending} đề xuất từ sinh viên chờ trả lời", null, "/gv/de-xuat"));

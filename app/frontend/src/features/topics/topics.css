@@ -1114,6 +1114,36 @@
   max-width: 640px;
 }
 
+/* Nhập đề tài từ Excel (PDR-092): bảng kết quả cần bề rộng popup rộng. */
+.tpc-dialog-import {
+  max-width: var(--dialog-w-wide);
+}
+
+.tpc-import-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tpc-dialog-import .app-chip {
+  align-self: flex-start;
+}
+
+.tpc-import-err,
+.tpc-import-warn {
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+}
+
+.tpc-import-err {
+  color: var(--danger-ink);
+}
+
+.tpc-import-warn {
+  color: var(--warn-ink);
+}
+
 .tpc-form {
   display: flex;
   flex-direction: column;
@@ -1403,4 +1433,59 @@
 
 .tpc-invite p {
   margin: 4px 0 0;
+}
+
+/* Chọn nhiều GV khi đề xuất (PDR-092): danh sách ô tick, không khung riêng. */
+.tpc-lecturer-pick {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.tpc-lecturer-pick legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tpc-check-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.tpc-form-field .tpc-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.tpc-form-field .tpc-check input {
+  width: var(--check-size);
+  padding: 0;
+}
+
+.tpc-form-field .tpc-check:has(input:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+
+.tpc-invites {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tpc-invites li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
 }

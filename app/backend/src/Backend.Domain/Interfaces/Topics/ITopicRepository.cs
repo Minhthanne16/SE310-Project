@@ -22,13 +22,16 @@ public interface ITopicRepository
     // Xóa đề tài trước công bố cùng việc hủy lời mời đang chờ và báo sinh viên, một transaction; false khi đợt đã công bố.
     Task<bool> DeleteAsync(ThesisTopic topic, Func<DateOnly> today, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default);
     // Các cập nhật đề xuất đều có điều kiện PendingApproval để chặn đua với duyệt/từ chối/hủy.
-    Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field, string description,
+    // lecturerIds: danh sách GV được mời mới (PDR-092); lời mời chờ của GV bị bỏ khỏi danh sách chuyển Cancelled, GV mới thêm lời mời.
+    Task<bool> UpdatePendingProposalAsync(Guid topicId, IReadOnlyList<Guid> lecturerIds, string title, string field, string description,
         string? requirements, DateTime now, TopicHistoryEntry history, Func<DateOnly> registrationToday, CancellationToken cancellationToken = default);
     // registrationToday (ngày giờ Việt Nam lúc ghi): khi có, chỉ chuyển nếu mốc đăng ký chưa kết thúc, đọc lại ngay trong câu lệnh
     // cập nhật nên yêu cầu đọc trước hạn rồi chờ khóa vẫn bị chặn sau hạn (PDR-064, B02).
-    Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
+    // lecturerId (PDR-092): GV trả lời lời mời của mình, phải còn Pending. Registered: GV thành GVHD, lời mời khác hủy.
+    // Rejected: chỉ lời mời của GV bị từ chối; đề xuất chỉ chuyển Bị từ chối khi không còn lời mời chờ. null = nhóm hủy cả đề xuất.
+    Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? lecturerId, TopicStatus nextStatus, DateTime now,
         TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null,
-        Func<DateOnly>? registrationToday = null);
+        Func<DateOnly>? registrationToday = null, string? reason = null);
     // Lịch sử của các đề tài, không theo dõi thay đổi; lọc theo nhóm, hành động và thời điểm (UTC) nếu có.
     Task<IReadOnlyList<TopicHistoryEntry>> ListHistoryAsync(IReadOnlyCollection<Guid> topicIds, string? category = null,
         IReadOnlyCollection<string>? actions = null, DateTime? since = null, CancellationToken cancellationToken = default);

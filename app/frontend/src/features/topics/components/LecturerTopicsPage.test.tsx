@@ -81,6 +81,7 @@ const fakeService = (
   create: vi.fn().mockResolvedValue(topic()),
   update: vi.fn().mockResolvedValue(topic()),
   remove: vi.fn().mockResolvedValue(undefined),
+  importTopics: vi.fn(),
   ...overrides,
 });
 

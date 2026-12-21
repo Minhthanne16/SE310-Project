@@ -27,6 +27,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<TopicHistoryEntry> TopicHistoryEntries => Set<TopicHistoryEntry>();
     public DbSet<TopicSeenMarker> TopicSeenMarkers => Set<TopicSeenMarker>();
     public DbSet<TopicReservation> TopicReservations => Set<TopicReservation>();
+    public DbSet<ProposalInvitation> ProposalInvitations => Set<ProposalInvitation>();
     public DbSet<ThesisGroup> ThesisGroups => Set<ThesisGroup>();
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<TopicRegistration> TopicRegistrations => Set<TopicRegistration>();
@@ -208,6 +209,18 @@ public class ApplicationDbContext : DbContext
             entity.HasIndex(e => new { e.RoundId, e.StudentId, e.Status });
             entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProposalInvitation>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Reason).HasMaxLength(8000);
+            entity.HasIndex(e => new { e.TopicId, e.LecturerId }).IsUnique();
+            entity.HasIndex(e => new { e.LecturerId, e.Status });
+            entity.HasOne<ThesisTopic>().WithMany(t => t.Invitations).HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Lecturer).WithMany().HasForeignKey(e => e.LecturerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<TopicSeenMarker>(entity =>

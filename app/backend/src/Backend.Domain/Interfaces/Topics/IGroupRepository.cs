@@ -18,7 +18,8 @@ public interface IGroupRepository
     // Tạo nhóm (nếu cần) và đề xuất chờ duyệt trong cùng transaction; thua tranh chấp không để lại nhóm thứ hai.
     // registrationClosed được gọi sau khi giữ khóa để request chờ khóa không vượt hạn đăng ký.
     Task<ProposalCreateOutcome> CreateProposalAsync(ThesisGroup group, bool newGroup, ThesisTopic proposal,
-        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default);
+        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default,
+        IReadOnlyCollection<Notification>? notifications = null);
 
     // Trong một transaction: tạo nhóm (nếu mới), nhận đề tài chỉ khi đề tài còn trống
     // (cập nhật có điều kiện), ghi lần ghi danh, lịch sử và thông báo. Thua tranh chấp thì không lưu gì.

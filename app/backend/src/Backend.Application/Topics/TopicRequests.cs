@@ -175,7 +175,8 @@ public sealed class ListMyTopicsHandler(IRoundRepository rounds, ITopicRepositor
 
         var today = RoundRules.TodayVietnam(clock);
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
-        var mine = all.Where(t => t.SupervisorId == request.LecturerId && t.Status != TopicStatus.Cancelled).ToList();
+        // Đề xuất còn chờ hoặc bị từ chối nằm ở tab Đề xuất (PDR-092): GVHD tạm của đề xuất gửi nhiều GV chưa phải GVHD thật.
+        var mine = all.Where(t => t.SupervisorId == request.LecturerId && TopicRules.CountsTowardLoad(t)).ToList();
         var members = await groups.MembersOf(mine, cancellationToken);
         var summaries = await outlines.SummaryAsync(mine.Where(t => t.GroupId is not null).Select(t => t.Id).ToList(), cancellationToken);
         var result = new LecturerTopicsDto

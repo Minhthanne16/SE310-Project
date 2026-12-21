@@ -42,7 +42,8 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
     }
 
     public async Task<ProposalCreateOutcome> CreateProposalAsync(ThesisGroup group, bool newGroup, ThesisTopic proposal,
-        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default)
+        Func<bool>? registrationClosed = null, CancellationToken cancellationToken = default,
+        IReadOnlyCollection<Notification>? notifications = null)
     {
         for (var attempt = 1; attempt <= 3; attempt++)
         {
@@ -64,6 +65,7 @@ public class GroupRepository(ApplicationDbContext context) : IGroupRepository
                 proposal.Number = (await context.ThesisTopics.Where(t => t.RoundId == proposal.RoundId)
                     .MaxAsync(t => (int?)t.Number, cancellationToken) ?? 0) + 1;
                 context.ThesisTopics.Add(proposal);
+                if (notifications is not null) context.Notifications.AddRange(notifications);
                 // EF graph fixup can attach the existing supervisor as Added when resubmitting into a detached group.
                 if (proposal.Supervisor is { } supervisor && context.Entry(supervisor).State == EntityState.Added)
                     context.Entry(supervisor).State = EntityState.Unchanged;

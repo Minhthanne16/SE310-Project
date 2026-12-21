@@ -24,6 +24,7 @@ import { useDialogFocus } from '@/lib/useDialogFocus';
 import type { Round } from '@/types/round';
 import type {
   ProposalInput,
+  ProposalInvitationStatus,
   ProposalUpdateInput,
   StudentProposals,
   TopicDetailDto,
@@ -34,10 +35,39 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 const ACTIVE_PROPOSAL_COLUMNS: DataTableColumn[] = [
   { key: 'c0', header: 'Đề tài' },
   { key: 'c1', header: 'Nhóm' },
-  { key: 'c2', header: 'GV hướng dẫn' },
+  { key: 'c2', header: 'Giảng viên được mời' },
   { key: 'c3', header: 'Trạng thái' },
   { key: 'c4', header: 'Thao tác', hideHeader: true, align: 'end' },
 ];
+
+const INVITATION_CHIP: Record<
+  ProposalInvitationStatus,
+  { label: string; tone: string }
+> = {
+  Pending: { label: 'Chờ trả lời', tone: 'app-chip-pending' },
+  Accepted: { label: 'Đã nhận', tone: 'app-chip-active' },
+  Rejected: { label: 'Từ chối', tone: 'app-chip-error' },
+  Cancelled: { label: 'Đã hủy', tone: 'app-chip-disabled' },
+};
+
+// PDR-092: mỗi GV được mời một dòng, kèm lý do nếu từ chối.
+const Invitations: React.FC<{ proposal: TopicDetailDto }> = ({ proposal }) => {
+  const items = proposal.invitations ?? [];
+  if (items.length === 0) return <>{proposal.supervisor.name}</>;
+  return (
+    <ul className="tpc-invites">
+      {items.map((item) => (
+        <li key={item.lecturer.id}>
+          <span>{item.lecturer.name}</span>
+          <span className={`app-chip ${INVITATION_CHIP[item.status].tone}`}>
+            {INVITATION_CHIP[item.status].label}
+          </span>
+          {item.reason && <span className="tpc-sub">Lý do: {item.reason}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 const CANCELED_PROPOSAL_COLUMNS: DataTableColumn[] = [
   { key: 'c0', header: 'Đề tài' },
@@ -384,7 +414,9 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
                   </div>
                 </td>
                 <td>{membersText(proposal)}</td>
-                <td>{proposal.supervisor.name}</td>
+                <td>
+                  <Invitations proposal={proposal} />
+                </td>
                 <td>
                   <TopicStatusChip status={proposal.status} />
                 </td>

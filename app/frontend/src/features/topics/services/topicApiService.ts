@@ -27,6 +27,8 @@ import type {
   Topic,
   TopicDetailDto,
   TopicDto,
+  TopicImportResult,
+  TopicImportRow,
   TopicInput,
 } from '@/types/topic';
 
@@ -234,6 +236,12 @@ export interface LecturerTopicService {
   create(roundId: string, input: TopicInput): Promise<TopicDto>;
   update(id: string, input: TopicInput): Promise<TopicDto>;
   remove(id: string): Promise<void>;
+  // PDR-092: dryRun = chỉ kiểm tra; ngược lại gửi các dòng hợp lệ, dòng lỗi bỏ qua.
+  importTopics(
+    roundId: string,
+    rows: TopicImportRow[],
+    dryRun: boolean,
+  ): Promise<TopicImportResult>;
 }
 
 const topicBody = (input: TopicInput) => ({
@@ -262,6 +270,12 @@ export function createLecturerTopicService(): LecturerTopicService {
     async remove(id) {
       await call<boolean>(`/topics/${enc(id)}`, json('DELETE'));
     },
+
+    importTopics: (roundId, rows, dryRun) =>
+      call<TopicImportResult>(
+        dryRun ? '/topics/import/preview' : '/topics/import',
+        json('POST', { roundId, rows }),
+      ),
   };
 }
 
@@ -342,7 +356,7 @@ export const studentTopicService: StudentTopicService =
 
 const proposalBody = (input: ProposalInput | ProposalUpdateInput) => ({
   ...('roundId' in input ? { roundId: input.roundId } : {}),
-  supervisorId: input.supervisorId,
+  supervisorIds: input.supervisorIds,
   title: input.title,
   field: input.field,
   description: input.description,
@@ -387,6 +401,7 @@ export interface LecturerProposalService {
   listRounds(): Promise<Round[]>;
   list(roundId: string): Promise<LecturerProposals>;
   accept(id: string): Promise<TopicDto>;
+  // Lý do không bắt buộc (PDR-092).
   reject(id: string, reason: string): Promise<TopicDto>;
 }
 

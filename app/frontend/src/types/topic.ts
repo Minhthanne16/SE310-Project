@@ -278,6 +278,41 @@ export interface TopicDetailDto extends TopicDto {
   submissions: SubmissionSummaryDto[];
   // Lượt bảo vệ có hiệu lực (P06): người liên quan thấy khi đã công bố, Giáo vụ thấy cả Nháp; null khi chưa xếp.
   defense?: TopicDefense | null;
+  // Đề xuất của SV (PDR-092): nhóm thấy mọi lời mời, GV chỉ thấy lời mời của mình.
+  invitations?: ProposalInvitation[];
+}
+
+export type ProposalInvitationStatus =
+  'Pending' | 'Accepted' | 'Rejected' | 'Cancelled';
+
+export interface ProposalInvitation {
+  lecturer: TopicPerson;
+  status: ProposalInvitationStatus;
+  reason?: string | null;
+  respondedAt?: string | null;
+}
+
+// Nhập đề tài từ Excel (PDR-092): một dòng của tệp mẫu, Row là số dòng trong Excel.
+export interface TopicImportRow {
+  row: number;
+  title: string;
+  field: string;
+  description: string;
+  requirements: string;
+  studentCodes: string[];
+}
+
+export interface TopicImportRowResult {
+  row: number;
+  title: string;
+  students: TopicPerson[];
+  errors: string[];
+  warnings: string[];
+}
+
+export interface TopicImportResult {
+  items: TopicImportRowResult[];
+  created: number;
 }
 
 export interface TopicRoundInfo {
@@ -349,14 +384,15 @@ export interface MyReservation {
 }
 
 // Hợp đồng P03-S03. Người gửi là đại diện khi tạo/sửa; bất kỳ thành viên nào hủy khi đơn còn chờ (PDR-012; riêng hủy ghi danh đề tài công bố chỉ đại diện, PDR-047).
+// PDR-092: gửi tới một hoặc nhiều GV; GV nhận trước sẽ hướng dẫn.
 export interface ProposalInput extends TopicInput {
   roundId: string;
-  supervisorId: string;
+  supervisorIds: string[];
   memberCodes: string[];
 }
 
 export interface ProposalUpdateInput extends TopicInput {
-  supervisorId: string;
+  supervisorIds: string[];
 }
 
 export interface StudentProposals {
@@ -369,7 +405,7 @@ export interface StudentProposals {
 
 export interface LecturerProposals {
   round: TopicRoundInfo;
-  // Chờ xử lý và lịch sử xử lý của các đề xuất gửi đúng GVHD này.
+  // Các đề xuất có lời mời gửi GV này (PDR-092), kể cả lời mời đã xử lý hoặc đã hủy.
   items: TopicDetailDto[];
   load: LecturerLoadDto;
 }

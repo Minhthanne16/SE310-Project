@@ -715,6 +715,45 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.ToTable("ProgramRoundDefaults");
                 });
 
+            modelBuilder.Entity("Backend.Domain.Entities.ProposalInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LecturerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
+                    b.Property<DateTime?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TopicId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LecturerId", "Status");
+
+                    b.HasIndex("TopicId", "LecturerId")
+                        .IsUnique();
+
+                    b.ToTable("ProposalInvitations");
+                });
+
             modelBuilder.Entity("Backend.Domain.Entities.ReminderDispatch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1859,6 +1898,23 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.Navigation("UpdatedBy");
                 });
 
+            modelBuilder.Entity("Backend.Domain.Entities.ProposalInvitation", b =>
+                {
+                    b.HasOne("Backend.Domain.Entities.User", "Lecturer")
+                        .WithMany()
+                        .HasForeignKey("LecturerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Backend.Domain.Entities.ThesisTopic", null)
+                        .WithMany("Invitations")
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lecturer");
+                });
+
             modelBuilder.Entity("Backend.Domain.Entities.ReminderDispatch", b =>
                 {
                     b.HasOne("Backend.Domain.Entities.User", null)
@@ -2237,6 +2293,8 @@ namespace Backend.Infrastructure.Data.Migrations
             modelBuilder.Entity("Backend.Domain.Entities.ThesisTopic", b =>
                 {
                     b.Navigation("History");
+
+                    b.Navigation("Invitations");
                 });
 #pragma warning restore 612, 618
         }
