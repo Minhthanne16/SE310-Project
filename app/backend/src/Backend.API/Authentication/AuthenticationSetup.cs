@@ -30,7 +30,10 @@ public static class AuthenticationSetup
             .Validate(o => o.AccessTokenMinutes > 0, "Authentication:Jwt:AccessTokenMinutes must be positive.")
             .ValidateOnStart();
         services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
+        // Token cấp và kiểm hạn theo giờ thật kể cả khi bật giờ giả lập (dev): tua ngày giả không làm phiên hết hạn.
+        services.AddSingleton<IAccessTokenIssuer>(provider => new JwtAccessTokenIssuer(
+            provider.GetRequiredService<IOptions<JwtOptions>>(),
+            provider.GetService<DemoClock.DemoClockHolder>()?.Clock is null ? provider.GetRequiredService<TimeProvider>() : TimeProvider.System));
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme).Configure<IOptions<JwtOptions>>((options, jwtOptions) =>

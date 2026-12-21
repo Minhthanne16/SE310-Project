@@ -667,10 +667,15 @@ function buildTopic(
           order: spec.defense.order,
         }
       : null;
+  // PDR-090: đề tài đã cho điểm trở đi có bản cuối (nhóm chốt hoặc hệ thống tự chốt).
   const lockedFinal =
     spec.status === 'Đã hoàn tất' || spec.status === 'Đã xác nhận'
       ? submissions.findLast((s) => s.kind === 'Bản khóa luận')
-      : undefined;
+      : scores.some((s) => SCORE_ROLES.some((r) => s.scores[r] !== null))
+        ? // shortcut: dữ liệu mẫu đợt đang chạy chưa có bản cuối kỳ nên lấy bản nộp mới nhất.
+          (submissions.findLast((s) => s.kind === 'Cuối kỳ') ??
+          submissions.at(-1))
+        : undefined;
   scores.forEach((s, i) => {
     const filled = SCORE_ROLES.filter((r) => s.scores[r] !== null);
     if (filled.length > 0)

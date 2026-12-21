@@ -2,6 +2,11 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  // Chỉ có tác dụng với `next dev`: cho máy khác trong mạng LAN mở trang demo (xem docs/DEMO-CLOCK.md).
+  // Đặt ALLOWED_DEV_ORIGINS=ip1,ip2 để thay danh sách mặc định.
+  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(',').map((o) =>
+    o.trim(),
+  ) ?? ['192.168.*.*', '10.*.*.*', '172.*.*.*'],
   // Vercel Services không phục vụ /_next/image (404) nên ảnh tĩnh được trả thẳng.
   images: { unoptimized: true },
   // unzipper (qua exceljs) require tùy chọn @aws-sdk/client-s3 mà dự án không cài;

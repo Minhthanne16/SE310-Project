@@ -179,8 +179,8 @@ public sealed class SubmissionWorkflowTests : IDisposable
         var w = await RunningTopic();
         await Db(db => db.ThesisTopics.Where(t => t.Id == w.TopicId)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.GroupId, (Guid?)null)));
-        _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
-        var kind = Kind((await List(w.Lecturer, w.TopicId, ViewerRole.AcademicAffairs)).Response.Data!, "thesis");
+        _clock.Set(new DateTimeOffset(2026, 10, 5, 3, 0, 0, TimeSpan.Zero));
+        var kind = Kind((await List(w.Lecturer, w.TopicId, ViewerRole.AcademicAffairs)).Response.Data!, "final");
         Assert.False(kind.CanGrantExtension);
     }
 
@@ -195,32 +195,32 @@ public sealed class SubmissionWorkflowTests : IDisposable
     public async Task ExtensionIsPrivateOneTimeAndAutoLocksLatestExactlyOnce()
     {
         var w = await RunningTopic();
-        _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
-        var empty = Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "thesis");
+        _clock.Set(new DateTimeOffset(2026, 10, 5, 3, 0, 0, TimeSpan.Zero));
+        var empty = Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "final");
         Assert.True(empty.WaitingException);
         Assert.False(empty.CanSubmit);
         var waiting = (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!.Items.Single(t => t.Id == w.TopicId);
         Assert.True(waiting.ThesisWaitingException);
         Assert.Equal(0, waiting.ThesisVersionCount);
-        var grant = await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId, "2026-11-05", "Cho nhóm nộp bổ sung"));
+        var grant = await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId, "2026-10-08", "Cho nhóm nộp bổ sung"));
         Assert.Equal(TopicResultStatus.Ok, grant.Status);
-        Assert.Equal("2026-11-05", Kind(grant.Response.Data!, "thesis").ExtensionDeadline);
+        Assert.Equal("2026-10-08", Kind(grant.Response.Data!, "final").ExtensionDeadline);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId,
-            "2026-11-10", "Lần hai"))).Status);
-        var extensionView = Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "thesis");
+            "2026-10-12", "Lần hai"))).Status);
+        var extensionView = Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "final");
         Assert.True(extensionView.CanSubmit);
         Assert.False(extensionView.WaitingException);
-        Assert.False(Kind((await List(w.Students[2], w.OtherTopicId)).Response.Data!, "thesis").CanSubmit);
+        Assert.False(Kind((await List(w.Students[2], w.OtherTopicId)).Response.Data!, "final").CanSubmit);
 
-        var first = await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"));
-        var second = await Submit(w.Students[1], w.TopicId, "thesis", Pdf("v2"));
+        var first = await Submit(w.Students[0], w.TopicId, "final", Pdf("v1"), note: "Bản cuối");
+        var second = await Submit(w.Students[1], w.TopicId, "final", Pdf("v2"), note: "Bản cuối");
         Assert.Equal(TopicResultStatus.Created, first.Status);
         Assert.Equal(TopicResultStatus.Created, second.Status);
-        var latestId = Kind(second.Response.Data!, "thesis").Versions[0].Id;
-        _clock.Set(new DateTimeOffset(2026, 11, 6, 3, 0, 0, TimeSpan.Zero));
+        var latestId = Kind(second.Response.Data!, "final").Versions[0].Id;
+        _clock.Set(new DateTimeOffset(2026, 10, 9, 3, 0, 0, TimeSpan.Zero));
         Assert.Equal(1, await Send(new FinalizeExpiredThesesCommand()));
         Assert.Equal(0, await Send(new FinalizeExpiredThesesCommand()));
-        var final = Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "thesis");
+        var final = Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "final");
         Assert.Equal(latestId, final.Versions.Single(v => v.IsFinal).Id);
         Assert.Equal(2, final.Versions.Count);
         Assert.False(final.CanSubmit);
@@ -229,26 +229,26 @@ public sealed class SubmissionWorkflowTests : IDisposable
         Assert.Equal(2, summary.ThesisVersionCount);
         Assert.Equal(2, summary.FinalLockedVersionNo);
         await Db(async db => Assert.Single(await db.TopicHistoryEntries.Where(h => h.TopicId == w.TopicId &&
-            h.Action == "Hệ thống chốt bản khóa luận cuối").ToListAsync()));
+            h.Action == "Hệ thống chốt bản cuối").ToListAsync()));
     }
 
     [Fact]
     public async Task NoSubmissionWaitsForStaffDecisionAfterExtension()
     {
         var w = await RunningTopic();
-        _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
+        _clock.Set(new DateTimeOffset(2026, 10, 5, 3, 0, 0, TimeSpan.Zero));
         Assert.Equal(TopicResultStatus.Ok, (await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId,
-            "2026-11-05", "Ngoại lệ"))).Status);
+            "2026-10-08", "Ngoại lệ"))).Status);
         await SetStatus(w.TopicId, TopicStatus.InProgress); // đăng ký đã đóng nên đề tài đang thực hiện
-        _clock.Set(new DateTimeOffset(2026, 11, 6, 3, 0, 0, TimeSpan.Zero));
+        _clock.Set(new DateTimeOffset(2026, 10, 9, 3, 0, 0, TimeSpan.Zero));
         Assert.Equal(0, await Send(new FinalizeExpiredThesesCommand()));
         Assert.Equal(TopicResultStatus.Invalid, (await Send(new MarkThesisIneligibleCommand(w.Lecturer.Id, w.TopicId, " "))).Status);
         var marked = await Send(new MarkThesisIneligibleCommand(w.Lecturer.Id, w.TopicId, "Không nộp bản khóa luận"));
         Assert.Equal(TopicResultStatus.Ok, marked.Status);
-        Assert.Equal("Không nộp bản khóa luận", Kind(marked.Response.Data!, "thesis").IneligibleReason);
-        Assert.Equal(TopicResultStatus.Conflict, (await Submit(w.Students[0], w.TopicId, "thesis", Pdf())).Status);
+        Assert.Equal("Không nộp bản khóa luận", Kind(marked.Response.Data!, "final").IneligibleReason);
+        Assert.Equal(TopicResultStatus.Conflict, (await Submit(w.Students[0], w.TopicId, "final", Pdf(), note: "Bản cuối")).Status);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId,
-            "2026-11-10", "Lần hai"))).Status);
+            "2026-10-12", "Lần hai"))).Status);
         await Db(async db =>
         {
             var topic = await db.ThesisTopics.FindAsync(w.TopicId);
@@ -259,19 +259,23 @@ public sealed class SubmissionWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task MemberLocksOneThesisVersionAndKeepsOlderVersionsReadable()
+    public async Task MemberLocksOnlyTheLatestFinalReportAndKeepsOlderVersionsReadable()
     {
         var w = await RunningTopic();
-        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
-        var first = await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"));
-        var second = await Submit(w.Students[1], w.TopicId, "thesis", Pdf("v2"));
-        var versions = Kind(second.Response.Data!, "thesis").Versions;
-        var chosen = versions[1].Id;
-        Assert.Equal(TopicResultStatus.Ok, (await Send(new LockThesisCommand(w.Students[0].Id, w.TopicId, chosen))).Status);
+        _clock.Set(new DateTimeOffset(2026, 10, 1, 3, 0, 0, TimeSpan.Zero));
+        await Submit(w.Students[0], w.TopicId, "final", Pdf("v1"), note: "Bản đầu");
+        var second = await Submit(w.Students[1], w.TopicId, "final", Pdf("v2"), note: "Bản cuối");
+        var versions = Kind(second.Response.Data!, "final").Versions;
+        Assert.True(Kind(second.Response.Data!, "final").CanLock);
+        // PDR-090: chỉ chốt bản mới nhất.
+        Assert.Equal(TopicResultStatus.Invalid, (await Send(new LockThesisCommand(w.Students[0].Id, w.TopicId, versions[1].Id))).Status);
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new LockThesisCommand(w.Students[0].Id, w.TopicId, versions[0].Id))).Status);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new LockThesisCommand(w.Students[1].Id, w.TopicId, versions[0].Id))).Status);
-        Assert.Equal(TopicResultStatus.Conflict, (await Submit(w.Students[1], w.TopicId, "thesis", Pdf("v3"))).Status);
-        var state = Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "thesis");
-        Assert.Equal(chosen, state.Versions.Single(v => v.IsFinal).Id);
+        Assert.Equal(TopicResultStatus.Conflict, (await Submit(w.Students[1], w.TopicId, "final", Pdf("v3"), note: "Bản ba")).Status);
+        var state = Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "final");
+        Assert.Equal(versions[0].Id, state.Versions.Single(v => v.IsFinal).Id);
+        Assert.False(state.CanSubmit);
+        Assert.False(state.CanLock);
         Assert.Equal(2, state.Versions.Count);
         Assert.Equal(TopicResultStatus.Ok, (await Download(w.Students[0], versions[0].Id)).Status);
         Assert.Equal(TopicResultStatus.Ok, (await Download(w.Students[0], versions[1].Id)).Status);
@@ -284,10 +288,10 @@ public sealed class SubmissionWorkflowTests : IDisposable
     public async Task IneligibleDecisionOnlyFromThePdr011SourceStatesAndKeepsHistory(TopicStatus source, bool allowed)
     {
         var w = await RunningTopic();
-        _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
-        Assert.Equal(TopicResultStatus.Ok, (await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId, "2026-11-05", "Ngoại lệ"))).Status);
+        _clock.Set(new DateTimeOffset(2026, 10, 5, 3, 0, 0, TimeSpan.Zero));
+        Assert.Equal(TopicResultStatus.Ok, (await Send(new GrantThesisExtensionCommand(w.Lecturer.Id, w.TopicId, "2026-10-08", "Ngoại lệ"))).Status);
         await SetStatus(w.TopicId, source);
-        _clock.Set(new DateTimeOffset(2026, 11, 6, 3, 0, 0, TimeSpan.Zero));
+        _clock.Set(new DateTimeOffset(2026, 10, 9, 3, 0, 0, TimeSpan.Zero));
         var result = await Send(new MarkThesisIneligibleCommand(w.Lecturer.Id, w.TopicId, "Không nộp"));
         Assert.Equal(allowed ? TopicResultStatus.Ok : TopicResultStatus.Conflict, result.Status);
         Assert.Equal(TopicResultStatus.Conflict, (await Send(new MarkThesisIneligibleCommand(w.Lecturer.Id, w.TopicId, "Lặp"))).Status);
@@ -302,8 +306,8 @@ public sealed class SubmissionWorkflowTests : IDisposable
     public async Task ManualLockIsBlockedByAnOpenFinalRequestButTheSystemLockIsNot()
     {
         var w = await RunningTopic();
-        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
-        var latest = Kind((await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"))).Response.Data!, "thesis").Versions[0].Id;
+        _clock.Set(new DateTimeOffset(2026, 10, 1, 3, 0, 0, TimeSpan.Zero));
+        var latest = Kind((await Submit(w.Students[0], w.TopicId, "final", Pdf("v1"), note: "Bản cuối")).Response.Data!, "final").Versions[0].Id;
         await Db(async db =>
         {
             db.RevisionRequests.Add(new RevisionRequest { TopicId = w.TopicId, Kind = SubmissionKind.Final, Content = "Sửa lại",
@@ -321,16 +325,8 @@ public sealed class SubmissionWorkflowTests : IDisposable
     public async Task AFinalRequestIsRejectedOnceTheThesisIsLocked()
     {
         var w = await RunningTopic();
-        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
-        var latest = Kind((await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"))).Response.Data!, "thesis").Versions[0].Id;
-        // Cần có báo cáo cuối kỳ thì GVHD mới tạo được yêu cầu; nếu không, Conflict đến từ lý do khác.
-        var finalReport = Guid.NewGuid();
-        await Db(async db =>
-        {
-            db.TopicSubmissions.Add(new TopicSubmission { Id = finalReport, TopicId = w.TopicId, Kind = SubmissionKind.Final, VersionNo = 1,
-                ObjectKey = $"k/{finalReport}", FileName = "ck.pdf", SizeBytes = 10, SubmittedById = w.Students[0].Id });
-            await db.SaveChangesAsync();
-        });
+        _clock.Set(new DateTimeOffset(2026, 10, 1, 3, 0, 0, TimeSpan.Zero));
+        var latest = Kind((await Submit(w.Students[0], w.TopicId, "final", Pdf("v1"), note: "Bản cuối")).Response.Data!, "final").Versions[0].Id;
         Assert.Equal(TopicResultStatus.Ok, (await Send(new LockThesisCommand(w.Students[0].Id, w.TopicId, latest))).Status);
         var rejected = await Send(new CreateSubmissionRevisionRequestCommand(w.Lecturer.Id, w.TopicId, "final", "Sửa thêm"));
         Assert.Equal(TopicResultStatus.Conflict, rejected.Status);
@@ -343,23 +339,23 @@ public sealed class SubmissionWorkflowTests : IDisposable
     public async Task AutoLockRereadsTheNewestVersionWhenOneArrivesBetweenReadAndLock()
     {
         var w = await RunningTopic();
-        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
-        await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"));
+        _clock.Set(new DateTimeOffset(2026, 10, 1, 3, 0, 0, TimeSpan.Zero));
+        await Submit(w.Students[0], w.TopicId, "final", Pdf("v1"), note: "Bản cuối");
         var newest = Guid.NewGuid();
         _afterListReports = () => Db(async db =>
         {
-            db.TopicSubmissions.Add(new TopicSubmission { Id = newest, TopicId = w.TopicId, Kind = SubmissionKind.Thesis, VersionNo = 2,
+            db.TopicSubmissions.Add(new TopicSubmission { Id = newest, TopicId = w.TopicId, Kind = SubmissionKind.Final, VersionNo = 2,
                 ObjectKey = $"k/{newest}", FileName = "v2.pdf", SizeBytes = 10, SubmittedById = w.Students[0].Id });
             await db.SaveChangesAsync();
         });
-        _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
+        _clock.Set(new DateTimeOffset(2026, 10, 5, 3, 0, 0, TimeSpan.Zero));
         Assert.Equal(1, await Send(new FinalizeExpiredThesesCommand()));
         Assert.Equal(0, await Send(new FinalizeExpiredThesesCommand()));
         await Db(async db =>
         {
             Assert.Equal(newest, (await db.ThesisTopics.AsNoTracking().SingleAsync(t => t.Id == w.TopicId)).FinalThesisSubmissionId);
-            Assert.Single(await db.TopicHistoryEntries.Where(h => h.TopicId == w.TopicId && h.Action == "Hệ thống chốt bản khóa luận cuối").ToListAsync());
-            Assert.Equal(2, await db.TopicSubmissions.CountAsync(s => s.TopicId == w.TopicId && s.Kind == SubmissionKind.Thesis));
+            Assert.Single(await db.TopicHistoryEntries.Where(h => h.TopicId == w.TopicId && h.Action == "Hệ thống chốt bản cuối").ToListAsync());
+            Assert.Equal(2, await db.TopicSubmissions.CountAsync(s => s.TopicId == w.TopicId && s.Kind == SubmissionKind.Final));
         });
     }
 
@@ -367,12 +363,33 @@ public sealed class SubmissionWorkflowTests : IDisposable
     public async Task OriginalDeadlineAlsoLocksTheLatestThesisWhenNoExtensionExists()
     {
         var w = await RunningTopic();
-        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
-        await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v1"));
-        var latest = Kind((await Submit(w.Students[0], w.TopicId, "thesis", Pdf("v2"))).Response.Data!, "thesis").Versions[0].Id;
-        _clock.Set(new DateTimeOffset(2026, 11, 2, 3, 0, 0, TimeSpan.Zero));
+        _clock.Set(new DateTimeOffset(2026, 10, 1, 3, 0, 0, TimeSpan.Zero));
+        await Submit(w.Students[0], w.TopicId, "final", Pdf("v1"), note: "Bản cuối");
+        var latest = Kind((await Submit(w.Students[0], w.TopicId, "final", Pdf("v2"), note: "Bản cuối")).Response.Data!, "final").Versions[0].Id;
+        _clock.Set(new DateTimeOffset(2026, 10, 5, 3, 0, 0, TimeSpan.Zero));
         Assert.Equal(1, await Send(new FinalizeExpiredThesesCommand()));
-        Assert.Equal(latest, Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "thesis").Versions.Single(v => v.IsFinal).Id);
+        Assert.Equal(latest, Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "final").Versions.Single(v => v.IsFinal).Id);
+    }
+
+    // PDR-090: bản Thesis nộp và chốt trước đây vẫn tải được và vẫn tính là đã có bản cuối.
+    [Fact]
+    public async Task ALegacyLockedThesisIsStillDownloadableAndCountsAsLocked()
+    {
+        var w = await RunningTopic();
+        var legacy = Guid.NewGuid();
+        await _storage.SaveAsync("k/legacy", Pdf("legacy"), "application/pdf");
+        await Db(async db =>
+        {
+            db.TopicSubmissions.Add(new TopicSubmission { Id = legacy, TopicId = w.TopicId, Kind = SubmissionKind.Thesis, VersionNo = 2,
+                ObjectKey = "k/legacy", FileName = "kl.pdf", SizeBytes = 10, SubmittedById = w.Students[0].Id });
+            (await db.ThesisTopics.SingleAsync(t => t.Id == w.TopicId)).FinalThesisSubmissionId = legacy;
+            await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(TopicResultStatus.Ok, (await Download(w.Students[0], legacy)).Status);
+        var row = (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!.Items.Single(t => t.Id == w.TopicId);
+        Assert.Equal(2, row.FinalLockedVersionNo);
+        Assert.Equal(0, row.ThesisVersionCount);
     }
 
     [Fact]

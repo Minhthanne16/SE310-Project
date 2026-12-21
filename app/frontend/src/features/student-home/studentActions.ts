@@ -8,7 +8,7 @@ import type {
   MyReservation,
   TopicDetailDto,
 } from '@/types/topic';
-import { usableTopic } from './studentContext';
+import { usableTopic } from './studentContextData';
 
 // Ngưỡng "sắp đến hạn" của khối Việc cần làm (OQ-045(b), tạm).
 export const TODO_WINDOW_DAYS = 7;

@@ -682,7 +682,7 @@ public sealed class PublishRoundTopicsHandler(IRoundRepository repository, TimeP
     }
 }
 
-public sealed class DeleteRoundHandler(IRoundRepository repository)
+public sealed class DeleteRoundHandler(IRoundRepository repository, TimeProvider clock)
     : IRequestHandler<DeleteRoundCommand, RoundResult<bool>>
 {
     public async Task<RoundResult<bool>> Handle(DeleteRoundCommand request, CancellationToken cancellationToken)
@@ -692,7 +692,7 @@ public sealed class DeleteRoundHandler(IRoundRepository repository)
             return RoundResult<bool>.Fail(RoundResultStatus.NotFound, RoundRules.NotFoundMessage);
         if (round.Status != RoundStatus.Draft)
             return RoundResult<bool>.Fail(RoundResultStatus.Conflict, RoundRules.OnlyDraftDeleteMessage);
-        await repository.DeleteAsync(round, cancellationToken);
+        await repository.DeleteAsync(round, clock.GetUtcNow().UtcDateTime, cancellationToken);
         return RoundResult<bool>.Ok(true, "Đã xóa đợt");
     }
 }

@@ -403,7 +403,7 @@ it('never reports full success when a publish batch skips a topic', async () => 
   expect(report).toHaveTextContent(
     'Công bố kết quả: 1 thành công, 1 bị bỏ qua',
   );
-  expect(report).toHaveTextContent('chưa nộp bản khóa luận');
+  expect(report).toHaveTextContent('chưa nộp báo cáo cuối kỳ');
   expect(within(rowOf('VB1-16')).getByText('Đã hoàn tất')).toBeInTheDocument();
   expect(within(rowOf('VB1-15')).getByText('Đã xác nhận')).toBeInTheDocument();
 });
@@ -492,7 +492,7 @@ it('requires a reason to unconfirm and blocks publishing without a final lock', 
   });
   expect(publish).toBeDisabled();
   expect(panel).toHaveTextContent(
-    'Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.',
+    'Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ.',
   );
 
   fireEvent.click(within(panel).getByRole('button', { name: 'Hủy xác nhận' }));
@@ -508,12 +508,12 @@ it('requires a reason to unconfirm and blocks publishing without a final lock', 
   expect(
     await within(rowOf('VB1-15')).findByText('Đã cho điểm'),
   ).toBeInTheDocument();
+  // Nhóm chưa có bản cuối nên chưa xác nhận lại được (PDR-090).
+  const again = screen.getByLabelText('Chi tiết kết quả VB1-15');
   expect(
-    within(screen.getByLabelText('Chi tiết kết quả VB1-15')).getByRole(
-      'button',
-      { name: 'Xác nhận kết quả' },
-    ),
-  ).toBeEnabled();
+    within(again).getByRole('button', { name: 'Xác nhận kết quả' }),
+  ).toBeDisabled();
+  expect(again).toHaveTextContent('Nhóm chưa chốt bản cuối');
 });
 
 it('asks for confirmation before publishing a locked group, then becomes read-only', async () => {

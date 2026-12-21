@@ -1,4 +1,5 @@
 import { apiRequest } from '@/api/request';
+import { appNow } from '@/lib/demoClock';
 
 export type NotificationKind =
   | 'assign'
@@ -63,14 +64,14 @@ const isSameDay = (a: Date, b: Date) =>
 
 export const notificationGroup = (
   createdAt: string,
-  now: Date = new Date(),
+  now: Date = appNow(),
 ): 'today' | 'earlier' =>
   isSameDay(new Date(createdAt), now) ? 'today' : 'earlier';
 
 // "15 phút trước" trong ngày; "Hôm qua, 20:15"; còn lại "12/10".
 export function notificationTime(
   createdAt: string,
-  now: Date = new Date(),
+  now: Date = appNow(),
 ): string {
   const at = new Date(createdAt);
   if (isSameDay(at, now)) {

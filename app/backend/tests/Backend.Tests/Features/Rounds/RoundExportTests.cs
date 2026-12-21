@@ -99,8 +99,8 @@ public sealed class RoundExportTests : IDisposable
     // Bản khóa luận đã chốt (và một bản cũ chưa chốt) có tệp trong storage.
     private async Task<string> FinalThesis(ScoreWorkflowTests.TopicInfo t, string fileName, bool stored = true)
     {
-        var old = await Read(db => ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]));
-        var final = await Read(db => ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]));
+        var old = await Read(db => ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Final, t.Students[0]));
+        var final = await Read(db => ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Final, t.Students[0]));
         var key = await Read(async db =>
         {
             var row = await db.TopicSubmissions.SingleAsync(s => s.Id == final);

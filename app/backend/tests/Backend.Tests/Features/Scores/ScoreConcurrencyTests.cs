@@ -158,7 +158,7 @@ public sealed class ScoreConcurrencyTests : IAsyncLifetime
                 Assert.Equal(TopicResultStatus.Ok, (await Save(w, actor, t, role, 8, i)()).Status);
         await Query(async db =>
         {
-            var id = await ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]);
+            var id = await ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Final, t.Students[0]);
             (await db.ThesisTopics.SingleAsync(x => x.Id == t.Id)).FinalThesisSubmissionId = id;
             return await db.SaveChangesAsync();
         });

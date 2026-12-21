@@ -11,7 +11,7 @@ import {
   loadStudentContext,
   type StudentContextData,
   type StudentContextDeps,
-} from './studentContext';
+} from './studentContextData';
 
 // Mỗi khối của khối "Khóa luận của bạn" tải riêng; lỗi một khối chỉ hiện tại chỗ (PDR-089).
 export type Part<T> = { ok: true; value: T } | { ok: false; message: string };

@@ -41,7 +41,7 @@
   align-items: center;
   justify-content: center;
   height: 48px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--ink);
   color: var(--surface);
   font-size: var(--font-size-body);
@@ -61,7 +61,7 @@
 
 .auth-note {
   padding: 16px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--canvas);
   font-size: var(--font-size-body);
   line-height: 1.55;

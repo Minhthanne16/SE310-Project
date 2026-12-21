@@ -22,6 +22,7 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
     private static readonly string[] Anonymous =
     [
         "GET api/topics/archive", // PDR-081: trang chủ công khai
+        "GET api/demo/clock", // Giờ giả lập (chỉ dev): ai cũng đọc được; tắt thì 404
         "POST api/Auth/forgot-password", "POST api/Auth/login", "POST api/Auth/logout",
         "POST api/Auth/reset-password", "POST api/Auth/reset-password/check"
     ];
@@ -29,6 +30,7 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
     // Chỉ đòi đăng nhập, không giới hạn vai trò: quyền theo đối tượng phải do handler kiểm.
     private static readonly string[] AnyRole =
     [
+        "DELETE api/demo/clock", "PUT api/demo/clock", // Giờ giả lập (chỉ dev): mọi tài khoản đăng nhập đổi được
         "DELETE api/profile/avatar", "GET api/Auth/me", "GET api/notifications/me", "GET api/notifications/posts",
         "GET api/profile", "GET api/profile/avatar", "GET api/topics/{}/notices", "GET api/topics/{}/score-sheets",
         "POST api/Auth/activation-code", "POST api/Auth/change-initial-password", "POST api/Auth/change-password",
@@ -62,10 +64,9 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
     public async Task PublicArchiveIsRateLimitedPerIp()
     {
         using var client = _factory.WithWebHostBuilder(_ => { }).CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
-        var codes = new List<System.Net.HttpStatusCode>();
-        for (var i = 0; i < 61; i++) codes.Add((await client.GetAsync("/api/topics/archive")).StatusCode);
-        Assert.All(codes.Take(60), c => Assert.NotEqual(System.Net.HttpStatusCode.TooManyRequests, c));
-        Assert.Equal(System.Net.HttpStatusCode.TooManyRequests, codes[60]);
+        // Gửi song song: test không có database, trên Windows mỗi lượt chờ kết nối vài giây nên chạy lần lượt sẽ vượt cửa sổ 1 phút.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 61).Select(_ => client.GetAsync("/api/topics/archive")));
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.TooManyRequests);
     }
 
     private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });

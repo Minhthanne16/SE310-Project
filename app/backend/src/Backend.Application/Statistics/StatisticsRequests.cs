@@ -113,7 +113,7 @@ public sealed class GetRoundStatisticsHandler(
             var stages = new[] { hasGroup, hasGroup && topic.OutlineApprovedAt is not null,
                 midterm, final, graded, completed };
             var progress = topic.FinalLockedVersionNo is { } version ? $"Đã chốt Bản {version}"
-                : topic.ThesisVersionCount > 0 ? $"{topic.ThesisVersionCount} bản khóa luận · chưa chốt"
+                : topic.ThesisVersionCount > 0 ? $"{topic.ThesisVersionCount} bản cuối kỳ · chưa chốt"
                 : final ? "Đã nộp báo cáo cuối kỳ"
                 : midterm ? "Đã nộp báo cáo giữa kỳ"
                 : stages[1] ? "Đã duyệt đề cương"

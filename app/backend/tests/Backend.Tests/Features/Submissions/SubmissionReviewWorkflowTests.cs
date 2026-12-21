@@ -248,7 +248,7 @@ public sealed class SubmissionReviewWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task OpenFinalRequestBlocksThesisLockUntilSupervisorResolves()
+    public async Task OpenFinalRequestBlocksFinalLockUntilSupervisorResolves()
     {
         var world = await RunningTopic();
         await Send(new SubmitReportCommand(world.Students[0].Id, ViewerRole.Student, world.TopicId,
@@ -257,11 +257,11 @@ public sealed class SubmissionReviewWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.Ok, created.Status);
         var requestId = created.Response.Data!.Kinds.Single(k => k.Kind == "final").Requests[0].Id;
 
-        _clock.Set(new DateTimeOffset(2026, 10, 30, 3, 0, 0, TimeSpan.Zero));
+        _clock.Set(new DateTimeOffset(2026, 10, 1, 3, 0, 0, TimeSpan.Zero));
         var thesis = await Send(new SubmitReportCommand(world.Students[0].Id, ViewerRole.Student, world.TopicId,
-            "thesis", "kl.pdf", SubmissionWorkflowTests.Pdf("kl"), null));
+            "final", "ck2.pdf", SubmissionWorkflowTests.Pdf("ck2"), "Bản 2"));
         Assert.Equal(TopicResultStatus.Created, thesis.Status);
-        var kind = thesis.Response.Data!.Kinds.Single(k => k.Kind == "thesis");
+        var kind = thesis.Response.Data!.Kinds.Single(k => k.Kind == "final");
         Assert.False(kind.CanLock);
         Assert.Contains("1 yêu cầu", kind.LockBlockedReason);
         var versionId = kind.Versions[0].Id;
@@ -277,7 +277,7 @@ public sealed class SubmissionReviewWorkflowTests : IDisposable
                 .SetProperty(r => r.ResolvedAt, DateTime.UtcNow).SetProperty(r => r.ResolvedById, world.Lecturer.Id));
         });
         var after = await Send(new ListSubmissionsQuery(world.Students[0].Id, ViewerRole.Student, world.TopicId));
-        var unblocked = after.Response.Data!.Kinds.Single(k => k.Kind == "thesis");
+        var unblocked = after.Response.Data!.Kinds.Single(k => k.Kind == "final");
         Assert.True(unblocked.CanLock);
         Assert.Null(unblocked.LockBlockedReason);
         Assert.Equal(TopicResultStatus.Ok,

@@ -20,8 +20,10 @@ import {
   StudentContextProvider,
   useOptionalStudentContext,
 } from '@/features/student-home/StudentContextProvider';
-import type { StudentContextDeps } from '@/features/student-home/studentContext';
+import type { StudentContextDeps } from '@/features/student-home/studentContextData';
 import type { UserRole } from '@/types/auth';
+import { loadDemoClock, startDemoClockSync } from '@/lib/demoClock';
+import { DemoClockBar, useDemoClock } from './DemoClockBar';
 import { NotificationBell } from './NotificationBell';
 import { Sidebar } from './Sidebar';
 import { TopbarSlotContext, useTopbarSlotValue } from './TopbarSlot';
@@ -56,6 +58,14 @@ const ShellContent: React.FC<
     [],
   );
   const slot = useTopbarSlotValue(slotElement, registerSlot);
+
+  // Giờ giả lập (chỉ dev): nạp một lần; khi nạp xong các trang con dựng lại để lấy đúng "hôm nay".
+  const demoClock = useDemoClock();
+  useEffect(() => {
+    void loadDemoClock();
+    // Tab hoặc máy khác đổi ngày giả thì trang này tải lại để nhảy theo.
+    return startDemoClockSync(() => window.location.reload());
+  }, []);
 
   const user = session.status === 'authenticated' ? session.user : null;
   const wrongArea = !!user && !!area && user.role !== area;
@@ -213,8 +223,14 @@ const ShellContent: React.FC<
             <NotificationBell />
           </div>
         </header>
+        <DemoClockBar />
         <TopbarSlotContext.Provider value={slot}>
-          <main className="app-content">{children}</main>
+          <main
+            key={demoClock ? `demo-${demoClock.date ?? 'real'}` : 'real-time'}
+            className="app-content"
+          >
+            {children}
+          </main>
         </TopbarSlotContext.Provider>
       </div>
       <AppToaster />

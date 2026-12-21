@@ -13,12 +13,14 @@ import {
   type AuthService,
 } from '@/features/auth/services/authService';
 import { NotificationBell } from '@/features/navigation/components/NotificationBell';
+import { useDemoClock } from '@/features/navigation/components/DemoClockBar';
 import { roundService } from '@/features/rounds/services/roundService';
 import { StudentWorkspaceBlock } from '@/features/student-home/StudentWorkspaceBlock';
 import {
   loadStudentHome,
   type StudentHomeData,
 } from '@/features/student-home/studentHome';
+import { loadDemoClock } from '@/lib/demoClock';
 import type { CurrentUser } from '@/types/auth';
 import { UIT_LINK_GROUPS } from './uitLinks';
 import './public-home.css';
@@ -44,6 +46,11 @@ export function PublicHome({
   loadStudent = defaultLoadStudent,
   today = roundService.today,
 }: PublicHomeProps = {}) {
+  // Giờ giả lập (chỉ dev): nạp xong thì trang vẽ lại để `today` mặc định theo ngày giả.
+  useDemoClock();
+  useEffect(() => {
+    void loadDemoClock();
+  }, []);
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [input, setInput] = useState('');

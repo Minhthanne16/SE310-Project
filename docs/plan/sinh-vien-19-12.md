@@ -9,7 +9,7 @@ Tick khi có bằng chứng test hiện hành (xem G8.6 để biết bằng ch�
 
 - [x] **P1 Backend Href.** `RoundMapping.StudentRoundHref`; đổi Href ở mở đợt, đổi mốc, nhắc hạn, bài thông báo đợt, ghi danh, đề xuất chấp nhận/từ chối, lời mời giữ chỗ, đề tài bị xóa; test assert Href.
 - [x] **P2 Backend Thành viên.** `GET /api/rounds/{id}/members` (`[Authorize(Roles = Student)]`, 404 khi không thuộc đợt hoặc đợt Nháp), không email, không migration; test handler và HTTP.
-- [x] **P3 Frontend nền** (`features/student-home/`): `studentContext.ts` (đợt hiện tại, đề tài dùng được), `StudentContext.tsx` (provider và hook), `studentActions.ts` (nút chính, việc cần làm), `legacyStudentTarget.ts`, `studentHome.ts` (tải các khối của landing); test.
+- [x] **P3 Frontend nền** (`features/student-home/`): `studentContextData.ts` (đợt hiện tại, đề tài dùng được; đổi tên từ `studentContext.ts` vì trùng `StudentContext.tsx` trên Windows), `StudentContext.tsx` (provider và hook), `studentActions.ts` (nút chính, việc cần làm), `legacyStudentTarget.ts`, `studentHome.ts` (tải các khối của landing); test.
 - [x] **P4 Tái dùng.** `NoticeBoard` (`showMine`, `title`); `StudentTopicsPage` (`round`, `embedded`, `onPropose`, `reloadKey`); `StudentProposalsPage` (`round`, `embedded`, `openCreate`, `showInvites`); `StudentTopicDetailPage` (quay lại tab Đề tài, làm mới ngữ cảnh); test.
 - [x] **P5 Tab Thành viên.** `RoundMembersTab`, `roundMemberService`, kiểu `RoundMembers`; tìm không dấu, chọn Giảng viên/Sinh viên, lọc bộ môn; test.
 - [x] **P6 Trang đợt.** `StudentRoundPage`, route `/sv/dot/[id]` và `/sv/dot`; test.

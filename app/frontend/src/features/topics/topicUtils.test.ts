@@ -4,6 +4,7 @@ import {
   LECTURER_LOAD_MIN,
   avatarInitials,
   confirmResultBlocker,
+  FINAL_NOT_LOCKED,
   deviationRecipients,
   displayStatus,
   gradingStatus,
@@ -103,7 +104,7 @@ it('builds the thesis cell, abbreviated names and initials', () => {
   const none = topics.find((t) => t.submissions.length === 0)!;
   expect(thesisCell(none)).toEqual({
     label: 'Chưa nộp',
-    sub: 'Chưa có bản khóa luận',
+    sub: 'Chưa có báo cáo cuối kỳ',
     tone: 'none',
   });
   expect(thesisCell({ ...none, thesisWaitingException: true }).label).toBe(
@@ -184,6 +185,7 @@ const graded = (
   return {
     ...base,
     status,
+    finalLockedVersionNo: 1,
     scores: base.group.slice(0, rows.length).map((m, i) => ({
       studentId: m.id,
       code: m.code,
@@ -234,6 +236,12 @@ it('lets confirmed, completed and terminal stored statuses win over the scores',
 
 it('explains why a result cannot be confirmed, published or reminded', () => {
   expect(confirmResultBlocker(graded([good, good]))).toBeNull();
+  expect(
+    confirmResultBlocker({
+      ...graded([good, good]),
+      finalLockedVersionNo: null,
+    }),
+  ).toBe(FINAL_NOT_LOCKED);
   expect(confirmResultBlocker(graded([sc(5, 8, 8, 8), good]))).toMatch(
     /Còn điểm lệch so với điểm khóa luận/,
   );
@@ -249,6 +257,7 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
 
   const confirmed = {
     ...graded([good, good], 'Đã xác nhận'),
+    finalLockedVersionNo: null,
     submissions: [
       {
         versionNo: 1,
@@ -263,7 +272,7 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
   };
   // Có bản nhưng chưa chốt: chờ hết hạn chốt bản cuối mới công bố.
   expect(publishResultBlocker(confirmed, false)).toBe(
-    'Nhóm chưa chốt bản khóa luận cuối và chưa hết hạn chốt.',
+    'Nhóm chưa chốt bản cuối và chưa hết hạn nộp báo cáo cuối kỳ.',
   );
   expect(publishResultBlocker(confirmed, true)).toBeNull();
   expect(
@@ -271,10 +280,10 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
       { ...confirmed, submissions: [], finalLockedVersionNo: null },
       true,
     ),
-  ).toBe('Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.');
+  ).toBe('Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ.');
   expect(
     publishResultBlocker({ ...confirmed, thesisVersionCount: 0 }, true),
-  ).toBe('Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.');
+  ).toBe('Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ.');
   expect(
     publishResultBlocker({ ...confirmed, finalLockedVersionNo: 3 }, false),
   ).toBeNull();

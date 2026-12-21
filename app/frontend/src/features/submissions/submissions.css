@@ -14,9 +14,9 @@
 
 .sub-topic {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--surface);
-  padding: 20px;
+  padding: 24px;
   display: grid;
   gap: 8px;
 }
@@ -34,9 +34,9 @@
 
 .sub-kind {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--surface);
-  padding: 20px;
+  padding: 24px;
   display: grid;
   gap: 12px;
 }
@@ -64,7 +64,7 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-caption);
   font-weight: 600;
   background: var(--surface-2);
@@ -89,10 +89,6 @@
 .sub-form {
   display: grid;
   gap: 12px;
-  padding: 16px;
-  border-radius: 12px;
-  background: var(--canvas);
-  border: 1px solid var(--line);
 }
 
 .sub-field {
@@ -112,7 +108,7 @@
   min-height: 40px;
   padding: 8px 12px;
   border: 1px solid var(--line-input);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   font: inherit;
   color: var(--ink);
@@ -142,7 +138,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: var(--font-size-body);
   background: var(--surface-2);
   color: var(--ink-2);
@@ -171,7 +167,7 @@
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--line-input);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -194,9 +190,6 @@
 
 .sub-empty {
   margin: 0;
-  padding: 16px;
-  border: 1px dashed var(--line-input);
-  border-radius: 12px;
   font-size: var(--font-size-body);
   color: var(--muted);
 }
@@ -322,16 +315,17 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 12px;
+  gap: 0;
 }
 
 .sub-request-item {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-block);
-  padding: 16px;
   display: grid;
   gap: 8px;
-  background: var(--surface);
+  padding: 12px 0;
+}
+
+.sub-request-item + .sub-request-item {
+  border-top: 1px solid var(--line);
 }
 
 .sub-request-head {
@@ -366,8 +360,4 @@
 .sub-add-request-form {
   display: grid;
   gap: 8px;
-  padding: 16px;
-  border-radius: var(--radius-block);
-  background: var(--canvas);
-  border: 1px solid var(--line);
 }

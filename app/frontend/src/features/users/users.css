@@ -52,7 +52,7 @@
   min-height: var(--btn-h);
   padding: 0 16px;
   border: 1px solid var(--line-input);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -122,14 +122,14 @@
 .usr-btn-sm {
   min-height: var(--btn-h-sm);
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: var(--font-size-body);
 }
 
 .usr-btn-xs {
   min-height: var(--btn-h-sm);
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: var(--font-size-body);
 }
 
@@ -141,7 +141,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--ink);
   cursor: pointer;
@@ -162,9 +162,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px 20px;
+  padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-block);
   background: var(--surface);
 }
 
@@ -203,7 +203,7 @@
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: var(--radius-block);
   background: var(--surface-2);
 }
 
@@ -211,7 +211,7 @@
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -241,7 +241,7 @@
   min-width: 320px;
   padding: 0 12px;
   border: 1px solid var(--line-input);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   box-sizing: border-box;
   color: var(--muted-2);
@@ -268,7 +268,7 @@
   height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line-input);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -278,7 +278,7 @@
 /* Bảng người dùng */
 .usr-table-box {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   overflow: hidden;
   background: var(--surface);
 }
@@ -324,7 +324,7 @@ tr.usr-row-new td {
 .usr-me {
   margin-left: 8px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-2);
   color: var(--ink-2);
   font-size: var(--font-size-caption);
@@ -334,7 +334,7 @@ tr.usr-row-new td {
 .usr-role {
   display: inline-block;
   padding: 4px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-2);
   color: var(--ink-2);
   font-size: var(--font-size-caption);
@@ -361,7 +361,7 @@ tr.usr-row-new td {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: var(--font-size-caption);
   font-weight: 600;
   white-space: nowrap;
@@ -372,7 +372,7 @@ tr.usr-row-new td {
   flex: none;
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: currentColor;
 }
 
@@ -464,7 +464,7 @@ tr.usr-row-new td {
   flex-direction: column;
   gap: 16px;
   padding: 24px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-popup);
@@ -547,7 +547,7 @@ tr.usr-row-new td {
   gap: 12px;
   align-items: flex-start;
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--ink-2);
   font-size: var(--font-size-body);
@@ -565,7 +565,7 @@ tr.usr-row-new td {
 
 .usr-alert {
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--danger-bg);
   border: 1px solid var(--danger-line);
   color: var(--danger-ink);
@@ -613,7 +613,7 @@ tr.usr-row-new td {
   min-height: 48px;
   padding: 0 16px;
   border: 1px solid var(--line-input);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -663,7 +663,7 @@ tr.usr-row-new td {
   height: 48px;
   padding: 0 12px;
   border: 1px solid var(--line-input);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--surface);
   box-sizing: border-box;
   color: var(--ink);
@@ -729,7 +729,7 @@ tr.usr-row-new td {
 .usr-data-list {
   margin: 0;
   padding: 12px 16px 12px 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--warn-bg);
   color: var(--warn-ink-strong);
   font-size: var(--font-size-caption);
@@ -761,7 +761,7 @@ tr.usr-row-new td {
   align-items: flex-start;
   padding: 12px 16px;
   border: 1px solid var(--line-input);
-  border-radius: 12px;
+  border-radius: var(--radius-block);
   background: var(--surface);
   cursor: pointer;
 }
@@ -779,12 +779,9 @@ tr.usr-row-new td {
 
 .usr-radio input {
   appearance: none;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 2px 0 0;
+  margin-top: 2px;
   border: 1.5px solid var(--muted-3);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   box-sizing: border-box;
   background: var(--surface);
 }
@@ -847,7 +844,7 @@ tr.usr-row-new td {
   flex: none;
   width: 12px;
   height: 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--line-input);
 }
 
@@ -867,7 +864,7 @@ tr.usr-row-new td {
   gap: 12px;
   padding: 32px 20px;
   border: 1.5px dashed var(--muted-3);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--canvas);
   text-align: center;
   color: var(--muted);
@@ -931,7 +928,7 @@ tr.usr-row-new td {
 
 .usr-cols {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-block);
   overflow: hidden;
 }
 
@@ -977,7 +974,7 @@ tr.usr-row-new td {
   gap: 12px;
   padding: 12px 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-block);
 }
 
 .usr-file svg {
@@ -1016,7 +1013,7 @@ tr.usr-row-new td {
   flex-direction: column;
   gap: 4px;
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-block);
   background: var(--ok-bg-soft);
   color: var(--ok-ink);
 }
@@ -1043,7 +1040,7 @@ tr.usr-row-new td {
 
 .usr-err-table-scroll {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-block);
   overflow-x: auto;
 }
 
@@ -1146,7 +1143,7 @@ tr.usr-row-new td {
 /* Lịch sử thao tác trong ngăn Sửa người dùng */
 .usr-history {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 0 16px;
   font-size: var(--font-size-caption);
   color: var(--ink-2);

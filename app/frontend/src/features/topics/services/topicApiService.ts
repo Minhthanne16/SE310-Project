@@ -10,6 +10,7 @@ import {
 } from '@/features/topics/services/topicService';
 import { filterTopics } from '@/features/topics/topicUtils';
 import type { Round } from '@/types/round';
+import { appToday } from '@/lib/demoClock';
 import { SCORE_ROLES } from '@/types/topic';
 import type {
   LecturerLoad,
@@ -36,9 +37,8 @@ function enc(value: string): string {
 // Khai báo hàm (không phải const) vì topicService.ts và file này import nhau:
 // topicService gọi createApiTopicService khi nạp module.
 function localToday(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  // Theo UTC+7 như backend (và giờ giả lập khi bật ở dev).
+  return appToday();
 }
 
 // Lỗi quy tắc của /api/topics (409) hoặc không có quyền (403); message lấy từ máy chủ.
@@ -143,7 +143,10 @@ export function createApiTopicService(
   rounds: RoundService = defaultRoundService,
 ): TopicService {
   return {
-    today: localToday(),
+    // Getter: tính khi dùng (giờ giả lập nạp sau) và vì topicService.ts import vòng với file này.
+    get today() {
+      return localToday();
+    },
 
     async roundState(roundId) {
       const round: Round = await rounds.get(roundId);

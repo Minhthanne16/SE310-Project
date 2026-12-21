@@ -85,6 +85,9 @@ services:
       ForwardedHeaders__TrustedProxies: 127.0.0.1
       InitializeDatabase: "true"
       SeedDevelopmentUsers: "true"
+      # Giờ giả lập + đợt demo (chỉ máy dev, DB local): xem docs/DEMO-CLOCK.md. Đặt DEMO_CLOCK=false để tắt.
+      DemoClock__Enabled: ${DEMO_CLOCK:-true}
+      SeedDemoRound: ${DEMO_CLOCK:-true}
     depends_on:
       db:
         condition: service_healthy

@@ -20,7 +20,7 @@
   align-items: center;
   gap: 12px;
   color: var(--ink);
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   line-height: 1.4;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -36,7 +36,7 @@
 }
 .public-header nav > a:not(.app-button) {
   color: var(--ink-2);
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   font-weight: 600;
   min-height: 40px;
   display: inline-flex;
@@ -69,7 +69,7 @@
 }
 .public-hero-copy > p {
   color: var(--muted);
-  font-size: 18px;
+  font-size: var(--font-size-section);
   line-height: 1.7;
   max-width: 34rem;
   margin: 24px 0 32px;
@@ -168,7 +168,7 @@
   border: 0;
   outline: 0;
   font: inherit;
-  font-size: 16px;
+  font-size: var(--font-size-emphasis);
   background: transparent;
   color: var(--ink);
 }
@@ -187,7 +187,7 @@
 }
 .public-count,
 .public-limit {
-  font-size: 12px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
   margin: 24px 0 16px;
 }

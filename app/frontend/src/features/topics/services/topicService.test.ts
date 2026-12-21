@@ -432,14 +432,14 @@ describe('results (PDR-049)', () => {
       ['VB1-15', false],
       ['VB1-08', false],
     ]);
-    expect(out[1].message).toContain('chưa nộp bản khóa luận');
+    expect(out[1].message).toContain('chưa nộp báo cáo cuối kỳ');
     expect(out[2].message).toContain('Chưa xác nhận kết quả');
     expect((await s.get(idOf('VB1-16'))).status).toBe('Đã xác nhận');
     expect((await s.get(idOf('VB1-15'))).status).toBe('Đã xác nhận');
 
     const late = await s.publishResults([idOf('VB1-15')], AFTER_LOCK);
     expect(late[0].ok).toBe(false);
-    expect(late[0].message).toContain('chưa nộp bản khóa luận');
+    expect(late[0].message).toContain('chưa nộp báo cáo cuối kỳ');
     // Đã hoàn tất không công bố lại, không hủy xác nhận.
     expect((await s.publishResults([idOf('VB1-16')]))[0].ok).toBe(false);
   });
