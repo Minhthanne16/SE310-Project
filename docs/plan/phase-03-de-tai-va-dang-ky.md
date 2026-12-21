@@ -32,6 +32,8 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 
 **Quy tắc bổ sung 2026-11-18 (PDR-048/053/064, cần triển khai/kiểm chứng):** GV bị khóa thêm/sửa/xóa từ khi hết mốc gửi đề tài, dù chưa công bố; Giáo vụ không công bố sớm, chỉ công bố thủ công trong cửa sổ sau hạn GV gửi và trước hạn đăng ký. Trạng thái hết hạn đăng ký phải lưu CSDL và lịch sử bằng tác vụ tự động thay vì chỉ tính khi đọc. Các tiêu chí `[x]` phía trên phản ánh kiểm chứng trước quyết định mới, **chưa xác nhận** các nhánh thời hạn và khóa thao tác mới.
 
+**Bổ sung 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** GV nhập đề tài từ Excel (tệp mẫu, kiểm tra MSSV có trong đợt, dòng lỗi bỏ qua). Test: `TopicWorkflowTests.ImportSkipsRowsWithStudentCodesOutsideTheRoundAndSendsTheRest`, `TopicImportDialog.test.tsx`. Chưa thử trên trình duyệt.
+
 **Dependencies:** `CP02`.
 
 ## Step P03-S02 — Ghi danh nhóm vào đề tài công bố
@@ -76,6 +78,8 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 *(2026-11-10: API `api/topics/proposals` bảo vệ theo vai trò và kiểm tra GVHD tại handler; chuyển trạng thái có điều kiện trong transaction để chỉ một thao tác thắng. UI: SV `/sv/don-dang-ky`, GV `/gv/de-xuat`; cả hai hiển thị lịch sử. Test handler SQLite bao phủ chuỗi/quyền/lịch sử; test PostgreSQL tùy chọn (`RegistrationConcurrencyTests`) bao phủ đua duyệt–hủy và đề xuất lại đồng thời. Chạy toàn bộ kịch bản PostgreSQL bằng `app/scripts/test-ghi-danh.ps1` khi có Docker.)*
 
 **Quy tắc bổ sung 2026-11-18 (PDR-064, cần triển khai/kiểm chứng):** tự hủy đề xuất còn `Chờ GV duyệt` khi hết hạn, giữ nhóm/lịch sử và chặn GV duyệt/từ chối sau hạn. Test cũ về hủy thủ công/chuyển trạng thái cạnh tranh chưa chứng minh nhánh tự hủy của hệ thống.
+
+**Bổ sung 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** đề xuất gửi được tới nhiều GV (bảng `ProposalInvitations`), GV nhận trước thì hướng dẫn và lời mời khác hủy; lý do từ chối không bắt buộc (thay "từ chối bắt buộc lý do" ở trên). Test: `TopicWorkflowTests.AProposalSentToSeveralLecturersGoesToTheFirstWhoAcceptsAndCancelsTheOthers`, `EachRejectionNotifiesTheGroupAndTheProposalIsRejectedOnlyWhenNoLecturerIsLeft`, `ProposalFormDialog.test.tsx`, `LecturerProposalsPage.test.tsx`. Chưa thử trên trình duyệt; mục chưa tick giữ nguyên.
 
 **Dependencies:** `P03-S02`; PDR-012.
 

@@ -273,6 +273,8 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Ghi chú triển khai (2026-11-07): backend ghi danh/hủy/tình trạng nhóm đã có theo [PDR-054](../decisions/PDR-054-ghi-danh-nhom-de-tai-cong-bo.md) (người bấm ghi danh là đại diện; thành viên thứ hai nhập mã vào nhóm ngay và nhận thông báo; nhóm cũ chỉ đại diện ghi danh lại). Màn `/sv/dang-ky/[id]` đã dựng ngày 2026-11-08 với đủ các trạng thái trên, thêm hộp "Xác nhận ghi danh", "Ghi danh bằng nhóm này" cho đại diện nhóm cũ và mục "Lịch sử ghi danh của nhóm" (chi tiết tại [PDR-054 · Giao diện sinh viên](../decisions/PDR-054-ghi-danh-nhom-de-tai-cong-bo.md#giao-diện-sinh-viên-2026-11-08)). Chưa hiện mức tối đa của GV vì API sinh viên không trả mức đề tài (PDR-053).
 
 ## Đề xuất đề tài (overlay)
+
+> **Cập nhật 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** ô chọn GV hướng dẫn thành ô tìm theo tên (gợi ý dạng `tpc-suggest`, chọn thành chip như ô chọn Sinh viên giữ chỗ; GV đã từ chối bị khóa khi sửa). Bảng đề xuất của nhóm gọn lại: tên đề tài mở Không gian đề tài, cột Trạng thái là "Chờ GV nhận" (x/y GV chưa trả lời) hoặc "GV đã nhận" (tên GVHD). Giảng viên được mời và Lịch sử xử lý nằm ở tab Tổng quan của Không gian đề tài.
 - **Vai trò:** Sinh viên
 - **Route gợi ý:** `(popup mở từ Tìm đề tài)`
 - **Artboard:** `project/DeXuatModal.dc.html`
@@ -369,6 +371,8 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 
 ## Đề tài của tôi
 
+> **Cập nhật 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** thêm nút "Nhập từ Excel" cạnh "Thêm đề tài": tải tệp mẫu, tải tệp lên, xem trước từng dòng (MSSV không có trong đợt và lỗi nội dung báo theo dòng, dòng lỗi bỏ qua), rồi "Gửi N đề tài". Đề xuất SV còn chờ hoặc bị từ chối không hiện ở bảng này.
+
 > **Cập nhật 2026-12-06 ([PDR-079](../decisions/PDR-079-trang-dot-la-trung-tam-va-luong-gv-giao-vu.md)):** mục sidebar này bỏ. Phần gửi, sửa, xóa đề tài chuyển vào tab "Đề tài của tôi" của `/gv/dot/{id}`; form gửi đề tài thêm ô chọn Sinh viên. Xem cuối file.
 
 - **Vai trò:** Giảng viên
@@ -396,6 +400,8 @@ Quy ước chung: chuỗi trạng thái chính của đề tài gồm Chờ GV d
 - Ghi chú triển khai (2026-11-07, `/gv/de-tai`; quy tắc khóa cập nhật 2026-11-18): dùng API thật `/api/topics/mine`, `POST|PUT|DELETE /api/topics` theo [PDR-053](../decisions/PDR-053-de-tai-giang-vien-va-cong-bo-danh-sach.md). Ô lọc Đợt chọn đợt GV tham gia (mặc định đợt Đang diễn ra). Form là hộp thoại: Tên đề tài, Lĩnh vực (gợi ý sẵn, nhập tự do), Mô tả, Yêu cầu; form và các nút thêm/sửa/xóa khóa khi hết mốc GV gửi hoặc đã công bố. Gửi được từ ngày bắt đầu đến hết ngày cuối mốc "GV gửi đề tài"; dòng giai đoạn và dải cảnh báo mức đề tài hiện trên bảng. Chưa có: lịch sử đề tài của GV (màn Lịch sử đề tài).
 
 ## Đề xuất từ sinh viên
+
+> **Cập nhật 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** một đề xuất có thể gửi tới nhiều GV; mỗi GV chỉ thấy lời mời của mình. Tab "Chờ GV duyệt" gồm lời mời còn chờ; GV chấp nhận trước thì hướng dẫn, lời mời khác tự hủy (dòng "Lời mời đã hủy" ở tab Đã xử lý). Lý do từ chối không bắt buộc.
 - **Vai trò:** Giảng viên
 - **Route gợi ý:** `/gv/de-xuat`
 - **Artboard:** `project/GV-DeXuat.dc.html`

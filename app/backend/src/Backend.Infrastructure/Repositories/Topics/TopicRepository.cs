@@ -36,11 +36,13 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         context.Entry(topic).ReloadAsync(cancellationToken);
 
     public Task<ThesisTopic?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
-        context.ThesisTopics.Include(t => t.Supervisor).Include(t => t.Reviewer).Include(t => t.History).AsSplitQuery()
+        context.ThesisTopics.Include(t => t.Supervisor).Include(t => t.Reviewer).Include(t => t.History)
+            .Include(t => t.Invitations).ThenInclude(i => i.Lecturer).AsSplitQuery()
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
 
     public async Task<IReadOnlyList<ThesisTopic>> ListByGroupAsync(Guid groupId, CancellationToken cancellationToken = default) =>
-        await context.ThesisTopics.AsNoTracking().Include(t => t.Supervisor).Include(t => t.Reviewer).Include(t => t.History).AsSplitQuery()
+        await context.ThesisTopics.AsNoTracking().Include(t => t.Supervisor).Include(t => t.Reviewer).Include(t => t.History)
+            .Include(t => t.Invitations).ThenInclude(i => i.Lecturer).AsSplitQuery()
             .Where(t => t.GroupId == groupId && t.Source == TopicSource.StudentProposal)
             .OrderByDescending(t => t.CreatedAt).ToListAsync(cancellationToken);
 
@@ -125,7 +127,7 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
             && (today == null || !context.RoundMilestones.Any(m => m.RoundId == t.RoundId
                 && m.Key == MilestoneKey.TopicRegistration && m.EndDate < today)));
 
-    public async Task<bool> UpdatePendingProposalAsync(Guid topicId, Guid supervisorId, string title, string field,
+    public async Task<bool> UpdatePendingProposalAsync(Guid topicId, IReadOnlyList<Guid> lecturerIds, string title, string field,
         string description, string? requirements, DateTime now, TopicHistoryEntry history,
         Func<DateOnly> registrationToday, CancellationToken cancellationToken = default)
     {
@@ -133,7 +135,7 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
         await LockTopicAsync(topicId, cancellationToken);
         var updated = await PendingProposal(topicId, registrationToday())
             .ExecuteUpdateAsync(s => s
-                .SetProperty(t => t.SupervisorId, supervisorId)
+                .SetProperty(t => t.SupervisorId, lecturerIds[0])
                 .SetProperty(t => t.Title, title)
                 .SetProperty(t => t.Field, field)
                 .SetProperty(t => t.Description, description)
@@ -141,23 +143,44 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
                 .SetProperty(t => t.UpdatedAt, now), cancellationToken);
         if (updated == 0) return false;
 
+        await context.ProposalInvitations
+            .Where(i => i.TopicId == topicId && i.Status == ProposalInvitationStatus.Pending && !lecturerIds.Contains(i.LecturerId))
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, ProposalInvitationStatus.Cancelled).SetProperty(i => i.RespondedAt, now), cancellationToken);
+        var invited = await context.ProposalInvitations.Where(i => i.TopicId == topicId).Select(i => i.LecturerId).ToListAsync(cancellationToken);
+        context.ProposalInvitations.AddRange(lecturerIds.Except(invited)
+            .Select(id => new ProposalInvitation { TopicId = topicId, LecturerId = id, CreatedAt = now }));
         context.TopicHistoryEntries.Add(history);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
 
-    public async Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? expectedSupervisorId, TopicStatus nextStatus, DateTime now,
+    public async Task<bool> TransitionPendingProposalAsync(Guid topicId, Guid? lecturerId, TopicStatus nextStatus, DateTime now,
         TopicHistoryEntry history, CancellationToken cancellationToken = default, IReadOnlyCollection<Notification>? notifications = null,
-        Func<DateOnly>? registrationToday = null)
+        Func<DateOnly>? registrationToday = null, string? reason = null)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         // Khóa dòng trước rồi mới đọc ngày: request chờ khóa phải dùng thời điểm sau khi có khóa, không phải lúc bắt đầu chờ.
         await LockTopicAsync(topicId, cancellationToken);
-        var updated = await PendingProposal(topicId, registrationToday?.Invoke())
-            .Where(t => expectedSupervisorId == null || t.SupervisorId == expectedSupervisorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, nextStatus).SetProperty(t => t.UpdatedAt, now), cancellationToken);
-        if (updated == 0) return false;
+        var pending = PendingProposal(topicId, registrationToday?.Invoke());
+        if (!await pending.AnyAsync(cancellationToken)) return false;
+        var invitations = context.ProposalInvitations.Where(i => i.TopicId == topicId && i.Status == ProposalInvitationStatus.Pending);
+        if (lecturerId is { } lecturer)
+        {
+            var answer = nextStatus == TopicStatus.Registered ? ProposalInvitationStatus.Accepted : ProposalInvitationStatus.Rejected;
+            if (await invitations.Where(i => i.LecturerId == lecturer).ExecuteUpdateAsync(s => s
+                    .SetProperty(i => i.Status, answer).SetProperty(i => i.Reason, reason).SetProperty(i => i.RespondedAt, now), cancellationToken) == 0)
+                return false;
+            // Còn GV khác đang cân nhắc thì đề xuất vẫn chờ.
+            if (nextStatus == TopicStatus.Rejected && await invitations.AnyAsync(cancellationToken))
+                nextStatus = TopicStatus.PendingApproval;
+            else if (nextStatus == TopicStatus.Registered)
+                await pending.ExecuteUpdateAsync(s => s.SetProperty(t => t.SupervisorId, lecturer), cancellationToken);
+        }
+        if (nextStatus != TopicStatus.PendingApproval)
+            await invitations.ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, ProposalInvitationStatus.Cancelled)
+                .SetProperty(i => i.RespondedAt, now), cancellationToken);
+        await pending.ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, nextStatus).SetProperty(t => t.UpdatedAt, now), cancellationToken);
 
         context.TopicHistoryEntries.Add(history);
         if (notifications is not null) context.Notifications.AddRange(notifications);
@@ -283,6 +306,9 @@ public class TopicRepository(ApplicationDbContext context) : ITopicRepository
             var updated = await context.ThesisTopics.Where(t => t.Id == candidate.Id && t.Status == candidate.Status)
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, next).SetProperty(t => t.UpdatedAt, now), cancellationToken);
             if (updated == 0) continue;
+            if (candidate.Status == TopicStatus.PendingApproval)
+                await context.ProposalInvitations.Where(i => i.TopicId == candidate.Id && i.Status == ProposalInvitationStatus.Pending)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.Status, ProposalInvitationStatus.Cancelled).SetProperty(i => i.RespondedAt, now), cancellationToken);
             context.TopicHistoryEntries.Add(history(candidate.Id, candidate.Status, next));
             changed++;
         }

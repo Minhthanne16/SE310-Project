@@ -59,6 +59,7 @@ const topicService = (count: number): LecturerTopicService => ({
   create: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
+  importTopics: vi.fn(),
 });
 
 const studentService = (): RoundStudentService => ({

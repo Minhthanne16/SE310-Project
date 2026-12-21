@@ -1114,6 +1114,37 @@
   max-width: 640px;
 }
 
+/* Nhập đề tài từ Excel (PDR-092): bảng kết quả cần bề rộng popup rộng. */
+.tpc-dialog-import {
+  max-width: var(--dialog-w-wide);
+}
+
+.tpc-import-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tpc-cell-title > .app-chip,
+.tpc-cell-title > .tpc-chip {
+  align-self: flex-start;
+}
+
+.tpc-import-err,
+.tpc-import-warn {
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+}
+
+.tpc-import-err {
+  color: var(--danger-ink);
+}
+
+.tpc-import-warn {
+  color: var(--warn-ink);
+}
+
 .tpc-form {
   display: flex;
   flex-direction: column;

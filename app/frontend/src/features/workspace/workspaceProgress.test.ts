@@ -813,3 +813,15 @@ describe('workspaceProgress', () => {
     expect(stage?.collapsedText).toBe('Giữa kỳ · GVHD nhận xét');
   });
 });
+
+it('keeps registration open while a proposal waits for a lecturer (PDR-092)', () => {
+  const rows = buildProgress({
+    topic: mockTopic({ source: 'SV đề xuất', status: 'Chờ GV duyệt' }),
+    outline: null,
+    submissions: null,
+  });
+  expect(rows[0].steps[0]).toMatchObject({
+    text: 'Chờ giảng viên nhận',
+    kind: 'now',
+  });
+});

@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import Link from 'next/link';
 import { Pencil, Plus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import '@/features/topics/topics.css';
@@ -34,10 +35,29 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 const ACTIVE_PROPOSAL_COLUMNS: DataTableColumn[] = [
   { key: 'c0', header: 'Đề tài' },
   { key: 'c1', header: 'Nhóm' },
-  { key: 'c2', header: 'GV hướng dẫn' },
-  { key: 'c3', header: 'Trạng thái' },
-  { key: 'c4', header: 'Thao tác', hideHeader: true, align: 'end' },
+  { key: 'c2', header: 'Trạng thái' },
+  { key: 'c3', header: 'Thao tác', hideHeader: true, align: 'end' },
 ];
+
+// PDR-092: trạng thái ngoài danh sách theo lời mời; chi tiết từng GV và lịch sử
+// nằm ở tab Tổng quan của không gian đề tài.
+const ProposalStatus: React.FC<{ proposal: TopicDetailDto }> = ({
+  proposal,
+}) => {
+  const invitations = proposal.invitations ?? [];
+  const accepted = invitations.find((i) => i.status === 'Accepted');
+  const waiting = invitations.filter((i) => i.status === 'Pending').length;
+  let caption: string | null = null;
+  if (proposal.status === 'Chờ GV duyệt' && invitations.length > 0)
+    caption = `${waiting}/${invitations.length} giảng viên chưa trả lời`;
+  else if (accepted) caption = accepted.lecturer.name;
+  return (
+    <div className="tpc-cell-title">
+      <TopicStatusChip status={proposal.status} source="SV đề xuất" />
+      {caption && <span className="tpc-sub">{caption}</span>}
+    </div>
+  );
+};
 
 const CANCELED_PROPOSAL_COLUMNS: DataTableColumn[] = [
   { key: 'c0', header: 'Đề tài' },
@@ -346,7 +366,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
         <div className="tpc-tablebox">
           <DataTable
             framed={false}
-            minWidth={1060}
+            minWidth={860}
             aria-label="Đề xuất"
             columns={ACTIVE_PROPOSAL_COLUMNS}
             loading
@@ -368,7 +388,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
         <div className="tpc-tablebox">
           <DataTable
             framed={false}
-            minWidth={1060}
+            minWidth={860}
             aria-label="Đề xuất đang hoạt động"
             columns={ACTIVE_PROPOSAL_COLUMNS}
           >
@@ -376,17 +396,19 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
               <tr key={proposal.id}>
                 <td>
                   <div className="tpc-cell-title">
-                    <strong>{proposal.title}</strong>
+                    <Link
+                      href={`/de-tai/${encodeURIComponent(proposal.id)}?tab=tong-quan`}
+                    >
+                      {proposal.title}
+                    </Link>
                     <span className="tpc-sub">
                       {proposal.code} · {proposal.field}
                     </span>
-                    <History proposal={proposal} />
                   </div>
                 </td>
                 <td>{membersText(proposal)}</td>
-                <td>{proposal.supervisor.name}</td>
                 <td>
-                  <TopicStatusChip status={proposal.status} />
+                  <ProposalStatus proposal={proposal} />
                 </td>
                 <td>
                   <div className="tpc-row-actions">

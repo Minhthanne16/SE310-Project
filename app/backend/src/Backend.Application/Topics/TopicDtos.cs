@@ -102,14 +102,26 @@ public class RegisterTopicDto
 // Sinh viên gửi đề xuất; người gọi là đại diện khi nhóm chưa tồn tại hoặc đã được giữ từ đề xuất đã hủy.
 public class ProposalInputDto : TopicInputDto
 {
+    // Một GV (hợp đồng cũ) hoặc nhiều GV qua SupervisorIds (PDR-092); có SupervisorIds thì bỏ qua SupervisorId.
     public Guid SupervisorId { get; set; }
+    public List<Guid>? SupervisorIds { get; set; }
     public List<string>? MemberCodes { get; set; }
 }
 
-// Sửa khi đề xuất còn chờ; đổi GVHD sẽ chuyển đề xuất sang GV mới (REPORT_SPEC).
+// Sửa khi đề xuất còn chờ; đổi danh sách GV thì hủy lời mời GV bị bỏ và mời GV mới (PDR-092).
 public class ProposalUpdateDto : TopicInputDto
 {
     public Guid SupervisorId { get; set; }
+    public List<Guid>? SupervisorIds { get; set; }
+}
+
+// Lời mời hướng dẫn của một GV cho đề xuất (PDR-092). Status: Pending | Accepted | Rejected | Cancelled.
+public class ProposalInvitationDto
+{
+    public TopicPersonDto Lecturer { get; set; } = new();
+    public string Status { get; set; } = string.Empty;
+    public string? Reason { get; set; }
+    public DateTime? RespondedAt { get; set; }
 }
 
 public class RejectProposalDto
@@ -186,6 +198,8 @@ public class TopicDetailRoundDto
 public class TopicDetailDto : TopicDto
 {
     public TopicDetailRoundDto Round { get; set; } = new();
+    // Đề xuất của SV: nhóm thấy mọi lời mời; GV chỉ thấy lời mời của mình (PDR-092).
+    public List<ProposalInvitationDto> Invitations { get; set; } = [];
     // Mới nhất trước; sinh viên không nhận lịch sử.
     public List<TopicHistoryDto> History { get; set; } = [];
     // Phiên bản bài nộp (hiện có Đề cương), cũ trước, cho Giáo vụ/GVHD/thành viên nhóm.

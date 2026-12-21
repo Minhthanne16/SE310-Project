@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { FileSpreadsheet, Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import '@/features/topics/topics.css';
 import {
@@ -21,6 +21,7 @@ import {
 import type { Round } from '@/types/round';
 import type { LecturerTopicList, TopicDto, TopicInput } from '@/types/topic';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { TopicImportDialog } from '@/features/topics/components/TopicImportDialog';
 
 const MY_TOPIC_COLUMNS: DataTableColumn[] = [
   { key: 'c0', header: 'Đề tài' },
@@ -341,6 +342,7 @@ type Dialog =
   | { kind: 'create' }
   | { kind: 'edit'; topic: TopicDto }
   | { kind: 'delete'; topic: TopicDto }
+  | { kind: 'import' }
   | null;
 
 // GV-DeTai: gửi đề tài vào đợt, sửa, xóa (P03-S01, PDR-053).
@@ -478,6 +480,20 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
         <div className="tpc-actions">
           <button
             type="button"
+            className="tpc-btn"
+            disabled={!current?.round.canSubmit}
+            aria-describedby={
+              current && !current.round.canSubmit
+                ? 'gv-submit-blocked'
+                : undefined
+            }
+            onClick={() => setDialog({ kind: 'import' })}
+          >
+            <FileSpreadsheet size={16} aria-hidden="true" />
+            Nhập từ Excel
+          </button>
+          <button
+            type="button"
             className="tpc-btn tpc-btn-primary"
             disabled={!current?.round.canSubmit}
             aria-describedby={
@@ -611,6 +627,17 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
             const saved = await service.update(dialog.topic.id, input);
             warn(saved);
             await afterChange('Đã lưu đề tài.');
+          }}
+        />
+      )}
+      {dialog?.kind === 'import' && (
+        <TopicImportDialog
+          roundId={roundId}
+          service={service}
+          onClose={() => setDialog(null)}
+          onImported={async () => {
+            setDialog(null);
+            await load(roundId);
           }}
         />
       )}

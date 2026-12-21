@@ -59,10 +59,10 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         <div className="wsp-title-group">
           <h1 className="wsp-title">{topic.title}</h1>
           <div className="wsp-meta-chips">
-            <TopicStatusChip status={topic.status} />
+            <TopicStatusChip status={topic.status} source={topic.source} />
             <span className="wsp-code-chip">{topic.code}</span>
             {topic.round?.name && (
-              <span className="wsp-round-chip">Đợt {topic.round.name}</span>
+              <span className="wsp-round-chip">{topic.round.name}</span>
             )}
           </div>
         </div>
