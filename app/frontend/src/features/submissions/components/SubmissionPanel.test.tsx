@@ -410,8 +410,8 @@ it('shows the private extension and locks only the latest final report', async (
 
 it('shows staff the pending decision without submitting on behalf of the group', async () => {
   const thesis = kind({
-    kind: 'thesis',
-    name: 'Bản khóa luận',
+    kind: 'final',
+    name: 'Báo cáo cuối kỳ',
     deadline: '2026-11-01',
     window: 'closed',
     canSubmit: false,
@@ -434,7 +434,7 @@ it('shows staff the pending decision without submitting on behalf of the group',
       service={{ ...service(data([thesis])), grantExtension }}
     />,
   );
-  const area = await section('Bản khóa luận');
+  const area = await section('Báo cáo cuối kỳ');
   expect(area.getByRole('note')).toHaveTextContent('chờ Giáo vụ');
   fireEvent.change(area.getByLabelText('Hạn bổ sung'), {
     target: { value: '2026-11-05' },
@@ -454,15 +454,15 @@ it('shows staff the pending decision without submitting on behalf of the group',
 
 it('explains why the thesis cannot be locked while final requests are open', async () => {
   const thesis = kind({
-    kind: 'thesis',
-    name: 'Bản khóa luận',
+    kind: 'final',
+    name: 'Báo cáo cuối kỳ',
     canLock: false,
     lockBlockedReason:
       'Còn 1 yêu cầu chỉnh sửa của báo cáo cuối kỳ chưa được GVHD xác nhận hoàn tất nên chưa chốt được bản cuối.',
     versions: [version({ id: 'thesis-1' })],
   });
   render(<SubmissionPanel topicId="t1" service={service(data([thesis]))} />);
-  const area = await section('Bản khóa luận');
+  const area = await section('Báo cáo cuối kỳ');
   expect(area.getByRole('note')).toHaveTextContent('Còn 1 yêu cầu chỉnh sửa');
   expect(
     area.queryByRole('button', { name: 'Chốt bản 1' }),

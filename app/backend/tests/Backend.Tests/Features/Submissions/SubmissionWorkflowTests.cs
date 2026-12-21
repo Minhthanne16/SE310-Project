@@ -371,6 +371,27 @@ public sealed class SubmissionWorkflowTests : IDisposable
         Assert.Equal(latest, Kind((await List(w.Students[0], w.TopicId)).Response.Data!, "final").Versions.Single(v => v.IsFinal).Id);
     }
 
+    // PDR-090: bản Thesis nộp và chốt trước đây vẫn tải được và vẫn tính là đã có bản cuối.
+    [Fact]
+    public async Task ALegacyLockedThesisIsStillDownloadableAndCountsAsLocked()
+    {
+        var w = await RunningTopic();
+        var legacy = Guid.NewGuid();
+        await _storage.SaveAsync("k/legacy", Pdf("legacy"), "application/pdf");
+        await Db(async db =>
+        {
+            db.TopicSubmissions.Add(new TopicSubmission { Id = legacy, TopicId = w.TopicId, Kind = SubmissionKind.Thesis, VersionNo = 2,
+                ObjectKey = "k/legacy", FileName = "kl.pdf", SizeBytes = 10, SubmittedById = w.Students[0].Id });
+            (await db.ThesisTopics.SingleAsync(t => t.Id == w.TopicId)).FinalThesisSubmissionId = legacy;
+            await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(TopicResultStatus.Ok, (await Download(w.Students[0], legacy)).Status);
+        var row = (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!.Items.Single(t => t.Id == w.TopicId);
+        Assert.Equal(2, row.FinalLockedVersionNo);
+        Assert.Equal(0, row.ThesisVersionCount);
+    }
+
     [Fact]
     public async Task AValidPdfIsStoredWithSubmitterTimeAndVersion()
     {

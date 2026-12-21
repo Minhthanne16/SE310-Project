@@ -245,12 +245,18 @@ export function buildProgress(input: BuildProgressInput): ProgressRow[] {
     const openFinalRequests = (finalSub?.requests ?? []).filter(
       (r) => r.status === 'open',
     );
-    if (openFinalRequests.length > 0) {
+    if (versions.some((v) => v.isFinal)) {
+      step2 = {
+        text: 'Đã chốt bản cuối',
+        kind: 'done',
+      };
+    } else if (openFinalRequests.length > 0) {
       step2 = {
         text: `Cần chỉnh sửa · ${openFinalRequests.length} yêu cầu`,
         kind: 'now',
       };
-    } else if (EVALUATION_SETTLED_STATUSES.includes(topic.status)) {
+    } else if (CONFIRMED_SETTLED_STATUSES.includes(topic.status)) {
+      // Có đủ điểm chưa có nghĩa là đã chốt; đã xác nhận thì chắc chắn có bản cuối (PDR-090).
       step2 = {
         text: 'Chốt bản cuối',
         kind: 'done',

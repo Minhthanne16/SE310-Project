@@ -23,7 +23,7 @@
 - Không đổi route: `POST /api/topics/{id}/thesis/lock` `{ submissionId }`, `/thesis/extension`, `/thesis/ineligible`. `submissionId` phải là phiên bản Báo cáo cuối kỳ mới nhất, khác thì 400.
 - `GET|POST /api/topics/{id}/submissions`: `kind` chỉ còn `midterm`, `final`. Các trường `isFinal`, `canLock`, `lockBlockedReason`, `extensionDeadline`, `extensionReason`, `waitingException`, `canGrantExtension`, `canMarkIneligible`, `ineligibleReason` nay nằm ở `kind=final`.
 - `thesisVersionCount`, `finalLockedVersionNo`, `thesisWaitingException` trên đề tài nay đếm Báo cáo cuối kỳ.
-- `GET /api/topics/{id}/result`: `confirmBlocker` có thể là thông báo chưa chốt bản cuối.
+- `GET /api/topics/{id}/results`: `confirmBlocker` có thể là thông báo chưa chốt bản cuối.
 
 ## Dữ liệu
 

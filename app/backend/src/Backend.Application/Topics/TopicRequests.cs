@@ -68,11 +68,13 @@ internal static class TopicMapping
             .Any(s => s.Late && s.ReviewedAt is null);
 
     public static TopicDto FillThesis(TopicDto dto, ThesisTopic topic, ThesisRound round, DateOnly today,
-        IEnumerable<TopicSubmission> theses)
+        IEnumerable<TopicSubmission> submissions)
     {
-        var versions = theses.ToList();
+        var all = submissions.ToList();
+        var versions = all.Where(s => s.Kind == SubmissionKind.Final).ToList();
         dto.ThesisVersionCount = versions.Count;
-        dto.FinalLockedVersionNo = versions.FirstOrDefault(s => s.Id == topic.FinalThesisSubmissionId)?.VersionNo;
+        // Đề tài chốt trước PDR-090 có con trỏ tới bản Thesis cũ, vẫn tính là đã chốt.
+        dto.FinalLockedVersionNo = all.FirstOrDefault(s => s.Id == topic.FinalThesisSubmissionId)?.VersionNo;
         dto.ThesisWaitingException = topic.GroupId is not null && versions.Count == 0 &&
             topic.Status is not (TopicStatus.Ineligible or TopicStatus.Completed) &&
             round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.Final) is { EndDate: { } } milestone &&
@@ -370,7 +372,7 @@ public sealed class ListRoundTopicsHandler(IRoundRepository rounds, ITopicReposi
         var items = visible.Select(t =>
             {
                 var dto = TopicMapping.FillThesis(TopicMapping.ToDto(t, round, today, viewerIsSupervisor: false, members), t, round, today,
-                    versions[t.Id].Where(s => s.Kind == SubmissionKind.Final));
+                    versions[t.Id]);
                 dto.LateUnreviewed = TopicMapping.LateUnreviewed(versions[t.Id]);
                 dto.Scores = Backend.Application.Scores.ScoreMapping.Rows(dto.Group, sheets[t.Id].ToList(), round.GradingConfig);
                 dto.Council = councils.GetValueOrDefault(t.Id);
@@ -492,7 +494,7 @@ public sealed class GetTopicHandler(IRoundRepository rounds, ITopicRepository to
             detail.Defense = await DefenseOf(defense, defenseCouncil, cancellationToken);
         if (request.Role == ViewerRole.AcademicAffairs || isSupervisor || isReviewer || isCouncil || ownGroup)
             TopicMapping.FillThesis(detail, topic, round, today,
-                (await submissions.ListReportsAsync(topic.Id, cancellationToken)).Where(s => s.Kind == SubmissionKind.Final));
+                await submissions.ListReportsAsync(topic.Id, cancellationToken));
         if (request.Role != ViewerRole.Student || (topic.Source == TopicSource.StudentProposal && ownGroup))
         {
             var names = await topics.GetUserNamesAsync(

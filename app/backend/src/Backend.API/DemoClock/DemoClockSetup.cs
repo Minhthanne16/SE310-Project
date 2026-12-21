@@ -41,9 +41,7 @@ public static class DemoClockSetup
         if (!section.GetValue<bool>("Enabled")) return null;
         EnsureLocalDevelopment(provider.GetRequiredService<IHostEnvironment>(), configuration, "DemoClock");
 
-        var stateFile = section["StateFile"] is { Length: > 0 } path ? path
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "qlkltn", "demo-clock.json");
         var defaultDate = DateOnly.TryParse(section["DefaultDate"], out var parsed) ? parsed : DemoRoundSeeder.StartDate;
-        return new DemoTimeProvider(TimeProvider.System, stateFile, defaultDate);
+        return new DemoTimeProvider(TimeProvider.System, defaultDate);
     }
 }

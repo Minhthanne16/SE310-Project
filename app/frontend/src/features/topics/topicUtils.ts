@@ -254,7 +254,7 @@ export function thesisCell(topic: Topic): {
   if (count === 0)
     return {
       label: topic.thesisWaitingException ? 'Chờ ngoại lệ' : 'Chưa nộp',
-      sub: 'Chưa có bản khóa luận',
+      sub: 'Chưa có báo cáo cuối kỳ',
       tone: 'none',
     };
   const final = topic.finalLockedVersionNo !== null;

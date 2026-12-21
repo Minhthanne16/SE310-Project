@@ -176,25 +176,24 @@ check('nộp báo cáo cuối kỳ', s == 201, (s, r))
 s, r, _ = call('POST', f'/api/topics/{tid}/submissions/requests', lec, {'kind': 'final', 'content': 'Sửa kết luận'})
 check('GVHD tạo yêu cầu sửa cuối kỳ', s in (200, 201), (s, r))
 
-# Khóa luận: nộp hai bản, chốt thủ công bị chặn khi còn yêu cầu cuối kỳ mở, rồi job tự chốt bản mới nhất.
-milestone(rid, 'Finalize', d(-2), d(2), None)
+# Bản cuối (PDR-090): nộp thêm hai bản cuối kỳ, chốt thủ công bị chặn khi còn yêu cầu cuối kỳ mở, rồi job tự chốt bản mới nhất.
 t1 = pdf('t1'); t2 = pdf('t2')
-s, r, _ = call('POST', f'/api/topics/{tid}/submissions', stu, multipart={'kind': 'thesis', 'file': ('kl1.pdf', t1), 'note': ''})
-check('nộp khóa luận v1', s == 201, (s, r))
-s, r, _ = call('POST', f'/api/topics/{tid}/submissions', stu, multipart={'kind': 'thesis', 'file': ('kl2.pdf', t2), 'note': ''})
-check('nộp khóa luận v2', s == 201, (s, r))
-vers = [v for k in r['data']['kinds'] if k['kind'] == 'thesis' for v in k['versions']]
+s, r, _ = call('POST', f'/api/topics/{tid}/submissions', stu, multipart={'kind': 'final', 'file': ('ck1.pdf', t1), 'note': 'Lần 2'})
+check('nộp báo cáo cuối kỳ v2', s == 201, (s, r))
+s, r, _ = call('POST', f'/api/topics/{tid}/submissions', stu, multipart={'kind': 'final', 'file': ('ck2.pdf', t2), 'note': 'Lần 3'})
+check('nộp báo cáo cuối kỳ v3', s == 201, (s, r))
+vers = [v for k in r['data']['kinds'] if k['kind'] == 'final' for v in k['versions']]
 newest = vers[0]['id']
 check('chốt thủ công bị chặn khi còn yêu cầu sửa cuối kỳ', call('POST', f'/api/topics/{tid}/thesis/lock', stu, {'submissionId': newest})[0] == 409)
-milestone(rid, 'Finalize', d(-5), d(-1), None)
+milestone(rid, 'Final', d(-5), d(-1), None)
 print('Chờ job tự chốt bản cuối (tối đa 3 phút)...', flush=True)
 locked = wait_for(f'select "FinalThesisSubmissionId" from "ThesisTopics" where "Id"=\'{tid}\'', newest, 200)
 check('job tự chốt đúng bản mới nhất khi hết hạn', locked)
 time.sleep(70)
-check('job chạy lặp không nhân đôi lịch sử chốt', sql(f'select count(*) from "TopicHistoryEntries" where "TopicId"=\'{tid}\' and "Action"=\'Hệ thống chốt bản khóa luận cuối\'') == '1')
+check('job chạy lặp không nhân đôi lịch sử chốt', sql(f'select count(*) from "TopicHistoryEntries" where "TopicId"=\'{tid}\' and "Action"=\'Hệ thống chốt bản cuối\'') == '1')
 check('sau khi chốt không tạo thêm yêu cầu sửa cuối kỳ', call('POST', f'/api/topics/{tid}/submissions/requests', lec, {'kind': 'final', 'content': 'thêm'})[0] == 409)
 s, body, _ = call('GET', f'/api/submissions/{vers[1]["id"]}/file', stu)
-check('bản khóa luận cũ vẫn tải được', s == 200 and body == t1)
+check('bản cuối kỳ cũ vẫn tải được', s == 200 and body == t1)
 
 print('Đợt thử nghiệm:', name, 'id =', rid)
 sql(f"update \"ThesisRounds\" set \"Status\"='Draft' where \"Id\"='{rid}'")

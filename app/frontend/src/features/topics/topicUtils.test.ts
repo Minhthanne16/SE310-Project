@@ -104,7 +104,7 @@ it('builds the thesis cell, abbreviated names and initials', () => {
   const none = topics.find((t) => t.submissions.length === 0)!;
   expect(thesisCell(none)).toEqual({
     label: 'Chưa nộp',
-    sub: 'Chưa có bản khóa luận',
+    sub: 'Chưa có báo cáo cuối kỳ',
     tone: 'none',
   });
   expect(thesisCell({ ...none, thesisWaitingException: true }).label).toBe(

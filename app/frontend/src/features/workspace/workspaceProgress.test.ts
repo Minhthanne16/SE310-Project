@@ -662,6 +662,29 @@ describe('workspaceProgress', () => {
     expect(stage?.collapsedText).toBe('Cuối kỳ · Chưa nộp');
   });
 
+  it('PDR-090: bước chốt bản cuối theo bản đã chốt, không theo điểm', () => {
+    const final = (versions: TopicSubmissions['kinds'][number]['versions']) => {
+      const submissions = mockSubmissions();
+      submissions.kinds[1].versions = versions;
+      return buildProgress({
+        topic: mockTopic({
+          status: 'Đã cho điểm',
+          outlineApprovedAt: '2026-10-12T00:00:00Z',
+        }),
+        outline: mockOutline({ approvedAt: '2026-10-12T00:00:00Z' }),
+        submissions,
+      }).find((r) => r.key === 'final')!.steps[1];
+    };
+    expect(final([mockVersion()])).toEqual({
+      text: 'Chốt bản cuối',
+      kind: 'todo',
+    });
+    expect(final([mockVersion({ isFinal: true })])).toEqual({
+      text: 'Đã chốt bản cuối',
+      kind: 'done',
+    });
+  });
+
   it('13. R1: Giữa kỳ còn yêu cầu chỉnh sửa mở: bước 2 now với nhãn Cần chỉnh sửa', () => {
     const topic = mockTopic({ outlineApprovedAt: '2026-10-25T00:00:00Z' });
     const outline = mockOutline({

@@ -1,15 +1,17 @@
 using Backend.Application.Common.Security;
+using Backend.Application.Common.Storage;
 using Backend.Application.Rounds;
 using Backend.Application.Topics;
 using Backend.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Backend.Infrastructure.Data;
 
 // Đợt demo dựng sẵn cho máy dev (cờ SeedDemoRound): ngày mốc cố định từ 20/12/2026, đi cùng giờ giả lập.
 // Có sẵn 4 giảng viên và 10 sinh viên (mật khẩu = mã) cùng tài khoản mẫu SV 22520001 và GV0001, 7 đề tài mẫu (4 có lời mời giữ chỗ, 3 rỗng), chưa có nhóm.
-// Chạy lại không tạo trùng (đợt đã có thì chỉ bổ sung tài khoản mẫu còn thiếu).
+// Mỗi lần API khởi động: xóa đợt demo của lần chạy trước cùng mọi thao tác trong đó rồi dựng lại. Tài khoản và đợt khác giữ nguyên.
 public static class DemoRoundSeeder
 {
     public const string RoundName = "Đợt demo KLTN";
@@ -71,7 +73,8 @@ public static class DemoRoundSeeder
     {
         using var scope = serviceProvider.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var normalized = ThesisRound.NormalizeName(RoundName);
+        await RemoveRoundAsync(context, scope.ServiceProvider.GetRequiredService<IDocumentStorage>(),
+            scope.ServiceProvider.GetRequiredService<ILogger<ApplicationDbContext>>());
 
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
         var lecturers = await EnsureUsersAsync(context, hasher, Lecturers, UserRole.Lecturer);
@@ -80,35 +83,51 @@ public static class DemoRoundSeeder
         var samples = (await context.Users.Where(u => sampleCodes.Contains(u.UserCode)).ToListAsync())
             .Where(u => SampleAccounts.Any(a => a.Code == u.UserCode && a.Role == u.Role)).ToList();
 
-        var round = await context.ThesisRounds.Include(r => r.Participants).FirstOrDefaultAsync(r => r.NormalizedName == normalized);
-        if (round is null)
-        {
-            context.ThesisRounds.Add(BuildRound(
-                lecturers.Concat(samples.Where(u => u.Role == UserRole.Lecturer)),
-                students.Concat(samples.Where(u => u.Role == UserRole.Student))));
-        }
-        else
-        {
-            // Đợt đã dựng từ lần trước: chỉ bổ sung tài khoản mẫu còn thiếu.
-            var inRound = round.Participants.Select(p => p.UserId).ToHashSet();
-            foreach (var user in samples.Where(u => !inRound.Contains(u.Id)))
-                context.RoundParticipants.Add(new RoundParticipant
-                {
-                    RoundId = round.Id,
-                    UserId = user.Id,
-                    Kind = user.Role == UserRole.Lecturer ? ParticipantKind.Lecturer : ParticipantKind.Student
-                });
-        }
-        if (context.ChangeTracker.HasChanges()) await context.SaveChangesAsync();
+        var roundLecturers = lecturers.Concat(samples.Where(u => u.Role == UserRole.Lecturer)).ToList();
+        var roundStudents = students.Concat(samples.Where(u => u.Role == UserRole.Student)).ToList();
+        var round = BuildRound(roundLecturers, roundStudents);
+        context.ThesisRounds.Add(round);
+        AddSampleTopics(context, round, roundLecturers.ToDictionary(u => u.UserCode), roundStudents.ToDictionary(u => u.UserCode));
+        await context.SaveChangesAsync();
+    }
 
-        round ??= await context.ThesisRounds.FirstAsync(r => r.NormalizedName == normalized);
-        // Chỉ dựng đề tài khi đợt chưa có đề tài nào, nên chạy lại không tạo trùng.
-        if (!await context.ThesisTopics.AnyAsync(t => t.RoundId == round.Id))
+    // Xóa ở lúc khởi động (không phải lúc tắt) để tắt máy hay đóng ngang cửa sổ API thì lần sau vẫn sạch.
+    private static async Task RemoveRoundAsync(ApplicationDbContext context, IDocumentStorage storage, ILogger logger)
+    {
+        var normalized = ThesisRound.NormalizeName(RoundName);
+        var roundId = await context.ThesisRounds.Where(r => r.NormalizedName == normalized).Select(r => r.Id).FirstOrDefaultAsync();
+        if (roundId == Guid.Empty) return;
+
+        var topicIds = await context.ThesisTopics.Where(t => t.RoundId == roundId).Select(t => t.Id).ToListAsync();
+        var files = await context.TopicSubmissions.Where(s => topicIds.Contains(s.TopicId)).Select(s => s.ObjectKey).ToListAsync();
+        // Thông báo không có khóa ngoại tới đợt: nhận ra qua đề tài, đường dẫn, lần gửi, hoặc người nhận chỉ ở đợt demo.
+        var links = topicIds.Append(roundId).Select(id => id.ToString()).ToList();
+        var posts = await context.NotificationPosts.Where(p => p.RoundId == roundId).Select(p => p.Id).ToListAsync();
+        var demoOnly = await context.RoundParticipants.Where(p => p.RoundId == roundId &&
+                !context.RoundParticipants.Any(o => o.UserId == p.UserId && o.RoundId != roundId))
+            .Select(p => p.UserId).ToListAsync();
+        var roundKey = roundId.ToString();
+
+        await using (var transaction = await context.Database.BeginTransactionAsync())
         {
-            var lecturerByCode = lecturers.Concat(samples.Where(u => u.Role == UserRole.Lecturer)).ToDictionary(u => u.UserCode);
-            var studentByCode = students.Concat(samples.Where(u => u.Role == UserRole.Student)).ToDictionary(u => u.UserCode);
-            AddSampleTopics(context, round, lecturerByCode, studentByCode);
-            await context.SaveChangesAsync();
+            await context.Notifications.Where(n => (n.TopicId != null && topicIds.Contains(n.TopicId.Value)) || posts.Contains(n.BatchId) ||
+                demoOnly.Contains(n.RecipientUserId) || links.Any(id => n.Href.Contains(id))).ExecuteDeleteAsync();
+            // Phiếu điểm chặn xóa đề tài và hội đồng (Restrict) nên xóa trước; phần còn lại xóa theo đợt (Cascade).
+            await context.ScoreSheetLogs.Where(l => context.ScoreSheets.Any(s => s.Id == l.SheetId && topicIds.Contains(s.TopicId))).ExecuteDeleteAsync();
+            await context.ScoreSheets.Where(s => topicIds.Contains(s.TopicId)).ExecuteDeleteAsync();
+            await context.EvaluationTemplateAssignments.Where(a => a.RoundId == roundKey).ExecuteDeleteAsync();
+            await context.EvaluationTemplateAssignmentHistory.Where(a => a.RoundId == roundKey).ExecuteDeleteAsync();
+            await context.ThesisRounds.Where(r => r.Id == roundId).ExecuteDeleteAsync();
+            await transaction.CommitAsync();
+        }
+
+        try
+        {
+            foreach (var key in files) await storage.DeleteAsync(key);
+        }
+        catch (StorageUnavailableException e)
+        {
+            logger.LogWarning(e, "Không xóa được tệp bài nộp của đợt demo cũ; dữ liệu trong database đã xóa.");
         }
     }
 

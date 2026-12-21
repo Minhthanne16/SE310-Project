@@ -8,12 +8,14 @@ Dùng để demo 9 mốc của đợt mà không phải chờ thời gian thật
 - Khi tắt (mặc định): không đăng ký đồng hồ giả, `/api/demo/clock` trả 404, frontend dùng giờ thật và không hiện gì.
 
 ## Cách hoạt động
-- Chỉ lưu **ngày giả** (theo giờ Việt Nam), giữ cố định: qua nửa đêm thật hay mở lại hôm khác vẫn đúng ngày đã chọn. Giờ trong ngày chạy theo đồng hồ thật.
-- Ngày giả lưu ở file (`DemoClock__StateFile`, mặc định `%LOCALAPPDATA%/qlkltn/demo-clock.json`; docker lưu trong volume). Chưa có file thì dùng `DemoClock__DefaultDate`, mặc định 20/12/2026.
+- Chỉ giữ **ngày giả** (theo giờ Việt Nam), cố định: qua nửa đêm thật vẫn đúng ngày đã chọn. Giờ trong ngày chạy theo đồng hồ thật.
+- Ngày giả không lưu lại: mỗi lần API khởi động là về `DemoClock__DefaultDate`, mặc định 20/12/2026.
+- **Dừng dự án rồi chạy lại là đợt demo sạch như mới**: lúc khởi động, hệ thống xóa đợt demo cũ cùng đề tài, nhóm, bài nộp (cả tệp), hội đồng, điểm, thông báo của đợt rồi dựng lại. Tài khoản (kể cả mật khẩu đã đổi), mẫu phiếu đánh giá và các đợt khác giữ nguyên.
+- Việc xóa chạy lúc khởi động chứ không phải lúc tắt, nên tắt máy hay đóng ngang vẫn sạch. Vì vậy khởi động lại riêng API khi đang demo cũng làm mất dữ liệu demo.
 - Giờ là chung cho cả hệ thống và mọi tài khoản. `GET /api/demo/clock` ai cũng đọc được; `PUT` (đặt ngày) và `DELETE` (về giờ thật) cho mọi tài khoản đã đăng nhập (Giáo vụ, giảng viên, sinh viên) nên người demo không phải đổi tài khoản chỉ để tua giờ.
 - Mỗi lần đổi ngày, 3 job nền (nhắc hạn, hết hạn giữ chỗ, chốt kết quả) chạy ngay.
 - Token đăng nhập cấp và kiểm hạn theo giờ thật nên tua ngày (tới hay lùi) không làm phiên hết hạn.
-- Tua lùi có thể làm dữ liệu đã tạo ở ngày sau trông lệch (mốc thời gian, thông báo); muốn demo lại từ đầu thì xóa DB local.
+- Tua lùi có thể làm dữ liệu đã tạo ở ngày sau trông lệch (mốc thời gian, thông báo); muốn demo lại từ đầu thì dừng dự án rồi chạy lại.
 
 ## Giao diện
 - Mọi vai trò thấy thanh vàng "Đang chạy giờ giả lập: ngày …" dưới thanh trên, kèm nút **Chỉnh giờ**.
@@ -34,9 +36,9 @@ Cờ `SeedDemoRound=true` (cùng điều kiện dev + DB local) tạo "Đợt de
 | 8. Thời gian cho điểm | 14/03 – 10/04/2027 |
 | 9. Chốt bản cuối · công bố | 11/04 – 17/04/2027 |
 
-Có 4 giảng viên (`GV1001`–`GV1004`) và 10 sinh viên (`23520001`–`23520010`), mật khẩu bằng mã người dùng, cùng tài khoản mẫu của nhóm: sinh viên `22520001` và giảng viên `GV0001` (Giáo vụ `GVU0001` thấy mọi đợt nên không cần thêm). Chạy lại không tạo trùng; đợt đã có thì chỉ bổ sung tài khoản mẫu còn thiếu.
+Có 4 giảng viên (`GV1001`–`GV1004`) và 10 sinh viên (`23520001`–`23520010`), mật khẩu bằng mã người dùng, cùng tài khoản mẫu của nhóm: sinh viên `22520001` và giảng viên `GV0001` (Giáo vụ `GVU0001` thấy mọi đợt nên không cần thêm).
 
-Đề tài mẫu (giảng viên gửi ở mốc 1, chưa công bố, chưa có nhóm); chỉ dựng khi đợt chưa có đề tài nào:
+Đề tài mẫu (giảng viên gửi ở mốc 1, chưa công bố, chưa có nhóm):
 
 | Đề tài | Giảng viên | Lời mời giữ chỗ |
 |---|---|---|
@@ -48,7 +50,7 @@ Có 4 giảng viên (`GV1001`–`GV1004`) và 10 sinh viên (`23520001`–`23520
 | DT-006 Phân tích cảm xúc đánh giá sản phẩm tiếng Việt | GV0001 | `23520005` |
 | DT-007 Giám sát chất lượng không khí bằng IoT | GV1003 | rỗng |
 
-Lời mời chỉ hiện với sinh viên sau khi Giáo vụ công bố đề tài. Để thử phía sinh viên: Giáo vụ công bố đề tài, chỉnh giờ tới mốc "Công bố đề tài · SV đăng ký" (27/12), rồi đăng nhập sinh viên để xác nhận hoặc từ chối. Muốn demo lại từ đầu: xóa DB local rồi chạy lại.
+Lời mời chỉ hiện với sinh viên sau khi Giáo vụ công bố đề tài. Để thử phía sinh viên: Giáo vụ công bố đề tài, chỉnh giờ tới mốc "Công bố đề tài · SV đăng ký" (27/12), rồi đăng nhập sinh viên để xác nhận hoặc từ chối. Muốn demo lại từ đầu: dừng dự án rồi chạy lại.
 
 ## Bật ở máy dev
 - Docker (`compose.yaml`): bật sẵn; đặt `DEMO_CLOCK=false` trong `backend/.env` để tắt.

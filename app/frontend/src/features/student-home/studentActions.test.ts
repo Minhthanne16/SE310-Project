@@ -176,7 +176,7 @@ describe('buildTodos', () => {
             deadline: '2026-12-05',
             versions: [{}] as never,
           }),
-          kind({ kind: 'thesis', window: 'closed' }),
+          kind({ kind: 'final', window: 'closed' }),
         ],
       ),
       today: TODAY,

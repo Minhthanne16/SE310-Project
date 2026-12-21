@@ -28,8 +28,6 @@ public sealed class DemoClockTests
         }
     }
 
-    private static string TempFile() => Path.Combine(Path.GetTempPath(), $"demo-clock-{Guid.NewGuid():N}.json");
-
     [Fact]
     public async Task DisabledByDefaultHasNoEndpointAndUsesSystemClock()
     {
@@ -42,7 +40,7 @@ public sealed class DemoClockTests
     [Fact]
     public async Task EnabledServesTheDefaultDateToAnyoneAndRequiresLoginToChange()
     {
-        using var factory = new Factory(new() { ["DemoClock:Enabled"] = "true", ["DemoClock:StateFile"] = TempFile() });
+        using var factory = new Factory(new() { ["DemoClock:Enabled"] = "true" });
         using var client = factory.CreateClient();
         var get = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/demo/clock");
         Assert.Equal("2026-12-20", get.GetProperty("data").GetProperty("today").GetString());
@@ -76,7 +74,7 @@ public sealed class DemoClockTests
     public void DateIsFixedAndShiftsNowByWholeDaysKeepingTimeOfDay()
     {
         var real = new FakeTime(new DateTimeOffset(2026, 12, 30, 5, 30, 0, TimeSpan.Zero));
-        var clock = new DemoTimeProvider(real, TempFile(), new DateOnly(2026, 12, 20));
+        var clock = new DemoTimeProvider(real, new DateOnly(2026, 12, 20));
         Assert.Equal(new DateOnly(2026, 12, 20), RoundRules.TodayVietnam(clock));
         Assert.Equal(new DateTimeOffset(2026, 12, 20, 5, 30, 0, TimeSpan.Zero), clock.GetUtcNow());
         // Giờ thật trôi một giờ thì giờ giả trôi theo, ngày giữ nguyên.
@@ -85,19 +83,17 @@ public sealed class DemoClockTests
     }
 
     [Fact]
-    public void ChosenDateSurvivesRestartAndResetReturnsToRealTime()
+    public void ChosenDateIsForgottenOnRestartAndResetReturnsToRealTime()
     {
-        var file = TempFile();
         var real = new FakeTime(new DateTimeOffset(2026, 12, 30, 5, 0, 0, TimeSpan.Zero));
-        new DemoTimeProvider(real, file, new DateOnly(2026, 12, 20)).SetDate(new DateOnly(2027, 1, 17));
+        var clock = new DemoTimeProvider(real, new DateOnly(2026, 12, 20));
+        clock.SetDate(new DateOnly(2027, 1, 17));
+        Assert.Equal(new DateOnly(2027, 1, 17), RoundRules.TodayVietnam(clock));
 
-        var restarted = new DemoTimeProvider(real, file, new DateOnly(2026, 12, 20));
-        Assert.Equal(new DateOnly(2027, 1, 17), restarted.Date);
-        Assert.Equal(new DateOnly(2027, 1, 17), RoundRules.TodayVietnam(restarted));
-
-        restarted.SetDate(null);
-        Assert.Equal(real.GetUtcNow(), restarted.GetUtcNow());
-        Assert.Null(new DemoTimeProvider(real, file, new DateOnly(2026, 12, 20)).Date);
+        clock.SetDate(null);
+        Assert.Equal(real.GetUtcNow(), clock.GetUtcNow());
+        // Khởi động lại: về ngày đầu của đợt demo.
+        Assert.Equal(new DateOnly(2026, 12, 20), new DemoTimeProvider(real, new DateOnly(2026, 12, 20)).Date);
     }
 
     [Fact]

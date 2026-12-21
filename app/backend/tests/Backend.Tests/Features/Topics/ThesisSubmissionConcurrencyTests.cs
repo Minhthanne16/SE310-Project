@@ -53,7 +53,7 @@ public sealed class ThesisSubmissionConcurrencyTests
             topicId = topic.Id;
             first = new TopicSubmission
             {
-                TopicId = topic.Id, Kind = SubmissionKind.Thesis, VersionNo = 1,
+                TopicId = topic.Id, Kind = SubmissionKind.Final, VersionNo = 1,
                 SubmittedById = student, FileName = "v1.pdf", ObjectKey = "thesis-v1", SizeBytes = 10
             };
             db.AddRange(round, topic, first);
@@ -73,7 +73,7 @@ public sealed class ThesisSubmissionConcurrencyTests
 
         var upload = new SubmissionRepository(uploadDb).AddReportAsync(new TopicSubmission
         {
-            TopicId = topicId, Kind = SubmissionKind.Thesis, SubmittedById = student,
+            TopicId = topicId, Kind = SubmissionKind.Final, SubmittedById = student,
             FileName = "v2.pdf", ObjectKey = "thesis-v2", SizeBytes = 10
         }, History("Upload v2"));
 
@@ -101,12 +101,14 @@ public sealed class ThesisSubmissionConcurrencyTests
         Assert.False(await locking!);
         await using var check = new ApplicationDbContext(options);
         Assert.Null((await check.ThesisTopics.SingleAsync(t => t.Id == topicId)).FinalThesisSubmissionId);
-        Assert.Equal(2, await check.TopicSubmissions.CountAsync(s => s.TopicId == topicId && s.Kind == SubmissionKind.Thesis));
+        Assert.Equal(2, await check.TopicSubmissions.CountAsync(s => s.TopicId == topicId && s.Kind == SubmissionKind.Final));
 
         // Chạy lại với bản mới nhất thì chốt đúng v2, và chạy lặp không chốt thêm lần nữa.
         var v2 = await check.TopicSubmissions.Where(s => s.TopicId == topicId).OrderByDescending(s => s.VersionNo).FirstAsync();
         await using var retryDb = new ApplicationDbContext(options);
         var repo = new SubmissionRepository(retryDb);
+        // Thành viên giữ bản cũ trên màn hình cũng không chốt được bản cũ (PDR-090).
+        Assert.False(await repo.LockThesisAsync(topicId, first.Id, student, now, History("Manual lock v1")));
         Assert.True(await repo.LockThesisAsync(topicId, v2.Id, null, now, History("Auto lock v2")));
         Assert.False(await repo.LockThesisAsync(topicId, v2.Id, null, now, History("Auto lock again")));
         await using var final = new ApplicationDbContext(options);

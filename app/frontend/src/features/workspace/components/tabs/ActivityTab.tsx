@@ -111,7 +111,10 @@ export const ActivityTab: React.FC<ActivityTabProps> = ({
   let finalChipClass = 'app-chip-disabled';
   if (outlineApproved) {
     const vCount = finalSub?.versions.length ?? 0;
-    if (finalOpenRequests > 0) {
+    if (finalSub?.versions.some((v) => v.isFinal)) {
+      finalChipText = 'Đã chốt bản cuối';
+      finalChipClass = 'app-chip-active';
+    } else if (finalOpenRequests > 0) {
       finalChipText = `Cần chỉnh sửa · ${finalOpenRequests} yêu cầu`;
       finalChipClass = 'app-chip-pending';
     } else if (vCount > 0) {

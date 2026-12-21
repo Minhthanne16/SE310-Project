@@ -28,7 +28,7 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
 
     public Task<TopicSubmission?> GetReportAsync(Guid id, CancellationToken cancellationToken = default) =>
         context.TopicSubmissions.AsNoTracking().FirstOrDefaultAsync(
-            s => s.Id == id && (s.Kind == SubmissionKind.Midterm || s.Kind == SubmissionKind.Final || s.Kind == SubmissionKind.Final), cancellationToken);
+            s => s.Id == id && (s.Kind == SubmissionKind.Midterm || s.Kind == SubmissionKind.Final || s.Kind == SubmissionKind.Thesis), cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, SubmitterInfo>> GetSubmittersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
     {
@@ -183,9 +183,9 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
         var changed = await context.ThesisTopics.Where(t => t.Id == topicId && t.FinalThesisSubmissionId == null &&
             t.Status != TopicStatus.Ineligible && t.Status != TopicStatus.Completed &&
             (actorId == null || !context.RevisionRequests.Any(r => r.TopicId == t.Id && r.Kind == SubmissionKind.Final && r.ResolvedAt == null)) &&
-            context.TopicSubmissions.Any(s => s.Id == submissionId && s.TopicId == t.Id && s.Kind == SubmissionKind.Final) &&
-            (actorId != null || context.TopicSubmissions.Where(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Final)
-                .OrderByDescending(s => s.VersionNo).Select(s => s.Id).FirstOrDefault() == submissionId))
+            // PDR-090: chỉ chốt bản mới nhất, kể cả khi bản khác vừa được nộp sau lúc đọc.
+            context.TopicSubmissions.Where(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Final)
+                .OrderByDescending(s => s.VersionNo).Select(s => s.Id).FirstOrDefault() == submissionId)
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.FinalThesisSubmissionId, submissionId)
                 .SetProperty(t => t.FinalThesisLockedAt, now).SetProperty(t => t.FinalThesisLockedById, actorId), cancellationToken);
         if (changed == 0) return false;

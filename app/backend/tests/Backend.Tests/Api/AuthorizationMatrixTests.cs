@@ -64,10 +64,9 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
     public async Task PublicArchiveIsRateLimitedPerIp()
     {
         using var client = _factory.WithWebHostBuilder(_ => { }).CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
-        var codes = new List<System.Net.HttpStatusCode>();
-        for (var i = 0; i < 61; i++) codes.Add((await client.GetAsync("/api/topics/archive")).StatusCode);
-        Assert.All(codes.Take(60), c => Assert.NotEqual(System.Net.HttpStatusCode.TooManyRequests, c));
-        Assert.Equal(System.Net.HttpStatusCode.TooManyRequests, codes[60]);
+        // Gửi song song: test không có database, trên Windows mỗi lượt chờ kết nối vài giây nên chạy lần lượt sẽ vượt cửa sổ 1 phút.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 61).Select(_ => client.GetAsync("/api/topics/archive")));
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.TooManyRequests);
     }
 
     private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
