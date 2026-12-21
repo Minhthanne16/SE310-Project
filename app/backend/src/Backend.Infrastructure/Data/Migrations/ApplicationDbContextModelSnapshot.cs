@@ -1348,7 +1348,7 @@ namespace Backend.Infrastructure.Data.Migrations
                     b.HasIndex("GroupId")
                         .IsUnique()
                         .HasDatabaseName("IX_ThesisTopics_ActiveGroupId")
-                        .HasFilter("\"GroupId\" IS NOT NULL AND \"Status\" IN ('PendingApproval', 'Registered', 'Rejected')");
+                        .HasFilter("\"GroupId\" IS NOT NULL AND \"Status\" IN ('PendingApproval', 'Registered')");
 
                     b.HasIndex("ReviewerId");
 

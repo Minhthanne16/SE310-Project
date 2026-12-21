@@ -619,6 +619,27 @@ public sealed class TopicWorkflowTests : IDisposable
             n => n.Text.Contains("đã được chấp nhận") && n.Text.Contains("đã hủy"));
     }
 
+    [Fact]
+    public async Task AGroupWhoseProposalWasRejectedCanProposeAgainOrRegisterAnotherTopic()
+    {
+        var w = await OpenRound();
+        var published = await Submit(w);
+        await Publish(w);
+        var input = new ProposalInputDto
+        {
+            RoundId = w.RoundId, SupervisorId = w.Lecturer, Title = "Đề xuất bị từ chối", Field = "CNPM", Description = "Mô tả"
+        };
+        var first = (await Send(new CreateProposalCommand(w.Student, input))).Response.Data!;
+        await Send(new RejectProposalCommand(w.Lecturer, first.Id, null));
+
+        var again = await Send(new CreateProposalCommand(w.Student, input));
+        Assert.Equal(TopicResultStatus.Created, again.Status);
+        await Send(new RejectProposalCommand(w.Lecturer, again.Response.Data!.Id, null));
+
+        var registered = await Send(new RegisterTopicCommand(w.Student, published.Id, null));
+        Assert.Equal(TopicResultStatus.Ok, registered.Status);
+    }
+
     [Fact]
     public async Task EachRejectionNotifiesTheGroupAndTheProposalIsRejectedOnlyWhenNoLecturerIsLeft()
     {

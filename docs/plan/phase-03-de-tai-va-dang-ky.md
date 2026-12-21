@@ -72,6 +72,7 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 **Acceptance criteria:**
 - [x] Đề xuất được chấp nhận chuyển `Đã đăng ký` đúng một lần; từ chối giữ lý do và lịch sử; người khác không duyệt được. *(QA 14/12: `TopicWorkflowTests.AProposalIsAcceptedExactlyOnceAndItsHistoryIsVisibleToAcademicAffairs`, `OnlyTheNamedSupervisorAcceptsOrRejectsAndRejectionKeepsItsReason`, `ProposalConcurrencyTests` và `RegistrationConcurrencyTests.AnAcceptWaitingOnTheLockNeverCommitsAfterTheDeadline` đều đạt trong 801/801 test backend Release, 0 skip.)*
 - [x] Hủy khi còn chờ được lưu `Đã hủy` với người/thời điểm; hủy sau khi GV xử lý hoặc hủy lặp bị từ chối; đề xuất lại dùng cùng nhóm/thành viên/đại diện, không sinh nhóm thứ hai.
+  > 2026-12-21 (PDR-093): sửa lỗi nhóm kẹt sau khi đề xuất bị từ chối. Test `AGroupWhoseProposalWasRejectedCanProposeAgainOrRegisterAnotherTopic` và `StudentProposalsPage.test.tsx` đạt; Migration `AllowNewTopicAfterRejectedProposal` đã chạy trên PostgreSQL 17 local; 877/884 test backend đạt trên PostgreSQL (0 skip, 7 test rớt cũng rớt trên main khi chạy bằng runtime .NET 11); đã thử trên app: từ chối, đề xuất lại, từ chối, ghi danh.
 
 **Verification:** Test chuỗi tạo → sửa → chấp nhận/từ chối/hủy, quyền sai, xử lý đồng thời và lịch sử GV/Giáo vụ.
 
