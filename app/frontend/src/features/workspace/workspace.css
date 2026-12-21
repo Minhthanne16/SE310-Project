@@ -733,10 +733,45 @@
   display: none;
 }
 
-/* Giảng viên được mời của đề xuất (PDR-092): tên và trạng thái trên một dòng. */
-.wsp-invite-head {
+/* Giảng viên được mời và Lịch sử xử lý của đề xuất (PDR-092): danh sách có khung. */
+.wsp-framed-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.wsp-framed-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  font-size: var(--font-size-body);
+  color: var(--ink-2);
+}
+
+.wsp-framed-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.wsp-framed-list strong {
+  color: var(--ink);
+}
+
+.wsp-framed-list .wsp-framed-row {
+  flex-direction: row;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wsp-framed-meta {
+  font-size: var(--font-size-caption);
+  color: var(--muted);
 }

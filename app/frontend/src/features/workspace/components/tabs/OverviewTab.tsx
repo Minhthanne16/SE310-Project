@@ -116,21 +116,15 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           <h2 id="wsp-invites-title" className="wsp-overview-section-title">
             Giảng viên được mời
           </h2>
-          <ul className="wsp-reg-history" aria-label="Giảng viên được mời">
+          <ul className="wsp-framed-list" aria-label="Giảng viên được mời">
             {invitations.map((item) => (
-              <li key={item.lecturer.id}>
-                <span className="wsp-invite-head">
-                  <strong>{`${item.lecturer.name} · ${item.lecturer.code}`}</strong>
-                  <span
-                    className={`app-chip ${INVITATION_LABEL[item.status].tone}`}
-                  >
-                    {INVITATION_LABEL[item.status].text}
-                  </span>
+              <li key={item.lecturer.id} className="wsp-framed-row">
+                <span>{`${item.lecturer.name} · ${item.lecturer.code}`}</span>
+                <span
+                  className={`app-chip ${INVITATION_LABEL[item.status].tone}`}
+                >
+                  {INVITATION_LABEL[item.status].text}
                 </span>
-                {item.respondedAt && item.status !== 'Cancelled' && (
-                  <span>{`Trả lời ${formatDateTime(item.respondedAt)}`}</span>
-                )}
-                {item.reason && <span>{`Lý do: ${item.reason}`}</span>}
               </li>
             ))}
           </ul>
@@ -148,11 +142,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           >
             Lịch sử xử lý
           </h2>
-          <ul className="wsp-reg-history" aria-label="Lịch sử xử lý">
+          <ul className="wsp-framed-list" aria-label="Lịch sử xử lý">
             {topic.history.map((entry) => (
               <li key={entry.id}>
                 <strong>{entry.action}</strong>
-                <span>{`${formatDateTime(entry.at)} · ${entry.actor}`}</span>
+                <span className="wsp-framed-meta">{`${formatDateTime(entry.at)} · ${entry.actor}`}</span>
                 {entry.detail && <span>{entry.detail}</span>}
               </li>
             ))}

@@ -42,7 +42,7 @@ it('shows invited lecturers and the proposal history (PDR-092)', () => {
   );
   const invites = screen.getByRole('list', { name: 'Giảng viên được mời' });
   expect(within(invites).getByText('Từ chối')).toBeInTheDocument();
-  expect(within(invites).getByText('Lý do: Đủ nhóm')).toBeInTheDocument();
+  expect(within(invites).queryByText(/Đủ nhóm/)).toBeNull(); // lý do chỉ ở Lịch sử xử lý
   expect(within(invites).getByText('Chờ trả lời')).toBeInTheDocument();
   expect(
     within(screen.getByRole('list', { name: 'Lịch sử xử lý' })).getByText(
