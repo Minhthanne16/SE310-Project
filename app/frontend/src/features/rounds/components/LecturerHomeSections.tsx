@@ -60,7 +60,7 @@ export const LecturerHomeSections: React.FC<{
                 <RoleChips roles={round.roles} />
                 <Link
                   href={`/gv/dot/${encodeURIComponent(round.roundId)}`}
-                  className="home-attention-round"
+                  className="home-attention-round home-attention-link"
                 >
                   {round.name}
                 </Link>
@@ -108,7 +108,10 @@ export const LecturerHomeSections: React.FC<{
                   </span>
                   {task.role && <RoleChips roles={[task.role]} />}
                   <span className="home-attention-round">{task.roundName}</span>
-                  <Link href={task.target} className="home-attention-msg">
+                  <Link
+                    href={task.target}
+                    className="home-attention-msg home-attention-link"
+                  >
                     {task.text}
                   </Link>
                 </div>

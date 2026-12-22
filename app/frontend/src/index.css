@@ -2391,6 +2391,13 @@ textarea:disabled,
   margin-top: 12px;
 }
 
+/* Liên kết dạng chữ trong danh sách trang chủ Giảng viên: vùng bấm tối thiểu 40px. */
+.home-attention-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+
 a.home-attention-msg:hover {
   color: var(--ink);
 }

@@ -1294,7 +1294,15 @@
   color: var(--ink);
 }
 
+.tpc-status-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .tpc-rep {
+  white-space: nowrap;
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: var(--info-bg);
