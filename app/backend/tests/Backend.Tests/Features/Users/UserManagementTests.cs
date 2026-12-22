@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Backend.Application;
+using Backend.Application.Auth;
 using Backend.Application.Common.Security;
 using Backend.Application.Users;
 using Backend.Domain.Entities;
@@ -51,7 +52,7 @@ public sealed class UserManagementTests
     };
 
     [Fact]
-    public async Task CreateMakesAPendingAccountWithTheUserCodeAsInitialPassword()
+    public async Task CreateMakesAnAccountWithAOneTimeRandomPassword()
     {
         var result = await Create(new CreateUserDto
         {
@@ -65,12 +66,17 @@ public sealed class UserManagementTests
         Assert.Equal("Nguyễn Văn An", dto.FullName);
         Assert.Equal("an.nv@truong.edu.vn", dto.Email);
         Assert.True(dto.IsActive);
-        Assert.True(dto.MustChangePassword);
+        Assert.False(dto.MustChangePassword);
         Assert.False(dto.HasData);
         // Trường không thuộc vai trò bị bỏ.
         Assert.Null(dto.Department);
         var saved = _users.All().Single(u => u.Id == dto.Id);
-        Assert.Equal("hash:22520001", saved.PasswordHash);
+        // PDR-088: mật khẩu ngẫu nhiên trả một lần, không phải mã sinh viên; có chữ và số, đạt chính sách.
+        Assert.NotNull(dto.InitialPassword);
+        Assert.Equal($"hash:{dto.InitialPassword}", saved.PasswordHash);
+        Assert.NotEqual("22520001", dto.InitialPassword);
+        Assert.InRange(dto.InitialPassword!.Length, PasswordPolicy.MinLength, PasswordPolicy.MaxLength);
+        Assert.True(PasswordPolicy.HasLetterAndDigit(dto.InitialPassword));
         var audit = Assert.Single(_users.Audits);
         Assert.Equal(UserAuditActions.Created, audit.Action);
         Assert.Equal(_staff.Id, audit.ActorUserId);
@@ -170,7 +176,7 @@ public sealed class UserManagementTests
         Assert.Null(user.ActivationCodeExpiresAt);
         Assert.Null(user.ActivationCodeSentAt);
         Assert.Equal(0, user.ActivationCodeFailedAttempts);
-        Assert.True(user.MustChangePassword);
+        Assert.False(user.MustChangePassword);
     }
 
     [Fact]
@@ -205,6 +211,7 @@ public sealed class UserManagementTests
         var created = (await Create(NewStudent())).Response.Data!;
         var user = _users.All().Single(u => u.Id == created.Id);
         var stamp = user.SecurityStamp;
+        var passwordHash = user.PasswordHash;
 
         var disabled = await _sender.Send(new SetUserStatusCommand(_staff.Id, created.Id, false));
         Assert.False(disabled.Response.Data!.IsActive);
@@ -212,7 +219,7 @@ public sealed class UserManagementTests
 
         var reactivated = await _sender.Send(new SetUserStatusCommand(_staff.Id, created.Id, true));
         Assert.True(reactivated.Response.Data!.IsActive);
-        Assert.Equal("hash:22520001", user.PasswordHash);
+        Assert.Equal(passwordHash, user.PasswordHash);
         Assert.Equal([UserAuditActions.Created, UserAuditActions.Disabled, UserAuditActions.Reactivated],
             _users.Audits.Select(a => a.Action));
     }
@@ -230,26 +237,47 @@ public sealed class UserManagementTests
     }
 
     [Fact]
-    public async Task DeleteRemovesAnAccountWithoutDataButOnlyDisablesOneWithData()
+    public async Task DeleteRemovesAnAccountWithoutReferencesAndKeepsItsDeletionAudit()
     {
         var free = (await Create(NewStudent())).Response.Data!;
-        var used = (await Create(NewStudent("22520002", "binh@truong.edu.vn"))).Response.Data!;
-        _users.WithRelatedData.Add(used.Id);
 
         var deleted = await _sender.Send(new DeleteUserCommand(_staff.Id, free.Id));
-        var disabled = await _sender.Send(new DeleteUserCommand(_staff.Id, used.Id));
 
+        Assert.Equal(UserCommandStatus.Ok, deleted.Status);
         Assert.Equal(DeleteUserHandler.Deleted, deleted.Response.Data!.Result);
         Assert.DoesNotContain(_users.All(), u => u.Id == free.Id);
-        Assert.Equal(DeleteUserHandler.Disabled, disabled.Response.Data!.Result);
-        Assert.False(_users.All().Single(u => u.Id == used.Id).IsActive);
-        Assert.True((await _sender.Send(new ListUsersQuery())).Data!.Single(u => u.Id == used.Id).HasData);
-        // Lịch sử xóa còn lại sau khi tài khoản đã mất.
-        Assert.Contains(_users.Audits, a => a.TargetUserId == free.Id && a.Action == UserAuditActions.Deleted);
+        var audit = Assert.Single(_users.Audits, a => a.Action == UserAuditActions.Deleted);
+        Assert.Equal((free.Id, _staff.Id, UserAuditActions.Deleted), (audit.TargetUserId, audit.ActorUserId, audit.Action));
+        Assert.Equal(UserCommandStatus.NotFound,
+            (await _sender.Send(new DeleteUserCommand(_staff.Id, free.Id))).Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteRejectsReferencedAccountsWithoutChangingStatusSessionsOrAudit(bool active)
+    {
+        var user = _users.Add("22520002", "binh@truong.edu.vn", "password1", UserRole.Student, mustChange: false);
+        user.IsActive = active;
+        _users.WithRelatedData.Add(user.Id);
+        var stamp = user.SecurityStamp;
+        var updatedAt = user.UpdatedAt;
+
+        var result = await _sender.Send(new DeleteUserCommand(_staff.Id, user.Id));
+
+        Assert.False(result.Response.Success);
+        Assert.Equal(UserCommandStatus.Conflict, result.Status);
+        Assert.Null(result.Response.Data);
+        Assert.Contains("Vô hiệu hóa", result.Response.Message);
+        Assert.Same(user, _users.All().Single(u => u.Id == user.Id));
+        Assert.Equal(active, user.IsActive);
+        Assert.Equal(stamp, user.SecurityStamp);
+        Assert.Equal(updatedAt, user.UpdatedAt);
+        Assert.Empty(_users.Audits);
     }
 
     [Fact]
-    public async Task ResetToUserCodeForcesAPasswordChangeAndEndsOpenSessions()
+    public async Task ResetToRandomPasswordEndsOpenSessionsWithoutForcingAStudentToChange()
     {
         var created = (await Create(NewStudent())).Response.Data!;
         var user = _users.All().Single(u => u.Id == created.Id);
@@ -261,13 +289,25 @@ public sealed class UserManagementTests
         var result = await _sender.Send(new ResetUserPasswordCommand(_staff.Id, created.Id, null));
 
         Assert.Equal(UserCommandStatus.Ok, result.Status);
-        Assert.Equal("hash:22520001", user.PasswordHash);
-        Assert.True(user.MustChangePassword);
+        Assert.NotNull(result.Response.Data!.InitialPassword);
+        Assert.Equal($"hash:{result.Response.Data.InitialPassword}", user.PasswordHash);
+        Assert.False(user.MustChangePassword); // sinh viên vào thẳng bằng mật khẩu mới (PDR-083)
         Assert.Null(user.ActivationCodeHash);
         Assert.NotEqual(stamp, user.SecurityStamp);
         var audit = _users.Audits.Last();
         Assert.Equal(UserAuditActions.PasswordReset, audit.Action);
         Assert.DoesNotContain("matkhau", audit.Details!);
+    }
+
+    [Fact]
+    public async Task ResetOfALecturerStillForcesAPasswordChange()
+    {
+        var lecturer = _users.Add("GV0201", "gv0201@truong.edu.vn", "matkhau123", UserRole.Lecturer, mustChange: false);
+
+        var result = await _sender.Send(new ResetUserPasswordCommand(_staff.Id, lecturer.Id, null));
+
+        Assert.Equal(UserCommandStatus.Ok, result.Status);
+        Assert.True(lecturer.MustChangePassword);
     }
 
     [Fact]
@@ -285,7 +325,7 @@ public sealed class UserManagementTests
         Assert.Equal(UserCommandStatus.Rejected, sameAsCode.Status);
         Assert.Equal(UserCommandStatus.Ok, custom.Status);
         Assert.Equal("hash:matkhau123", user.PasswordHash);
-        Assert.True(user.MustChangePassword);
+        Assert.False(user.MustChangePassword);
         Assert.DoesNotContain(_users.Audits, a => a.Details?.Contains("matkhau123") == true);
     }
 

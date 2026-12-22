@@ -2,9 +2,17 @@
 
 ## Mục tiêu
 
+**Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Trần mới là 2 sinh viên. Tiêu chí max=3 trong ghi chú lịch sử thay bằng ca từ chối nhóm 3 sinh viên ở luồng mới. CP03 vẫn cần nghiệm thu browser nhóm 1 và 2 người.
+
+> **Cập nhật 2026-12-15 (S01, S02):** giữ chỗ `Confirmed` mất nhóm đọc là `Cancelled` ở danh sách sinh viên, danh sách đề tài của Giáo vụ/giảng viên và số chỗ trống (`TopicReservationTests.LegacyConfirmedInvitationWithoutGroupReadsAsCancelledEverywhere`, DB không đổi, xác nhận lại vẫn 409). Test tái hiện S02 trên PostgreSQL thật (hạn bị rút trong lúc chờ khóa) đỏ ở ghi danh, hủy và xác nhận giữ chỗ, đã xanh sau khi nạp lại mốc dưới khóa. CP03 vẫn chưa đóng: thiếu kiểm tra trình duyệt nhóm 3 sinh viên.
+> **Rà soát 2026-12-14 trên `bd66fb4`:** xác nhận cũ của đề tài đã trả nhóm không còn giữ chỗ. Tạo và sửa đề xuất, từ chối lời mời kiểm lại hạn sau khi chờ ghi. Hai tác vụ hết hạn đọc lại mốc đăng ký dưới khóa trước khi ghi trạng thái và lịch sử. Xem [bằng chứng B02/B06/B08](hoan-thien-sau-qa-2026-12-09/02-de-tai-giu-cho-va-tai-lieu.md). CP03 vẫn cần kiểm thử trình duyệt với nhóm 3 sinh viên.
+> **Cập nhật 2026-12-12 (phần 2/4, PR #67):** Khóa gửi/sửa/công bố đề tài theo cửa sổ (GV chỉ xem sau công bố), sức chứa giữ chỗ, giải phóng lời mời, confirm sau hủy và job tự đóng đăng ký đã có test (SQLite và PostgreSQL thật). CP03 chưa đóng: còn thiếu kiểm tra trình duyệt cho max=3.
+
 Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa của đợt (PDR-069), ghi danh, giữ chỗ (PDR-068) hoặc đề xuất; bảo đảm một đề tài không bị hai nhóm nhận và toàn bộ lịch sử được giữ.
 
 ## Step P03-S01 — Đề tài của giảng viên và công bố danh sách
+
+**Quyết định 2026-12-15 theo [PDR-085](../decisions/PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Còn triển khai gia hạn ngày kết thúc đăng ký khi lỡ công bố, kèm lý do và lịch sử, giữ quy tắc không thu hồi công bố. **Cập nhật 2026-12-15 (audit B08):** đã có endpoint `POST /api/rounds/{id}/extend-registration`, hộp thoại “Gia hạn đăng ký”, audit `RegistrationExtended` và test (`RegistrationExtensionTests`, `RoundApiTests`, `RoundTopicsTab.test.tsx`); chưa mở lại dữ liệu đã đóng theo hạn cũ nên chưa tick các mục liên quan.
 
 **Tham chiếu:** [BUSINESS_RULES — Đợt, đề tài và nhóm](../requirements/BUSINESS_RULES.md), [DESIGN — GV Đề tài/Giáo vụ Đề tài](../DESIGN/03-dac-ta-man-hinh.md).
 
@@ -24,6 +32,8 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 
 **Quy tắc bổ sung 2026-11-18 (PDR-048/053/064, cần triển khai/kiểm chứng):** GV bị khóa thêm/sửa/xóa từ khi hết mốc gửi đề tài, dù chưa công bố; Giáo vụ không công bố sớm, chỉ công bố thủ công trong cửa sổ sau hạn GV gửi và trước hạn đăng ký. Trạng thái hết hạn đăng ký phải lưu CSDL và lịch sử bằng tác vụ tự động thay vì chỉ tính khi đọc. Các tiêu chí `[x]` phía trên phản ánh kiểm chứng trước quyết định mới, **chưa xác nhận** các nhánh thời hạn và khóa thao tác mới.
 
+**Bổ sung 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** GV nhập đề tài từ Excel (tệp mẫu, kiểm tra MSSV có trong đợt, dòng lỗi bỏ qua). Test: `TopicWorkflowTests.ImportSkipsRowsWithStudentCodesOutsideTheRoundAndSendsTheRest`, `TopicImportDialog.test.tsx`. Chưa thử trên trình duyệt.
+
 **Dependencies:** `CP02`.
 
 ## Step P03-S02 — Ghi danh nhóm vào đề tài công bố
@@ -34,7 +44,7 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 - [ ] Xác thực thành viên thuộc đợt, chưa có nhóm, từ 1 đến số tối đa của đợt (PDR-069), có một đại diện; chỉ người được phép gửi yêu cầu. *(Audit 29/11: PDR-069: frontend giới hạn cứng một thành viên bổ sung. )*
 - [x] Thiết kế ràng buộc database/transaction cho cạnh tranh ghi danh và thao tác lặp; lưu lịch sử từng thành viên.
 - [x] Dựng tìm kiếm, chi tiết, xác nhận ghi danh và lỗi đề tài vừa được nhóm khác nhận.
-- [x] Triển khai hủy ghi danh theo PDR-047: bất kỳ thành viên nào thao tác khi đợt còn mở đăng ký và nhóm chưa nộp đề cương; giữ nguyên nhóm và lịch sử, đề tài quay lại `Chưa đăng ký`.
+- [x] Triển khai hủy ghi danh theo PDR-047: chỉ đại diện thao tác (sửa 2026-12-12; trước đó bất kỳ thành viên) khi đợt còn mở đăng ký và nhóm chưa nộp đề cương; giữ nguyên nhóm và lịch sử, đề tài quay lại `Chưa đăng ký`.
 
 **Acceptance criteria:**
 - [x] Hai nhóm ghi danh đồng thời: đúng một nhóm thành công; nhóm thua nhận lỗi rõ và có thể làm mới danh sách.
@@ -56,18 +66,21 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 
 **Công việc:**
 - [x] Giữ PDR-012: chỉ hủy khi Chờ GV duyệt, lưu đề xuất `Đã hủy` trong lịch sử và ẩn khỏi danh sách chờ; giữ nguyên nhóm, cho đề xuất lại bằng nhóm đó ngay khi đợt còn mở và không có đơn khác đang hoạt động.
-- [ ] Triển khai tạo/sửa/hủy theo quyết định; chỉ GVHD được nêu trong đề xuất chấp nhận/từ chối, từ chối bắt buộc lý do. *(Audit 29/11: TopicProposalRequests chưa kiểm tra hạn quyết định; cần test race sau khi khóa. )*
+- [ ] Triển khai tạo/sửa/hủy theo quyết định; chỉ GVHD được nêu trong đề xuất chấp nhận/từ chối, từ chối bắt buộc lý do. *(Cập nhật 14/12: backend đã có ca chờ khóa cho tạo/sửa đề xuất và duyệt. Còn kiểm xuyên suốt luồng SV/GV trên trình duyệt.)*
 - [x] Thêm màn GV xử lý và SV theo dõi; ghi lịch sử người/thời điểm/lý do.
 
 **Acceptance criteria:**
-- [ ] Đề xuất được chấp nhận chuyển `Đã đăng ký` đúng một lần; từ chối giữ lý do và lịch sử; người khác không duyệt được. *(Audit 29/11: Full PostgreSQL 492/492 sau build tuần tự đã đạt, gồm ProposalConcurrencyTests; còn R04 về hạn quyết định và recheck thời hạn sau lock, cần regression riêng.)*
+- [x] Đề xuất được chấp nhận chuyển `Đã đăng ký` đúng một lần; từ chối giữ lý do và lịch sử; người khác không duyệt được. *(QA 14/12: `TopicWorkflowTests.AProposalIsAcceptedExactlyOnceAndItsHistoryIsVisibleToAcademicAffairs`, `OnlyTheNamedSupervisorAcceptsOrRejectsAndRejectionKeepsItsReason`, `ProposalConcurrencyTests` và `RegistrationConcurrencyTests.AnAcceptWaitingOnTheLockNeverCommitsAfterTheDeadline` đều đạt trong 801/801 test backend Release, 0 skip.)*
 - [x] Hủy khi còn chờ được lưu `Đã hủy` với người/thời điểm; hủy sau khi GV xử lý hoặc hủy lặp bị từ chối; đề xuất lại dùng cùng nhóm/thành viên/đại diện, không sinh nhóm thứ hai.
+  > 2026-12-21 (PDR-093): sửa lỗi nhóm kẹt sau khi đề xuất bị từ chối. Test `AGroupWhoseProposalWasRejectedCanProposeAgainOrRegisterAnotherTopic` và `StudentProposalsPage.test.tsx` đạt; Migration `AllowNewTopicAfterRejectedProposal` đã chạy trên PostgreSQL 17 local; 877/884 test backend đạt trên PostgreSQL (0 skip, 7 test rớt cũng rớt trên main khi chạy bằng runtime .NET 11); đã thử trên app: từ chối, đề xuất lại, từ chối, ghi danh.
 
 **Verification:** Test chuỗi tạo → sửa → chấp nhận/từ chối/hủy, quyền sai, xử lý đồng thời và lịch sử GV/Giáo vụ.
 
 *(2026-11-10: API `api/topics/proposals` bảo vệ theo vai trò và kiểm tra GVHD tại handler; chuyển trạng thái có điều kiện trong transaction để chỉ một thao tác thắng. UI: SV `/sv/don-dang-ky`, GV `/gv/de-xuat`; cả hai hiển thị lịch sử. Test handler SQLite bao phủ chuỗi/quyền/lịch sử; test PostgreSQL tùy chọn (`RegistrationConcurrencyTests`) bao phủ đua duyệt–hủy và đề xuất lại đồng thời. Chạy toàn bộ kịch bản PostgreSQL bằng `app/scripts/test-ghi-danh.ps1` khi có Docker.)*
 
 **Quy tắc bổ sung 2026-11-18 (PDR-064, cần triển khai/kiểm chứng):** tự hủy đề xuất còn `Chờ GV duyệt` khi hết hạn, giữ nhóm/lịch sử và chặn GV duyệt/từ chối sau hạn. Test cũ về hủy thủ công/chuyển trạng thái cạnh tranh chưa chứng minh nhánh tự hủy của hệ thống.
+
+**Bổ sung 2026-12-21 ([PDR-092](../decisions/PDR-092-nhap-de-tai-excel-va-de-xuat-nhieu-giang-vien.md)):** đề xuất gửi được tới nhiều GV (bảng `ProposalInvitations`), GV nhận trước thì hướng dẫn và lời mời khác hủy; lý do từ chối không bắt buộc (thay "từ chối bắt buộc lý do" ở trên). Test: `TopicWorkflowTests.AProposalSentToSeveralLecturersGoesToTheFirstWhoAcceptsAndCancelsTheOthers`, `EachRejectionNotifiesTheGroupAndTheProposalIsRejectedOnlyWhenNoLecturerIsLeft`, `ProposalFormDialog.test.tsx`, `LecturerProposalsPage.test.tsx`. Chưa thử trên trình duyệt; mục chưa tick giữ nguyên.
 
 **Dependencies:** `P03-S02`; PDR-012.
 
@@ -76,3 +89,5 @@ Tạo được đề tài công bố, nhóm từ 1 đến số SV tối đa củ
 - [ ] Một nhóm 1 SV và một nhóm 2 SV đi hết luồng ghi danh hoặc đề xuất; lỗi cạnh tranh được xử lý nhất quán.
 - [ ] Giáo vụ/GV/SV thấy cùng trạng thái và lịch sử tương ứng với quyền.
 - [ ] PDR-012 và R12 đã được xử lý trong tài liệu và test.
+
+> **Ghi chú 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** các route Sinh viên nêu ở mục này (`/sv/dang-ky`, `/sv/don-dang-ky`, `/sv/de-tai`) nay chuyển hướng; danh sách đề tài và đề xuất của Sinh viên là tab của `/sv/dot/{id}`. Trạng thái các bước phía trên không đổi.

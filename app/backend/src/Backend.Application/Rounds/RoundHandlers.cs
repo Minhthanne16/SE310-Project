@@ -60,7 +60,7 @@ internal static class RoundMapping
             RecipientUserId = p.UserId,
             Kind = NotificationKinds.Schedule,
             Text = $"Đợt khóa luận “{round.Name}” đã mở.",
-            Href = p.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : "/sv",
+            Href = p.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : RoundMapping.StudentRoundHref(round.Id),
             CreatedAt = now
         }).ToList();
     }
@@ -92,7 +92,7 @@ internal static class RoundMapping
                 SenderUserId = actorId,
                 Kind = NotificationKinds.Deadline,
                 Text = $"Đợt “{round.Name}” đổi mốc: {string.Join("; ", x.Lines)}.",
-                Href = x.Participant.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : "/sv",
+                Href = x.Participant.Kind == ParticipantKind.Lecturer ? RoundMapping.LecturerRoundHref(round.Id) : RoundMapping.StudentRoundHref(round.Id),
                 CreatedAt = now
             }).ToList();
     }
@@ -100,6 +100,10 @@ internal static class RoundMapping
     // Đợt Nháp chỉ Giáo vụ thấy (docs/DESIGN/03); GV/SV thấy đợt đã mở mà mình có tên.
     // Trang đợt của Giảng viên (PDR-079, P7); liên kết cũ /gv?dot= vẫn được chuyển hướng ở frontend.
     public static string LecturerRoundHref(Guid roundId) => $"/gv/dot/{roundId}";
+
+    // Trang đợt của Sinh viên (PDR-089); href cũ (/sv, /sv/dang-ky, /sv/don-dang-ky) vẫn được frontend chuyển hướng.
+    public static string StudentRoundHref(Guid roundId, string? tab = null) =>
+        tab is null ? $"/sv/dot/{roundId}" : $"/sv/dot/{roundId}?tab={tab}";
 
     public static bool CanView(ThesisRound round, Guid? viewerId) =>
         viewerId is not { } id || (round.Status != RoundStatus.Draft && round.Participants.Any(p => p.UserId == id));
@@ -215,7 +219,7 @@ internal static class RoundMapping
 
     // Cùng quy tắc getUserStatus phía frontend (types/user.ts).
     public static string AccountStatus(User user) =>
-        !user.IsActive ? "Vô hiệu hóa" : user.MustChangePassword ? "Chưa đăng nhập" : "Đang hoạt động";
+        !user.IsActive ? "Vô hiệu hóa" : user.PasswordChangeRequired ? "Chưa đăng nhập" : "Đang hoạt động";
 
     public static ThesisRound NewRound(string name, string program, string periodLabel, ThesisRound? source, ProgramRoundDefaults? defaults = null)
     {
@@ -226,8 +230,8 @@ internal static class RoundMapping
             Program = program,
             PeriodLabel = periodLabel,
             LecturerLoadMin = source?.LecturerLoadMin ?? 0,
-            LecturerLoadMax = source?.LecturerLoadMax ?? 0,
-            MaxGroupSize = source?.MaxGroupSize ?? defaults?.MaxGroupSize ?? 2,
+            LecturerLoadMax = source?.LecturerLoadMax ?? RoundRules.DefaultLecturerLoadMax,
+            MaxGroupSize = RoundRules.EffectiveMaxGroupSize(source?.MaxGroupSize ?? defaults?.MaxGroupSize ?? RoundRules.DefaultMaxGroupSize),
             GradingConfig = source?.GradingConfig.Clone() ?? (defaults is not null ? new RoundGradingConfig
             {
                 WeightChair = defaults.WeightChair,
@@ -341,20 +345,40 @@ public sealed class UpdateRoundHandler(IRoundRepository repository, TimeProvider
         if (await repository.NameExistsAsync(normalized, round.Id, cancellationToken))
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.DuplicateNameMessage);
 
-        round.Name = name;
-        round.NormalizedName = normalized;
-        round.Program = request.Round.Program.Trim();
-        round.PeriodLabel = RoundRules.NormalizeText(request.Round.PeriodLabel);
-        round.LecturerLoadMin = request.Round.LecturerLoadMin ?? round.LecturerLoadMin;
-        round.LecturerLoadMax = request.Round.LecturerLoadMax ?? round.LecturerLoadMax;
-        round.MaxGroupSize = request.Round.MaxGroupSize ?? round.MaxGroupSize;
-        round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
-        if (request.Round.SaveGroupSizeAsProgramDefault)
-            await repository.StageProgramGroupSizeAsync(round.Program, round.MaxGroupSize, request.ActorId,
-                clock.GetUtcNow().UtcDateTime, cancellationToken);
+        if (request.Round.MaxGroupSize is { } requestedMax
+            && (requestedMax < RoundRules.MinGroupSize || requestedMax > RoundRules.MaxGroupSizeLimit))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, RoundRules.MaxGroupSizeRangeMessage, [RoundRules.MaxGroupSizeRangeMessage]);
+
+        var program = request.Round.Program.Trim();
+        var periodLabel = RoundRules.NormalizeText(request.Round.PeriodLabel);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var nextMaxGroupSize = request.Round.MaxGroupSize ?? round.MaxGroupSize;
+        if (request.Round.SaveGroupSizeAsProgramDefault
+            && (nextMaxGroupSize < RoundRules.MinGroupSize || nextMaxGroupSize > RoundRules.MaxGroupSizeLimit))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, RoundRules.MaxGroupSizeRangeMessage, [RoundRules.MaxGroupSizeRangeMessage]);
+        var maxGroupSizeChanged = request.Round.MaxGroupSize is { } reqMax && reqMax != round.MaxGroupSize;
         try
         {
-            await repository.SaveAsync(cancellationToken);
+            var saved = await repository.SaveDraftConfigAsync(
+                round,
+                target =>
+                {
+                    target.Name = name;
+                    target.NormalizedName = normalized;
+                    target.Program = program;
+                    target.PeriodLabel = periodLabel;
+                    target.LecturerLoadMin = request.Round.LecturerLoadMin ?? target.LecturerLoadMin;
+                    target.LecturerLoadMax = request.Round.LecturerLoadMax ?? target.LecturerLoadMax;
+                    target.MaxGroupSize = nextMaxGroupSize;
+                    target.UpdatedAt = now;
+                },
+                request.Round.SaveGroupSizeAsProgramDefault
+                    ? () => repository.StageProgramGroupSizeAsync(program, nextMaxGroupSize, request.ActorId, now, cancellationToken)
+                    : null,
+                cancellationToken);
+            if (!saved)
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict,
+                    maxGroupSizeChanged ? "Đợt đã mở, không sửa số sinh viên tối đa." : RoundRules.NotDraftInfoMessage);
         }
         catch (DuplicateRoundNameException)
         {
@@ -426,6 +450,109 @@ public sealed class UpdateRoundMilestonesHandler(IRoundRepository repository, Ti
         round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
         await repository.SaveAsync(cancellationToken);
         return RoundResult<RoundDto>.Ok(updated, "Đã lưu cấu hình mốc");
+    }
+}
+
+// PDR-091 (chỉ chạy khi bật DEMO_MODE, controller chặn): dời mọi ngày theo lịch của đợt cùng một số ngày để mốc được chọn
+// bắt đầu từ hôm nay. Thứ tự mốc giữ nguyên nên không cần kiểm lại; dữ liệu đã có (bài nộp, điểm) không bị hoàn tác.
+// Không gửi thông báo đổi lịch vì người demo có thể nhảy qua lại nhiều lần.
+public sealed class JumpToMilestoneHandler(IRoundRepository repository, TimeProvider clock)
+    : IRequestHandler<JumpToMilestoneCommand, RoundResult<RoundDto>>
+{
+    public async Task<RoundResult<RoundDto>> Handle(JumpToMilestoneCommand request, CancellationToken cancellationToken)
+    {
+        if (!RoundRules.TryParseKey(request.Key, out var key))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, $"Khóa mốc không hợp lệ: {request.Key}.");
+        var round = await repository.GetByIdAsync(request.Id, cancellationToken);
+        if (round is null)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.NotFound, RoundRules.NotFoundMessage);
+        if (round.Status != RoundStatus.Running)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, "Chỉ đặt mốc hiện tại cho đợt đang diễn ra.");
+        if (round.Milestones.FirstOrDefault(m => m.Key == key)?.StartDate is not { } start)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, $"Mốc “{RoundRules.Name(key)}” chưa có ngày bắt đầu.");
+
+        var today = RoundRules.TodayVietnam(clock);
+        var days = today.DayNumber - start.DayNumber;
+        if (days == 0)
+            return RoundResult<RoundDto>.Ok(RoundMapping.ToDto(round, today), $"“{RoundRules.Name(key)}” đã là mốc hiện tại");
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var previous = RoundMapping.ToDto(round, today).Milestones;
+        foreach (var m in round.Milestones)
+        {
+            m.StartDate = m.StartDate?.AddDays(days);
+            m.EndDate = m.EndDate?.AddDays(days);
+            m.LateEndDate = m.LateEndDate?.AddDays(days);
+            m.UpdatedAt = now;
+        }
+        foreach (var topic in round.Topics.Where(t => t.ThesisExtensionEnd is not null))
+            topic.ThesisExtensionEnd = topic.ThesisExtensionEnd!.Value.AddDays(days);
+        await repository.StageCouncilDateShiftAsync(round.Id, days, cancellationToken);
+        round.UpdatedAt = now;
+        var updated = RoundMapping.ToDto(round, today);
+        repository.AuditMilestones(round.Id, request.ActorId, now, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Demo = true, Key = RoundRules.KeyName(key), Days = days, Before = previous, After = updated.Milestones
+        }));
+        await repository.SaveAsync(cancellationToken);
+        return RoundResult<RoundDto>.Ok(updated, $"Đã đặt “{RoundRules.Name(key)}” làm mốc hiện tại");
+    }
+}
+
+// PDR-085 câu 16: dời ngày kết thúc mốc đăng ký khi lỡ công bố. Chỉ đổi đúng một ngày của mốc; trạng thái đề tài,
+// nhóm, giữ chỗ đã chuyển theo hạn cũ và lịch sử của chúng không bị đụng tới (chưa mở lại dữ liệu cũ).
+// shortcut: kiểm tra "chưa công bố" ngoài khóa, công bố chen giữa vẫn chỉ làm hạn dời đi mà không hại dữ liệu; nâng lên khóa đợt nếu cần.
+public sealed class ExtendRegistrationHandler(IRoundRepository repository, TimeProvider clock)
+    : IRequestHandler<ExtendRegistrationCommand, RoundResult<RoundDto>>
+{
+    public async Task<RoundResult<RoundDto>> Handle(ExtendRegistrationCommand request, CancellationToken cancellationToken)
+    {
+        var round = await repository.GetByIdAsync(request.Id, cancellationToken);
+        if (round is null)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.NotFound, RoundRules.NotFoundMessage);
+        if (round.Status == RoundStatus.Finished)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.FinishedMessage);
+        if (round.TopicsPublishedAt is not null)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.ExtendAfterPublishedMessage);
+
+        var registration = round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.TopicRegistration);
+        if (registration is not { StartDate: not null, EndDate: { } oldEnd })
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.ExtendNeedsRegistrationMessage);
+
+        RoundRules.TryParseDate(request.Input.NewEndDate, out var newEnd);
+        if (newEnd <= oldEnd)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid,
+                $"Hạn mới phải sau hạn đăng ký hiện tại ({oldEnd:dd/MM/yyyy}).");
+
+        // Hạn mới không được vượt ngày bắt đầu của mốc kế tiếp (mặc định mốc sau bắt đầu đúng ngày mốc trước kết thúc),
+        // và toàn bộ dãy mốc vẫn phải qua quy tắc thứ tự hiện có (PDR-067, PDR-085).
+        var next = round.Milestones.Where(m => m.Key > MilestoneKey.TopicRegistration && m.StartDate.HasValue)
+            .OrderBy(m => (int)m.Key).FirstOrDefault();
+        var errors = RoundRules.ValidateMilestones(round.Milestones.OrderBy(m => (int)m.Key).Select(m =>
+            (m.Key, RoundRules.FormatDate(m.StartDate), RoundRules.FormatDate(m.Key == MilestoneKey.TopicRegistration ? newEnd : m.EndDate))),
+            requireAll: false);
+        if (next is { StartDate: { } nextStart } && newEnd > nextStart)
+            errors.Add($"Hạn mới sau ngày bắt đầu mốc “{RoundRules.Name(next.Key)}” ({nextStart:dd/MM/yyyy}). Các mốc phải theo thứ tự thời gian.");
+        if (errors.Count > 0)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, "Hạn mới làm sai thứ tự các mốc", errors);
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var today = RoundRules.TodayVietnam(clock);
+        var previous = RoundMapping.ToDto(round, today).Milestones;
+        registration.EndDate = newEnd;
+        registration.UpdatedAt = now;
+        round.UpdatedAt = now;
+        var updated = RoundMapping.ToDto(round, today);
+        repository.AuditRegistrationExtended(round.Id, request.ActorId, now, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            oldEndDate = RoundRules.FormatDate(oldEnd),
+            newEndDate = RoundRules.FormatDate(newEnd),
+            reason = request.Input.Reason.Trim()
+        }));
+        if (round.Status == RoundStatus.Running)
+            repository.AddNotifications(RoundMapping.MilestoneNotifications(round, previous, updated.Milestones, request.ActorId, now));
+        await repository.SaveAsync(cancellationToken);
+        return RoundResult<RoundDto>.Ok(updated, "Đã gia hạn đăng ký đề tài");
     }
 }
 
@@ -523,27 +650,39 @@ public sealed class PublishRoundTopicsHandler(IRoundRepository repository, TimeP
         if (round.TopicsPublishedAt is not null)
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.AlreadyPublishedMessage);
 
-        // Công bố không bị chặn bởi hạn "GV gửi đề tài", nhưng phải còn thời gian cho sinh viên đăng ký:
+        // PDR-048: chỉ công bố thủ công sau hết hạn "GV gửi đề tài" (không công bố sớm) và trước khi hết hạn đăng ký:
         // đăng ký tự đóng cuối ngày kết thúc mốc "Công bố đề tài · SV đăng ký".
-        var registrationEnd = round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.TopicRegistration)?.EndDate;
-        if (registrationEnd is { } end && end < RoundRules.TodayVietnam(clock))
-            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.RegistrationEndedMessage(end));
+        string? blocked = null;
+        bool InWindow(ThesisRound current)
+        {
+            var today = RoundRules.TodayVietnam(clock);
+            var registrationEnd = TopicRules.MilestoneEnd(current, MilestoneKey.TopicRegistration);
+            blocked = TopicRules.MilestoneEnd(current, MilestoneKey.TopicSubmission) is not null && !TopicRules.SubmissionClosed(current, today)
+                ? TopicRules.SubmissionNotClosedMessage
+                : registrationEnd is { } end && end < today ? RoundRules.RegistrationEndedMessage(end) : null;
+            return blocked is null;
+        }
+        if (!InWindow(round))
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, blocked!);
 
-        if (round.Topics.Count == 0)
-            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, TopicRules.NoTopicsToPublishMessage);
-
-        // Đề tài GV gửi đã ở Chưa đăng ký nên sinh viên ghi danh được ngay; chỉ ghi lịch sử công bố.
+        // Đề tài GV gửi đã ở Chưa đăng ký nên sinh viên ghi danh được ngay; chỉ ghi lịch sử công bố (một transaction, chạy lặp không ghi trùng).
         var now = clock.GetUtcNow().UtcDateTime;
+        switch (await repository.PublishTopicsAsync(round.Id, request.ActorId, now, InWindow, cancellationToken))
+        {
+            case PublishTopicsOutcome.NoTopics:
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, TopicRules.NoTopicsToPublishMessage);
+            case PublishTopicsOutcome.NotAvailable:
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, RoundRules.AlreadyPublishedMessage);
+            case PublishTopicsOutcome.OutsideWindow:
+                return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, blocked!);
+        }
         round.TopicsPublishedAt = now;
         round.UpdatedAt = now;
-        foreach (var topic in round.Topics)
-            topic.History.Add(TopicMapping.History(topic, request.ActorId, TopicHistoryCategories.Status, "Công bố danh sách đề tài", now));
-        await repository.SaveAsync(cancellationToken);
         return RoundResult<RoundDto>.Ok(RoundMapping.ToDto(round, RoundRules.TodayVietnam(clock)), "Đã công bố danh sách đề tài");
     }
 }
 
-public sealed class DeleteRoundHandler(IRoundRepository repository)
+public sealed class DeleteRoundHandler(IRoundRepository repository, TimeProvider clock)
     : IRequestHandler<DeleteRoundCommand, RoundResult<bool>>
 {
     public async Task<RoundResult<bool>> Handle(DeleteRoundCommand request, CancellationToken cancellationToken)
@@ -553,7 +692,7 @@ public sealed class DeleteRoundHandler(IRoundRepository repository)
             return RoundResult<bool>.Fail(RoundResultStatus.NotFound, RoundRules.NotFoundMessage);
         if (round.Status != RoundStatus.Draft)
             return RoundResult<bool>.Fail(RoundResultStatus.Conflict, RoundRules.OnlyDraftDeleteMessage);
-        await repository.DeleteAsync(round, cancellationToken);
+        await repository.DeleteAsync(round, clock.GetUtcNow().UtcDateTime, cancellationToken);
         return RoundResult<bool>.Ok(true, "Đã xóa đợt");
     }
 }
@@ -783,38 +922,43 @@ public sealed class UpdateRoundGradingHandler(IRoundRepository repository, TimeP
             return RoundResult<RoundDto>.Fail(RoundResultStatus.Invalid, orderMessage, [orderMessage]);
         }
 
-        round.GradingConfig.ExcellentMin = excellentMin;
-        round.GradingConfig.GoodMin = goodMin;
-        round.GradingConfig.FairMin = fairMin;
-        round.GradingConfig.AverageMin = averageMin;
-        round.GradingConfig.WeightChair = input.WeightChair;
-        round.GradingConfig.WeightSecretary = input.WeightSecretary;
-        round.GradingConfig.WeightSupervisor = input.WeightSupervisor;
-        round.GradingConfig.WeightReviewer = input.WeightReviewer;
-        round.GradingConfig.DeviationThreshold = input.DeviationThreshold;
-        round.UpdatedAt = clock.GetUtcNow().UtcDateTime;
-
-        if (input.SaveAsProgramDefault)
-        {
-            // OQ-033(e): Giáo vụ lưu làm mặc định chương trình
-            await repository.SaveProgramDefaultsAsync(new ProgramRoundDefaults
+        var now = clock.GetUtcNow().UtcDateTime;
+        var saved = await repository.SaveDraftConfigAsync(
+            round,
+            target =>
             {
-                Program = round.Program,
-                WeightChair = input.WeightChair,
-                WeightSecretary = input.WeightSecretary,
-                WeightSupervisor = input.WeightSupervisor,
-                WeightReviewer = input.WeightReviewer,
-                DeviationThreshold = input.DeviationThreshold,
-                ExcellentMin = excellentMin,
-                GoodMin = goodMin,
-                FairMin = fairMin,
-                AverageMin = averageMin,
-                UpdatedAt = clock.GetUtcNow().UtcDateTime,
-                UpdatedById = request.ActorId
-            }, cancellationToken);
-        }
+                target.GradingConfig.ExcellentMin = excellentMin;
+                target.GradingConfig.GoodMin = goodMin;
+                target.GradingConfig.FairMin = fairMin;
+                target.GradingConfig.AverageMin = averageMin;
+                target.GradingConfig.WeightChair = input.WeightChair;
+                target.GradingConfig.WeightSecretary = input.WeightSecretary;
+                target.GradingConfig.WeightSupervisor = input.WeightSupervisor;
+                target.GradingConfig.WeightReviewer = input.WeightReviewer;
+                target.GradingConfig.DeviationThreshold = input.DeviationThreshold;
+                target.UpdatedAt = now;
+            },
+            input.SaveAsProgramDefault
+                ? () => repository.StageProgramGradingDefaultsAsync(new ProgramRoundDefaults
+                {
+                    Program = round.Program,
+                    WeightChair = input.WeightChair,
+                    WeightSecretary = input.WeightSecretary,
+                    WeightSupervisor = input.WeightSupervisor,
+                    WeightReviewer = input.WeightReviewer,
+                    DeviationThreshold = input.DeviationThreshold,
+                    ExcellentMin = excellentMin,
+                    GoodMin = goodMin,
+                    FairMin = fairMin,
+                    AverageMin = averageMin,
+                    UpdatedAt = now,
+                    UpdatedById = request.ActorId
+                }, cancellationToken)
+                : null,
+            cancellationToken);
 
-        await repository.SaveAsync(cancellationToken);
+        if (!saved)
+            return RoundResult<RoundDto>.Fail(RoundResultStatus.Conflict, "Đợt đã mở nên không sửa cấu hình điểm được nữa.");
         return RoundResult<RoundDto>.Ok(RoundMapping.ToDto(round, RoundRules.TodayVietnam(clock)), "Đã lưu cấu hình điểm");
     }
 }
@@ -828,7 +972,7 @@ public sealed class GetProgramDefaultsHandler(IRoundRepository repository)
         var dto = new ProgramRoundDefaultsDto
         {
             Program = request.Program.Trim(),
-            MaxGroupSize = d?.MaxGroupSize ?? 2,
+            MaxGroupSize = d is not null ? RoundRules.EffectiveMaxGroupSize(d.MaxGroupSize) : RoundRules.DefaultMaxGroupSize,
             WeightChair = d?.WeightChair ?? 1,
             WeightSecretary = d?.WeightSecretary ?? 1,
             WeightSupervisor = d?.WeightSupervisor ?? 2,
@@ -898,6 +1042,7 @@ public sealed class PreviewLecturerRolesHandler(IRoundRepository repository)
 
         var valid = new List<LecturerRolePreviewItemDto>();
         var errors = new List<LecturerRolePreviewErrorDto>();
+        var seenUsers = new HashSet<Guid>();
 
         foreach (var row in request.Rows)
         {
@@ -935,6 +1080,12 @@ public sealed class PreviewLecturerRolesHandler(IRoundRepository repository)
                     errors.Add(new LecturerRolePreviewErrorDto { Code = cleanCode, Reason = "Đang trong hội đồng, không thể bỏ vai trò Hội đồng." });
                     continue;
                 }
+            }
+
+            if (!seenUsers.Add(user.Id))
+            {
+                errors.Add(new LecturerRolePreviewErrorDto { Code = cleanCode, Reason = "Giảng viên trùng trong tệp." });
+                continue;
             }
 
             valid.Add(new LecturerRolePreviewItemDto

@@ -71,9 +71,9 @@ export interface TopicDefense {
   secretary: string;
   // yyyy-MM-dd
   date?: string;
-  // yyyy-MM-ddTHH:mm:ss (giờ Việt Nam); giờ bắt đầu và kết thúc của lượt (PDR-017).
-  start: string;
-  end?: string;
+  // yyyy-MM-ddTHH:mm:ss (giờ Việt Nam); giờ bắt đầu và kết thúc của lượt (PDR-017), null nếu Nháp chưa xếp giờ.
+  start: string | null;
+  end?: string | null;
   room: string;
   // Thứ tự bảo vệ trong buổi.
   order: number;
@@ -151,6 +151,8 @@ export interface Topic {
   lateUnreviewed?: boolean;
   // Lời mời giữ chỗ còn hiệu lực hoặc đã xác nhận (PDR-068), cho bộ lọc loc=giu-cho.
   reservations?: TopicReservation[];
+  // QA-13: đề tài đang được giữ chỗ, sinh viên tạm không ghi danh được.
+  reserved?: boolean;
   // Phiên bản cũ trước, mới sau.
   submissions: TopicSubmission[];
   scores: StudentScore[];
@@ -198,7 +200,7 @@ export interface TopicList {
 // --- Hợp đồng /api/topics (PDR-053) ---
 
 // all: sửa mọi trường; content: chỉ mô tả và yêu cầu (sau công bố); none.
-export type TopicEditScope = 'all' | 'content' | 'none';
+export type TopicEditScope = 'all' | 'none';
 
 export interface TopicDto {
   id: string;
@@ -228,6 +230,8 @@ export interface TopicDto {
   // PDR-068 mục 5: chỗ đang giữ chờ xác nhận và chỗ còn trống.
   reservedCount?: number;
   openSeats?: number;
+  // QA-13: còn lời mời giữ chỗ hiệu lực nên tạm không nhận ghi danh (danh sách công bố, chi tiết cho SV).
+  reserved?: boolean;
   // Chỉ GVHD: sinh viên được mời giữ chỗ.
   reservations?: TopicReservation[] | null;
   // Cảnh báo không chặn khi lưu (đang giữ chỗ ở đề tài khác...).
@@ -274,6 +278,41 @@ export interface TopicDetailDto extends TopicDto {
   submissions: SubmissionSummaryDto[];
   // Lượt bảo vệ có hiệu lực (P06): người liên quan thấy khi đã công bố, Giáo vụ thấy cả Nháp; null khi chưa xếp.
   defense?: TopicDefense | null;
+  // Đề xuất của SV (PDR-092): nhóm thấy mọi lời mời, GV chỉ thấy lời mời của mình.
+  invitations?: ProposalInvitation[];
+}
+
+export type ProposalInvitationStatus =
+  'Pending' | 'Accepted' | 'Rejected' | 'Cancelled';
+
+export interface ProposalInvitation {
+  lecturer: TopicPerson;
+  status: ProposalInvitationStatus;
+  reason?: string | null;
+  respondedAt?: string | null;
+}
+
+// Nhập đề tài từ Excel (PDR-092): một dòng của tệp mẫu, Row là số dòng trong Excel.
+export interface TopicImportRow {
+  row: number;
+  title: string;
+  field: string;
+  description: string;
+  requirements: string;
+  studentCodes: string[];
+}
+
+export interface TopicImportRowResult {
+  row: number;
+  title: string;
+  students: TopicPerson[];
+  errors: string[];
+  warnings: string[];
+}
+
+export interface TopicImportResult {
+  items: TopicImportRowResult[];
+  created: number;
 }
 
 export interface TopicRoundInfo {
@@ -344,15 +383,16 @@ export interface MyReservation {
   canRespond: boolean;
 }
 
-// Hợp đồng P03-S03. Người gửi là đại diện khi tạo/sửa; bất kỳ thành viên nào hủy khi đơn còn chờ.
+// Hợp đồng P03-S03. Người gửi là đại diện khi tạo/sửa; bất kỳ thành viên nào hủy khi đơn còn chờ (PDR-012; riêng hủy ghi danh đề tài công bố chỉ đại diện, PDR-047).
+// PDR-092: gửi tới một hoặc nhiều GV; GV nhận trước sẽ hướng dẫn.
 export interface ProposalInput extends TopicInput {
   roundId: string;
-  supervisorId: string;
+  supervisorIds: string[];
   memberCodes: string[];
 }
 
 export interface ProposalUpdateInput extends TopicInput {
-  supervisorId: string;
+  supervisorIds: string[];
 }
 
 export interface StudentProposals {
@@ -365,7 +405,7 @@ export interface StudentProposals {
 
 export interface LecturerProposals {
   round: TopicRoundInfo;
-  // Chờ xử lý và lịch sử xử lý của các đề xuất gửi đúng GVHD này.
+  // Các đề xuất có lời mời gửi GV này (PDR-092), kể cả lời mời đã xử lý hoặc đã hủy.
   items: TopicDetailDto[];
   load: LecturerLoadDto;
 }

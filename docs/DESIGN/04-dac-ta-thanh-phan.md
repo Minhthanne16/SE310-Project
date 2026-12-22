@@ -87,7 +87,7 @@
 </div>
 ```
 
-**Token và kích thước:** khung cuộn ngang, viền 1px `--table-line` (`--line`), bo `--table-radius` (`--radius-card`, 16px), nền `--table-bg`. Bảng rộng 100%, chữ 14px; ô đệm 12×16 (`data-table`: ngang 12px, hai mép 16px), căn trái, `vertical-align: top`, kẻ dưới 1px `--table-line` (hàng cuối bỏ kẻ). Tiêu đề nền `--table-head-bg` (`--canvas`), chữ `--table-head-ink` (`--muted`) 14px đậm 600.
+**Token và kích thước:** khung cuộn ngang, viền 1px `--table-line` (`--line`), bo `--table-radius` (`--radius-card`, 12px), nền `--table-bg`. Bảng rộng 100%, chữ 14px; ô đệm 12×16 (`data-table`: ngang 12px, hai mép 16px), căn trái, `vertical-align: top`, kẻ dưới 1px `--table-line` (hàng cuối bỏ kẻ). Tiêu đề nền `--table-head-bg` (`--canvas`), chữ `--table-head-ink` (`--muted`) 14px đậm 600.
 
 | Trạng thái | Kiểu |
 | --- | --- |
@@ -138,7 +138,7 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 | `dialog-actions` | các nút dồn phải, cách 12px |
 | `dialog-actions dialog-actions-split` | nút an toàn sát trái, nút hành động sát phải |
 
-**Token và kích thước:** nền mờ `--overlay`, `z-index: 50`, đệm 16px, căn giữa. Hộp rộng 100%, cao tối đa `100vh - 32px` (cuộn trong hộp), đệm 24px, bo `--dialog-radius` (`--radius-card`, 16px), nền `--dialog-bg`, chữ `--dialog-ink`, bóng `--dialog-shadow` (`--shadow-popup`). Tiêu đề `.dialog .login-heading h2` 20px. `login-form` giới hạn nội dung 400px và cách khối 24px.
+**Token và kích thước:** nền mờ `--overlay`, `z-index: 50`, đệm 16px, căn giữa. Hộp rộng 100%, cao tối đa `100vh - 32px` (cuộn trong hộp), đệm 24px, bo `--dialog-radius` (`--radius-card`, 12px), nền `--dialog-bg`, chữ `--dialog-ink`, bóng `--dialog-shadow` (`--shadow-popup`). Tiêu đề `.dialog .login-heading h2` 20px. `login-form` giới hạn nội dung 400px và cách khối 24px.
 
 | Trạng thái | Kiểu |
 | --- | --- |
@@ -271,7 +271,9 @@ Thành phần sẵn: `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`). Nó m�
 - Cả trang chưa có phiên: `app-gate` + `app-spinner` (28px, viền 3px, quay 0.8 giây; tắt khi `prefers-reduced-motion`), khung `role="status"`, spinner `aria-hidden`. Lỗi phiên: `app-gate` `role="alert"` + nút `app-button`. Chỉ `AppShell` dùng spinner.
 - Trong trang: `<p role="status" class="app-muted">Đang tải …</p>`.
 - Lỗi tải: `<section class="status-state" role="alert">`.
-- Skeleton: chưa định nghĩa.
+- Skeleton: `Skeleton` (`components/ui/Skeleton.tsx`, lớp `app-skeleton`, 16px cao, bo `--radius-control-sm`, ánh sáng chạy 1,2 giây, tắt khi `prefers-reduced-motion`), `aria-hidden`; vùng chứa đặt `aria-busy`.
+- Bảng `DataTable` có sẵn ba trạng thái qua prop: `loading` (5 hàng skeleton, `aria-busy`), `error` + `onRetry` (`role="alert"`, nút Thử lại, thay cho các hàng) và `empty={{ title, description? }}` (khi không có hàng). Trang mới dùng các prop này thay cho dòng chữ "Đang tải" tự viết; trang Quản lý người dùng đã chuyển sang.
+- Hàng bảng đổi nền khi rê chuột (`--table-head-bg`, 150ms).
 
 ## Giải thích: `InfoTip`
 

@@ -130,9 +130,6 @@ export const LecturerCouncilPage: React.FC<LecturerCouncilPageProps> = ({
         </section>
       ) : (
         <>
-          <p role="note" className="cnc-hint">
-            Chức năng nhập điểm và lọc theo điểm chưa khả dụng.
-          </p>
           {data.councils.map((council) => (
             <CouncilBlock key={council.id} council={council} />
           ))}
@@ -179,7 +176,9 @@ const CouncilBlock: React.FC<{ council: MyCouncil }> = ({ council }) => {
         </div>
         <div>
           <span className="cnc-label">LỊCH BẢO VỆ</span>
-          <span className="cnc-mine-value">{`${formatDay(council.date)} · ${span(council.slots) ?? ''} · Phòng ${council.room}`}</span>
+          <span className="cnc-mine-value">
+            {`${council.date ? formatDay(council.date) : 'Chưa xếp ngày'} · ${span(council.slots) ?? 'Chưa xếp giờ'} · ${council.room ? `Phòng ${council.room}` : 'Chưa xếp phòng'}`}
+          </span>
         </div>
       </div>
 
@@ -195,49 +194,52 @@ const CouncilBlock: React.FC<{ council: MyCouncil }> = ({ council }) => {
         </p>
       ))}
 
-      {council.slots.length === 0 ? (
-        <p className="app-muted">Hội đồng chưa có đề tài.</p>
-      ) : (
-        <DataTable columns={DEFENSE_COLUMNS}>
-          {council.slots.map((slot) => {
-            const thesis = thesisText(slot);
-            return (
-              <tr key={slot.id}>
-                <td>
-                  <span className="cnc-slot-title">{slot.title}</span>
-                  <span className="cnc-slot-meta">{`${slot.code} · ${groupText(slot.group)}`}</span>
-                </td>
-                <td className="cnc-nowrap">
-                  <span className="cnc-slot-title">{`${slot.start}–${slot.end}`}</span>
-                  <span className="cnc-slot-meta">{`Thứ tự ${slot.order}`}</span>
-                </td>
-                <td>
-                  <span className={thesis.chip}>{thesis.label}</span>
-                  <span className="cnc-slot-meta">{thesis.sub}</span>
-                </td>
-                <td>
-                  <span className="app-chip app-chip-pending">
-                    {chair ? 'Thư ký chưa nhập' : 'Chưa nhập điểm'}
-                  </span>
-                </td>
-                <td>
-                  {cancelled ? (
-                    <span className="app-muted">—</span>
-                  ) : (
-                    <Link
-                      href={`/de-tai/${encodeURIComponent(slot.topicId)}`}
-                      className="app-button app-button-small"
-                      aria-label={`Mở ${slot.code} ${slot.title}`}
-                    >
-                      Mở
-                    </Link>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </DataTable>
-      )}
+      <DataTable
+        columns={DEFENSE_COLUMNS}
+        empty={{ title: 'Hội đồng chưa có đề tài.' }}
+      >
+        {council.slots.map((slot) => {
+          const thesis = thesisText(slot);
+          return (
+            <tr key={slot.id}>
+              <td>
+                <span className="cnc-slot-title">{slot.title}</span>
+                <span className="cnc-slot-meta">{`${slot.code} · ${groupText(slot.group)}`}</span>
+              </td>
+              <td className="cnc-nowrap">
+                <span className="cnc-slot-title">
+                  {slot.start && slot.end
+                    ? `${slot.start}–${slot.end}`
+                    : 'Chưa xếp giờ'}
+                </span>
+                <span className="cnc-slot-meta">{`Thứ tự ${slot.order}`}</span>
+              </td>
+              <td>
+                <span className={thesis.chip}>{thesis.label}</span>
+                <span className="cnc-slot-meta">{thesis.sub}</span>
+              </td>
+              <td>
+                <span className="app-chip app-chip-pending">
+                  {chair ? 'Thư ký chưa nhập' : 'Chưa nhập điểm'}
+                </span>
+              </td>
+              <td>
+                {cancelled ? (
+                  <span className="app-muted">—</span>
+                ) : (
+                  <Link
+                    href={`/de-tai/${encodeURIComponent(slot.topicId)}`}
+                    className="app-button app-button-small"
+                    aria-label={`Mở ${slot.code} ${slot.title}`}
+                  >
+                    Mở
+                  </Link>
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </DataTable>
     </section>
   );
 };

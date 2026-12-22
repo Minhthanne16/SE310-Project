@@ -10,6 +10,7 @@ import {
 } from '@/features/topics/services/topicService';
 import { filterTopics } from '@/features/topics/topicUtils';
 import type { Round } from '@/types/round';
+import { appToday } from '@/lib/demoClock';
 import { SCORE_ROLES } from '@/types/topic';
 import type {
   LecturerLoad,
@@ -26,6 +27,8 @@ import type {
   Topic,
   TopicDetailDto,
   TopicDto,
+  TopicImportResult,
+  TopicImportRow,
   TopicInput,
 } from '@/types/topic';
 
@@ -36,9 +39,8 @@ function enc(value: string): string {
 // Khai báo hàm (không phải const) vì topicService.ts và file này import nhau:
 // topicService gọi createApiTopicService khi nạp module.
 function localToday(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  // Theo UTC+7 như backend (và giờ giả lập khi bật ở dev).
+  return appToday();
 }
 
 // Lỗi quy tắc của /api/topics (409) hoặc không có quyền (403); message lấy từ máy chủ.
@@ -96,6 +98,7 @@ export function toTopic(dto: TopicDto | TopicDetailDto): Topic {
     thesisWaitingException: dto.thesisWaitingException,
     lateUnreviewed: dto.lateUnreviewed ?? false,
     reservations: dto.reservations ?? [],
+    reserved: dto.reserved ?? false,
     submissions:
       'submissions' in dto
         ? dto.submissions.map((s) => ({
@@ -142,7 +145,10 @@ export function createApiTopicService(
   rounds: RoundService = defaultRoundService,
 ): TopicService {
   return {
-    today: localToday(),
+    // Getter: tính khi dùng (giờ giả lập nạp sau) và vì topicService.ts import vòng với file này.
+    get today() {
+      return localToday();
+    },
 
     async roundState(roundId) {
       const round: Round = await rounds.get(roundId);
@@ -230,6 +236,12 @@ export interface LecturerTopicService {
   create(roundId: string, input: TopicInput): Promise<TopicDto>;
   update(id: string, input: TopicInput): Promise<TopicDto>;
   remove(id: string): Promise<void>;
+  // PDR-092: dryRun = chỉ kiểm tra; ngược lại gửi các dòng hợp lệ, dòng lỗi bỏ qua.
+  importTopics(
+    roundId: string,
+    rows: TopicImportRow[],
+    dryRun: boolean,
+  ): Promise<TopicImportResult>;
 }
 
 const topicBody = (input: TopicInput) => ({
@@ -258,6 +270,12 @@ export function createLecturerTopicService(): LecturerTopicService {
     async remove(id) {
       await call<boolean>(`/topics/${enc(id)}`, json('DELETE'));
     },
+
+    importTopics: (roundId, rows, dryRun) =>
+      call<TopicImportResult>(
+        dryRun ? '/topics/import/preview' : '/topics/import',
+        json('POST', { roundId, rows }),
+      ),
   };
 }
 
@@ -304,10 +322,10 @@ export interface StudentTopicService {
   get(id: string): Promise<TopicDetailDto>;
   // Nhóm, đề tài đang giữ và lịch sử ghi danh của sinh viên trong đợt.
   myRegistration(roundId: string): Promise<MyRegistration>;
-  // Người gọi là đại diện; memberCode là mã sinh viên thành viên thứ hai (rỗng nếu đăng ký một mình
-  // hoặc ghi danh lại bằng nhóm cũ).
-  register(topicId: string, memberCode: string): Promise<MyRegistration>;
-  // Bất kỳ thành viên nào hủy cho cả nhóm (PDR-047).
+  // Người gọi là đại diện; memberCodes là mã các thành viên còn lại (rỗng nếu đăng ký một mình
+  // hoặc ghi danh lại bằng nhóm cũ); tối đa MaxGroupSize - 1 mã (PDR-069).
+  register(topicId: string, memberCodes: string[]): Promise<MyRegistration>;
+  // Đại diện nhóm hủy cho cả nhóm (PDR-047, sửa 2026-12-12).
   cancel(topicId: string): Promise<MyRegistration>;
 }
 
@@ -319,11 +337,11 @@ export function createStudentTopicService(): StudentTopicService {
     get: (id) => call<TopicDetailDto>(`/topics/${enc(id)}`),
     myRegistration: (roundId) =>
       call<MyRegistration>(`/topics/my-registration?roundId=${enc(roundId)}`),
-    register: (topicId, memberCode) =>
+    register: (topicId, memberCodes) =>
       registrationCall(
         `/topics/${enc(topicId)}/registration`,
         json('POST', {
-          memberCodes: memberCode.trim() ? [memberCode.trim()] : [],
+          memberCodes: memberCodes.map((c) => c.trim()).filter(Boolean),
         }),
       ),
     cancel: (topicId) =>
@@ -338,7 +356,7 @@ export const studentTopicService: StudentTopicService =
 
 const proposalBody = (input: ProposalInput | ProposalUpdateInput) => ({
   ...('roundId' in input ? { roundId: input.roundId } : {}),
-  supervisorId: input.supervisorId,
+  supervisorIds: input.supervisorIds,
   title: input.title,
   field: input.field,
   description: input.description,
@@ -383,6 +401,7 @@ export interface LecturerProposalService {
   listRounds(): Promise<Round[]>;
   list(roundId: string): Promise<LecturerProposals>;
   accept(id: string): Promise<TopicDto>;
+  // Lý do không bắt buộc (PDR-092).
   reject(id: string, reason: string): Promise<TopicDto>;
 }
 

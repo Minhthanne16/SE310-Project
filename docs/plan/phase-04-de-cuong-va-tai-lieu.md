@@ -2,6 +2,10 @@
 
 ## Mục tiêu
 
+> **Cập nhật 2026-12-15 (B10):** cảnh báo quá hạn báo cáo cuối kỳ đã có ở tác vụ nhắc (xem Phase 08). Hạn riêng cho báo cáo cuối kỳ của từng nhóm vẫn chờ chốt; P04-S02 giữ `- [ ]`.
+**Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Kiểm tra luồng nộp PDF Báo cáo cuối kỳ của đúng đề tài để cấp điều kiện công bố lịch. Luồng hạn riêng cho báo cáo cuối kỳ còn mở theo câu 20. Hạn riêng của bản khóa luận theo PDR-011 áp dụng cho loại bài nộp khác.
+> **Cập nhật 2026-12-12 (phần 2/4, PR #67):** PDF phải có header `%PDF-` và trailer `startxref … %%EOF` (dùng chung đề cương/báo cáo), mốc thiếu ngày không còn là OnTime, chốt bản cuối loại trừ với yêu cầu sửa cuối kỳ, Không đủ điều kiện công bố chỉ từ trạng thái nguồn PDR-011. CP04 chưa đóng: thiếu bằng chứng storage thật.
+
 Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cương; bản khóa luận cuối được chốt theo quy tắc đã quyết định.
 
 ## Step P04-S01 — Đề cương và yêu cầu chỉnh sửa
@@ -40,7 +44,7 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 - [ ] Kết nối cấu hình mốc của đợt với nhận/từ chối nộp, nhãn nộp trễ và lỗi file. *(Audit 29/11: SubmissionRules chưa xử lý mốc chưa cấu hình theo PDR-067. )*
 
 **Acceptance criteria:**
-- [ ] Tệp không phải PDF, giả PDF, quá 20 MB hoặc vượt quyền bị từ chối; PDF hợp lệ có thể tải lại, mọi phiên bản cũ còn nguyên sau khi đợt kết thúc.
+- [ ] Tệp không phải PDF, giả PDF, quá 20 MB hoặc vượt quyền bị từ chối; PDF hợp lệ có thể tải lại, mọi phiên bản cũ còn nguyên sau khi đợt kết thúc. *(2026-12-19, một phần: E2E `app/scripts/e2e-phan-2-luong-chinh.py` trên Postgres + MinIO thật 36/36 qua; file giả PDF và quá 20 MB bị 400, chưa đăng nhập không tải được, bản cũ vẫn tải được. Còn thiếu: kiểm tra sau khi đợt kết thúc.)*
 - [ ] Trước, đúng và sau hạn cho kết quả theo quyết định; thao tác thất bại không để bản ghi/tệp mồ côi.
 
 **Verification:** Test upload thật trên storage test, quyền tải của SV/GVHD/GVPB/Giáo vụ và tình huống lỗi storage.
@@ -55,13 +59,14 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 
 **Công việc:**
 - [ ] Giữ PDR-011: không có bản nào lúc hết hạn → chờ ngoại lệ; Giáo vụ cấp hạn bổ sung riêng **một lần** ưu tiên cấu hình nộp trễ chung; nhóm tự chốt hoặc hệ thống chốt bản mới nhất khi hết hạn; nếu vẫn không có bản, Giáo vụ kết thúc đề tài ở trạng thái riêng `Không đủ điều kiện công bố` có lý do, không tự đánh không đạt và không mở lại bằng thao tác thường. *(Audit 29/11: PDR-060 còn race với yêu cầu sửa báo cáo cuối kỳ và chốt bản. )*
-- [ ] Triển khai chốt thủ công/tự động theo quyết định; idempotent để job chạy lặp không tạo nhiều bản cuối. *(Audit 29/11: SubmissionRepository có race giữa upload và chốt, cần test PostgreSQL. )*
+- [ ] Triển khai chốt thủ công/tự động theo quyết định; idempotent để job chạy lặp không tạo nhiều bản cuối. *(Audit 29/11: SubmissionRepository có race giữa upload và chốt, cần test PostgreSQL. )* *(2026-12-19, một phần: E2E `app/scripts/e2e-phan-2-luong-chinh.py` trên Postgres + MinIO thật 36/36 qua; job chạy lặp không nhân đôi lịch sử chốt, chốt thủ công bị chặn khi còn yêu cầu sửa. Còn thiếu: đua upload/chốt đã có `ThesisSubmissionConcurrencyTests` (PostgreSQL thật, 857/857 qua 2026-12-19); còn thiếu kiểm tra nhiều tab đồng thời qua UI.)*
 - [x] Hiển thị trạng thái bản cuối và trường hợp chờ xử lý ngoại lệ cho Giáo vụ.
+- [x] (2026-12-20, [PDR-090](../decisions/PDR-090-chot-ban-cuoi-trong-bao-cao-cuoi-ky.md)) Chốt bản cuối chuyển vào Báo cáo cuối kỳ: Sinh viên chốt phiên bản mới nhất ở khối Cuối kỳ của Không gian đề tài; hết hạn mốc 5 hệ thống tự chốt bản mới nhất; Giáo vụ chỉ xác nhận kết quả khi đã có bản cuối. Code và test đã xong (2026-12-21: backend 877/877 kể cả test PostgreSQL thật, frontend 846/846; `SubmissionWorkflowTests`, `SubmissionReviewWorkflowTests`, `ScoreWorkflowTests.ConfirmNeedsTheLockedFinalVersion`, `SubmissionPanel.test.tsx`). Thử tay trên trình duyệt với đợt demo ở bản chạy tách biệt (2026-12-21): Sinh viên nộp 2 bản rồi chốt; Giáo vụ bị khóa nút Xác nhận khi chưa chốt; hết hạn hệ thống tự chốt bản mới nhất và Giáo vụ xác nhận được. E2E `e2e-phan-2-luong-chinh.py` 36/36.
 
 **Acceptance criteria:**
 - [x] Chỉ một phiên bản được đánh dấu bản cuối; bản trước còn tra cứu được; trường hợp không có bản được xử lý rõ theo OQ-002.
 - [x] Hạn bổ sung của một nhóm không mở quyền nộp cho nhóm khác; nhóm được cấp hạn nhìn thấy thời điểm kết thúc và lý do.
-- [ ] Nếu nhóm đã nộp trong hạn bổ sung nhưng chưa tự chốt, hệ thống chốt đúng bản mới nhất khi hết hạn; job chạy lại không đổi bản cuối hoặc nhân đôi lịch sử. *(Audit 29/11: Có nguy cơ chọn bản cũ nếu job chờ giao dịch upload. )*
+- [ ] Nếu nhóm đã nộp trong hạn bổ sung nhưng chưa tự chốt, hệ thống chốt đúng bản mới nhất khi hết hạn; job chạy lại không đổi bản cuối hoặc nhân đôi lịch sử. *(Audit 29/11: Có nguy cơ chọn bản cũ nếu job chờ giao dịch upload. )* *(2026-12-19, một phần: E2E `app/scripts/e2e-phan-2-luong-chinh.py` trên Postgres + MinIO thật 36/36 qua; job tự chốt đúng bản mới nhất khi hết hạn mốc, chạy lặp không đổi bản cuối. Còn thiếu: kịch bản hạn bổ sung do Giáo vụ cấp (đua với upload đã có `ThesisSubmissionConcurrencyTests`, 857/857 qua 2026-12-19).)*
 - [ ] Khi hết hạn bổ sung mà vẫn không có bản, hệ thống không tự kết thúc; chỉ Giáo vụ được ghi quyết định “Không đủ điều kiện công bố”, có lý do và lịch sử, không xuất thành điểm không đạt. *(Audit 29/11: Có nguy cơ xác định thiếu bản trong lúc upload đang commit. )*
 - [x] Quyết định kết thúc đưa đề tài vào trạng thái riêng, không vào `Đã hoàn tất`; hạn riêng cho đúng nhóm vẫn nhận nộp khi cấu hình nộp trễ chung tắt.
 - [x] Sau khi đã cấp hạn bổ sung một lần, yêu cầu cấp lần hai cho cùng nhóm/đề tài bị từ chối và lịch sử lần đầu vẫn còn.
@@ -78,3 +83,5 @@ Nhóm nộp tài liệu theo phiên bản; GVHD nhận xét/duyệt đề cươn
 
 - [ ] Đề cương duyệt/chỉnh sửa, báo cáo nhiều phiên bản và bản cuối hoạt động trên dữ liệu thật.
 - [ ] PDR-011/013/039–042 được đối chiếu; quyền tải và lỗi tệp có bằng chứng kiểm thử.
+
+> **Ghi chú 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** các route Sinh viên nêu ở mục này (`/sv/dang-ky`, `/sv/don-dang-ky`, `/sv/de-tai`) nay chuyển hướng; danh sách đề tài và đề xuất của Sinh viên là tab của `/sv/dot/{id}`. Trạng thái các bước phía trên không đổi.

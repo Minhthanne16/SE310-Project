@@ -150,7 +150,8 @@ public sealed class ProposalConcurrencyTests
             Assert.All(persisted.History, h => Assert.Equal(student, h.ActorUserId));
         }
 
-        Assert.Equal(TopicResultStatus.Forbidden, (await Send(Decision(oldSupervisor))).Status);
+        // PDR-092: GV bị bỏ khỏi danh sách mời còn lời mời đã hủy nên nhận 409, không phải 403.
+        Assert.Equal(TopicResultStatus.Conflict, (await Send(Decision(oldSupervisor))).Status);
         Assert.Equal(TopicResultStatus.Ok, (await Send(Decision(newSupervisor))).Status);
         using (var scope = provider.CreateScope())
         {

@@ -176,9 +176,9 @@ internal static class SubmissionMapping
                     };
                 }).ToList();
 
-            var isThesis = kind == SubmissionKind.Thesis;
+            var isThesis = kind == SubmissionKind.Final; // báo cáo cuối kỳ mang bản cuối (PDR-090)
             var openFinalRequests = requests.Count(r => r.Kind == SubmissionKind.Final && r.ResolvedAt is null);
-            var originalExpired = milestone?.EndDate is { } end && today > end;
+            var originalExpired = (SubmissionRules.LateDeadline(milestone) ?? milestone?.EndDate) is { } end && today > end;
             var waiting = isThesis && window == SubmissionWindow.Closed && versions.Count == 0 && context.Topic.FinalThesisSubmissionId is null &&
                 context.Topic.Status != TopicStatus.Ineligible && context.Topic.Status != TopicStatus.Completed;
             return new SubmissionKindDto
@@ -328,7 +328,7 @@ public sealed class SubmitReportHandler(IRoundRepository rounds, ITopicRepositor
                 logger.LogError(cleanup, "Could not remove orphan submission object {ObjectKey}", submission.ObjectKey);
             }
             if (error is ThesisSubmissionClosedException)
-                return Fail(TopicResultStatus.Conflict, "Bản khóa luận cuối đã chốt hoặc đề tài đã kết thúc.");
+                return Fail(TopicResultStatus.Conflict, "Bản cuối đã chốt hoặc đề tài đã kết thúc.");
             throw;
         }
 
@@ -452,7 +452,8 @@ public sealed class CreateSubmissionRevisionRequestHandler(ITopicRepository topi
         var notices = (group?.Members ?? []).Select(m => SubmissionMapping.Notify(m.StudentId, request.LecturerId, NotificationKinds.Comment,
             $"GVHD yêu cầu chỉnh sửa {label} đề tài {context.Topic.Code}: {Shorten(content)}", context.Topic.Id, batch, now)).ToList();
 
-        await Submissions.AddRequestAsync(revision, history, notices, cancellationToken);
+        if (!await Submissions.AddRequestAsync(revision, history, notices, cancellationToken))
+            return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, "Bản khóa luận cuối đã được chốt nên không tạo thêm yêu cầu chỉnh sửa cuối kỳ.");
         return await OkAsync(context, "Đã gửi yêu cầu chỉnh sửa cho nhóm", cancellationToken);
     }
 

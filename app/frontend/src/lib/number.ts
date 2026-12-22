@@ -6,12 +6,12 @@ const isMissing = (
 ): value is null | undefined =>
   value === null || value === undefined || Number.isNaN(value);
 
-// Điểm tổng (Điểm KL): luôn đủ hai chữ số thập phân, 9 → "9.00", 7.125 → "7.13".
+// Điểm tổng (Điểm KL): luôn đủ một chữ số thập phân, 9 → "9.0", 7.15 → "7.2" (QĐ 159 Đ13, PDR-087).
 export function formatScore(
   value: number | null | undefined,
   empty = '—',
 ): string {
-  return isMissing(value) ? empty : value.toFixed(2);
+  return isMissing(value) ? empty : value.toFixed(1);
 }
 
 // Số lẻ khác (điểm thành phần, hệ số, ngưỡng, điểm tối đa): tối đa

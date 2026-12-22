@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Text.RegularExpressions;
 using Backend.Application;
 using Backend.Application.Auth;
@@ -9,6 +10,7 @@ using Backend.Domain.Interfaces;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Backend.Tests;
@@ -61,7 +63,8 @@ public sealed partial class PasswordResetTests
     {
         var disabled = _users.Add("22520002", "disabled@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: false);
         disabled.IsActive = false;
-        _users.Add("22520003", "pending@truong.edu.vn", "22520003", UserRole.Student, mustChange: true);
+        // Giảng viên còn mật khẩu ban đầu; sinh viên không còn trạng thái chờ (PDR-083).
+        _users.Add("GV0003", "pending@truong.edu.vn", "GV0003", UserRole.Lecturer, mustChange: true);
 
         var responses = new[]
         {
@@ -217,6 +220,21 @@ public sealed partial class PasswordResetTests
     }
 
     [Fact]
+    public async Task LegacyStudentRefusedWithMssvRecoversThroughForgotPassword()
+    {
+        // Sinh viên nhập trước PDR-083: cờ cũ + mật khẩu MSSV bị chặn đăng nhập, Quên mật khẩu là đường thoát.
+        var legacy = _users.Add("22520009", "legacy@truong.edu.vn", "22520009", UserRole.Student, mustChange: true);
+        LoginCommand login(string password) => new(new LoginDto { Email = legacy.Email, Password = password });
+        Assert.False((await _sender.Send(login("22520009"))).Success);
+
+        await Request(legacy.Email);
+        Assert.True((await Reset(LastToken())).Success);
+
+        Assert.True((await _sender.Send(login("MatKhauMoi9"))).Success);
+        Assert.False((await _sender.Send(login("22520009"))).Success);
+    }
+
+    [Fact]
     public async Task LinkCannotBypassActivationWhenStaffResetThePasswordAfterIssue()
     {
         await Request(_active.Email);
@@ -250,8 +268,11 @@ public sealed partial class PasswordResetTests
         await Request(_active.Email);
         var token = LastToken();
 
-        await _sender.Send(new ChangePasswordCommand(_active.Id, _active.SecurityStamp,
-            new ChangePasswordDto { CurrentPassword = "matkhau123", NewPassword = "DaDoiRoi123" }));
+        _active.ActivationCodeHash = "hash:123456"; // OTP đã gửi cho lần đổi mật khẩu của sinh viên
+        _active.ActivationCodeExpiresAt = DateTime.MaxValue;
+        var changed = await _sender.Send(new ChangePasswordCommand(_active.Id, _active.SecurityStamp,
+            new ChangePasswordDto { CurrentPassword = "matkhau123", NewPassword = "DaDoiRoi123", ActivationCode = "123456" }));
+        Assert.True(changed.Success);
 
         Assert.Equal("invalid", await Check(token));
         Assert.False((await Reset(token)).Success);
@@ -278,6 +299,60 @@ public sealed partial class PasswordResetTests
         var result = await Request(_active.Email);
         Assert.True(result.Success);
         Assert.Equal(PasswordResetPolicy.NeutralMessage, result.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SmtpFailureLogsNoResetTokenBodyOrNestedException(bool nested)
+    {
+        var email = new SecretLeakingEmailSender(nested);
+        var logger = new CapturingSecurityLogger<RequestPasswordResetHandler>();
+        var handler = new RequestPasswordResetHandler(_users, _resets, email, _clock, logger);
+
+        var result = await handler.Handle(new RequestPasswordResetCommand(_active.Email, Source, ResetPage), CancellationToken.None);
+        var log = await logger.Written.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(result.Success);
+        Assert.Equal(PasswordResetPolicy.NeutralMessage, result.Message);
+        Assert.Null(log.Exception);
+        Assert.Equal(LogLevel.Error, log.Level);
+        Assert.Contains(_active.Id.ToString(), log.Message);
+        Assert.Contains(nested ? nameof(InvalidOperationException) : nameof(SmtpException), log.Message);
+        if (!nested) Assert.Contains(nameof(SmtpStatusCode.GeneralFailure), log.Message);
+        var token = TokenInLink().Match(email.Body).Groups[1].Value;
+        Assert.NotEmpty(token);
+        Assert.DoesNotContain(token, log.Message + log.Properties);
+        Assert.DoesNotContain(email.Body, log.Message + log.Properties);
+        Assert.DoesNotContain(SecretLeakingEmailSender.Secrets, log.Message + log.Properties);
+        Assert.DoesNotContain(token, result.Message);
+    }
+}
+
+internal sealed class SecretLeakingEmailSender(bool nested) : IEmailSender
+{
+    public const string Secrets = "Password=smtp-secret-canary;token=exception-token-canary";
+    public string Body { get; private set; } = string.Empty;
+
+    public Task SendAsync(string to, string subject, string text, CancellationToken cancellationToken = default)
+    {
+        Body = text;
+        var smtp = new SmtpException("SMTP delivery failed", new InvalidOperationException($"{Secrets}\n{text}"));
+        return Task.FromException(nested ? new InvalidOperationException($"Wrapper {Secrets}", smtp) : smtp);
+    }
+}
+
+internal sealed class CapturingSecurityLogger<T> : ILogger<T>
+{
+    public TaskCompletionSource<(LogLevel Level, string Message, Exception? Exception, string Properties)> Written { get; }
+        = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel logLevel) => true;
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        var properties = state is IEnumerable<KeyValuePair<string, object?>> values
+            ? string.Join(";", values.Select(pair => $"{pair.Key}={pair.Value}")) : string.Empty;
+        Written.TrySetResult((logLevel, formatter(state, exception), exception, properties));
     }
 }
 

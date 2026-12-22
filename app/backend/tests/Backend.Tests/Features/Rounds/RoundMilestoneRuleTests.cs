@@ -86,6 +86,95 @@ public sealed class RoundMilestoneRuleTests : IDisposable
         Assert.Empty(errors);
     }
 
+    // B09 (PDR-085 câu 17–18): ngày bắt đầu mốc 9 không được trước ngày kết thúc mốc 7.
+    [Theory]
+    [InlineData("2026-12-10", "2026-12-25", false)]
+    [InlineData("2026-12-15", "2026-12-29", true)]
+    [InlineData("2026-12-16", "2026-12-30", true)]
+    public void Milestone9_MustStartOnOrAfterMilestone7EndDate(string finalizeStart, string finalizeEnd, bool expectedValid)
+    {
+        var milestones = new List<(MilestoneKey Key, string? Start, string? End)>
+        {
+            (MilestoneKey.TopicSubmission, "2026-09-01", "2026-09-15"),
+            (MilestoneKey.TopicRegistration, "2026-09-15", "2026-09-29"),
+            (MilestoneKey.Outline, "2026-09-29", "2026-10-13"),
+            (MilestoneKey.Midterm, "2026-10-13", "2026-11-01"),
+            (MilestoneKey.Final, "2026-11-01", "2026-11-15"),
+            (MilestoneKey.ReviewSchedule, "2026-11-15", "2026-12-01"),
+            (MilestoneKey.DefenseSchedule, "2026-12-01", "2026-12-15"),
+            (MilestoneKey.Grading, "2026-11-15", "2026-12-15"),
+            (MilestoneKey.Finalize, finalizeStart, finalizeEnd)
+        };
+
+        var errors = RoundRules.ValidateMilestones(milestones, requireAll: false);
+        if (expectedValid)
+        {
+            Assert.Empty(errors);
+        }
+        else
+        {
+            var err = Assert.Single(errors);
+            Assert.Contains("Lịch bảo vệ", err);
+            Assert.Contains("kết thúc", err);
+        }
+    }
+
+    [Fact]
+    public async Task UpdateMilestones_RejectsFinalizeBeforeDefenseEndAndAcceptsOnDefenseEnd()
+    {
+        var created = await Send(new CreateRoundCommand(new RoundInputDto
+        {
+            Name = "Đợt kiểm tra mốc 9",
+            Program = "Văn bằng 1",
+            PeriodLabel = "HK1 2026-2027"
+        }));
+        var roundId = created.Response.Data!.Id;
+
+        RoundMilestonesInputDto BuildInput(string finalizeStart, string finalizeEnd) => new()
+        {
+            Milestones = RoundRules.OrderedKeys.Select(k => new RoundMilestoneInputDto
+            {
+                Key = RoundRules.KeyName(k),
+                StartDate = k switch
+                {
+                    MilestoneKey.TopicSubmission => "2026-09-01",
+                    MilestoneKey.TopicRegistration => "2026-09-15",
+                    MilestoneKey.Outline => "2026-09-29",
+                    MilestoneKey.Midterm => "2026-10-13",
+                    MilestoneKey.Final => "2026-11-01",
+                    MilestoneKey.ReviewSchedule => "2026-11-15",
+                    MilestoneKey.DefenseSchedule => "2026-12-01",
+                    MilestoneKey.Grading => "2026-11-15",
+                    MilestoneKey.Finalize => finalizeStart,
+                    _ => null
+                },
+                EndDate = k switch
+                {
+                    MilestoneKey.TopicSubmission => "2026-09-15",
+                    MilestoneKey.TopicRegistration => "2026-09-29",
+                    MilestoneKey.Outline => "2026-10-13",
+                    MilestoneKey.Midterm => "2026-11-01",
+                    MilestoneKey.Final => "2026-11-15",
+                    MilestoneKey.ReviewSchedule => "2026-12-01",
+                    MilestoneKey.DefenseSchedule => "2026-12-15",
+                    MilestoneKey.Grading => "2026-12-15",
+                    MilestoneKey.Finalize => finalizeEnd,
+                    _ => null
+                },
+                NotifyAudience = "Tất cả"
+            }).ToList()
+        };
+
+        var rejected = await Send(new UpdateRoundMilestonesCommand(roundId, BuildInput("2026-12-10", "2026-12-25")));
+        Assert.Equal(RoundResultStatus.Invalid, rejected.Status);
+
+        var onEnd = await Send(new UpdateRoundMilestonesCommand(roundId, BuildInput("2026-12-15", "2026-12-29")));
+        Assert.Equal(RoundResultStatus.Ok, onEnd.Status);
+
+        var afterEnd = await Send(new UpdateRoundMilestonesCommand(roundId, BuildInput("2026-12-16", "2026-12-30")));
+        Assert.Equal(RoundResultStatus.Ok, afterEnd.Status);
+    }
+
     [Fact]
     public async Task OpenRound_SucceedsWithOnlyFirstThreeMilestones()
     {

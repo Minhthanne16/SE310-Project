@@ -28,7 +28,8 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
         context.DefenseCouncils.AsNoTracking().Include(c => c.Chair).Include(c => c.Secretary).Include(c => c.Slots).AsSplitQuery();
 
     public async Task<IReadOnlyList<DefenseCouncil>> ListByRoundAsync(Guid roundId, CancellationToken cancellationToken = default) =>
-        await WithPeople().Where(c => c.RoundId == roundId).OrderBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt).ToListAsync(cancellationToken);
+        await WithPeople().Where(c => c.RoundId == roundId)
+            .OrderBy(c => c.DefenseDate == null).ThenBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt).ToListAsync(cancellationToken);
 
     public Task<DefenseCouncil?> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         WithPeople().FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
@@ -39,15 +40,15 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
         if (dates.Count == 0) return [];
         var councils = await context.DefenseCouncils.AsNoTracking().Include(c => c.Chair).Include(c => c.Secretary)
             .Include(c => c.Slots.Where(s => s.Status == DefenseSlotStatus.Active)).AsSplitQuery()
-            .Where(c => dates.Contains(c.DefenseDate) && c.Status != CouncilStatus.Cancelled)
+            .Where(c => c.DefenseDate.HasValue && dates.Contains(c.DefenseDate.Value) && c.Status != CouncilStatus.Cancelled)
             .ToListAsync(cancellationToken);
         return councils;
     }
 
     public async Task<IReadOnlyList<DefenseCouncil>> ListVisibleByMemberAsync(Guid lecturerId, CancellationToken cancellationToken = default) =>
         await WithPeople()
-            .Where(c => c.Status != CouncilStatus.Draft && (c.ChairId == lecturerId || c.SecretaryId == lecturerId))
-            .OrderBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt).ToListAsync(cancellationToken);
+            .Where(c => c.ChairId == lecturerId || c.SecretaryId == lecturerId)
+            .OrderBy(c => c.DefenseDate == null).ThenBy(c => c.DefenseDate).ThenBy(c => c.CreatedAt).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<DefenseCouncilLog>> ListLogsAsync(IReadOnlyCollection<Guid> councilIds,
         CancellationToken cancellationToken = default) =>
@@ -62,10 +63,22 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
     {
         if (topicIds.Count == 0) return new Dictionary<Guid, int>();
         var counts = await context.TopicSubmissions.AsNoTracking()
-            .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Thesis)
+            .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Final)
             .GroupBy(s => s.TopicId).Select(g => new { TopicId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
         return counts.ToDictionary(c => c.TopicId, c => c.Count);
+    }
+
+    public async Task<IReadOnlySet<Guid>> GetFinalReportTopicIdsAsync(IReadOnlyCollection<Guid> topicIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (topicIds.Count == 0) return new HashSet<Guid>();
+        var ids = await context.TopicSubmissions.AsNoTracking()
+            .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Final && s.ObjectKey != "")
+            .Select(s => s.TopicId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return ids.ToHashSet();
     }
 
     public async Task<IReadOnlyDictionary<Guid, string>> GetRoundNamesAsync(IReadOnlyCollection<Guid> roundIds,
@@ -136,39 +149,52 @@ public class CouncilRepository(ApplicationDbContext context) : ICouncilRepositor
         return await SaveAsync(cancellationToken);
     }
 
-    public async Task<CouncilWriteOutcome> DeleteDraftAsync(Guid councilId, CancellationToken cancellationToken = default)
+    public async Task<CouncilWriteOutcome> DeleteDraftAsync(Guid councilId, RoundAuditEntry audit,
+        IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default)
     {
-        // Lượt và lịch sử của hội đồng Nháp bị xóa theo (cascade). Hội đồng đã công bố không xóa vật lý (PDR-019).
+        // Lượt và lịch sử hội đồng Nháp bị xóa theo (cascade). Ghi RoundAuditEntry + thông báo GV trong cùng transaction (PDR-085).
         var deleted = await context.DefenseCouncils.Where(c => c.Id == councilId && c.Status == CouncilStatus.Draft)
             .ExecuteDeleteAsync(cancellationToken);
-        if (deleted > 0) return CouncilWriteOutcome.Done;
+        if (deleted > 0)
+        {
+            context.RoundAuditEntries.Add(audit);
+            if (notifications.Count > 0) context.Notifications.AddRange(notifications);
+            await context.SaveChangesAsync(cancellationToken);
+            return CouncilWriteOutcome.Done;
+        }
         return await context.DefenseCouncils.AnyAsync(c => c.Id == councilId, cancellationToken)
             ? CouncilWriteOutcome.WrongStatus : CouncilWriteOutcome.NotFound;
     }
 
-    public async Task<CouncilWriteOutcome> PublishAsync(Guid councilId, Guid actorId, DateTime now, DefenseCouncilLog log,
-        IReadOnlyList<TopicHistoryEntry> history, IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default)
+    public async Task<CouncilWriteOutcome> PublishAsync(Guid councilId, IReadOnlyCollection<Guid> slotIds, Guid actorId, DateTime now,
+        DefenseCouncilLog log, IReadOnlyList<TopicHistoryEntry> history, IReadOnlyList<Notification> notifications,
+        CancellationToken cancellationToken = default)
     {
-        var updated = await context.DefenseCouncils
-            .Where(c => c.Id == councilId && c.Status == CouncilStatus.Draft)
+        if (slotIds.Count == 0) return CouncilWriteOutcome.Unchanged;
+        var council = await context.DefenseCouncils.AsNoTracking().Where(c => c.Id == councilId)
+            .Select(c => new { c.Status }).FirstOrDefaultAsync(cancellationToken);
+        if (council is null) return CouncilWriteOutcome.NotFound;
+        if (council.Status == CouncilStatus.Cancelled) return CouncilWriteOutcome.WrongStatus;
+
+        var updatedSlots = await context.DefenseSlots
+            .Where(s => s.CouncilId == councilId && slotIds.Contains(s.Id)
+                && s.Status == DefenseSlotStatus.Active && s.PublishedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.PublishedAt, now)
+                .SetProperty(x => x.PublishedById, actorId)
+                .SetProperty(x => x.UpdatedAt, now), cancellationToken);
+        // Công bố lặp: không tạo thêm lịch sử hay thông báo.
+        if (updatedSlots == 0) return CouncilWriteOutcome.Unchanged;
+
+        await context.DefenseCouncils
+            .Where(c => c.Id == councilId && c.Status != CouncilStatus.Cancelled)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(c => c.Status, CouncilStatus.Published)
-                .SetProperty(c => c.PublishedAt, now)
-                .SetProperty(c => c.PublishedById, actorId)
+                .SetProperty(c => c.PublishedAt, c => c.PublishedAt ?? now)
+                .SetProperty(c => c.PublishedById, c => c.PublishedById ?? actorId)
                 .SetProperty(c => c.Version, c => c.Version + 1)
                 .SetProperty(c => c.UpdatedAt, now), cancellationToken);
-        if (updated == 0)
-        {
-            var status = await context.DefenseCouncils.Where(c => c.Id == councilId).Select(c => (CouncilStatus?)c.Status)
-                .FirstOrDefaultAsync(cancellationToken);
-            // Công bố lặp: không tạo thêm lịch sử hay thông báo.
-            return status switch
-            {
-                null => CouncilWriteOutcome.NotFound,
-                CouncilStatus.Published => CouncilWriteOutcome.Unchanged,
-                _ => CouncilWriteOutcome.WrongStatus
-            };
-        }
+
         context.DefenseCouncilLogs.Add(log);
         context.TopicHistoryEntries.AddRange(history);
         context.Notifications.AddRange(notifications);

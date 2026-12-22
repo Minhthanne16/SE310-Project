@@ -1,15 +1,35 @@
 'use client';
 
 import React from 'react';
-import { formatDate } from '@/features/rounds/roundUtils';
-import type { TopicDetailDto } from '@/types/topic';
+import { formatDate, formatDateTime } from '@/features/rounds/roundUtils';
+import type {
+  ProposalInvitationStatus,
+  RegistrationHistoryItem,
+  TopicDetailDto,
+} from '@/types/topic';
+
+const INVITATION_LABEL: Record<
+  ProposalInvitationStatus,
+  { text: string; tone: string }
+> = {
+  Pending: { text: 'Chờ trả lời', tone: 'app-chip-pending' },
+  Accepted: { text: 'Đã nhận', tone: 'app-chip-active' },
+  Rejected: { text: 'Từ chối', tone: 'app-chip-error' },
+  Cancelled: { text: 'Đã hủy', tone: 'app-chip-disabled' },
+};
 
 interface OverviewTabProps {
   topic: TopicDetailDto;
+  // Lịch sử ghi danh của nhóm (mới nhất trước); rỗng khi người xem không phải thành viên.
+  history?: RegistrationHistoryItem[];
 }
 
-export const OverviewTab: React.FC<OverviewTabProps> = ({ topic }) => {
+export const OverviewTab: React.FC<OverviewTabProps> = ({
+  topic,
+  history = [],
+}) => {
   const isProposal = topic.source === 'SV đề xuất';
+  const invitations = topic.invitations ?? [];
   let sourceText = isProposal ? 'Sinh viên đề xuất' : 'Giảng viên gửi';
   if (topic.history && topic.history.length > 0) {
     if (isProposal) {
@@ -83,6 +103,76 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ topic }) => {
           <ul className="wsp-requirements-list">
             {requirementsList.map((req, idx) => (
               <li key={idx}>{req}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {invitations.length > 0 && (
+        <section
+          className="wsp-overview-section"
+          aria-labelledby="wsp-invites-title"
+        >
+          <h2 id="wsp-invites-title" className="wsp-overview-section-title">
+            Giảng viên được mời
+          </h2>
+          <ul className="wsp-framed-list" aria-label="Giảng viên được mời">
+            {invitations.map((item) => (
+              <li key={item.lecturer.id} className="wsp-framed-row">
+                <span>{`${item.lecturer.name} · ${item.lecturer.code}`}</span>
+                <span
+                  className={`app-chip ${INVITATION_LABEL[item.status].tone}`}
+                >
+                  {INVITATION_LABEL[item.status].text}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {isProposal && (topic.history ?? []).length > 0 && (
+        <section
+          className="wsp-overview-section"
+          aria-labelledby="wsp-proposal-history-title"
+        >
+          <h2
+            id="wsp-proposal-history-title"
+            className="wsp-overview-section-title"
+          >
+            Lịch sử xử lý
+          </h2>
+          <ul className="wsp-framed-list" aria-label="Lịch sử xử lý">
+            {topic.history.map((entry) => (
+              <li key={entry.id}>
+                <strong>{entry.action}</strong>
+                <span className="wsp-framed-meta">{`${formatDateTime(entry.at)} · ${entry.actor}`}</span>
+                {entry.detail && <span>{entry.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {history.length > 0 && (
+        <section
+          className="wsp-overview-section"
+          aria-labelledby="wsp-reg-history-title"
+        >
+          <h2 id="wsp-reg-history-title" className="wsp-overview-section-title">
+            Lịch sử ghi danh của nhóm
+          </h2>
+          <ul className="wsp-reg-history" aria-label="Lịch sử ghi danh">
+            {history.map((h) => (
+              <li key={`${h.topicId}-${h.registeredAt}`}>
+                <strong>{`${h.topicCode} · ${h.topicTitle}`}</strong>
+                <span>{`Ghi danh ${formatDateTime(h.registeredAt)} bởi ${h.registeredBy}`}</span>
+                <span className={h.cancelledAt ? undefined : 'wsp-reg-active'}>
+                  {h.cancelledAt
+                    ? `Đã hủy ${formatDateTime(h.cancelledAt)} bởi ${h.cancelledBy ?? ''}`
+                    : 'Đang hiệu lực'}
+                </span>
+              </li>
             ))}
           </ul>
         </section>

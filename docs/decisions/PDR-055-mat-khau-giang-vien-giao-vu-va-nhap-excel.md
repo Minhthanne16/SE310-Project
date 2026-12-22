@@ -1,5 +1,7 @@
 # PDR-055: Giảng viên, giáo vụ dùng mật khẩu Giáo vụ đặt, bỏ OTP; nhập người dùng bằng Excel
 
+> **Cập nhật 2026-12-14:** Quy tắc đăng nhập đầu và dùng mật khẩu cấp sẵn cho Sinh viên và Giảng viên đã cập nhật theo [PDR-083](PDR-083-mat-khau-truong-cap-va-doi-mat-khau-tu-nguyen.md).
+
 ## Trạng thái
 
 Đã chấp nhận theo yêu cầu trực tiếp của người dùng ngày 2026-11-07. Thay một phần [PDR-003](PDR-003-otp-kich-hoat-qua-email.md) (OTP chỉ còn cho sinh viên) và [PDR-004](PDR-004-nhap-tai-khoan-csv.md) (thêm cột mật khẩu, nhận tệp Excel).

@@ -6,6 +6,9 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 
 ## Step P08-S01 — Thông báo và lịch sử nghiệp vụ
 
+> **Cập nhật 2026-12-15 (B10):** cảnh báo Giáo vụ khi nhóm quá hạn nộp báo cáo cuối kỳ hiệu lực đã có (`ReminderRules.FinalOverdueTopics`, test `ReminderWorkflowTests.FinalOverdue*`: ranh giới 23:59/00:00 giờ Việt Nam, chỉ Giáo vụ, không gửi trùng, bản giữa kỳ không thay cuối kỳ, hạn trễ). Chưa tick P08-S01: còn kiểm trình duyệt và hạn riêng theo nhóm.
+**Cập nhật 2026-12-15 theo [PDR-084](../decisions/PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md):** Xác nhận giới hạn nội dung 4.000 ký tự. Còn triển khai cảnh báo và thông báo Giáo vụ khi nhóm thiếu báo cáo cuối kỳ đã hết hạn nộp hiệu lực. Kiểm thử không báo quá hạn trước hạn, khi đang gia hạn và không gửi trùng khi chạy lại.
+
 **Tham chiếu:** [FEATURE — Vận hành](../FEATURE.md), [BUSINESS_RULES — Truy vết](../requirements/BUSINESS_RULES.md), [DESIGN — Chuông/Gửi thông báo](../DESIGN/03-dac-ta-man-hinh.md), [PDR-038](../decisions/PDR-038-an-thong-bao-da-gui-chi-voi-nguoi-gui.md), R14.
 
 **Công việc:**
@@ -68,7 +71,7 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 **Công việc:**
 - [ ] Chạy kịch bản một đợt từ tạo tài khoản đến công bố cho nhóm 1/2 SV và các ngoại lệ đã chốt; kiểm tra vai trò trực tiếp ở backend.
 - [ ] Kiểm tra dữ liệu và quyền qua luồng UI→API→DB trên môi trường test; xác nhận bài nộp, điểm và lịch sử còn đúng sau khởi động lại ứng dụng.
-- [ ] Kiểm tra CI, build, migration SQL, cấu hình email/storage/DB, secret và hướng dẫn vận hành; loại kho demo khỏi các luồng đã nghiệm thu.
+- [ ] Kiểm tra CI, build, migration SQL, cấu hình email/storage/DB, secret và hướng dẫn vận hành; loại kho demo khỏi các luồng đã nghiệm thu. *(2026-12-19, một phần: CI xanh trên PR #75/#76, [DEPLOY.md](../DEPLOY.md) nêu cấu hình production/email/storage/DB, tạo Giáo vụ đầu tiên và danh sách kiểm tra; còn thiếu kiểm tra migration SQL trên bản sao dữ liệu thật và thử gửi thư/tệp trên môi trường đích.)*
 - [ ] Rà lại `docs/CONTENT.md`, `OPEN_QUESTIONS.md`, quyết định và màn hình để không còn khác hệ thống đã giao.
 
 **Acceptance criteria:**
@@ -98,3 +101,5 @@ Người dùng nhận đúng việc cần làm; Giáo vụ theo dõi/xuất dữ
 - [ ] Các câu hỏi mở ảnh hưởng sản phẩm đã có quyết định và test; giới hạn còn lại được ghi rõ, không trình bày như đã hoàn thành.
 
 **Ghi chú 10/12/2026** (nhánh `feat/phan-4-hoan-thien`): đã sửa QA-03/06/15/16, thêm test quyền, migration và PostgreSQL trong CI. Không tick thêm mục nào của Phase 08; CP08 chưa đạt. Bằng chứng và phần còn mở ở [kế hoạch phần 4](hoan-thien-sau-qa-2026-12-09/04-thong-bao-bao-cao-va-nghiem-thu.md).
+
+> **Ghi chú 2026-12-19 ([PDR-089](../decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md)):** Href thông báo gửi Sinh viên đổi sang `/sv/dot/{id}` và `/de-tai/{id}`; thêm `GET /api/rounds/{id}/members`. Không tick thêm mục Phase 08; nghiệm thu giao diện thật ở G8.6.

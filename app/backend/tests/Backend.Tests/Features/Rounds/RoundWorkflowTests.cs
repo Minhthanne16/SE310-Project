@@ -66,7 +66,7 @@ public sealed class RoundWorkflowTests : IDisposable
         Assert.Single(rows.Select(n => n.BatchId).Distinct());
         Assert.All(rows, n => Assert.Null(n.SenderUserId));
         Assert.All(rows, n => Assert.Contains("Đợt thông báo", n.Text));
-        Assert.Equal("/sv", rows.Single(n => n.RecipientUserId == student).Href);
+        Assert.Equal($"/sv/dot/{roundId}", rows.Single(n => n.RecipientUserId == student).Href);
         Assert.Equal($"/gv/dot/{roundId}", rows.Single(n => n.RecipientUserId == lecturer).Href);
         Assert.DoesNotContain(rows, n => n.RecipientUserId == outsider);
     }
@@ -241,6 +241,51 @@ public sealed class RoundWorkflowTests : IDisposable
     }
 
     [Fact]
+    public async Task DeletingDraftRemovesAssignmentsAndClosesKnownHistoryWithoutDeletingTemplates()
+    {
+        var draft = await Create("Draft to delete");
+        var other = await Create("Other draft");
+        var oldEnd = DateTime.UtcNow.AddDays(-1);
+        using (var seed = _provider.CreateScope())
+        {
+            var db = seed.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var template = new EvaluationTemplate { Name = "Shared", NormalizedName = "SHARED", IsVersionLocked = true };
+            db.EvaluationTemplates.Add(template);
+            foreach (var role in Enum.GetValues<GradingRole>())
+            {
+                db.EvaluationTemplateAssignments.Add(new() { RoundId = draft.Id.ToString(), Role = role, TemplateId = template.Id });
+                db.EvaluationTemplateAssignmentHistory.Add(new() { RoundId = draft.Id.ToString(), Role = role, TemplateId = template.Id });
+            }
+            db.EvaluationTemplateAssignments.Add(new() { RoundId = other.Id.ToString(), Role = GradingRole.Supervisor, TemplateId = template.Id });
+            db.EvaluationTemplateAssignmentHistory.AddRange(
+                new() { RoundId = other.Id.ToString(), Role = GradingRole.Supervisor, TemplateId = template.Id },
+                new() { RoundId = draft.Id.ToString(), Role = GradingRole.Supervisor, TemplateId = template.Id, EndedAt = oldEnd },
+                new() { RoundId = draft.Id.ToString(), Role = GradingRole.Supervisor, TemplateId = template.Id, IsLegacyUncertain = true });
+            await db.SaveChangesAsync();
+        }
+
+        var before = DateTime.UtcNow;
+        var result = await Send(new DeleteRoundCommand(draft.Id));
+        var after = DateTime.UtcNow;
+
+        Assert.Equal(RoundResultStatus.Ok, result.Status);
+        using var check = _provider.CreateScope();
+        var stored = check.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.False(await stored.ThesisRounds.AnyAsync(r => r.Id == draft.Id));
+        Assert.Equal(other.Id.ToString(), (await stored.EvaluationTemplateAssignments.SingleAsync()).RoundId);
+        var history = await stored.EvaluationTemplateAssignmentHistory.ToListAsync();
+        Assert.Equal(6, history.Count);
+        var ended = history.Where(h => h.RoundId == draft.Id.ToString() && !h.IsLegacyUncertain && h.EndedAt != oldEnd).ToList();
+        Assert.Equal(3, ended.Count);
+        Assert.All(ended, h => Assert.InRange(h.EndedAt!.Value, before, after));
+        Assert.Single(ended.Select(h => h.EndedAt).Distinct());
+        Assert.Contains(history, h => h.EndedAt == oldEnd);
+        Assert.Null(history.Single(h => h.IsLegacyUncertain).EndedAt);
+        Assert.Null(history.Single(h => h.RoundId == other.Id.ToString()).EndedAt);
+        Assert.True((await stored.EvaluationTemplates.SingleAsync()).IsVersionLocked);
+    }
+
+    [Fact]
     public async Task UpdatesInfoOnlyInDraft()
     {
         var a = await Create("Đợt A");
@@ -392,6 +437,33 @@ public sealed class RoundWorkflowTests : IDisposable
         Assert.Equal("Draft", await StatusOf(draft.Id));
     }
 
+    // PDR-091: dời cả lịch cùng số ngày để mốc chọn bắt đầu hôm nay; tiến hay lùi đều được, thứ tự mốc giữ nguyên.
+    [Fact]
+    public async Task DemoJumpShiftsTheWholeScheduleSoTheChosenMilestoneStartsToday()
+    {
+        var round = await Open("Đợt demo");
+        var today = RoundRules.TodayVietnam(TimeProvider.System).ToString("yyyy-MM-dd");
+
+        foreach (var key in new[] { "outline", "topicSubmission", "grading" })
+        {
+            var result = await Send(new JumpToMilestoneCommand(round.Id, key));
+            Assert.Equal(RoundResultStatus.Ok, result.Status);
+            var ms = result.Response.Data!.Milestones;
+            Assert.Equal(today, ms.Single(m => m.Key == key).StartDate);
+            // Khoảng cách giữa các mốc như lịch gốc của Dated(): mỗi mốc cách nhau 7 ngày, dài 5 ngày, hạn trễ +1.
+            var first = DateOnly.Parse(ms[0].StartDate);
+            for (var i = 0; i < ms.Count; i++)
+            {
+                Assert.Equal(first.AddDays(i * 7).ToString("yyyy-MM-dd"), ms[i].StartDate);
+                Assert.Equal(first.AddDays(i * 7 + 5).ToString("yyyy-MM-dd"), ms[i].EndDate);
+            }
+        }
+
+        var draft = await CreateConfigured("Đợt nháp demo");
+        Assert.Equal(RoundResultStatus.Conflict, (await Send(new JumpToMilestoneCommand(draft.Id, "outline"))).Status);
+        Assert.Equal(RoundResultStatus.Invalid, (await Send(new JumpToMilestoneCommand(round.Id, "khong-co"))).Status);
+    }
+
     [Fact]
     public async Task AddToRunningRoundIsBlockedByOtherRunningRoundButDraftAllows()
     {
@@ -449,7 +521,7 @@ public sealed class RoundWorkflowTests : IDisposable
         Assert.Equal(["Sv1@Example.COM", "khong@example.com"], result.Select(r => r.Code));
         Assert.Equal(["valid", "notFound"], result.Select(r => r.Status));
         var participant = result[0].Participant!;
-        Assert.Equal((sv1, "SV1", "sv1@example.com", "Chưa đăng nhập"), (participant.Id, participant.Code, participant.Email, participant.AccountStatus));
+        Assert.Equal((sv1, "SV1", "sv1@example.com", "Đang hoạt động"), (participant.Id, participant.Code, participant.Email, participant.AccountStatus));
     }
 
     [Fact]

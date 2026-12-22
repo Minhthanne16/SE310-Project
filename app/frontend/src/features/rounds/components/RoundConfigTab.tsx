@@ -11,9 +11,16 @@ import toast from 'react-hot-toast';
 import { DateInput } from '@/components/ui/DateInput';
 import '@/features/rounds/rounds.css';
 import {
+  DEFAULT_MAX_GROUP_SIZE,
+  MAX_GROUP_SIZE_LIMIT,
+  MAX_GROUP_SIZE_RANGE_MESSAGE,
+  MIN_GROUP_SIZE,
   roundSpan,
   validateMilestones,
   formatDate,
+  addDays,
+  daysBetween,
+  isIsoDate,
 } from '@/features/rounds/roundUtils';
 import {
   autofillMilestones,
@@ -90,7 +97,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
   const [program, setProgram] = useState<RoundProgram>(round.program);
   const [label, setLabel] = useState(round.periodLabel);
   const [maxGroupSize, setMaxGroupSize] = useState<string>(
-    String(round.maxGroupSize ?? 2),
+    String(round.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE),
   );
   // "Lưu làm mặc định cho chương trình" của số sinh viên mỗi nhóm (PDR-077).
   const [saveGroupDefault, setSaveGroupDefault] = useState(false);
@@ -103,11 +110,12 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
 
   const cleanLabel = label.trim().replace(/\s+/g, ' ');
   const parsedGroupSize = Number(maxGroupSize);
-  const groupSizeError =
-    !/^\d+$/.test(maxGroupSize.trim()) ||
-    parsedGroupSize < 1 ||
-    parsedGroupSize > 10
-      ? 'Số SV tối đa mỗi nhóm từ 1 đến 10.'
+  const groupSizeError = infoLocked
+    ? null
+    : !/^\d+$/.test(maxGroupSize.trim()) ||
+        parsedGroupSize < MIN_GROUP_SIZE ||
+        parsedGroupSize > MAX_GROUP_SIZE_LIMIT
+      ? MAX_GROUP_SIZE_RANGE_MESSAGE
       : null;
 
   // Số đề tài mỗi GV. Giữ chuỗi để ô trống khi đang gõ.
@@ -123,7 +131,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     !infoLocked &&
     (program !== round.program ||
       cleanLabel !== round.periodLabel ||
-      maxGroupSize !== String(round.maxGroupSize ?? 2) ||
+      maxGroupSize !== String(round.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE) ||
       saveGroupDefault ||
       loadDirty);
   const infoFields = validateRoundInput({
@@ -156,7 +164,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
     onDiscard: () => {
       setProgram(round.program);
       setLabel(round.periodLabel);
-      setMaxGroupSize(String(round.maxGroupSize ?? 2));
+      setMaxGroupSize(String(round.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE));
       setSaveGroupDefault(false);
       setLoadMin(String(round.lecturerLoadMin));
       setLoadMax(String(round.lecturerLoadMax));
@@ -217,7 +225,7 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
       infoEdit.finish();
       setProgram(updated.program);
       setLabel(updated.periodLabel);
-      setMaxGroupSize(String(updated.maxGroupSize ?? 2));
+      setMaxGroupSize(String(updated.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE));
       setLoadMin(String(updated.lecturerLoadMin));
       setLoadMax(String(updated.lecturerLoadMax));
       onSaved(updated);
@@ -278,6 +286,42 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
       setSaving(false);
     }
     return false;
+  };
+
+  // PDR-091: chế độ demo chỉ hiện khi bản build bật NEXT_PUBLIC_DEMO_MODE; backend vẫn tự chặn bằng DEMO_MODE.
+  const demoMode =
+    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+    round.status === 'Đang diễn ra';
+  const [jumpKey, setJumpKey] = useState<Milestone['key']>(
+    round.milestones[0]?.key ?? 'topicSubmission',
+  );
+  const [jumping, setJumping] = useState(false);
+
+  const handleJump = async () => {
+    const name = draft.find((m) => m.key === jumpKey)?.name ?? '';
+    if (
+      !window.confirm(
+        `Dời cả lịch của đợt để “${name}” bắt đầu từ hôm nay? Bài nộp, điểm đã có giữ nguyên.`,
+      )
+    )
+      return;
+    setJumping(true);
+    try {
+      const updated = await inOrder(() =>
+        roundService.jumpToMilestone(round.id, jumpKey),
+      );
+      setDraft(updated.milestones);
+      onSaved(updated);
+      toast.success(`Đã đặt “${name}” làm mốc hiện tại.`);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không đặt được mốc hiện tại. Thử lại sau.',
+      );
+    } finally {
+      setJumping(false);
+    }
   };
 
   const handleAutofill = () => {
@@ -465,12 +509,16 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                 type="number"
                 className="rnd-input"
                 aria-label="Tối đa sinh viên mỗi nhóm"
-                min={1}
-                max={10}
+                min={MIN_GROUP_SIZE}
+                max={MAX_GROUP_SIZE_LIMIT}
                 step={1}
                 inputMode="numeric"
                 disabled={!infoEdit.editing || infoSaving}
-                value={infoLocked ? (round.maxGroupSize ?? 2) : maxGroupSize}
+                value={
+                  infoLocked
+                    ? (round.maxGroupSize ?? DEFAULT_MAX_GROUP_SIZE)
+                    : maxGroupSize
+                }
                 aria-invalid={groupSizeError ? true : undefined}
                 aria-describedby={
                   groupSizeError ? 'round-group-size-error' : undefined
@@ -577,6 +625,33 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
             </button>
           </div>
         )}
+        {demoMode && !msEdit.editing && (
+          <div className="rnd-autofill-bar">
+            <label className="rnd-label">
+              Chế độ demo: mốc hiện tại
+              <select
+                className="rnd-select"
+                value={jumpKey}
+                disabled={jumping}
+                onChange={(e) => setJumpKey(e.target.value as Milestone['key'])}
+              >
+                {draft.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="app-button"
+              disabled={jumping}
+              onClick={handleJump}
+            >
+              {jumping ? 'Đang dời lịch…' : 'Đặt làm mốc hiện tại'}
+            </button>
+          </div>
+        )}
         <div className="rnd-table-scroll">
           <table className="rnd-table rnd-table-ms">
             <thead>
@@ -619,7 +694,21 @@ export const RoundConfigTab: React.FC<RoundConfigTabProps> = ({
                                     type="button"
                                     className="app-button app-button-small rnd-btn-suggest"
                                     onClick={() =>
-                                      patch(m.key, { startDate: suggested })
+                                      patch(m.key, {
+                                        startDate: suggested,
+                                        endDate:
+                                          isIsoDate(m.startDate) &&
+                                          isIsoDate(m.endDate) &&
+                                          m.startDate <= m.endDate
+                                            ? addDays(
+                                                suggested,
+                                                daysBetween(
+                                                  m.startDate,
+                                                  m.endDate,
+                                                ),
+                                              )
+                                            : m.endDate,
+                                      })
                                     }
                                   >
                                     Dùng ngày gợi ý ({formatDate(suggested)})

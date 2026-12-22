@@ -29,7 +29,7 @@ Canvas **QLKLTN – Sitemap & UI mẫu** là bản UI mẫu chuẩn của dự �
 | Màn hình | Artboard (`project/…`) |
 | --- | --- |
 | Đăng nhập, quên mật khẩu | `DangNhap`, `QuenMatKhau` |
-| Trang chủ (thẻ đợt), Gantt đợt, menu thông báo | `TrangChu`, `GanttDot`, `ThongBaoMenu` |
+| Trang chủ (thẻ đợt), Gantt đợt, menu thông báo | `TrangChu`, `GanttDot`, `ThongBaoMenu` (Sinh viên không còn Trang chủ riêng từ 2026-12-19: PDR-089) |
 | Hồ sơ cá nhân | `HoSo` (SV), `HoSo-GV`, `HoSo-GiaoVu` |
 | 404 | `Trang404` |
 | Bộ lọc (nút, hộp nổi, chip) | `BoLoc` |
@@ -65,22 +65,22 @@ Hex trong các bảng dưới là giá trị đã giải qua `--p-*`.
 
 | Token | Hex | Dùng |
 | --- | --- | --- |
-| `--ink` | `#1a1a1a` | chữ chính, nút chính, viền nhấn |
-| `--ink-2` | `#3d3d3d` | chữ phụ đậm, hover nút chính |
-| `--muted` | `#5c5c5c` | chữ phụ, mô tả, tiêu đề cột |
-| `--muted-2` | `#737373` | nhãn nhóm menu, placeholder |
-| `--muted-3` | `#a3a3a3` | nút tắt, chữ trên nền tối; không dùng cho chữ đọc trên nền trắng |
-| `--line` | `#e5e5e5` | viền thẻ, đường kẻ |
-| `--line-soft` | `#f0f0ef` | đường kẻ rất nhạt |
-| `--line-input` | `#d4d4d4` | viền ô nhập, nút phụ |
+| `--ink` | `#0f172a` | chữ chính, viền nhấn |
+| `--ink-2` | `#1e293b` | chữ phụ đậm |
+| `--muted` | `#475569` | chữ phụ, mô tả, tiêu đề cột |
+| `--muted-2` | `#64748b` | nhãn nhóm menu, placeholder |
+| `--muted-3` | `#94a3b8` | nút tắt, chữ trên nền tối; không dùng cho chữ đọc trên nền trắng |
+| `--line` | `#e2e8f0` | viền thẻ, đường kẻ |
+| `--line-soft` | `#eef2f6` | đường kẻ rất nhạt |
+| `--line-input` | `#cbd5e1` | viền ô nhập, nút phụ |
 | `--surface` | `#ffffff` | nền thẻ, nền trang |
-| `--surface-2` | `#f2f2f1` | nền chip, tab chưa chọn, hover |
-| `--surface-3` | `#ebebea` | mục sidebar đang chọn |
-| `--canvas` | `#fafaf9` | nền ngoài, hàng tiêu đề bảng |
+| `--surface-2` | `#f1f5f9` | nền chip, tab chưa chọn, hover |
+| `--surface-3` | `#e8edf3` | mục sidebar đang chọn |
+| `--canvas` | `#f8fafc` | nền ngoài, hàng tiêu đề bảng |
 
 ### Nhấn, liên kết, vai trò
 
-`--accent #d4f26a` (logo, số đếm, tuần hiện tại; không làm màu chữ trên nền trắng), `--link #1f5fbf`, `--link-hover #174a94`, `--current-week-bg` (accent mờ cho cột Gantt). Vai trò: `--role-student`, `--role-lecturer`, `--role-affairs`.
+`--primary #0054a6` (xanh UIT: nút chính, liên kết, viền focus), `--primary-hover #003f7f`, `--accent #7dd3fc` (logo, số đếm, số đếm, tuần hiện tại; không làm màu chữ trên nền trắng), `--link` (= `--primary`), `--link-hover #003f7f`, `--current-week-bg` (accent mờ cho cột Gantt). Vai trò: `--role-student`, `--role-lecturer`, `--role-affairs`.
 
 ### Màu trạng thái (nền / chữ)
 
@@ -140,7 +140,8 @@ Chưa có token khoảng cách; viết số theo lưới.
 | --- | --- | --- |
 | `--radius-control-sm`, `--radius-control` | 8px | nút, ô nhập, mục menu |
 | `--radius-block` | 12px | khối, hộp nổi, dải lọc, ghi chú |
-| `--radius-card` | 16px | thẻ lớn, khung bảng, hộp thoại |
+| `--radius-card` | 12px | thẻ lớn, khung bảng, hộp thoại |
+| `--check-size` | 16px | ô tick, radio: một cỡ ở mọi nơi (quy tắc chung trong `index.css`); vùng bấm là nhãn bao quanh, không phóng to ô |
 | `--radius-pill` | 999px | chip, nhãn trạng thái |
 | `--btn-h-sm`, `--btn-h`, `--btn-h-lg` | 40, 44, 48px | chiều cao nút |
 | `--field-h-sm`, `--field-h` | 40, 44px | ô nhập, select |
@@ -154,7 +155,9 @@ Chưa có token khoảng cách; viết số theo lưới.
 
 - **Khung:** sidebar 256px; thanh trên 64px; nội dung `app-content` tối đa `--page-max`, lề `32px 40px 56px` (hẹp `24px 16px 40px`), giữa các khối 20px. Dưới 900px sidebar thành ngăn trượt.
 - **Đầu trang:** `app-page-heading` (h1 28px, mô tả 14px `--muted`); chip trạng thái của đối tượng nằm cạnh h1, nút hành động cả trang ở cuối dòng. Trang con có breadcrumb 14px phía trên.
-- **Khối mục:** `app-card` (viền 1px `--line`, bo 16, đệm 24, cách 20, **không bóng**), tiêu đề `h2` 18px.
+- **Khối mục:** `app-card` (viền 1px `--line`, bo 12, đệm 24, cách 20, **không bóng**), tiêu đề `h2` 18px (mọi tiêu đề thẻ, kể cả thẻ gập mở).
+- **Không lồng khung:** trong một thẻ, form, danh sách mục và trạng thái trống không có viền, nền hay đệm riêng; mục danh sách cách nhau bằng đường kẻ `--line` (`.x + .x { border-top }`, đệm dọc 12). Chỉ bảng (`app-table-scroll`) và hộp nổi được có khung trong thẻ.
+- **Bo góc:** chỉ dùng `var(--radius-control|block|card|pill)`, không viết số px.
 - **Bảng:** `DataTable` đệm ngang ô 12px, hai mép 16px; `minWidth` không vượt 928px nếu bảng phải vừa màn 1280px. Khung cuộn ngang có `position: relative`, nếu không nhãn `app-visually-hidden` làm cả trang cuộn ngang trên điện thoại.
 - Số viết trong TSX phải khớp CSS: cột tuần Gantt 40px (`RoundGantt.tsx` và `.rnd-gantt-row`).
 - Chữ trên nút và nhãn ô tick không xuống dòng; nhiều ô tick trong một ô bảng thì xếp dọc. Ô ngày trong bảng rộng tối thiểu 156px.
@@ -174,7 +177,7 @@ CSS ở `index.css`, React ở `app/frontend/src/components/ui/`. **Dùng lại,
 | Bộ lọc | `app-filter`, `app-filter-anchor`, `-button`, `-count`, `-popover`, `-group`, `-option`, `-footer`, `-clear`, `-chip` | `FilterPopover` | theo artboard `BoLoc`; xem [Bộ lọc](#bộ-lọc) |
 | Thẻ số liệu đầu mục | `app-stats` | `StatCards` | thẻ viền, nhãn 12px, số 20px; tông `info`, `warn`, `danger` chỉ nhấn thêm |
 | Dải lọc, chuyển chế độ | `app-segmented` (`aria-pressed`) | | một nhóm ít lựa chọn, luôn hiện |
-| Popup | `dialog-backdrop` + `dialog` (`dialog-medium`, `dialog-wide`, `dialog-actions`, `dialog-actions-split`) | `ConfirmDialog` | đệm 24, bo 16, tiêu đề 20px |
+| Popup | `dialog-backdrop` + `dialog` (`dialog-medium`, `dialog-wide`, `dialog-actions`, `dialog-actions-split`) | `ConfirmDialog` | đệm 24, bo 12, tiêu đề 20px |
 | Ngăn kéo | `app-drawer-backdrop` + `app-drawer` | | form thêm/sửa; tiêu đề 20px |
 | Giải thích | `app-title-row`, `app-info-*` | `InfoTip` | nút ⓘ cạnh tiêu đề; không đặt đoạn giải thích dài thẳng lên trang |
 | Ghi chú trạng thái | `rnd-note-info` | | ghi chú cần ở lại, nền `--info-bg` |
@@ -237,7 +240,7 @@ Hộp thoại cho xác nhận hoặc nhập ngắn; ngăn kéo cho form dài. Ti
 
 - Popup `role="dialog"` (xác nhận nguy hiểm `alertdialog`) + `aria-modal`, có tên (`aria-labelledby`); Escape đóng, trả tiêu điểm về nút mở.
 - Lỗi theo ô `role="alert"` + `aria-invalid` + `aria-describedby`; kết quả thao tác `role="status"`; mục hiện tại `aria-current="page"`; nút bật tắt `aria-pressed`.
-- Vùng bấm tối thiểu 40px, hàng và mục menu 44px. Chỉ avatar, logo, spinner, thanh Gantt, ô tick 20px (trong nhãn bấm được) được nhỏ hơn.
+- Vùng bấm tối thiểu 40px, hàng và mục menu 44px. Chỉ avatar, logo, spinner, thanh Gantt, ô tick và radio 16px (`--check-size`, trong nhãn bấm được) được nhỏ hơn.
 - Tương phản WCAG AA: chữ thường tối thiểu 4.5:1. Dùng đúng cặp nền/chữ trạng thái; `--muted-3`, `--accent` không làm màu chữ trên nền sáng.
 - Nút chỉ có biểu tượng bắt buộc `aria-label`; biểu tượng trang trí `aria-hidden`.
 - Không tắt viền focus bàn phím; tôn trọng `prefers-reduced-motion`.
@@ -246,6 +249,7 @@ Hộp thoại cho xác nhận hoặc nhập ngắn; ngăn kéo cho form dài. Ti
 
 - Chỉnh bố cục các màn ngoài chi tiết đợt (và hai mục Phản biện, Hội đồng) theo canvas.
 - Trang `/` công khai UIT-ĐKKLTN (PDR-081) dùng bố cục cuộn riêng trong `features/public-home/`, nhưng giữ token và thành phần `app-*` hiện có. Dấu chữ UIT trên trang là tạm; chưa có tệp logo chính thức.
+- Landing `/` ở chế độ Sinh viên đã đăng nhập (khối "Khóa luận của bạn", lớp `public-workspace*`) và trang đợt Sinh viên `/sv/dot/{id}` chưa có canvas ([PDR-089](decisions/PDR-089-luong-sinh-vien-landing-trang-dot.md), [OQ-045](OPEN_QUESTIONS.md)); dùng token và thành phần `app-*`, khung trang đợt như trang đợt Giảng viên.
 - Sidebar thu gọn chỉ còn biểu tượng và chip đếm "Đề xuất từ SV" chưa dựng (đã ghi ở `DESIGN/03`).
 
 ## Phần cũ không dùng làm mẫu
@@ -280,6 +284,10 @@ npm run typecheck && npm run lint && npm run format:check && npm test
 Kết quả mong đợi:
 
 - Lệnh 1–4 không in gì (lệnh đếm dấu `PRIMITIVE` in `2`; thiếu dấu `END` thì lệnh màu bỏ qua phần còn lại của tệp). Lệnh màu chỉ bắt hex, `rgb`/`hsl`/`oklch`, `white`, `black`; tên màu khác phải tự xem.
-- Lệnh 5 chỉ được in những thứ không phải vùng bấm riêng: ô tick, radio 20px trong nhãn bấm được, chấm số (`.bell-badge`, `.app-filter-count`), spinner, logo, avatar, biểu tượng, thanh tiến độ, thanh Gantt. Dòng mới nào là nút, nhãn bấm được hay ô nhập thì phải đạt 40px.
+- Lệnh 5 chỉ được in những thứ không phải vùng bấm riêng: ô tick, radio 16px trong nhãn bấm được, chấm số (`.bell-badge`, `.app-filter-count`), spinner, logo, avatar, biểu tượng, thanh tiến độ, thanh Gantt. Dòng mới nào là nút, nhãn bấm được hay ô nhập thì phải đạt 40px.
 
 Với thay đổi nhìn thấy được, mở trang bằng `chay-du-an.bat` hoặc `npm run dev` và xem ở bề rộng điện thoại (lề 16px, không cuộn ngang trang) lẫn máy tính.
+
+## Logo và màu UIT (2026-12-20)
+
+Logo: `app/frontend/public/uit-logo.png` (đầy đủ) và `uit-mark.png` (chỉ biểu tượng, dùng ở header và menu); chỉ đặt trên nền sáng. Token `--uit-orange`, `--uit-amber` chỉ dùng trang trí (quỹ đạo, đường kẻ), không dùng cho chữ.

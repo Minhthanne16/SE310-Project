@@ -75,6 +75,8 @@ public class ThesisTopic : BaseEntity
     public DateTime? ResultPublishedAt { get; set; }
     public Guid? ResultPublishedById { get; set; }
     public List<TopicHistoryEntry> History { get; set; } = [];
+    // Chỉ đề xuất của SV: mỗi GV được mời một dòng (PDR-092).
+    public List<ProposalInvitation> Invitations { get; set; } = [];
 
     public string Code => $"DT-{Number:000}";
 }

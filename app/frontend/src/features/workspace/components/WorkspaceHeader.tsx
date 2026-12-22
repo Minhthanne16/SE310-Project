@@ -18,9 +18,12 @@ interface WorkspaceHeaderProps {
 
 const BACK_LINKS: Record<
   OutlineViewerRole,
-  { href: (id: string) => string; label: string }
+  { href: (topic: TopicDetailDto) => string; label: string }
 > = {
-  member: { href: () => '/sv/de-tai', label: 'Đề tài của tôi' },
+  member: {
+    href: (topic) => `/sv/dot/${encodeURIComponent(topic.roundId)}`,
+    label: 'Đợt khóa luận',
+  },
   supervisor: {
     href: () => '/gv/dang-huong-dan',
     label: 'Đề tài đang hướng dẫn',
@@ -28,7 +31,7 @@ const BACK_LINKS: Record<
   reviewer: { href: () => '/gv/phan-bien', label: 'Đề tài phản biện' },
   council: { href: () => '/gv/hoi-dong', label: 'Hội đồng bảo vệ' },
   staff: {
-    href: (id) => `/giao-vu/de-tai/${encodeURIComponent(id)}`,
+    href: (topic) => `/giao-vu/de-tai/${encodeURIComponent(topic.id)}`,
     label: 'Chi tiết đề tài',
   },
 };
@@ -46,7 +49,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   return (
     <header className="wsp-header">
       {!embedded && back && (
-        <Link href={back.href(topic.id)} className="wsp-back-link">
+        <Link href={back.href(topic)} className="wsp-back-link">
           <ArrowLeft size={16} aria-hidden="true" />
           <span>{back.label}</span>
         </Link>
@@ -56,10 +59,10 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         <div className="wsp-title-group">
           <h1 className="wsp-title">{topic.title}</h1>
           <div className="wsp-meta-chips">
-            <TopicStatusChip status={topic.status} />
+            <TopicStatusChip status={topic.status} source={topic.source} />
             <span className="wsp-code-chip">{topic.code}</span>
             {topic.round?.name && (
-              <span className="wsp-round-chip">Đợt {topic.round.name}</span>
+              <span className="wsp-round-chip">{topic.round.name}</span>
             )}
           </div>
         </div>

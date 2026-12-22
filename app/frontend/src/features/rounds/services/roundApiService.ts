@@ -22,6 +22,7 @@ import type {
   RoundFilters,
   RoundInput,
 } from '@/types/round';
+import { appToday } from '@/lib/demoClock';
 
 const KIND_PATH: Record<ParticipantKind, string> = {
   lecturer: 'lecturers',
@@ -33,8 +34,8 @@ const enc = encodeURIComponent;
 // Khai báo hàm (không phải const) vì roundService.ts và file này import nhau:
 // roundService gọi createApiRoundService khi nạp module.
 function localToday(): string {
-  // Cùng múi giờ UTC+7 với RoundRules.TodayVietnam ở backend.
-  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  // Cùng múi giờ UTC+7 với RoundRules.TodayVietnam ở backend; theo giờ giả lập khi bật ở dev.
+  return appToday();
 }
 
 // Tính khi gọi (không ở mức module) vì roundService.ts và file này import nhau.
@@ -179,6 +180,16 @@ export function createApiRoundService(): RoundService {
     getLecturerHome: () => call<LecturerHome>('/lecturer/home'),
     markTopicsPublished: (id) =>
       call<Round>(`/rounds/${enc(id)}/topics/publish`, json('POST')),
+    extendRegistration: (id, newEndDate, reason) =>
+      call<Round>(
+        `/rounds/${enc(id)}/extend-registration`,
+        json('POST', { newEndDate, reason }),
+      ),
+    jumpToMilestone: (id, key) =>
+      call<Round>(
+        `/rounds/${enc(id)}/demo/current-milestone`,
+        json('POST', { key }),
+      ),
     remindUnassignedStudents: (id) =>
       call<ReminderResult>(
         `/rounds/${enc(id)}/reminders/unassigned-students`,

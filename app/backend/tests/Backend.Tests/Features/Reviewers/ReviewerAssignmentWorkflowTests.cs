@@ -147,6 +147,7 @@ public sealed class ReviewerAssignmentWorkflowTests : IDisposable
             Assert.Equal(TopicResultStatus.Created, created.Status);
             ids.Add(created.Response.Data!.Id);
         }
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(w.RoundId))).Status);
         var students = new List<string>();
         await Db(async db => students = await db.RoundParticipants.Where(p => p.RoundId == w.RoundId && p.Kind == ParticipantKind.Student)
@@ -262,11 +263,11 @@ public sealed class ReviewerAssignmentWorkflowTests : IDisposable
         await db.SaveChangesAsync();
     });
 
-    // PDR-067 mục 4: mốc Lịch phản biện còn trống (đầu hoặc cuối) thì chưa phân công được.
+    // PDR-085: giáo vụ lưu được phân công phản biện ở Nháp kể cả khi mốc 6 (Lịch phản biện) còn trống.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AssigningNeedsTheReviewScheduleMilestone(bool clearStart)
+    public async Task AssigningWorksEvenWhenReviewScheduleMilestoneIsUnset(bool clearStart)
     {
         var (w, topics) = await Eligible();
         await Db(async db =>
@@ -279,10 +280,9 @@ public sealed class ReviewerAssignmentWorkflowTests : IDisposable
 
         var result = await Assign(w, topics[0], w.B);
 
-        Assert.Equal(TopicResultStatus.Conflict, result.Status);
-        Assert.Equal(ReviewerRules.NoReviewScheduleMessage, result.Response.Message);
-        Assert.Equal(ReviewerRules.NoReviewScheduleMessage, (await List(w)).Topics[0].BlockedReason);
-        Assert.Null((await Topic(topics[0])).ReviewerId);
+        Assert.Equal(TopicResultStatus.Ok, result.Status);
+        Assert.Null((await List(w)).Topics[0].BlockedReason);
+        Assert.Equal(w.B.Id, (await Topic(topics[0])).ReviewerId);
     }
 
     [Fact]

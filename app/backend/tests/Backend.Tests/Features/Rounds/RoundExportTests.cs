@@ -99,8 +99,8 @@ public sealed class RoundExportTests : IDisposable
     // Bản khóa luận đã chốt (và một bản cũ chưa chốt) có tệp trong storage.
     private async Task<string> FinalThesis(ScoreWorkflowTests.TopicInfo t, string fileName, bool stored = true)
     {
-        var old = await Read(db => ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]));
-        var final = await Read(db => ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]));
+        var old = await Read(db => ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Final, t.Students[0]));
+        var final = await Read(db => ScoreWorkflowTests.AddSubmission(db, t.Id, SubmissionKind.Final, t.Students[0]));
         var key = await Read(async db =>
         {
             var row = await db.TopicSubmissions.SingleAsync(s => s.Id == final);
@@ -189,7 +189,7 @@ public sealed class RoundExportTests : IDisposable
         Assert.Equal(["Mã đề tài", "Tên đề tài", "Mã SV1", "Họ tên SV1", "Điểm KL SV1", "Xếp loại SV1",
             "Mã SV2", "Họ tên SV2", "Điểm KL SV2", "Xếp loại SV2",
             "GV hướng dẫn", "GV phản biện", "Hội đồng", "Trạng thái", "Tệp bản cuối"], topics[0]);
-        Assert.Equal(["8.00", "9.00", string.Empty], Column(topics, "Điểm KL SV1"));
+        Assert.Equal(["8.0", "9.0", string.Empty], Column(topics, "Điểm KL SV1"));
         Assert.Equal(["Khoa luan nhom 1.pdf", "../../evil.pdf", string.Empty], Column(topics, "Tệp bản cuối"));
         // Chặn công thức ở ô chuỗi.
         Assert.Equal("'=HYPERLINK(\"http://x\")", Column(topics, "Tên đề tài")[2]);
@@ -198,8 +198,8 @@ public sealed class RoundExportTests : IDisposable
         Assert.Equal(["Mã đề tài", "MSSV", "Họ tên", "CBHD", "CBPB", "CTHĐ", "TKHĐ", "Điểm KL", "Xếp loại", "Đã công bố"], scores[0]);
         Assert.Equal(3, scores.Count - 1);
         Assert.Equal(["8", "7.5", "9"], Column(scores, "CBHD"));
-        // (CT 8 + TK 8 + 2 × HD 7.5 + 2 × PB 7) / 6 = 7.50
-        Assert.Equal(["8.00", "7.50", "9.00"], Column(scores, "Điểm KL"));
+        // (CT 8 + TK 8 + 2 × HD 7.5 + 2 × PB 7) / 6 = 7.5
+        Assert.Equal(["8.0", "7.5", "9.0"], Column(scores, "Điểm KL"));
 
         var councils = sheets["Hội đồng"];
         Assert.Equal(["HĐ 1", "GV Chủ tịch", "GV Thư ký", "25/11/2026"], councils[1].Take(4));
@@ -401,10 +401,10 @@ public sealed class RoundExportTests : IDisposable
         var solo = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 1, finalReport: false));
         var pair = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 2, finalReport: false));
         var trio = await Read(db => ScoreWorkflowTests.SeedTopic(db, w, 3, finalReport: false));
-        await Grade(w, solo, 0, 9, 9, 9, 9);          // 9.00: Giỏi theo cận đợt, Xuất sắc theo cận mặc định
-        await Grade(w, pair, 0, 7, 7, 7, 7);          // 7.00: Trung bình
+        await Grade(w, solo, 0, 9, 9, 9, 9);          // 9.0: Giỏi theo cận đợt, Xuất sắc theo cận mặc định
+        await Grade(w, pair, 0, 7, 7, 7, 7);          // 7.0: Trung bình
         await Grade(w, pair, 1, 9.5m, 9.5m, 9.5m, 9.5m);
-        await Grade(w, trio, 0, 5.99m, 5.99m, 5.99m, 5.99m);
+        await Grade(w, trio, 0, 5.5m, 5.5m, 5.5m, 5.5m);
         await Grade(w, trio, 1, 6, 6, 6, 6);
         await Grade(w, trio, 2, 7.5m, 7.5m, 7.5m, 7.5m);
         await SetStatus(solo.Id, TopicStatus.Confirmed);
@@ -428,7 +428,7 @@ public sealed class RoundExportTests : IDisposable
         Assert.Equal(["Giỏi", "Trung bình", "Xuất sắc", "Không đạt", "Trung bình", "Khá"],
             solo.Students.Concat(pair.Students).Concat(trio.Students).Select(id => stats.Grades.Single(g => g.StudentId == id).Grade));
         Assert.Equal(6, stats.GradeDistribution.Buckets.Sum(b => b.Count));
-        Assert.Equal((5.99m, 9.5m, 7.50m), (stats.GradeDistribution.Lowest!.Value, stats.GradeDistribution.Highest!.Value,
+        Assert.Equal((5.5m, 9.5m, 7.42m), (stats.GradeDistribution.Lowest!.Value, stats.GradeDistribution.Highest!.Value,
             stats.GradeDistribution.Average!.Value));
 
         var scores = sheets["Điểm chi tiết"];

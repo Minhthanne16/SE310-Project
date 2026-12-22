@@ -56,6 +56,86 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Post, $"/api/topics/reservations/{missing}/confirm", student)).StatusCode);
     }
 
+    // B04 (PDR-084 mục 3): chặn nhóm 3 ở API trên ghi danh, đề xuất và xác nhận giữ chỗ, kể cả đợt cũ cấu hình 3.
+    [Fact]
+    public async Task GroupOfThreeIsBlockedAcrossRegisterProposalAndReservationOverHttpEvenOnLegacyRound()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var s1 = await Login(UserRole.Student);
+        var s2 = await Login(UserRole.Student);
+        var s3 = await Login(UserRole.Student);
+        var roundId = await RunningRound(staff, [lecturer.Code], [s1.Code, s2.Code, s3.Code]);
+
+        // Đặt đợt cũ MaxGroupSize = 3 trực tiếp trong DB.
+        await _factory.Db(async db =>
+        {
+            (await db.ThesisRounds.SingleAsync(r => r.Id == roundId)).MaxGroupSize = 3;
+            await db.SaveChangesAsync();
+        });
+
+        // Tạo đề tài với 2 lời mời giữ chỗ hợp lệ + 1 đề tài trống để ghi danh.
+        var topicForReserveRes = await Send(HttpMethod.Post, "/api/topics", lecturer, new
+        {
+            roundId, title = "Đề tài giữ chỗ API", field = "CNPM", description = "Mô tả",
+            reservedStudentIds = new[] { s1.Id, s2.Id }
+        });
+        Assert.Equal(HttpStatusCode.Created, topicForReserveRes.StatusCode);
+        var topicForReserveId = (await ReadJson(topicForReserveRes)).GetProperty("data").GetProperty("id").GetGuid();
+
+        var topicForRegisterRes = await Send(HttpMethod.Post, "/api/topics", lecturer, new
+        {
+            roundId, title = "Đề tài ghi danh API", field = "CNPM", description = "Mô tả"
+        });
+        Assert.Equal(HttpStatusCode.Created, topicForRegisterRes.StatusCode);
+        var topicForRegisterId = (await ReadJson(topicForRegisterRes)).GetProperty("data").GetProperty("id").GetGuid();
+
+        // Thêm lời mời thứ 3 kiểu dữ liệu cũ.
+        var thirdReservationId = Guid.NewGuid();
+        await _factory.Db(async db =>
+        {
+            db.TopicReservations.Add(new TopicReservation
+            {
+                Id = thirdReservationId,
+                TopicId = topicForReserveId,
+                RoundId = roundId,
+                StudentId = s3.Id,
+                CreatedById = lecturer.Id,
+                Status = ReservationStatus.Pending,
+                CreatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await _factory.EndSubmission(roundId);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
+
+        // 1. Ghi danh 3 SV -> 400 BadRequest.
+        var regThree = await Send(HttpMethod.Post, $"/api/topics/{topicForRegisterId}/registration", s1,
+            new { memberCodes = new[] { s2.Code, s3.Code } });
+        Assert.Equal(HttpStatusCode.BadRequest, regThree.StatusCode);
+        Assert.Contains("tối đa 2 sinh viên", (await ReadJson(regThree)).GetProperty("message").GetString());
+
+        // 2. Đề xuất 3 SV -> 400 BadRequest.
+        var propThree = await Send(HttpMethod.Post, "/api/topics/proposals", s1, new
+        {
+            roundId, supervisorId = lecturer.Id, title = "Đề xuất 3 SV API", field = "CNPM", description = "Mô tả",
+            memberCodes = new[] { s2.Code, s3.Code }
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, propThree.StatusCode);
+        Assert.Contains("tối đa 2 sinh viên", (await ReadJson(propThree)).GetProperty("message").GetString());
+
+        // 3. Xác nhận giữ chỗ: s1 và s2 thành công, s3 bị chặn 409.
+        var r1 = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/reservations/mine?roundId={roundId}", s1)))
+            .GetProperty("data")[0].GetProperty("id").GetGuid();
+        var r2 = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/reservations/mine?roundId={roundId}", s2)))
+            .GetProperty("data")[0].GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/reservations/{r1}/confirm", s1)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/reservations/{r2}/confirm", s2)).StatusCode);
+        var confirmThird = await Send(HttpMethod.Post, $"/api/topics/reservations/{thirdReservationId}/confirm", s3);
+        Assert.Equal(HttpStatusCode.Conflict, confirmThird.StatusCode);
+    }
+
     // PDR-079 (P8): Đề tài đang hướng dẫn và đánh dấu đã xem chỉ dành cho Giảng viên.
     [Fact]
     public async Task SupervisedTopicsOverHttp()
@@ -100,6 +180,40 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var row = data.GetProperty("items")[0];
         Assert.Equal(student.Code, row.GetProperty("code").GetString());
         Assert.Equal("NoGroup", row.GetProperty("state").GetString());
+
+        foreach (var (reviewer, committee) in new[] { (true, false), (false, true) })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put,
+                $"/api/rounds/{roundId}/lecturers/{lecturer.Id}/roles", staff,
+                new { isSupervisor = false, isReviewer = reviewer, isCommittee = committee })).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete,
+            $"/api/rounds/{roundId}/lecturers/{lecturer.Id}", staff)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
+    }
+
+    // PDR-089: tab Thành viên của trang đợt Sinh viên; chỉ Sinh viên của đợt, không lộ email.
+    [Fact]
+    public async Task StudentRoundMembersOverHttp()
+    {
+        var staff = await Login(UserRole.AcademicAffairs);
+        var lecturer = await Login(UserRole.Lecturer);
+        var student = await Login(UserRole.Student);
+        var outsider = await Login(UserRole.Student);
+        var roundId = await RunningRound(staff, [lecturer.Code], [student.Code]);
+        var url = $"/api/rounds/{roundId}/members";
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Get, url, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, lecturer)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Get, url, staff)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, url, outsider)).StatusCode);
+        var ok = await Send(HttpMethod.Get, url, student);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var data = (await ReadJson(ok)).GetProperty("data");
+        Assert.Equal(student.Code, data.GetProperty("students")[0].GetProperty("code").GetString());
+        Assert.Equal(lecturer.Code, data.GetProperty("lecturers")[0].GetProperty("code").GetString());
+        Assert.DoesNotContain("email", data.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     // PDR-079 (P6a): Xuất hồ sơ đợt chỉ Giáo vụ; điểm/PDF bị chặn 409 kèm dữ liệu khi chưa xác nhận hết.
@@ -198,6 +312,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
             NewTopic(roundId, title: "Đề tài nhóm hai SV")))).GetProperty("data").GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.Created, (await Send(HttpMethod.Post, "/api/topics", lecturer,
             NewTopic(roundId, title: "Đề tài chưa đăng ký"))).StatusCode);
+        await _factory.EndSubmission(roundId);
         Assert.Equal(HttpStatusCode.OK,
             (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
@@ -264,6 +379,11 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(1, staffList.GetProperty("items").GetArrayLength());
         Assert.Equal(2, staffList.GetProperty("loads").GetArrayLength());
 
+        // Không công bố sớm: còn trong hạn GV gửi đề tài thì bị chặn (PDR-048).
+        var early = await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff);
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        Assert.Equal("Chỉ công bố danh sách đề tài sau khi hết hạn giảng viên gửi đề tài.", (await ReadJson(early)).GetProperty("message").GetString());
+        await _factory.EndSubmission(roundId);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
 
         var published = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/published?roundId={roundId}", student))).GetProperty("data");
@@ -273,14 +393,16 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
 
         var retitle = await Send(HttpMethod.Put, $"/api/topics/{id}", lecturer, NewTopic(roundId, title: "Tên khác"));
         Assert.Equal(HttpStatusCode.Conflict, retitle.StatusCode);
+        // Sau công bố GV chỉ xem: không sửa nội dung, tài khoản khác cũng không sửa hộ.
         var content = await Send(HttpMethod.Put, $"/api/topics/{id}", lecturer, NewTopic(roundId, description: "Mô tả mới"));
-        Assert.Equal(HttpStatusCode.OK, content.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, content.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Put, $"/api/topics/{id}", otherLecturer, NewTopic(roundId, description: "Sửa hộ"))).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Delete, $"/api/topics/{id}", lecturer)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Send(HttpMethod.Post, "/api/topics", lecturer, NewTopic(roundId))).StatusCode);
 
         var staffDetail = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{id}", staff))).GetProperty("data");
         Assert.Equal(
-            ["Sửa đề tài", "Công bố danh sách đề tài", "Gửi đề tài"],
+            ["Công bố danh sách đề tài", "Gửi đề tài"],
             staffDetail.GetProperty("history").EnumerateArray().Select(h => h.GetProperty("action").GetString()));
         // Lịch sử công bố ghi đúng Giáo vụ đã công bố, không phải "Hệ thống".
         var publishEntry = staffDetail.GetProperty("history").EnumerateArray()
@@ -321,7 +443,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
     }
 
     [Fact]
-    public async Task StudentsRegisterAsAGroupAndAnyMemberCancels()
+    public async Task StudentsRegisterAsAGroupAndOnlyTheRepresentativeCancels()
     {
         var staff = await Login(UserRole.AcademicAffairs);
         var lecturer = await Login(UserRole.Lecturer);
@@ -331,6 +453,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var roundId = await RunningRound(staff, [lecturer.Code], [rep.Code, partner.Code, other.Code]);
         var topicId = (await ReadJson(await Send(HttpMethod.Post, "/api/topics", lecturer, NewTopic(roundId))))
             .GetProperty("data").GetProperty("id").GetGuid();
+        await _factory.EndSubmission(roundId);
         await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff);
 
         var badMember = await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", rep, new { memberCodes = new[] { "khong-co" } });
@@ -381,7 +504,10 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var partnerView = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/my-registration?roundId={roundId}", partner))).GetProperty("data");
         Assert.Equal(topicId, partnerView.GetProperty("topic").GetProperty("id").GetGuid());
 
-        var cancelled = await Send(HttpMethod.Delete, $"/api/topics/{topicId}/registration", partner);
+        // Chỉ đại diện hủy được; thành viên còn lại không thấy quyền hủy.
+        Assert.False(partnerView.GetProperty("canCancel").GetBoolean());
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(HttpMethod.Delete, $"/api/topics/{topicId}/registration", partner)).StatusCode);
+        var cancelled = await Send(HttpMethod.Delete, $"/api/topics/{topicId}/registration", rep);
         Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
         var after = (await ReadJson(cancelled)).GetProperty("data");
         Assert.Equal(JsonValueKind.Null, after.GetProperty("topic").ValueKind);
@@ -421,10 +547,11 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var roundId = await RunningRound(staff, [lecturer.Code, otherLecturer.Code], [rep.Code, outsider.Code]);
         var topicId = (await ReadJson(await Send(HttpMethod.Post, "/api/topics", lecturer, NewTopic(roundId))))
             .GetProperty("data").GetProperty("id").GetGuid();
+        await _factory.EndSubmission(roundId);
         await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff);
         await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", rep, new { memberCodes = Array.Empty<string>() });
         var url = $"/api/topics/{topicId}/outline";
-        var pdf = System.Text.Encoding.UTF8.GetBytes("%PDF-1.7\nđề cương\n%%EOF");
+        var pdf = System.Text.Encoding.UTF8.GetBytes("%PDF-1.7\nđề cương\nstartxref\n0\n%%EOF");
 
         var empty = await ReadJson(await Send(HttpMethod.Get, url, rep));
         Assert.Equal("member", empty.GetProperty("data").GetProperty("viewerRole").GetString());
@@ -512,6 +639,7 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
         var outsider = await Login(UserRole.Student);
         var roundId = await RunningRound(staff, [lecturer.Code, otherLecturer.Code], [student.Code, outsider.Code]);
         var topicId = (await ReadJson(await Send(HttpMethod.Post, "/api/topics", lecturer, NewTopic(roundId)))).GetProperty("data").GetProperty("id").GetGuid();
+        await _factory.EndSubmission(roundId);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", student, new { memberCodes = Array.Empty<string>() })).StatusCode);
         var url = $"/api/topics/{topicId}/submissions";
@@ -660,6 +788,15 @@ public sealed class TopicApiTests : IClassFixture<TopicApiTests.Factory>
             using var db = new ApplicationDbContext(_options);
             db.Database.EnsureCreated();
         }
+
+        // Công bố danh sách đề tài chỉ sau hết hạn "GV gửi đề tài" (PDR-048): đóng mốc này sau khi GV đã gửi xong.
+        public Task EndSubmission(Guid roundId) => Db(async db =>
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+            var milestone = await db.RoundMilestones.SingleAsync(m => m.RoundId == roundId && m.Key == MilestoneKey.TopicSubmission);
+            milestone.EndDate = today.AddDays(-1);
+            await db.SaveChangesAsync();
+        });
 
         public async Task Db(Func<ApplicationDbContext, Task> action)
         {

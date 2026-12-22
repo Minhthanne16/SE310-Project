@@ -1,12 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import Link from 'next/link';
 import { Pencil, Plus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import '@/features/topics/topics.css';
 import { formatDateTime } from '@/features/rounds/roundUtils';
 import { ReservationInvites } from '@/features/topics/components/ReservationInvites';
 import { useSession } from '@/features/auth/session/SessionProvider';
+import { useOptionalStudentContext } from '@/features/student-home/StudentContextProvider';
 import { TopicStatusChip } from '@/features/topics/components/TopicChips';
 import { ProposalFormDialog } from '@/features/topics/components/ProposalFormDialog';
 import {
@@ -27,10 +35,29 @@ import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
 const ACTIVE_PROPOSAL_COLUMNS: DataTableColumn[] = [
   { key: 'c0', header: 'Đề tài' },
   { key: 'c1', header: 'Nhóm' },
-  { key: 'c2', header: 'GV hướng dẫn' },
-  { key: 'c3', header: 'Trạng thái' },
-  { key: 'c4', header: 'Thao tác', hideHeader: true, align: 'end' },
+  { key: 'c2', header: 'Trạng thái' },
+  { key: 'c3', header: 'Thao tác', hideHeader: true, align: 'end' },
 ];
+
+// PDR-092: trạng thái ngoài danh sách theo lời mời; chi tiết từng GV và lịch sử
+// nằm ở tab Tổng quan của không gian đề tài.
+const ProposalStatus: React.FC<{ proposal: TopicDetailDto }> = ({
+  proposal,
+}) => {
+  const invitations = proposal.invitations ?? [];
+  const accepted = invitations.find((i) => i.status === 'Accepted');
+  const waiting = invitations.filter((i) => i.status === 'Pending').length;
+  let caption: string | null = null;
+  if (proposal.status === 'Chờ GV duyệt' && invitations.length > 0)
+    caption = `${waiting}/${invitations.length} giảng viên chưa trả lời`;
+  else if (accepted) caption = accepted.lecturer.name;
+  return (
+    <div className="tpc-cell-title">
+      <TopicStatusChip status={proposal.status} source="SV đề xuất" />
+      {caption && <span className="tpc-sub">{caption}</span>}
+    </div>
+  );
+};
 
 const CANCELED_PROPOSAL_COLUMNS: DataTableColumn[] = [
   { key: 'c0', header: 'Đề tài' },
@@ -40,6 +67,15 @@ const CANCELED_PROPOSAL_COLUMNS: DataTableColumn[] = [
 
 interface StudentProposalsPageProps {
   service?: StudentProposalService;
+  // Trang đợt của Sinh viên (PDR-089): đợt cho sẵn, ẩn h1, lời mời giữ chỗ nằm ở tab Đề tài.
+  round?: Round;
+  embedded?: boolean;
+  // Mở hộp thoại tạo đề xuất một lần khi tải xong; không tạo được thì báo lý do.
+  openCreate?: boolean;
+  onCreateOpened?: () => void;
+  showInvites?: boolean;
+  // Nhóm đã ghi danh đề tài (đề tài dùng được): máy chủ từ chối đề xuất mới nên khóa nút.
+  groupHasTopic?: boolean;
 }
 
 type Dialog =
@@ -138,7 +174,14 @@ const CancelDialog: React.FC<{
 // SV-Đơn đăng ký: đơn còn hiệu lực và lịch sử hủy tách riêng đúng PDR-012.
 export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
   service = defaultService,
+  round: givenRound,
+  embedded = false,
+  openCreate = false,
+  onCreateOpened,
+  showInvites = true,
+  groupHasTopic = false,
 }) => {
+  const studentContext = useOptionalStudentContext();
   const { session } = useSession();
   const me = session.status === 'authenticated' ? session.user : null;
   const [round, setRound] = useState<Round | null | undefined>(undefined);
@@ -166,12 +209,16 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
 
   useEffect(() => {
     let disposed = false;
-    service
-      .listRounds()
-      .then((rounds) => {
+    const rounds = givenRound
+      ? Promise.resolve([givenRound])
+      : service.listRounds();
+    rounds
+      .then((list) => {
         if (disposed) return;
         const selected =
-          rounds.find((item) => item.status === 'Đang diễn ra') ?? null;
+          list.find((item) => item.status === 'Đang diễn ra') ??
+          givenRound ??
+          null;
         setRound(selected);
         if (selected) void load(selected.id);
       })
@@ -184,7 +231,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
     return () => {
       disposed = true;
     };
-  }, [load, service]);
+  }, [load, service, givenRound]);
 
   const active = useMemo(
     () =>
@@ -197,17 +244,38 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
     [data],
   );
   const representative = !!me && data?.group?.representativeId === me.id;
+  // Đề xuất bị từ chối vẫn nằm trong danh sách nhưng không chặn đề xuất mới (PDR-093).
+  const blocking = active.some((proposal) => proposal.status !== 'Bị từ chối');
   const canCreate =
     !!data &&
     data.registrationOpen &&
-    active.length === 0 &&
+    !groupHasTopic &&
+    !blocking &&
     (!data.group || representative);
 
   const afterChange = async (message: string) => {
     setDialog(null);
     toast.success(message);
     if (round) await load(round.id);
+    void studentContext?.refresh();
   };
+
+  // Từ nút "Gửi đề xuất" ở tab Đề tài: mở hộp thoại đúng một lần khi dữ liệu đã tải.
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (!openCreate || openedRef.current || !data) return;
+    openedRef.current = true;
+    onCreateOpened?.();
+    if (canCreate) setDialog({ kind: 'create' });
+    else
+      toast.error(
+        !data.registrationOpen
+          ? 'Đã hết thời gian đăng ký nên không gửi được đề xuất.'
+          : groupHasTopic || blocking
+            ? 'Nhóm đã có đề xuất hoặc đề tài đang hoạt động.'
+            : 'Chỉ đại diện nhóm gửi được đề xuất.',
+      );
+  }, [openCreate, data, canCreate, groupHasTopic, blocking, onCreateOpened]);
 
   if (round === undefined)
     return (
@@ -218,11 +286,13 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
   if (round === null)
     return (
       <div className="tpc-page">
-        <div className="tpc-head">
-          <div className="tpc-head-text">
-            <h1>Đơn đăng ký của tôi</h1>
+        {!embedded && (
+          <div className="tpc-head">
+            <div className="tpc-head-text">
+              <h1>Đề xuất của tôi</h1>
+            </div>
           </div>
-        </div>
+        )}
         <section className="status-state app-empty">
           <h2>Chưa có đợt đang diễn ra</h2>
           <p>Bạn chưa thuộc đợt khóa luận nào để theo dõi đề xuất.</p>
@@ -233,12 +303,15 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
   return (
     <div className="tpc-page">
       <div className="tpc-head">
-        <div className="tpc-head-text">
-          <h1>Đơn đăng ký của tôi</h1>
-          <p>
-            Theo dõi đề xuất của nhóm, lý do từ chối và lịch sử người thực hiện.
-          </p>
-        </div>
+        {!embedded && (
+          <div className="tpc-head-text">
+            <h1>Đề xuất của tôi</h1>
+            <p>
+              Theo dõi đề xuất của nhóm, lý do từ chối và lịch sử người thực
+              hiện.
+            </p>
+          </div>
+        )}
         <div className="tpc-actions">
           <button
             type="button"
@@ -250,10 +323,12 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
           </button>
         </div>
       </div>
-      <ReservationInvites
-        roundId={round.id}
-        onChanged={() => void load(round.id)}
-      />
+      {showInvites && (
+        <ReservationInvites
+          roundId={round.id}
+          onChanged={() => void load(round.id)}
+        />
+      )}
       {data && (
         <p className="tpc-publish-line" role="status">
           {data.round.roundName}
@@ -273,7 +348,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
             .join(', ')}
           .
           {!representative &&
-            active.length === 0 &&
+            !blocking &&
             ' Chỉ đại diện nhóm có thể gửi đề xuất.'}
         </p>
       )}
@@ -283,9 +358,18 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
         </div>
       )}
       {!data ? (
-        <p role="status" className="app-muted">
-          Đang tải đề xuất...
-        </p>
+        <div className="tpc-tablebox">
+          <DataTable
+            framed={false}
+            minWidth={860}
+            aria-label="Đề xuất"
+            columns={ACTIVE_PROPOSAL_COLUMNS}
+            loading
+            loadingLabel="Đang tải đề xuất..."
+          >
+            {null}
+          </DataTable>
+        </div>
       ) : active.length === 0 ? (
         <section className="status-state app-empty">
           <h2>Chưa có đề xuất đang hoạt động</h2>
@@ -299,7 +383,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
         <div className="tpc-tablebox">
           <DataTable
             framed={false}
-            minWidth={1060}
+            minWidth={860}
             aria-label="Đề xuất đang hoạt động"
             columns={ACTIVE_PROPOSAL_COLUMNS}
           >
@@ -307,17 +391,19 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
               <tr key={proposal.id}>
                 <td>
                   <div className="tpc-cell-title">
-                    <strong>{proposal.title}</strong>
+                    <Link
+                      href={`/de-tai/${encodeURIComponent(proposal.id)}?tab=tong-quan`}
+                    >
+                      {proposal.title}
+                    </Link>
                     <span className="tpc-sub">
                       {proposal.code} · {proposal.field}
                     </span>
-                    <History proposal={proposal} />
                   </div>
                 </td>
                 <td>{membersText(proposal)}</td>
-                <td>{proposal.supervisor.name}</td>
                 <td>
-                  <TopicStatusChip status={proposal.status} />
+                  <ProposalStatus proposal={proposal} />
                 </td>
                 <td>
                   <div className="tpc-row-actions">
@@ -379,6 +465,7 @@ export const StudentProposalsPage: React.FC<StudentProposalsPageProps> = ({
           roundId={round.id}
           supervisors={supervisors}
           existingGroup={!!data.group}
+          maxGroupSize={round.maxGroupSize}
           onClose={() => setDialog(null)}
           onSubmit={async (input) => {
             await service.create(input as ProposalInput);

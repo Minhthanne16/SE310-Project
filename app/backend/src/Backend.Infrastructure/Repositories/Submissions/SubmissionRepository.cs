@@ -18,7 +18,7 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
 
     public async Task<IReadOnlyList<TopicSubmission>> ListThesesForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
         topicIds.Count == 0 ? [] : await context.TopicSubmissions.AsNoTracking()
-            .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Thesis)
+            .Where(s => topicIds.Contains(s.TopicId) && s.Kind == SubmissionKind.Final)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<TopicSubmission>> ListForTopicsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default) =>
@@ -39,9 +39,9 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
 
     public async Task AddReportAsync(TopicSubmission submission, TopicHistoryEntry history, CancellationToken cancellationToken = default)
     {
-        await using var tx = submission.Kind == SubmissionKind.Thesis
+        await using var tx = submission.Kind == SubmissionKind.Final
             ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
-        if (submission.Kind == SubmissionKind.Thesis)
+        if (submission.Kind == SubmissionKind.Final)
         {
             // Cùng khóa hàng đề tài với thao tác chốt/kết thúc để không lọt bản nộp đến sau.
             var writable = await context.ThesisTopics.Where(t => t.Id == submission.TopicId && t.FinalThesisSubmissionId == null &&
@@ -53,7 +53,7 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
         // nên dựa vào chỉ mục duy nhất (TopicId, Kind, VersionNo) và thử lại với số mới.
         for (var attempt = 1; ; attempt++)
         {
-            // Bản Thesis đã chạy trong giao dịch ngoài (tx); các loại khác dùng giao dịch riêng cho mỗi lần thử.
+            // Bản cuối kỳ đã chạy trong giao dịch ngoài (tx); các loại khác dùng giao dịch riêng cho mỗi lần thử.
             await using var transaction = tx is null ? await context.Database.BeginTransactionAsync(cancellationToken) : null;
             submission.VersionNo = (await context.TopicSubmissions
                 .Where(s => s.TopicId == submission.TopicId && s.Kind == submission.Kind)
@@ -107,14 +107,26 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
         context.RevisionRequests.AsNoTracking().FirstOrDefaultAsync(
             r => r.Id == requestId && (r.Kind == SubmissionKind.Midterm || r.Kind == SubmissionKind.Final), cancellationToken);
 
-    public async Task AddRequestAsync(RevisionRequest request, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
+    // Khóa dòng đề tài để chốt bản cuối và yêu cầu chỉnh sửa cuối kỳ tuần tự hóa với nhau (R05/R06); điều kiện đánh giá ở câu lệnh sau.
+    private async Task LockTopicAsync(Guid topicId, CancellationToken cancellationToken)
+    {
+        if (context.Database.IsNpgsql())
+            await context.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"ThesisTopics\" WHERE \"Id\" = {topicId} FOR UPDATE", cancellationToken);
+    }
+
+    public async Task<bool> AddRequestAsync(RevisionRequest request, TopicHistoryEntry history, IReadOnlyCollection<Notification> notifications, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        await LockTopicAsync(request.TopicId, cancellationToken);
+        if (request.Kind == SubmissionKind.Final &&
+            !await context.ThesisTopics.AnyAsync(t => t.Id == request.TopicId && t.FinalThesisSubmissionId == null, cancellationToken))
+            return false;
         context.RevisionRequests.Add(request);
         context.TopicHistoryEntries.Add(history);
         context.Notifications.AddRange(notifications);
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     public async Task<bool> ResolveRequestAsync(Guid requestId, Guid actorId, DateTime now, TopicHistoryEntry history, CancellationToken cancellationToken = default)
@@ -151,7 +163,7 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
         await using var tx = await context.Database.BeginTransactionAsync(cancellationToken);
         var changed = await context.ThesisTopics.Where(t => t.Id == topicId && t.GroupId != null &&
             t.ThesisExtensionEnd == null && t.FinalThesisSubmissionId == null && t.Status != TopicStatus.Ineligible && t.Status != TopicStatus.Completed &&
-            !context.TopicSubmissions.Any(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Thesis))
+            !context.TopicSubmissions.Any(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Final))
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.ThesisExtensionEnd, end)
                 .SetProperty(t => t.ThesisExtensionReason, reason).SetProperty(t => t.ThesisExtensionGrantedById, actorId)
                 .SetProperty(t => t.ThesisExtensionGrantedAt, now), cancellationToken);
@@ -166,11 +178,14 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
         TopicHistoryEntry history, CancellationToken cancellationToken = default)
     {
         await using var tx = await context.Database.BeginTransactionAsync(cancellationToken);
+        await LockTopicAsync(topicId, cancellationToken);
+        // Chốt thủ công bị chặn khi còn yêu cầu chỉnh sửa cuối kỳ chưa xử lý; hệ thống tự chốt (actorId null) theo hạn thì không.
         var changed = await context.ThesisTopics.Where(t => t.Id == topicId && t.FinalThesisSubmissionId == null &&
             t.Status != TopicStatus.Ineligible && t.Status != TopicStatus.Completed &&
-            context.TopicSubmissions.Any(s => s.Id == submissionId && s.TopicId == t.Id && s.Kind == SubmissionKind.Thesis) &&
-            (actorId != null || context.TopicSubmissions.Where(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Thesis)
-                .OrderByDescending(s => s.VersionNo).Select(s => s.Id).FirstOrDefault() == submissionId))
+            (actorId == null || !context.RevisionRequests.Any(r => r.TopicId == t.Id && r.Kind == SubmissionKind.Final && r.ResolvedAt == null)) &&
+            // PDR-090: chỉ chốt bản mới nhất, kể cả khi bản khác vừa được nộp sau lúc đọc.
+            context.TopicSubmissions.Where(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Final)
+                .OrderByDescending(s => s.VersionNo).Select(s => s.Id).FirstOrDefault() == submissionId)
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.FinalThesisSubmissionId, submissionId)
                 .SetProperty(t => t.FinalThesisLockedAt, now).SetProperty(t => t.FinalThesisLockedById, actorId), cancellationToken);
         if (changed == 0) return false;
@@ -185,8 +200,11 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
     {
         await using var tx = await context.Database.BeginTransactionAsync(cancellationToken);
         var changed = await context.ThesisTopics.Where(t => t.Id == topicId && t.ThesisExtensionEnd != null &&
-            t.FinalThesisSubmissionId == null && t.Status != TopicStatus.Ineligible && t.Status != TopicStatus.Completed &&
-            !context.TopicSubmissions.Any(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Thesis))
+            t.FinalThesisSubmissionId == null &&
+            // PDR-011: chỉ từ các trạng thái nguồn đang thực hiện đến Đã xác nhận (không cần hủy xác nhận).
+            (t.Status == TopicStatus.InProgress || t.Status == TopicStatus.Grading || t.Status == TopicStatus.Graded ||
+             t.Status == TopicStatus.Deviation || t.Status == TopicStatus.Confirmed) &&
+            !context.TopicSubmissions.Any(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Final))
             .ExecuteUpdateAsync(set => set.SetProperty(t => t.Status, TopicStatus.Ineligible)
                 .SetProperty(t => t.IneligibleReason, reason).SetProperty(t => t.IneligibleAt, now)
                 .SetProperty(t => t.IneligibleById, actorId), cancellationToken);
@@ -200,8 +218,8 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
     public async Task<IReadOnlyList<Guid>> GetExpiredThesisTopicsAsync(DateOnly today, CancellationToken cancellationToken = default) =>
         await context.ThesisTopics.AsNoTracking().Where(t => t.GroupId != null && t.FinalThesisSubmissionId == null &&
             t.Status != TopicStatus.Ineligible && t.Status != TopicStatus.Completed &&
-            context.TopicSubmissions.Any(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Thesis) &&
-            context.ThesisRounds.Any(r => r.Id == t.RoundId && r.Milestones.Any(m => m.Key == MilestoneKey.Finalize &&
+            context.TopicSubmissions.Any(s => s.TopicId == t.Id && s.Kind == SubmissionKind.Final) &&
+            context.ThesisRounds.Any(r => r.Id == t.RoundId && r.Milestones.Any(m => m.Key == MilestoneKey.Final &&
                 (t.ThesisExtensionEnd != null ? t.ThesisExtensionEnd < today :
                     m.AllowLate == true && m.LateEndDate != null ? m.LateEndDate < today : m.EndDate != null && m.EndDate < today))))
             .Select(t => t.Id).ToListAsync(cancellationToken);

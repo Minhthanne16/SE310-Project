@@ -134,7 +134,7 @@ Nhóm không nộp bản khóa luận nào sau hạn bổ sung ──► Không 
 **Tài khoản và thông báo**
 - **Tài khoản:**
   - Mã người dùng và email không trùng.
-  - Mật khẩu ban đầu là mã người dùng, phải đổi ở lần đăng nhập đầu. Mật khẩu ≥ 8 ký tự, có chữ và số.
+  - Mật khẩu ban đầu của sinh viên do hệ thống sinh ngẫu nhiên và hiện một lần cho Giáo vụ (PDR-088); giảng viên, giáo vụ phải đổi ở lần đăng nhập đầu. Mật khẩu ≥ 8 ký tự, có chữ và số.
   - Liên kết đặt lại mật khẩu có hiệu lực 30 phút.
 - Giáo vụ tạo được tài khoản SV, GV và giáo vụ; nhập tài khoản từ CSV có xem trước. Không đổi vai trò hay mã người dùng sau khi tạo.
 - Tài khoản đã có dữ liệu chỉ bị vô hiệu hóa, kích hoạt lại được. Không xóa được tài khoản của chính mình.

@@ -10,6 +10,8 @@ public sealed class ScoreContext
     // Thành viên nhóm theo mã tăng dần; rỗng nếu đề tài chưa có nhóm.
     public required IReadOnlyList<User> Students { get; init; }
     public required bool HasFinal { get; init; }
+    // Giáo vụ đang hoạt động: người nhận cảnh báo điểm CBPB dưới 5 (QĐ 159 Đ13, PDR-087).
+    public required IReadOnlyList<Guid> StaffIds { get; init; }
     // Hội đồng đã công bố đang có lượt bảo vệ hiệu lực của đề tài (PDR-016), kèm Chủ tịch/Thư ký.
     public DefenseCouncil? Council { get; init; }
     // Mẫu đang gán cho đợt theo vai trò chấm, kèm tiêu chí.

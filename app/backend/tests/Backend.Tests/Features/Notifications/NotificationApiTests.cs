@@ -58,7 +58,7 @@ public sealed class NotificationApiTests : IClassFixture<NotificationApiTests.Fa
         Assert.Equal("Mới", newest.GetProperty("text").GetString());
         Assert.Equal("Giáo vụ Khoa", newest.GetProperty("from").GetString());
         Assert.Equal("post", newest.GetProperty("kind").GetString());
-        Assert.Equal("/sv", newest.GetProperty("href").GetString());
+        Assert.Equal("/sv/dot/abc", newest.GetProperty("href").GetString());
         Assert.False(newest.GetProperty("isRead").GetBoolean());
         Assert.EndsWith("Z", newest.GetProperty("createdAt").GetString());
         Assert.Equal(NotificationPolicy.SystemSender, data[1].GetProperty("from").GetString());
@@ -159,7 +159,7 @@ public sealed class NotificationApiTests : IClassFixture<NotificationApiTests.Fa
         SenderUserId = sender,
         Kind = NotificationKinds.Post,
         Text = text,
-        Href = "/sv",
+        Href = "/sv/dot/abc",
         CreatedAt = createdAt
     };
 

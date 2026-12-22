@@ -30,6 +30,15 @@ const student: CurrentUser = {
   mustChangePassword: false,
 };
 
+const lecturerPending: CurrentUser = {
+  ...student,
+  id: '2',
+  userCode: 'GV0001',
+  email: 'binh@truong.edu.vn',
+  role: 'Lecturer',
+  mustChangePassword: true,
+};
+
 // Lần gọi getCurrentUser đầu tiên (kiểm tra phiên khi mở trang) chưa có phiên.
 const fakeAuth = (
   result: 'success' | 'mustChangePassword',
@@ -57,7 +66,7 @@ const fillLogin = (email: string, password: string) => {
 
 const startFirstLogin = async (auth: AuthService) => {
   render(<LoginPage authService={auth} />);
-  fillLogin('an.nv@truong.edu.vn', '22520001');
+  fillLogin('binh@truong.edu.vn', 'GV0001');
   fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
   return screen.findByRole('button', { name: 'Đổi mật khẩu và tiếp tục' });
 };
@@ -115,7 +124,7 @@ it('redirects a user who already has a valid session', async () => {
   auth.getCurrentUser = vi.fn().mockResolvedValue(student);
   render(<LoginPage authService={auth} />);
 
-  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/sv'));
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
 });
 
 it('shows one generic message for wrong credentials', async () => {
@@ -222,16 +231,17 @@ it('lets a lecturer change the initial password without an email code', async ()
 });
 
 it('asks for a new password on first login and enables submit once rules pass', async () => {
-  const auth = fakeAuth('mustChangePassword');
+  const auth = fakeAuth('mustChangePassword', lecturerPending);
   const onAuthenticated = vi.fn();
   render(<LoginPage authService={auth} onAuthenticated={onAuthenticated} />);
-  fillLogin('an.nv@truong.edu.vn', '22520001');
+  fillLogin('binh@truong.edu.vn', 'GV0001');
   fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
   const submit = await screen.findByRole('button', {
     name: 'Đổi mật khẩu và tiếp tục',
   });
   expect(submit).toBeDisabled();
+  expect(screen.queryByLabelText('Mã xác thực')).not.toBeInTheDocument();
 
   fireEvent.change(screen.getByLabelText('Mật khẩu mới'), {
     target: { value: 'matkhau123' },
@@ -239,43 +249,43 @@ it('asks for a new password on first login and enables submit once rules pass', 
   fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu mới'), {
     target: { value: 'matkhau123' },
   });
-  // Mật khẩu đã hợp lệ nhưng chưa có mã xác thực 6 số.
-  expect(submit).toBeDisabled();
-  expect(auth.sendActivationCode).toHaveBeenCalledTimes(1);
-
-  fireEvent.change(screen.getByLabelText('Mã xác thực'), {
-    target: { value: '12345' },
-  });
-  expect(submit).toBeDisabled();
-  expect(screen.getByLabelText('Mã xác thực')).toHaveAttribute(
-    'aria-invalid',
-    'true',
-  );
-
-  fireEvent.change(screen.getByLabelText('Mã xác thực'), {
-    target: { value: '123456' },
-  });
   expect(submit).toBeEnabled();
 
   fireEvent.click(submit);
-  await vi.waitFor(() => expect(onAuthenticated).toHaveBeenCalledWith(student));
-  expect(auth.changeInitialPassword).toHaveBeenCalledWith(
-    '22520001',
-    'matkhau123',
-    '123456',
+  await vi.waitFor(() =>
+    expect(onAuthenticated).toHaveBeenCalledWith(lecturerPending),
   );
+  expect(auth.changeInitialPassword).toHaveBeenCalledWith(
+    'GV0001',
+    'matkhau123',
+    '',
+  );
+  expect(auth.sendActivationCode).not.toHaveBeenCalled();
+});
+
+it('lets a student straight in without a change-password step or code', async () => {
+  const auth = fakeAuth('success');
+  const onAuthenticated = vi.fn();
+  render(<LoginPage authService={auth} onAuthenticated={onAuthenticated} />);
+  fillLogin('an.nv@truong.edu.vn', '22520001');
+  fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+  await vi.waitFor(() => expect(onAuthenticated).toHaveBeenCalledWith(student));
+  expect(
+    screen.queryByText('Đổi mật khẩu để tiếp tục'),
+  ).not.toBeInTheDocument();
+  expect(auth.sendActivationCode).not.toHaveBeenCalled();
 });
 
 it('keeps submit disabled when the confirmation does not match', async () => {
-  const submit = await startFirstLogin(fakeAuth('mustChangePassword'));
+  const submit = await startFirstLogin(
+    fakeAuth('mustChangePassword', lecturerPending),
+  );
   fireEvent.change(screen.getByLabelText('Mật khẩu mới'), {
     target: { value: 'matkhau123' },
   });
   fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu mới'), {
     target: { value: 'matkhau124' },
-  });
-  fireEvent.change(screen.getByLabelText('Mã xác thực'), {
-    target: { value: '123456' },
   });
   expect(submit).toBeDisabled();
   expect(screen.getByLabelText('Nhập lại mật khẩu mới')).toHaveAttribute(
@@ -284,82 +294,8 @@ it('keeps submit disabled when the confirmation does not match', async () => {
   );
 });
 
-it('shows the error when the activation code is wrong or expired', async () => {
-  const auth = fakeAuth('mustChangePassword');
-  auth.changeInitialPassword = vi
-    .fn()
-    .mockRejectedValue(
-      new ApiError('Mã xác thực đã hết hạn hoặc chưa được gửi.', 400),
-    );
-  const onAuthenticated = vi.fn();
-  render(<LoginPage authService={auth} onAuthenticated={onAuthenticated} />);
-  fillLogin('an.nv@truong.edu.vn', '22520001');
-  fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-  const submit = await screen.findByRole('button', {
-    name: 'Đổi mật khẩu và tiếp tục',
-  });
-  fireEvent.change(screen.getByLabelText('Mật khẩu mới'), {
-    target: { value: 'matkhau123' },
-  });
-  fireEvent.change(screen.getByLabelText('Nhập lại mật khẩu mới'), {
-    target: { value: 'matkhau123' },
-  });
-  fireEvent.change(screen.getByLabelText('Mã xác thực'), {
-    target: { value: '000000' },
-  });
-  fireEvent.click(submit);
-
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Mã xác thực đã hết hạn hoặc chưa được gửi.',
-  );
-  expect(onAuthenticated).not.toHaveBeenCalled();
-});
-
-it('returns to sign-in when the session expires during the code step', async () => {
-  const auth = fakeAuth('mustChangePassword');
-  auth.sendActivationCode = vi
-    .fn()
-    .mockRejectedValue(new ApiError('Bạn cần đăng nhập để tiếp tục', 401));
-  render(<LoginPage authService={auth} />);
-  fillLogin('an.nv@truong.edu.vn', '22520001');
-  fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
-
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Phiên đăng nhập đã hết hạn',
-  );
-  expect(screen.getByRole('button', { name: 'Đăng nhập' })).toBeInTheDocument();
-});
-
-it('blocks resending until the cooldown from the service ends', async () => {
-  const auth = fakeAuth('mustChangePassword');
-  auth.sendActivationCode = vi.fn().mockResolvedValue({
-    expiresAt: '2099-01-01T00:10:00Z',
-    resendAvailableAt: new Date(Date.now() + 60_000).toISOString(),
-  });
-  await startFirstLogin(auth);
-
-  const resend = await screen.findByRole('button', { name: 'Gửi lại mã' });
-  await vi.waitFor(() => expect(resend).toBeDisabled());
-  expect(resend).toHaveTextContent(/Gửi lại mã \(\d+s\)/);
-  fireEvent.click(resend);
-  expect(auth.sendActivationCode).toHaveBeenCalledTimes(1);
-});
-
-it('resends the activation code once the cooldown has passed', async () => {
-  const auth = fakeAuth('mustChangePassword');
-  await startFirstLogin(auth);
-
-  const resend = await screen.findByRole('button', { name: 'Gửi lại mã' });
-  await vi.waitFor(() => expect(resend).toBeEnabled());
-  fireEvent.click(resend);
-
-  await vi.waitFor(() =>
-    expect(auth.sendActivationCode).toHaveBeenCalledTimes(2),
-  );
-});
-
 it('clears the session when the user logs out from the change-password step', async () => {
-  const auth = fakeAuth('mustChangePassword');
+  const auth = fakeAuth('mustChangePassword', lecturerPending);
   await startFirstLogin(auth);
   fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
 

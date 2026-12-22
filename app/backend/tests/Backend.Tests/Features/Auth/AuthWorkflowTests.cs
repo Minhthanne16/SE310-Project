@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using Backend.Application;
 using Backend.Application.Auth;
 using Backend.Application.Common.Email;
@@ -7,6 +8,7 @@ using Backend.Domain.Interfaces;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Backend.Tests;
@@ -49,11 +51,49 @@ public sealed class AuthWorkflowTests
     }
 
     [Fact]
-    public async Task LoginReportsMustChangePasswordForInitialPassword()
+    public async Task StudentWithLegacyMustChangeFlagLogsStraightIn()
     {
-        _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
+        // Sinh viên cũ đã có mật khẩu khác MSSV: cờ cũ bị bỏ qua (PDR-083).
+        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: true);
+
+        var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "matkhau123" }));
+
+        Assert.True(result.Success);
+        Assert.False(result.Data!.User.MustChangePassword);
+        Assert.Equal("Đăng nhập thành công", result.Message);
+        Assert.True(user.MustChangePassword); // dữ liệu cũ không bị sửa
+    }
+
+    [Fact]
+    public async Task StudentWithLegacyFlagAndMssvPasswordIsRefused()
+    {
+        // MSSV công khai nên không đủ làm mật khẩu; sinh viên dùng Quên mật khẩu hoặc nhờ Giáo vụ đặt lại.
+        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
 
         var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "22520001" }));
+
+        Assert.False(result.Success);
+        Assert.Equal(LoginHandler.LegacyInitialPasswordMessage, result.Message);
+        Assert.Null(user.LastLoginAt);
+    }
+
+    [Fact]
+    public async Task StudentWithoutLegacyFlagMayStillUseMssvPassword()
+    {
+        // Tài khoản mẫu phát triển (DataSeeder) có mật khẩu bằng mã nhưng không mang cờ cũ.
+        _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: false);
+
+        var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "an.nv@truong.edu.vn", Password = "22520001" }));
+
+        Assert.True(result.Success);
+    }
+
+    [Fact]
+    public async Task LecturerResetToInitialPasswordMustStillChangeIt()
+    {
+        _users.Add("GV0001", "binh@truong.edu.vn", "GV0001", UserRole.Lecturer, mustChange: true);
+
+        var result = await _sender.Send(new LoginCommand(new LoginDto { Email = "binh@truong.edu.vn", Password = "GV0001" }));
 
         Assert.True(result.Success);
         Assert.True(result.Data!.User.MustChangePassword);
@@ -123,9 +163,34 @@ public sealed class AuthWorkflowTests
     }
 
     [Fact]
-    public async Task SendActivationCodeIsNotForActivatedAccounts()
+    public async Task SendActivationCodeWorksForStudentsWithoutThePendingFlag()
     {
         var user = _users.Add("22520001", "an.nv@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: false);
+
+        var result = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
+
+        Assert.Equal(SendActivationCodeStatus.Sent, result.Status);
+        Assert.Equal(user.Email, Assert.Single(_emails.Sent).To);
+    }
+
+    [Fact]
+    public async Task SendActivationCodeRefusesAStudentWithoutAnEmail()
+    {
+        var user = _users.Add("22520001", "an.nv@truong.edu.vn", "matkhau123", UserRole.Student, mustChange: false);
+        user.Email = " ";
+
+        var result = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
+
+        Assert.Equal(SendActivationCodeStatus.NotRequired, result.Status);
+        Assert.Contains("Gmail", result.Response.Message);
+        Assert.Null(user.ActivationCodeHash);
+        Assert.Empty(_emails.Sent);
+    }
+
+    [Fact]
+    public async Task SendActivationCodeIsNotForStaff()
+    {
+        var user = _users.Add("GV0001", "binh@truong.edu.vn", "matkhau123", UserRole.Lecturer, mustChange: false);
 
         var result = await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
 
@@ -146,8 +211,37 @@ public sealed class AuthWorkflowTests
         Assert.Equal(SendActivationCodeStatus.Sent, retry.Status);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SmtpFailureLogsNoActivationCodeBodyOrNestedException(bool nested)
+    {
+        var user = NewStudentWithInitialPassword();
+        var email = new SecretLeakingEmailSender(nested);
+        var logger = new CapturingSecurityLogger<SendActivationCodeHandler>();
+        var handler = new SendActivationCodeHandler(_users, new FakePasswordHasher(), new FixedCodeGenerator(Code), email, _clock, logger);
+
+        var result = await handler.Handle(new SendActivationCodeCommand(user.Id, user.SecurityStamp), CancellationToken.None);
+        var log = await logger.Written.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(SendActivationCodeStatus.DeliveryFailed, result.Status);
+        Assert.False(result.Response.Success);
+        Assert.Null(user.ActivationCodeHash);
+        Assert.Null(user.ActivationCodeSentAt);
+        Assert.Null(log.Exception);
+        Assert.Equal(LogLevel.Error, log.Level);
+        Assert.Contains(user.Id.ToString(), log.Message);
+        Assert.Contains(nested ? nameof(InvalidOperationException) : nameof(SmtpException), log.Message);
+        if (!nested) Assert.Contains(nameof(SmtpStatusCode.GeneralFailure), log.Message);
+        Assert.Contains(Code, email.Body);
+        Assert.DoesNotContain(Code, log.Message + log.Properties);
+        Assert.DoesNotContain(email.Body, log.Message + log.Properties);
+        Assert.DoesNotContain(SecretLeakingEmailSender.Secrets, log.Message + log.Properties);
+        Assert.DoesNotContain(Code, result.Response.Message);
+    }
+
     [Fact]
-    public async Task ChangeInitialPasswordClearsFlagCodeAndRotatesSecurityStamp()
+    public async Task StudentOtpPasswordChangeClearsCodeAndRotatesSecurityStamp()
     {
         var user = NewStudentWithInitialPassword();
         await _sender.Send(new SendActivationCodeCommand(user.Id, user.SecurityStamp));
@@ -157,7 +251,6 @@ public sealed class AuthWorkflowTests
 
         Assert.True(result.Success);
         Assert.False(result.Data!.User.MustChangePassword);
-        Assert.False(user.MustChangePassword);
         Assert.NotEqual(oldStamp, user.SecurityStamp);
         Assert.Equal("hash:matkhau123", user.PasswordHash);
         Assert.Null(user.ActivationCodeHash);
@@ -294,28 +387,44 @@ public sealed class AuthWorkflowTests
     }
 
     [Fact]
-    public async Task StudentsStillNeedTheEmailCode()
+    public async Task StudentsNeedTheEmailCodeToChangeTheirPassword()
     {
-        var student = NewStudentWithInitialPassword();
+        var student = _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: false);
 
         var result = await ChangePassword(student, "22520001", "MatKhauMoi1", "");
 
         Assert.False(result.Success);
-        Assert.True(student.MustChangePassword);
+        Assert.Equal("hash:22520001", student.PasswordHash);
+    }
+
+    [Fact]
+    public async Task UsedCodeCannotChangeThePasswordTwice()
+    {
+        var student = _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: false);
+        await _sender.Send(new SendActivationCodeCommand(student.Id, student.SecurityStamp));
+        Assert.True((await ChangePassword(student, "22520001", "MatKhauMoi1", Code)).Success);
+
+        var second = await ChangePassword(student, "MatKhauMoi1", "MatKhauMoi2", Code);
+
+        Assert.False(second.Success);
+        Assert.Equal("hash:MatKhauMoi1", student.PasswordHash);
+    }
+
+    [Fact]
+    public async Task StudentsNeverUseTheInitialPasswordFlow()
+    {
+        var student = NewStudentWithInitialPassword();
+        await _sender.Send(new SendActivationCodeCommand(student.Id, student.SecurityStamp));
+
+        var result = await _sender.Send(new ChangeInitialPasswordCommand(student.Id, student.SecurityStamp,
+            new ChangeInitialPasswordDto { CurrentPassword = "22520001", NewPassword = "MatKhauMoi1", ActivationCode = Code }));
+
+        Assert.False(result.Success);
+        Assert.Equal("hash:22520001", student.PasswordHash);
     }
 
     private User NewStudentWithInitialPassword() =>
         _users.Add("22520001", "an.nv@truong.edu.vn", "22520001", UserRole.Student, mustChange: true);
-
-    [Fact]
-    public async Task PendingStudentCannotUseNormalPasswordChange()
-    {
-        var user = NewStudentWithInitialPassword();
-        var result = await _sender.Send(new ChangePasswordCommand(user.Id, user.SecurityStamp,
-            new ChangePasswordDto { CurrentPassword = "22520001", NewPassword = "newpassword1" }));
-        Assert.False(result.Success);
-        Assert.Equal("hash:22520001", user.PasswordHash);
-    }
 
     [Fact]
     public async Task StalePendingSessionCannotResendOrActivate()
@@ -349,8 +458,12 @@ public sealed class AuthWorkflowTests
 
     private Task<Backend.Application.Common.ApiResponse<AuthenticatedSession>> ChangePassword(
         User user, string current, string newPassword, string code) =>
-        _sender.Send(new ChangeInitialPasswordCommand(user.Id, user.SecurityStamp,
-            new ChangeInitialPasswordDto { CurrentPassword = current, NewPassword = newPassword, ActivationCode = code }));
+        // Sinh viên đổi mật khẩu tự nguyện kèm OTP (PDR-083); giảng viên, Giáo vụ đổi lần đầu không cần mã.
+        user.Role == UserRole.Student
+            ? _sender.Send(new ChangePasswordCommand(user.Id, user.SecurityStamp,
+                new ChangePasswordDto { CurrentPassword = current, NewPassword = newPassword, ActivationCode = code }))
+            : _sender.Send(new ChangeInitialPasswordCommand(user.Id, user.SecurityStamp,
+                new ChangeInitialPasswordDto { CurrentPassword = current, NewPassword = newPassword, ActivationCode = code }));
 
     private sealed class FakeTokenIssuer : IAccessTokenIssuer
     {
@@ -441,7 +554,8 @@ internal sealed class InMemoryUserRepository : IUserRepository
 
     public Task<IReadOnlySet<Guid>> GetUserIdsWithRelatedDataAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default)
     {
-        lock (_users) return Task.FromResult<IReadOnlySet<Guid>>(userIds.Where(WithRelatedData.Contains).ToHashSet());
+        lock (_users) return Task.FromResult<IReadOnlySet<Guid>>(userIds.Where(id => WithRelatedData.Contains(id)
+            || Audits.Any(a => a.ActorUserId == id || (a.TargetUserId == id && a.Action != UserAuditActions.Created))).ToHashSet());
     }
 
     public Task AddAsync(User user, UserAuditEntry audit, CancellationToken cancellationToken = default)
@@ -496,7 +610,6 @@ internal sealed class InMemoryUserRepository : IUserRepository
 internal sealed class FakePasswordHasher : IPasswordHasher
 {
     public string Hash(string password) => $"hash:{password}";
-    public string HashInitialPassword(string userCode) => $"hash:{userCode}";
     public bool Verify(string password, string hash) => hash == $"hash:{password}";
 }
 
@@ -530,4 +643,10 @@ internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
     public override DateTimeOffset GetUtcNow() => _now;
     public void Advance(TimeSpan by) => _now += by;
     public void Set(DateTimeOffset now) => _now = now;
+    // Công bố danh sách đề tài chỉ sau hết hạn "GV gửi đề tài" (PDR-048); các đợt mẫu có hạn này là 06/09/2026.
+    public void PassSubmissionDeadline()
+    {
+        var after = new DateTimeOffset(2026, 9, 7, 3, 0, 0, TimeSpan.Zero);
+        if (_now < after) _now = after;
+    }
 }

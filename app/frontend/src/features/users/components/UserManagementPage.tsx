@@ -8,6 +8,7 @@ import { FileUp, Plus, Search } from 'lucide-react';
 import { ROLE_LABEL } from '@/features/auth/roles';
 import { useSession } from '@/features/auth/session/SessionProvider';
 import { downloadErrorReport } from '@/features/users/csvReport';
+import { IssuedPasswordDialog } from '@/features/users/components/IssuedPasswordDialog';
 import { ResetPasswordDialog } from '@/features/users/components/ResetPasswordDialog';
 import { UserConfirmDialog } from '@/features/users/components/UserConfirmDialog';
 import { UserFormDrawer } from '@/features/users/components/UserFormDrawer';
@@ -87,6 +88,12 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
   const [importOpen, setImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  // Mật khẩu ngẫu nhiên vừa sinh, hiện một lần rồi xóa khỏi bộ nhớ (PDR-088).
+  const [issued, setIssued] = useState<{
+    fullName: string;
+    userCode: string;
+    password: string;
+  } | null>(null);
   // Tài khoản vừa tạo trong phiên, tô nền nhạt trong bảng.
   const [freshIds, setFreshIds] = useState<ReadonlySet<string>>(new Set());
 
@@ -182,10 +189,17 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
   const closeImport = useCallback(() => setImportOpen(false), []);
 
   const handleSaved = (
-    saved: ManagedUser,
+    savedWithSecret: ManagedUser,
     mode: 'create' | 'edit',
     keepOpen = false,
   ) => {
+    const { initialPassword, ...saved } = savedWithSecret;
+    if (initialPassword)
+      setIssued({
+        fullName: saved.fullName,
+        userCode: saved.userCode,
+        password: initialPassword,
+      });
     setUsers((list) =>
       mode === 'create'
         ? [...list, saved]
@@ -196,7 +210,7 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
     notify({
       text:
         mode === 'create'
-          ? `Đã tạo tài khoản ${saved.userCode}. Mật khẩu ban đầu là mã người dùng.`
+          ? `Đã tạo tài khoản ${saved.userCode}.`
           : `Đã lưu thông tin ${saved.fullName}.`,
     });
   };
@@ -223,17 +237,16 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
     runDialogAction(async () => {
       if (isSelf(user))
         throw new Error('Không thể xóa chính tài khoản của bạn.');
-      const result = await userService.remove(user.id);
-      if (result === 'deleted') {
-        setUsers((list) => list.filter((u) => u.id !== user.id));
-        notify({ text: `Đã xóa tài khoản ${user.userCode}.` });
-      } else {
-        setUsers((list) =>
-          list.map((u) => (u.id === user.id ? { ...u, isActive: false } : u)),
-        );
+      if (user.hasData) {
+        const updated = await userService.setActive(user.id, false);
+        setUsers((list) => list.map((u) => (u.id === user.id ? updated : u)));
         notify({
           text: `Đã vô hiệu hóa tài khoản ${user.userCode}. Dữ liệu liên quan vẫn được giữ.`,
         });
+      } else {
+        await userService.remove(user.id);
+        setUsers((list) => list.filter((u) => u.id !== user.id));
+        notify({ text: `Đã xóa tài khoản ${user.userCode}.` });
       }
       setDialog(null);
       setDrawer(null);
@@ -279,8 +292,8 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
           </div>
           <p>
             Tài khoản sinh viên, giảng viên và giáo vụ. Giáo vụ tạo tài khoản
-            trước khi ghi danh vào đợt; mật khẩu ban đầu là mã người dùng và
-            người dùng phải đổi ở lần đăng nhập đầu.
+            trước khi ghi danh vào đợt; mật khẩu ban đầu do hệ thống sinh ngẫu
+            nhiên (sinh viên) hoặc do Giáo vụ đặt, và hiện một lần để báo lại.
           </p>
         </div>
         <div className="usr-head-actions">
@@ -376,111 +389,99 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
         </div>
       </div>
 
-      {loading ? (
-        <p role="status" className="app-muted">
-          Đang tải danh sách người dùng...
-        </p>
-      ) : loadError ? (
-        <section className="status-state" role="alert">
-          <h2>Không tải được danh sách</h2>
-          <p>{loadError}</p>
-          <button type="button" className="usr-btn" onClick={() => void load()}>
-            Thử lại
-          </button>
-        </section>
-      ) : (
-        <div className="usr-table-box">
-          <div className="usr-table-scroll">
-            <DataTable
-              framed={false}
-              minWidth={928}
-              aria-label="Danh sách người dùng"
-              columns={USER_COLUMNS}
-            >
-              {visible.map((user) => {
-                const status = getUserStatus(user);
-                return (
-                  <tr
-                    key={user.id}
-                    className={freshIds.has(user.id) ? 'usr-row-new' : ''}
-                  >
-                    <td className="usr-code">{user.userCode}</td>
-                    <td>
-                      <span className="usr-person">
-                        <span className="usr-name">
-                          {user.fullName}
-                          {isSelf(user) && <span className="usr-me">Bạn</span>}
-                        </span>
-                        <span className="usr-email">{user.email}</span>
+      <div className="usr-table-box">
+        <div className="usr-table-scroll">
+          <DataTable
+            framed={false}
+            minWidth={928}
+            aria-label="Danh sách người dùng"
+            columns={USER_COLUMNS}
+            loading={loading}
+            error={loadError}
+            onRetry={() => void load()}
+            empty={{
+              title:
+                users.length === 0
+                  ? 'Chưa có người dùng nào. Thêm thủ công hoặc nhập từ tệp CSV.'
+                  : 'Không có người dùng nào khớp bộ lọc.',
+            }}
+          >
+            {visible.map((user) => {
+              const status = getUserStatus(user);
+              return (
+                <tr
+                  key={user.id}
+                  className={freshIds.has(user.id) ? 'usr-row-new' : ''}
+                >
+                  <td className="usr-code">{user.userCode}</td>
+                  <td>
+                    <span className="usr-person">
+                      <span className="usr-name">
+                        {user.fullName}
+                        {isSelf(user) && <span className="usr-me">Bạn</span>}
                       </span>
-                    </td>
-                    <td>
-                      <span className={`usr-role usr-role-${user.role}`}>
-                        {ROLE_LABEL[user.role]}
-                      </span>
-                    </td>
-                    <td>{orgOf(user)}</td>
-                    <td className="usr-tabular">
-                      {formatDateOrDash(user.dateOfBirth)}
-                    </td>
-                    <td>
-                      <span className={`usr-status usr-status-${status}`}>
-                        {USER_STATUS_LABEL[status]}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="usr-btn usr-btn-sm"
-                        aria-haspopup="dialog"
-                        aria-label={`Sửa ${user.fullName}`}
-                        onClick={() =>
-                          setDrawer({ mode: 'edit', userId: user.id })
-                        }
-                      >
-                        Sửa
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </DataTable>
-          </div>
-          {filtered.length === 0 && (
-            <div className="usr-empty">
-              {users.length === 0
-                ? 'Chưa có người dùng nào. Thêm thủ công hoặc nhập từ tệp CSV.'
-                : 'Không có người dùng nào khớp bộ lọc.'}
-            </div>
-          )}
-          <nav className="usr-table-foot" aria-label="Phân trang">
-            <span>
-              Hiển thị {visible.length} trên {filtered.length} người dùng
-            </span>
-            <span className="usr-pager">
-              <button
-                type="button"
-                className="usr-btn usr-btn-sm"
-                disabled={currentPage <= 1}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                Trước
-              </button>
-              <span>
-                Trang {currentPage} / {pageCount}
-              </span>
-              <button
-                type="button"
-                className="usr-btn usr-btn-sm"
-                disabled={currentPage >= pageCount}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                Sau
-              </button>
-            </span>
-          </nav>
+                      <span className="usr-email">{user.email}</span>
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`usr-role usr-role-${user.role}`}>
+                      {ROLE_LABEL[user.role]}
+                    </span>
+                  </td>
+                  <td>{orgOf(user)}</td>
+                  <td className="usr-tabular">
+                    {formatDateOrDash(user.dateOfBirth)}
+                  </td>
+                  <td>
+                    <span className={`usr-status usr-status-${status}`}>
+                      {USER_STATUS_LABEL[status]}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="usr-btn usr-btn-sm"
+                      aria-haspopup="dialog"
+                      aria-label={`Sửa ${user.fullName}`}
+                      onClick={() =>
+                        setDrawer({ mode: 'edit', userId: user.id })
+                      }
+                    >
+                      Sửa
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
         </div>
-      )}
+        <nav className="usr-table-foot" aria-label="Phân trang">
+          <span>
+            Hiển thị {visible.length} trên {filtered.length} người dùng
+          </span>
+          <span className="usr-pager">
+            <button
+              type="button"
+              className="usr-btn usr-btn-sm"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(currentPage - 1)}
+            >
+              Trước
+            </button>
+            <span>
+              Trang {currentPage} / {pageCount}
+            </span>
+            <button
+              type="button"
+              className="usr-btn usr-btn-sm"
+              disabled={currentPage >= pageCount}
+              onClick={() => setPage(currentPage + 1)}
+            >
+              Sau
+            </button>
+          </span>
+        </nav>
+      </div>
 
       {drawer && (drawer.mode === 'create' || editingUser) && (
         <UserFormDrawer
@@ -506,18 +507,30 @@ export const UserManagementPage: React.FC<UserManagementPageProps> = ({
         />
       )}
 
+      {issued && (
+        <IssuedPasswordDialog {...issued} onClose={() => setIssued(null)} />
+      )}
+
       {dialog?.kind === 'reset' && dialogUser && (
         <ResetPasswordDialog
           user={dialogUser}
           userService={userService}
           onClose={closeDialog}
-          onDone={(custom) => {
+          onDone={(generated) => {
             notify({
-              text: `Đã đặt lại mật khẩu cho ${dialogUser.fullName}${custom ? '.' : ' về mã người dùng.'}`,
+              text: `Đã đặt lại mật khẩu cho ${dialogUser.fullName}.`,
             });
+            if (generated)
+              setIssued({
+                fullName: dialogUser.fullName,
+                userCode: dialogUser.userCode,
+                password: generated,
+              });
             setUsers((list) =>
               list.map((u) =>
-                u.id === dialogUser.id ? { ...u, mustChangePassword: true } : u,
+                u.id === dialogUser.id
+                  ? { ...u, mustChangePassword: u.role !== 'Student' }
+                  : u,
               ),
             );
             closeDialog();

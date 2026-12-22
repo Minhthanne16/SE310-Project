@@ -21,7 +21,7 @@ public record DeleteUserCommand(Guid ActorId, Guid UserId) : IRequest<UserComman
 public record ResetUserPasswordCommand(Guid ActorId, Guid UserId, string? NewPassword) : IRequest<UserCommandResult<UserDto>>;
 public record GetUserAuditQuery(Guid UserId) : IRequest<ApiResponse<IReadOnlyList<UserAuditEntryDto>>>;
 
-public enum UserCommandStatus { Ok, Created, NotFound, Duplicate, Rejected }
+public enum UserCommandStatus { Ok, Created, NotFound, Duplicate, Rejected, Conflict }
 
 // DuplicateField (userCode | email) có giá trị khi Status = Duplicate.
 public sealed record UserCommandResult<T>(UserCommandStatus Status, ApiResponse<T> Response, string? DuplicateField = null)
@@ -31,6 +31,7 @@ public sealed record UserCommandResult<T>(UserCommandStatus Status, ApiResponse<
     public static UserCommandResult<T> NotFound() => new(UserCommandStatus.NotFound, ApiResponse<T>.Fail("Không tìm thấy người dùng"));
     public static UserCommandResult<T> Rejected(string message, List<string>? errors = null) =>
         new(UserCommandStatus.Rejected, ApiResponse<T>.Fail(message, errors));
+    public static UserCommandResult<T> Conflict(string message) => new(UserCommandStatus.Conflict, ApiResponse<T>.Fail(message));
     public static UserCommandResult<T> Duplicate(string field) => new(UserCommandStatus.Duplicate,
         ApiResponse<T>.Fail(field == UserFields.UserCode ? "Mã người dùng đã tồn tại." : "Email đã được dùng cho tài khoản khác."),
         field);
@@ -166,7 +167,7 @@ internal static class UserManagementMapping
         Department = user.Department,
         AcademicTitle = user.AcademicTitle,
         IsActive = user.IsActive,
-        MustChangePassword = user.MustChangePassword,
+        MustChangePassword = user.PasswordChangeRequired,
         HasData = hasData
     };
 
@@ -244,10 +245,10 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
             ClassName = role == UserRole.Student ? UserFields.Clean(input.ClassName) : null,
             Department = role == UserRole.Lecturer ? UserFields.Clean(input.Department) : null,
             AcademicTitle = role == UserRole.Lecturer ? UserFields.Clean(input.AcademicTitle) : null,
-            // Sinh viên: mật khẩu ban đầu là mã, kích hoạt bằng OTP (PDR-004). Giảng viên, giáo vụ: dùng
+            // Sinh viên: mật khẩu ngẫu nhiên (PDR-088), đổi tự nguyện bằng OTP (PDR-083). Giảng viên, giáo vụ: dùng
             // ngay mật khẩu Giáo vụ đặt, không cần kích hoạt (PDR-055).
             IsActive = true,
-            MustChangePassword = PasswordPolicy.UsesActivationCode(role),
+            MustChangePassword = false,
             CreatedAt = clock.GetUtcNow().UtcDateTime
         };
 
@@ -258,9 +259,9 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
         if (await users.GetByEmailAsync(user.Email, cancellationToken) is not null)
             return UserCommandResult<UserDto>.Duplicate(UserFields.Email);
 
-        user.PasswordHash = PasswordPolicy.UsesActivationCode(role)
-            ? hasher.HashInitialPassword(user.UserCode)
-            : hasher.Hash(input.Password!);
+        // Sinh viên: mật khẩu ngẫu nhiên, trả về một lần cho Giáo vụ báo lại (PDR-088).
+        var generated = PasswordPolicy.UsesActivationCode(role) ? PasswordPolicy.Generate() : null;
+        user.PasswordHash = hasher.Hash(generated ?? input.Password!);
         try
         {
             await users.AddAsync(user, user.Audit(request.ActorId, UserAuditActions.Created, user.CreatedAt,
@@ -271,7 +272,9 @@ public sealed class CreateUserHandler(IUserRepository users, IPasswordHasher has
             return UserCommandResult<UserDto>.Duplicate(
                 await users.DuplicateFieldAsync(user.UserCode, user.Email, null, cancellationToken));
         }
-        return UserCommandResult<UserDto>.Created(user.ToUserDto(hasData: false), "Đã thêm người dùng");
+        var created = user.ToUserDto(hasData: false);
+        created.InitialPassword = generated;
+        return UserCommandResult<UserDto>.Created(created, "Đã thêm người dùng");
     }
 }
 
@@ -374,7 +377,6 @@ public sealed class DeleteUserHandler(IUserRepository users, TimeProvider clock)
     : IRequestHandler<DeleteUserCommand, UserCommandResult<DeleteUserResultDto>>
 {
     public const string Deleted = "deleted";
-    public const string Disabled = "disabled";
 
     public Task<UserCommandResult<DeleteUserResultDto>> Handle(DeleteUserCommand request, CancellationToken cancellationToken) =>
         users.WithLockedUserAsync(request.UserId, async user =>
@@ -383,20 +385,12 @@ public sealed class DeleteUserHandler(IUserRepository users, TimeProvider clock)
         if (user.Id == request.ActorId)
             return UserCommandResult<DeleteUserResultDto>.Rejected("Không thể xóa chính tài khoản của bạn.");
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        // Đã có dữ liệu thì chỉ vô hiệu hóa, không xóa vật lý (BUSINESS_RULES).
+        // PDR-082: DELETE bị chặn không được tự đổi trạng thái hay thu hồi phiên.
         if (await users.HasDataAsync(user.Id, cancellationToken))
-        {
-            if (user.IsActive)
-            {
-                SetUserStatusHandler.SetActive(user, false, now);
-                await users.UpdateAsync(user, user.Audit(request.ActorId, UserAuditActions.Disabled, now,
-                    new { reason = "hasData" }), cancellationToken);
-            }
-            return UserCommandResult<DeleteUserResultDto>.Ok(new DeleteUserResultDto { Result = Disabled },
-                "Người dùng đã có dữ liệu nên được vô hiệu hóa");
-        }
+            return UserCommandResult<DeleteUserResultDto>.Conflict(
+                "Tài khoản đã có dữ liệu hoặc lịch sử audit nên không thể xóa. Hãy dùng Vô hiệu hóa.");
 
+        var now = clock.GetUtcNow().UtcDateTime;
         await users.DeleteAsync(user, user.Audit(request.ActorId, UserAuditActions.Deleted, now,
             new { role = user.Role.ToString() }), cancellationToken);
         return UserCommandResult<DeleteUserResultDto>.Ok(new DeleteUserResultDto { Result = Deleted }, "Đã xóa người dùng");
@@ -414,18 +408,18 @@ public sealed class ResetUserPasswordHandler(IUserRepository users, IPasswordHas
             return UserCommandResult<UserDto>.Rejected("Mật khẩu mới phải khác mã người dùng.");
 
         var now = clock.GetUtcNow().UtcDateTime;
-        user.PasswordHash = request.NewPassword is null
-            ? hasher.HashInitialPassword(user.UserCode)
-            : hasher.Hash(request.NewPassword);
-        // Người dùng phải đổi lại mật khẩu (kèm OTP, PDR-003) ở lần đăng nhập kế tiếp;
-        // phiên đang mở hết hiệu lực ngay.
-        user.MustChangePassword = true;
+        var generated = request.NewPassword is null ? PasswordPolicy.Generate() : null;
+        user.PasswordHash = hasher.Hash(generated ?? request.NewPassword!);
+        // Giảng viên, Giáo vụ phải đổi lại mật khẩu ở lần đăng nhập kế tiếp; sinh viên vào thẳng bằng mật khẩu mới
+        // (PDR-083). Phiên đang mở hết hiệu lực ngay.
+        user.MustChangePassword = user.Role != UserRole.Student;
         user.ClearActivationCode();
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.UpdatedAt = now;
         await users.UpdateAsync(user, user.Audit(request.ActorId, UserAuditActions.PasswordReset, now,
-            new { mode = request.NewPassword is null ? "userCode" : "custom" }), cancellationToken);
-        return UserCommandResult<UserDto>.Ok(user.ToUserDto(await users.HasDataAsync(user.Id, cancellationToken)),
-            "Đã đặt lại mật khẩu");
+            new { mode = generated is null ? "custom" : "generated" }), cancellationToken);
+        var result = user.ToUserDto(await users.HasDataAsync(user.Id, cancellationToken));
+        result.InitialPassword = generated;
+        return UserCommandResult<UserDto>.Ok(result, "Đã đặt lại mật khẩu");
     }, cancellationToken);
 }

@@ -50,7 +50,7 @@ Bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md) (nguồn chuẩ
 | Gantt tuần | cột tuần T1..Tn, cột tuần hiện tại tô `--accent`, 9 mốc, nút thao tác theo vai trò (SV, GV chỉ mục đang diễn ra; giáo vụ mọi mục) | Trang chủ, chi tiết đợt |
 | Bảng thông báo | danh sách kiểu forum: tiêu đề, nguồn (chip Giáo vụ / Bạn), thời gian, trích nội dung; lọc theo nguồn, tìm kiếm; không có trả lời, không có "đã xem" | Trang chủ |
 | Chuông thông báo | menu nổi, thông báo tự động và thông báo được gửi, Đánh dấu đã đọc, lọc Chưa đọc | thanh trên |
-| Popup xác nhận | `role="dialog"` + `aria-modal`, nền mờ, hộp trắng bo 16px, nút an toàn (Giữ / Hủy bỏ) bên trái, nút nguy hiểm bên phải; nhãn nút nói rõ hành động ("Hủy ghi danh", "Giữ ghi danh") | xóa, hủy, công bố |
+| Popup xác nhận | `role="dialog"` + `aria-modal`, nền mờ, hộp trắng bo 12px, nút an toàn (Giữ / Hủy bỏ) bên trái, nút nguy hiểm bên phải; nhãn nút nói rõ hành động ("Hủy ghi danh", "Giữ ghi danh") | xóa, hủy, công bố |
 | Ngăn kéo (drawer) | trượt từ phải, dùng cho form thêm/sửa người dùng, tạo hội đồng | Người dùng, Hội đồng |
 | Trạng thái trống | khung viền đứt `--line-input`, tiêu đề đậm 16px + một câu giải thích + (nếu có) nút/đường dẫn đi tiếp | mọi danh sách |
 | Thông báo thao tác (toast) | `react-hot-toast` góc trên phải, dải màu theo ý nghĩa (xanh thành công, đỏ lỗi cả thao tác), `role="status"`, tự tắt sau 5 giây (lỗi 8 giây) | sau khi thêm, sửa, xóa, gửi, công bố, đổi mật khẩu, tải tệp |
@@ -68,7 +68,7 @@ Bảng token hiện hành nằm ở [../DESIGN.md](../DESIGN.md) (nguồn chuẩ
 ## Định dạng số và ngày
 
 - **Ngày** hiển thị `dd/mm/yyyy` (giờ `HH:mm` khi cần).
-- **Dấu thập phân là dấu chấm** (quyết định 2026-12-06 15:06): điểm và mọi số lẻ hiển thị `7.13`, `3.25`, `1.25`, `9.00`, không dùng dấu phẩy. Điểm hiển thị đủ hai chữ số thập phân khi là điểm tổng; ô nhập và ô tổng dùng cùng một dạng. Áp dụng cho màn hình, bảng, thống kê và file xuất. Không dùng dấu phẩy phân tách hàng nghìn trong điểm.
+- **Dấu thập phân là dấu chấm** (quyết định 2026-12-06 15:06): điểm và mọi số lẻ hiển thị `7.1` (điểm tổng một chữ số, PDR-087), `3.25`, `1.25`, `9.0`, không dùng dấu phẩy. Điểm hiển thị đủ hai chữ số thập phân khi là điểm tổng; ô nhập và ô tổng dùng cùng một dạng. Áp dụng cho màn hình, bảng, thống kê và file xuất. Không dùng dấu phẩy phân tách hàng nghìn trong điểm.
 
 ## Điểm cần thống nhất khi dựng
 

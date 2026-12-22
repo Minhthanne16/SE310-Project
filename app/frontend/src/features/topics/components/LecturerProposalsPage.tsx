@@ -30,6 +30,15 @@ interface LecturerProposalsPageProps {
 type Tab = 'pending' | 'processed';
 type Dialog = { kind: 'accept' | 'reject'; proposal: TopicDetailDto } | null;
 
+// PDR-092: GV chỉ nhận lời mời của mình; đề xuất cũ chưa có lời mời coi như mời đích danh.
+const myInvitation = (p: TopicDetailDto) => p.invitations?.[0]?.status;
+const isPendingForMe = (p: TopicDetailDto) =>
+  p.status === 'Chờ GV duyệt' && (myInvitation(p) ?? 'Pending') === 'Pending';
+const MY_INVITATION_NOTE: Record<string, string> = {
+  Rejected: 'Bạn đã từ chối',
+  Cancelled: 'Lời mời đã hủy (GV khác nhận hoặc nhóm hủy)',
+};
+
 const errorText = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;
 
@@ -62,10 +71,6 @@ const DecisionDialog: React.FC<{
   const dialogRef = useDialogFocus<HTMLDivElement>();
   const rejecting = decision.kind === 'reject';
   const submit = async () => {
-    if (rejecting && !reason.trim()) {
-      setError('Nhập lý do từ chối.');
-      return;
-    }
     setBusy(true);
     try {
       await onConfirm(reason);
@@ -89,13 +94,13 @@ const DecisionDialog: React.FC<{
         </h2>
         <p>
           {rejecting
-            ? `Lý do từ chối “${decision.proposal.title}” sẽ được gửi cho nhóm và lưu trong lịch sử.`
-            : `Đề xuất “${decision.proposal.title}” sẽ chuyển ngay sang Đã đăng ký.`}
+            ? `Nhóm nhận thông báo từ chối “${decision.proposal.title}”, kèm lý do nếu bạn ghi.`
+            : `Bạn sẽ hướng dẫn “${decision.proposal.title}”. Đề xuất chuyển ngay sang Đã đăng ký và lời mời gửi giảng viên khác tự hủy.`}
         </p>
         {rejecting && (
           <div className="tpc-form-field">
             <label htmlFor="proposal-reason">
-              Lý do từ chối <span aria-hidden="true">*</span>
+              Lý do từ chối (không bắt buộc)
             </label>
             <textarea
               id="proposal-reason"
@@ -148,7 +153,7 @@ const DecisionDialog: React.FC<{
   );
 };
 
-// GV-Đề xuất: server chỉ trả các đơn có SupervisorId là tài khoản đang đăng nhập.
+// GV-Đề xuất: server chỉ trả các đề xuất có lời mời gửi tài khoản đang đăng nhập (PDR-092).
 export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
   service = defaultService,
   roundId: fixedRoundId,
@@ -200,8 +205,8 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
     () =>
       (data?.items ?? []).filter((proposal) =>
         tab === 'pending'
-          ? proposal.status === 'Chờ GV duyệt'
-          : proposal.status !== 'Chờ GV duyệt',
+          ? isPendingForMe(proposal)
+          : !isPendingForMe(proposal),
       ),
     [data, tab],
   );
@@ -257,7 +262,10 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
           ) : (
             <h1>Đề xuất từ sinh viên</h1>
           )}
-          <p>Xử lý các đề xuất được gửi đích danh cho bạn.</p>
+          <p>
+            Xử lý lời mời hướng dẫn từ nhóm sinh viên. Một đề xuất có thể gửi
+            tới nhiều giảng viên; ai chấp nhận trước sẽ hướng dẫn.
+          </p>
         </div>
       </div>
       {data?.load.level === 'over' && (
@@ -288,9 +296,18 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
         </div>
       )}
       {!data ? (
-        <p role="status" className="app-muted">
-          Đang tải đề xuất...
-        </p>
+        <div className="tpc-tablebox">
+          <DataTable
+            framed={false}
+            minWidth={1060}
+            aria-label="Đề xuất"
+            columns={LECTURER_PROPOSAL_COLUMNS}
+            loading
+            loadingLabel="Đang tải đề xuất..."
+          >
+            {null}
+          </DataTable>
+        </div>
       ) : displayed.length === 0 ? (
         <section className="status-state app-empty">
           <h2>
@@ -334,10 +351,17 @@ export const LecturerProposalsPage: React.FC<LecturerProposalsPageProps> = ({
                     .join(', ')}
                 </td>
                 <td>
-                  <TopicStatusChip status={proposal.status} />
+                  <div className="tpc-cell-title">
+                    <TopicStatusChip status={proposal.status} />
+                    {MY_INVITATION_NOTE[myInvitation(proposal) ?? ''] && (
+                      <span className="tpc-sub">
+                        {MY_INVITATION_NOTE[myInvitation(proposal) ?? '']}
+                      </span>
+                    )}
+                  </div>
                 </td>
                 <td>
-                  {proposal.status === 'Chờ GV duyệt' && (
+                  {isPendingForMe(proposal) && (
                     <div className="tpc-row-actions">
                       <button
                         type="button"

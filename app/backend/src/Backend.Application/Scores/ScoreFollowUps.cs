@@ -8,6 +8,8 @@ namespace Backend.Application.Scores;
 // P07-S02: hệ quả của một lần lưu phiếu, tính trên phiếu đọc trong khóa dòng đề tài (PDR-049/066).
 public static class ScoreFollowUps
 {
+    private const decimal LowReviewerScore = 5;
+
     public static ScoreFollowUp Build(ScoreContext ctx, Guid actorId, Guid studentId, ScoreRole role, decimal score,
         TopicStatus current, IReadOnlyList<ScoreSheet> saved, DateTime now)
     {
@@ -55,6 +57,11 @@ public static class ScoreFollowUps
                 $"Điểm {string.Join(", ", g.Select(x => ScoreRules.Label(x.Role)))} của {student.FullName} ({ctx.Topic.Code}) lệch so với điểm khóa luận; xem lại phiếu.",
                 ctx.Topic.Id, now))
             .ToList();
+        // QĐ 159 Đ13: điểm CBPB dưới 5 chỉ báo Giáo vụ, không chặn luồng (PDR-087). Chỉ báo khi vừa xuống dưới 5.
+        if (role == ScoreRole.Reviewer && score < LowReviewerScore && (existing is null || existing.Score >= LowReviewerScore))
+            notices.AddRange(ctx.StaffIds.Where(id => id != actorId).Select(id => ScoreMapping.Notice(batch, id, null,
+                $"Điểm CBPB của {student.FullName} ({ctx.Topic.Code}) là {ResultRules.Format(score)}, dưới {LowReviewerScore}: chưa đủ điều kiện bảo vệ, cần xử lý theo quy định.",
+                ctx.Topic.Id, now)));
         if (fresh.Count > 0)
             history.Add(TopicMapping.History(ctx.Topic, null, TopicHistoryCategories.Score, "Gắn cờ lệch điểm", now,
                 $"SV {student.UserCode} · " + string.Join(", ", deviations.Select(d => $"{ScoreRules.Label(d.Role)} lệch {ResultRules.Format(d.Diff)}"))));

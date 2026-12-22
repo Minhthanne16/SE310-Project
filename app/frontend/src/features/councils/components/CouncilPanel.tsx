@@ -27,7 +27,12 @@ import {
   CouncilConflictError,
   type CouncilService,
 } from '@/features/councils/services/councilService';
-import type { Council, CouncilBoard, CouncilPoolTopic } from '@/types/council';
+import type {
+  Council,
+  CouncilBoard,
+  CouncilPoolTopic,
+  CouncilPublishResult,
+} from '@/types/council';
 
 // Nhúng trong tab Đánh giá của trang đợt (PDR-079): đợt gắn sẵn, không còn trang lẻ ?dot= (P10).
 export interface CouncilPanelProps {
@@ -75,6 +80,8 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
   const [checking, setChecking] = useState(false);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [publishReport, setPublishReport] =
+    useState<CouncilPublishResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,6 +113,7 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
     setDraft(null);
     setSubmitted(false);
     setProblems(null);
+    setPublishReport(null);
     void load(roundId);
   }, [roundId, load]);
 
@@ -240,12 +248,25 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
     runDialog(async () => {
       if (!current || isViewOnly) return;
       const result = await service.publish(current.round.id);
+      setPublishReport(result);
+      const slotResults = result.slotResults ?? [];
+      const failedSlots = slotResults.filter((s) => !s.ok);
+      const publishedSlots =
+        result.publishedSlots ?? slotResults.filter((s) => s.published).length;
       const failed = result.results.filter((r) => !r.ok);
-      if (failed.length === 0)
+      if (failed.length === 0 && failedSlots.length === 0)
         toast.success(
-          result.published > 0
-            ? `Đã công bố lịch bảo vệ của ${result.published} hội đồng; thông báo đã gửi cho hội đồng, GVHD, GVPB và các nhóm.`
+          result.published > 0 || publishedSlots > 0
+            ? slotResults.length > 0
+              ? `Đã công bố lịch bảo vệ ${publishedSlots} lượt; thông báo đã gửi cho hội đồng, GVHD, GVPB và các nhóm.`
+              : `Đã công bố lịch bảo vệ của ${result.published} hội đồng; thông báo đã gửi cho hội đồng, GVHD, GVPB và các nhóm.`
             : 'Không có hội đồng Nháp nào để công bố.',
+        );
+      else if (failedSlots.length > 0)
+        toast.error(
+          `Đã công bố ${publishedSlots} lượt; ${failedSlots.length} lượt giữ Nháp (${failedSlots
+            .map((f) => f.topicCode)
+            .join(', ')}).`,
         );
       else
         toast.error(
@@ -256,10 +277,12 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
       await load(current.round.id);
     });
 
-  const remove = () =>
+  const remove = (reason?: string) =>
     runDialog(async () => {
       if (!current || !selected || isViewOnly) return;
-      await service.remove(selected.id);
+      await (reason
+        ? service.remove(selected.id, reason)
+        : service.remove(selected.id));
       toast.success(`Đã xóa ${selected.name}.`);
       setDrawerOpen(false);
       await load(current.round.id, null);
@@ -291,7 +314,10 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
       </section>
     );
 
-  const drafts = current?.councils.filter((c) => c.status === 'Nháp') ?? [];
+  const drafts =
+    current?.councils.filter(
+      (c) => c.status === 'Nháp' || Boolean(c.hasUnpublishedSlots),
+    ) ?? [];
   const actions = !isViewOnly && (
     <div className="app-edit-actions">
       <button
@@ -346,6 +372,65 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
                 ]}
               />
 
+              {publishReport &&
+                (publishReport.slotResults?.length ?? 0) > 0 && (
+                  <section
+                    className="app-card"
+                    role="region"
+                    aria-label="Kết quả công bố theo lượt"
+                  >
+                    <div className="app-card-header">
+                      <h2>Kết quả công bố theo lượt</h2>
+                      <button
+                        type="button"
+                        className="app-button app-button-small"
+                        onClick={() => setPublishReport(null)}
+                      >
+                        Đóng
+                      </button>
+                    </div>
+                    <p role="note" className="cnc-note">
+                      {`Đã công bố ${publishReport.publishedSlots ?? publishReport.slotResults!.filter((s) => s.published).length} lượt · giữ Nháp ${publishReport.skippedSlots ?? publishReport.slotResults!.filter((s) => !s.ok).length} lượt.`}
+                    </p>
+                    <ul className="cnc-log">
+                      {publishReport.slotResults!.map((item) => {
+                        const hasOtherBlockers =
+                          !item.published &&
+                          item.reasons.some(
+                            (reason) => !reason.includes('báo cáo cuối kỳ'),
+                          );
+                        return (
+                          <li key={item.slotId}>
+                            <div className="app-chip-row">
+                              <strong>{`${item.topicCode} · ${item.councilName}`}</strong>
+                              {item.published ? (
+                                <span className="app-chip app-chip-active">
+                                  Đã công bố
+                                </span>
+                              ) : (
+                                <>
+                                  {item.missingFinalReport && (
+                                    <span className="app-chip app-chip-pending">
+                                      Thiếu báo cáo cuối kỳ
+                                    </span>
+                                  )}
+                                  {(!item.missingFinalReport ||
+                                    hasOtherBlockers) && (
+                                    <span className="app-chip app-chip-error">
+                                      Thiếu điều kiện khác
+                                    </span>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                            <span>{item.message}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                )}
+
               <section className="app-card">
                 <div className="app-card-header">
                   <h2>Danh sách hội đồng</h2>
@@ -379,7 +464,7 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
                             <b>{c.name}</b>
                           </td>
                           <td>
-                            <span>{`${formatDay(c.date)} · ${when ?? 'chưa có đề tài'} · ${c.room || '—'}`}</span>
+                            <span>{`${formatDay(c.date)} · ${when ?? (c.slots.length > 0 ? 'chưa xếp giờ' : 'chưa có đề tài')} · ${c.room || '—'}`}</span>
                           </td>
                           <td>
                             <span className="cnc-list-people">
@@ -398,8 +483,16 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
                             </span>
                           </td>
                           <td>
-                            <span className={statusChipClass(c.status)}>
-                              {c.status}
+                            <span className="cnc-list-people">
+                              <span className={statusChipClass(c.status)}>
+                                {c.status}
+                              </span>
+                              {c.status === 'Đã công bố' &&
+                                c.hasUnpublishedSlots && (
+                                  <span className="app-chip app-chip-pending">
+                                    Còn lượt Nháp
+                                  </span>
+                                )}
                             </span>
                           </td>
                           <td className="data-table-end">
@@ -495,18 +588,32 @@ export const CouncilPanel: React.FC<CouncilPanelProps> = ({
           onConfirm={() => void publish()}
         />
       )}
-      {dialog === 'delete' && selected && (
-        <ConfirmDialog
-          title={`Xóa ${selected.name}?`}
-          description={`${selected.slots.length > 0 ? `${selected.slots.length} đề tài của hội đồng sẽ quay về danh sách chưa xếp hội đồng.` : 'Hội đồng chưa có đề tài nào.'} Chỉ hội đồng Nháp mới xóa được; hội đồng đã công bố được giữ lại để lưu vết.`}
-          cancelLabel="Hủy"
-          confirmLabel="Xóa hội đồng"
-          busy={busy}
-          error={dialogError}
-          onCancel={() => setDialog(null)}
-          onConfirm={() => void remove()}
-        />
-      )}
+      {dialog === 'delete' &&
+        selected &&
+        (selected.deleteRequiresReason ? (
+          <CouncilReasonDialog
+            title={`Xóa ${selected.name}?`}
+            description={`${selected.slots.length} đề tài của hội đồng sẽ quay về danh sách chưa xếp hội đồng. Hội đồng đã có đủ thành viên, đề tài và lịch nên cần ghi lý do và thông báo cho giảng viên hội đồng.`}
+            cancelLabel="Hủy"
+            confirmLabel="Xóa hội đồng"
+            danger
+            busy={busy}
+            error={dialogError}
+            onCancel={() => setDialog(null)}
+            onConfirm={({ reason }) => void remove(reason)}
+          />
+        ) : (
+          <ConfirmDialog
+            title={`Xóa ${selected.name}?`}
+            description={`${selected.slots.length > 0 ? `${selected.slots.length} đề tài của hội đồng sẽ quay về danh sách chưa xếp hội đồng.` : 'Hội đồng chưa có đề tài nào.'} Chỉ hội đồng Nháp mới xóa được; hội đồng đã công bố được giữ lại để lưu vết.`}
+            cancelLabel="Hủy"
+            confirmLabel="Xóa hội đồng"
+            busy={busy}
+            error={dialogError}
+            onCancel={() => setDialog(null)}
+            onConfirm={() => void remove()}
+          />
+        ))}
       {dialog === 'cancel' && selected && (
         <CouncilReasonDialog
           title={`Hủy lịch ${selected.name}?`}

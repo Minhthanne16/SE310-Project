@@ -26,6 +26,9 @@ public record UpdateRoundCommand(Guid Id, RoundInfoDto Round, Guid? ActorId = nu
 public record UpdateRoundGradingCommand(Guid Id, UpdateRoundGradingDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record GetProgramDefaultsQuery(string Program) : IRequest<ApiResponse<ProgramRoundDefaultsDto>>;
 public record UpdateRoundMilestonesCommand(Guid Id, RoundMilestonesInputDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
+public record ExtendRegistrationCommand(Guid Id, ExtendRegistrationDto Input, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
+// PDR-091: chế độ demo, dời cả lịch của đợt để mốc Key bắt đầu từ hôm nay.
+public record JumpToMilestoneCommand(Guid Id, string Key, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record OpenRoundCommand(Guid Id, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 public record FinishRoundCommand(Guid Id, Guid? ActorId = null) : IRequest<RoundResult<RoundDto>>;
 // ActorId: Giáo vụ công bố, ghi vào lịch sử từng đề tài (null = Hệ thống).
@@ -47,6 +50,16 @@ public static class RoundRules
     public const int MaxTextLength = 200;
     public const int MaxCodesPerRequest = 500;
     public const int MaxLecturerLoad = 50;
+    // QĐ 159 Điều 4: mỗi CBHD tối đa 10 đề tài mỗi học kỳ; đợt mới mặc định mức này (chỉ cảnh báo, PDR-087).
+    public const int DefaultLecturerLoadMax = 10;
+    // PDR-084 mục 3: trần chung MVP là 2 sinh viên/nhóm (khoảng 1–2, mặc định 2).
+    public const int MinGroupSize = 1;
+    public const int MaxGroupSizeLimit = 2;
+    public const int DefaultMaxGroupSize = 2;
+    public const string MaxGroupSizeRangeMessage = "Số sinh viên tối đa mỗi nhóm từ 1 đến 2.";
+
+    public static int EffectiveMaxGroupSize(int configured) =>
+        Math.Clamp(configured, MinGroupSize, MaxGroupSizeLimit);
 
     public const string NotFoundMessage = "Không tìm thấy đợt.";
     public const string DuplicateNameMessage = "Tên đợt đã tồn tại. Đặt tên khác.";
@@ -58,6 +71,9 @@ public static class RoundRules
     public const string MilestonesIncompleteMessage = "Chưa mở được đợt: các mốc thời gian chưa đầy đủ hoặc chưa hợp lệ.";
     public const string OnlyRunningPublishMessage = "Chỉ công bố được danh sách đề tài của đợt đang diễn ra.";
     public const string AlreadyPublishedMessage = "Danh sách đề tài của đợt đã được công bố.";
+    public const int MaxExtensionReasonLength = 800;
+    public const string ExtendAfterPublishedMessage = "Đề tài của đợt đã được công bố, không gia hạn đăng ký được nữa.";
+    public const string ExtendNeedsRegistrationMessage = "Mốc “Công bố đề tài · SV đăng ký” chưa có ngày, hãy đặt ngày ở tab Cấu hình.";
     public static string PendingTopicsMessage(int count) =>
         $"Còn {count} đề tài chưa công bố kết quả. Công bố hết ở trang Kết quả rồi mới kết thúc được đợt. Đề tài Không có nhóm không tính.";
     // Đồng bộ với frontend (roundUtils.registrationEndedMessage).
@@ -188,28 +204,35 @@ public static class RoundRules
                 continue;
             }
 
-            // PDR-067: Ngoại lệ mốc 8 so với mốc 6 (hoặc mốc gần nhất trước 6), không so với mốc 7.
-            // Mốc 9 so với mốc 7 (hoặc mốc gần nhất trước 7), không so với mốc 8.
-            (string Name, DateOnly Start)? reference = null;
+            // PDR-067, PDR-085: Ngoại lệ mốc 8 so với ngày bắt đầu mốc 6 (hoặc mốc gần nhất trước 6), không so với mốc 7.
+            // Mốc 9 không được bắt đầu trước ngày kết thúc mốc 7 (nếu mốc 7 trống thì so ngày bắt đầu mốc gần nhất trước 7).
+            (string Name, DateOnly Date, bool UsesEndDate)? reference = null;
             if (key == MilestoneKey.Grading)
             {
                 for (var k = MilestoneKey.ReviewSchedule; k >= MilestoneKey.TopicSubmission; k--)
                 {
                     if (parsed.TryGetValue(k, out var p))
                     {
-                        reference = (p.Name, p.Start);
+                        reference = (p.Name, p.Start, false);
                         break;
                     }
                 }
             }
             else if (key == MilestoneKey.Finalize)
             {
-                for (var k = MilestoneKey.DefenseSchedule; k >= MilestoneKey.TopicSubmission; k--)
+                if (parsed.TryGetValue(MilestoneKey.DefenseSchedule, out var defense))
                 {
-                    if (parsed.TryGetValue(k, out var p))
+                    reference = (defense.Name, defense.End, true);
+                }
+                else
+                {
+                    for (var k = MilestoneKey.ReviewSchedule; k >= MilestoneKey.TopicSubmission; k--)
                     {
-                        reference = (p.Name, p.Start);
-                        break;
+                        if (parsed.TryGetValue(k, out var p))
+                        {
+                            reference = (p.Name, p.Start, false);
+                            break;
+                        }
                     }
                 }
             }
@@ -219,15 +242,17 @@ public static class RoundRules
                 {
                     if (parsed.TryGetValue(k, out var p))
                     {
-                        reference = (p.Name, p.Start);
+                        reference = (p.Name, p.Start, false);
                         break;
                     }
                 }
             }
 
-            if (reference is { } r && s < r.Start)
+            if (reference is { } r && s < r.Date)
             {
-                errors.Add($"{name}: Mốc này bắt đầu trước mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian.");
+                errors.Add(r.UsesEndDate
+                    ? $"{name}: Mốc này bắt đầu trước ngày kết thúc mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian."
+                    : $"{name}: Mốc này bắt đầu trước mốc “{r.Name}”. Các mốc phải theo thứ tự thời gian.");
                 continue;
             }
 
@@ -308,8 +333,9 @@ public sealed class UpdateRoundValidator : RoundTextValidator<UpdateRoundCommand
             // 0 = chưa đặt mức nên chỉ so khi cả hai đều đã đặt.
             RuleFor(x => x.Round).Must(r => r.LecturerLoadMin is not > 0 || r.LecturerLoadMax is not > 0 || r.LecturerLoadMin <= r.LecturerLoadMax)
                 .WithMessage("Số đề tài tối thiểu không được lớn hơn tối đa.").OverridePropertyName("lecturerLoad");
-            RuleFor(x => x.Round.MaxGroupSize).Must(size => !size.HasValue || (size.Value >= 1 && size.Value <= 10))
-                .WithMessage("Số sinh viên tối đa mỗi nhóm từ 1 đến 10.");
+            RuleFor(x => x.Round.MaxGroupSize)
+                .Must(size => !size.HasValue || (size.Value >= RoundRules.MinGroupSize && size.Value <= RoundRules.MaxGroupSizeLimit))
+                .WithMessage(RoundRules.MaxGroupSizeRangeMessage);
         });
     }
 }
@@ -321,14 +347,16 @@ public sealed class UpdateRoundGradingValidator : AbstractValidator<UpdateRoundG
         RuleFor(x => x.Input).NotNull();
         When(x => x.Input is not null, () =>
         {
-            RuleFor(x => x.Input.WeightChair).GreaterThan(0).WithMessage("Hệ số Chủ tịch phải lớn hơn 0.")
-                .LessThanOrEqualTo(10).WithMessage("Hệ số Chủ tịch tối đa là 10.");
-            RuleFor(x => x.Input.WeightSecretary).GreaterThan(0).WithMessage("Hệ số Thư ký phải lớn hơn 0.")
-                .LessThanOrEqualTo(10).WithMessage("Hệ số Thư ký tối đa là 10.");
-            RuleFor(x => x.Input.WeightSupervisor).GreaterThan(0).WithMessage("Hệ số Hướng dẫn phải lớn hơn 0.")
-                .LessThanOrEqualTo(10).WithMessage("Hệ số Hướng dẫn tối đa là 10.");
-            RuleFor(x => x.Input.WeightReviewer).GreaterThan(0).WithMessage("Hệ số Phản biện phải lớn hơn 0.")
-                .LessThanOrEqualTo(10).WithMessage("Hệ số Phản biện tối đa là 10.");
+            RuleFor(x => x.Input.WeightChair).Must(BeWeight).WithMessage("Hệ số Chủ tịch phải là số nguyên từ 0 đến 100.");
+            RuleFor(x => x.Input.WeightSecretary).Must(BeWeight).WithMessage("Hệ số Thư ký phải là số nguyên từ 0 đến 100.");
+            RuleFor(x => x.Input.WeightSupervisor).Must(BeWeight).WithMessage("Hệ số Hướng dẫn phải là số nguyên từ 0 đến 100.");
+            RuleFor(x => x.Input.WeightReviewer).Must(BeWeight).WithMessage("Hệ số Phản biện phải là số nguyên từ 0 đến 100.");
+            RuleFor(x => x.Input)
+                .Must(i => i.WeightChair + i.WeightSecretary + i.WeightSupervisor + i.WeightReviewer > 0)
+                .WithMessage("Tổng bốn hệ số điểm phải lớn hơn 0.")
+                .OverridePropertyName("weights")
+                .When(x => BeWeight(x.Input.WeightChair) && BeWeight(x.Input.WeightSecretary)
+                    && BeWeight(x.Input.WeightSupervisor) && BeWeight(x.Input.WeightReviewer));
             RuleFor(x => x.Input.DeviationThreshold).GreaterThan(0).WithMessage("Ngưỡng lệch điểm phải lớn hơn 0.")
                 .LessThanOrEqualTo(10).WithMessage("Ngưỡng lệch điểm tối đa là 10.");
             RuleFor(x => x.Input.ExcellentMin).Must(BeGradeBound).WithMessage("Cận Xuất sắc phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
@@ -337,6 +365,9 @@ public sealed class UpdateRoundGradingValidator : AbstractValidator<UpdateRoundG
             RuleFor(x => x.Input.AverageMin).Must(BeGradeBound).WithMessage("Cận Trung bình phải từ 0 đến 10, tối đa 2 chữ số thập phân.");
         });
     }
+
+    private static bool BeWeight(decimal weight) =>
+        weight >= 0 && weight <= 100 && decimal.Truncate(weight) == weight;
 
     private static bool BeGradeBound(decimal? bound) =>
         bound is not { } value || (value >= 0 && value <= 10 && decimal.Round(value, 2) == value);
@@ -348,6 +379,22 @@ public sealed class GetRoundsValidator : AbstractValidator<GetRoundsQuery>
     {
         RuleFor(x => x.Status).Must(s => RoundRules.TryParseStatusFilter(s, out _))
             .WithMessage("Trạng thái phải là Nháp, Đang diễn ra, Đã kết thúc hoặc Tất cả.");
+    }
+}
+
+public sealed class ExtendRegistrationValidator : AbstractValidator<ExtendRegistrationCommand>
+{
+    public ExtendRegistrationValidator()
+    {
+        RuleFor(x => x.Input).NotNull();
+        When(x => x.Input is not null, () =>
+        {
+            RuleFor(x => x.Input.NewEndDate).Must(d => RoundRules.TryParseDate(d, out _))
+                .WithMessage("Nhập hạn đăng ký mới theo dạng yyyy-MM-dd.");
+            RuleFor(x => x.Input.Reason).Must(r => !string.IsNullOrWhiteSpace(r)).WithMessage("Nhập lý do gia hạn.")
+                .Must(r => r is null || r.Trim().Length <= RoundRules.MaxExtensionReasonLength)
+                .WithMessage($"Lý do tối đa {RoundRules.MaxExtensionReasonLength} ký tự.");
+        });
     }
 }
 

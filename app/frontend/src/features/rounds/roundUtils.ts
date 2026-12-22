@@ -11,6 +11,19 @@ import type {
 const DAY = 86_400_000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+// PDR-084 mục 3: trần chung MVP là 2 sinh viên/nhóm (khoảng 1–2, mặc định 2).
+// Đồng bộ với RoundRules (RoundRequests.cs) ở backend.
+export const MIN_GROUP_SIZE = 1;
+export const MAX_GROUP_SIZE_LIMIT = 2;
+export const DEFAULT_MAX_GROUP_SIZE = 2;
+export const MAX_GROUP_SIZE_RANGE_MESSAGE =
+  'Số sinh viên tối đa mỗi nhóm từ 1 đến 2.';
+
+export function effectiveMaxGroupSize(configured?: number | null): number {
+  const value = configured ?? DEFAULT_MAX_GROUP_SIZE;
+  return Math.min(Math.max(value, MIN_GROUP_SIZE), MAX_GROUP_SIZE_LIMIT);
+}
+
 export function isIsoDate(value: string): boolean {
   if (!DATE_PATTERN.test(value)) return false;
   const time = Date.parse(`${value}T00:00:00Z`);
@@ -139,38 +152,49 @@ export function validateMilestones(milestones: Milestone[]): MilestoneErrors {
       continue;
     }
 
-    // PDR-067: Ngoại lệ mốc grading (8) so với reviewSchedule (6).
-    // Mốc finalize (9) so với defenseSchedule (7).
-    let reference: { name: string; start: string } | undefined;
+    // PDR-067, PDR-085: Ngoại lệ mốc grading (8) so với ngày bắt đầu reviewSchedule (6).
+    // Mốc finalize (9) không được bắt đầu trước ngày kết thúc defenseSchedule (7).
+    let reference:
+      { name: string; date: string; usesEndDate: boolean } | undefined;
     if (m.key === 'grading') {
       for (let j = 5; j >= 0; j--) {
         const p = parsed.get(milestones[j].key);
         if (p) {
-          reference = p;
+          reference = { name: p.name, date: p.start, usesEndDate: false };
           break;
         }
       }
     } else if (m.key === 'finalize') {
-      for (let j = 6; j >= 0; j--) {
-        const p = parsed.get(milestones[j].key);
-        if (p) {
-          reference = p;
-          break;
+      const defense = parsed.get('defenseSchedule');
+      if (defense) {
+        reference = {
+          name: defense.name,
+          date: defense.end,
+          usesEndDate: true,
+        };
+      } else {
+        for (let j = 5; j >= 0; j--) {
+          const p = parsed.get(milestones[j].key);
+          if (p) {
+            reference = { name: p.name, date: p.start, usesEndDate: false };
+            break;
+          }
         }
       }
     } else {
       for (let j = i - 1; j >= 0; j--) {
         const p = parsed.get(milestones[j].key);
         if (p) {
-          reference = p;
+          reference = { name: p.name, date: p.start, usesEndDate: false };
           break;
         }
       }
     }
 
-    if (reference && start < reference.start) {
-      errors[m.key] =
-        `Mốc này bắt đầu trước mốc “${reference.name}”. Các mốc phải theo thứ tự thời gian.`;
+    if (reference && start < reference.date) {
+      errors[m.key] = reference.usesEndDate
+        ? `Mốc này bắt đầu trước ngày kết thúc mốc “${reference.name}”. Các mốc phải theo thứ tự thời gian.`
+        : `Mốc này bắt đầu trước mốc “${reference.name}”. Các mốc phải theo thứ tự thời gian.`;
       continue;
     }
 
@@ -272,14 +296,17 @@ export const ROUND_NOT_RUNNING_PUBLISH_MESSAGE =
 export const ROUND_ALREADY_PUBLISHED_MESSAGE =
   'Danh sách đề tài của đợt đã được công bố.';
 export const ROUND_NO_TOPICS_PUBLISH_MESSAGE = 'Chưa có đề tài để công bố.';
+export const SUBMISSION_NOT_CLOSED_MESSAGE =
+  'Chỉ công bố danh sách đề tài sau khi hết hạn giảng viên gửi đề tài.';
 
-// Điều kiện công bố danh sách đề tài (tab Đề tài của chi tiết đợt). Không bị
-// chặn bởi hạn "GV gửi đề tài": công bố sớm chỉ cảnh báo. Lý do chặn là null
-// khi công bố được.
+// Điều kiện công bố danh sách đề tài (tab Đề tài của chi tiết đợt): chỉ sau
+// khi hết hạn "GV gửi đề tài" (PDR-048). Lý do chặn là null khi công bố được.
 export function publishBlocker(round: Round, today: string): string | null {
   if (round.topicsPublishedAt !== null) return ROUND_ALREADY_PUBLISHED_MESSAGE;
   if (round.status !== 'Đang diễn ra') return ROUND_NOT_RUNNING_PUBLISH_MESSAGE;
   if (round.topicSummary.total === 0) return ROUND_NO_TOPICS_PUBLISH_MESSAGE;
+  if (submissionEnd(round) !== '' && !submissionClosed(round, today))
+    return SUBMISSION_NOT_CLOSED_MESSAGE;
   if (registrationClosed(round, today))
     return registrationEndedMessage(registrationEnd(round));
   return null;

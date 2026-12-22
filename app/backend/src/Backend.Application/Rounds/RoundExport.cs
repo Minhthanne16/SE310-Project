@@ -291,7 +291,8 @@ public sealed class ExportRoundHandler(
         foreach (var c in councils)
         {
             var slots = c.Slots.OrderBy(s => s.Order).ToList();
-            var time = slots.Count == 0 ? string.Empty : $"{slots[0].Start}–{slots[^1].End}";
+            var timed = slots.Where(s => s.Start.Length > 0 && s.End.Length > 0).ToList();
+            var time = timed.Count == 0 ? string.Empty : $"{timed[0].Start}–{timed[^1].End}";
             rows.Add([c.Name, c.Chair.Name, c.Secretary.Name, Day(c.Date), time, c.Room, slots.Count.ToString(),
                 string.Join(", ", slots.Select(s => s.Code)),
                 // PDR-018: lịch gốc giữ nguyên, đính chính đi kèm.

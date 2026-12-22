@@ -938,9 +938,15 @@ it('saves the round info, topic limits and group size with one save', async () =
   ).toBeInTheDocument();
   expect(save).toBeDisabled();
   fireEvent.change(min, { target: { value: '2' } });
-  fireEvent.change(screen.getByLabelText('Tối đa sinh viên mỗi nhóm'), {
-    target: { value: '3' },
-  });
+  const groupInput = screen.getByLabelText('Tối đa sinh viên mỗi nhóm');
+  expect(groupInput).toHaveAttribute('min', '1');
+  expect(groupInput).toHaveAttribute('max', '2');
+  fireEvent.change(groupInput, { target: { value: '3' } });
+  expect(
+    screen.getByText('Số sinh viên tối đa mỗi nhóm từ 1 đến 2.'),
+  ).toBeInTheDocument();
+  expect(save).toBeDisabled();
+  fireEvent.change(groupInput, { target: { value: '1' } });
   expect(save).toBeEnabled();
   fireEvent.click(save);
   await waitFor(() => expect(save).not.toBeInTheDocument());
@@ -948,7 +954,23 @@ it('saves the round info, topic limits and group size with one save', async () =
   const saved = await service.get('r-vb2-hk2-nhap');
   expect(saved.lecturerLoadMin).toBe(2);
   expect(saved.lecturerLoadMax).toBe(5);
-  expect(saved.maxGroupSize).toBe(3);
+  expect(saved.maxGroupSize).toBe(1);
+});
+
+it('displays legacy running rounds with maxGroupSize above 2 without showing a validation error', async () => {
+  const service = createRoundService({
+    rounds: seedRounds().map((r) =>
+      r.id === 'r-vb1-hk1' ? { ...r, maxGroupSize: 3 } : r,
+    ),
+  });
+  await renderDetail('r-vb1-hk1', service);
+  tab('Cấu hình');
+  const groupInput = screen.getByLabelText('Tối đa sinh viên mỗi nhóm');
+  expect(groupInput).toBeDisabled();
+  expect(groupInput).toHaveValue(3);
+  expect(
+    screen.queryByText('Số sinh viên tối đa mỗi nhóm từ 1 đến 2.'),
+  ).not.toBeInTheDocument();
 });
 
 it('keeps the whole block in edit mode when the single save fails', async () => {

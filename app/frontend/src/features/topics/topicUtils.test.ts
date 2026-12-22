@@ -4,6 +4,7 @@ import {
   LECTURER_LOAD_MIN,
   avatarInitials,
   confirmResultBlocker,
+  FINAL_NOT_LOCKED,
   deviationRecipients,
   displayStatus,
   gradingStatus,
@@ -32,13 +33,13 @@ const find = (code: string): Topic =>
 
 it('computes the weighted total with two-decimal rounding', () => {
   // (8 + 8.5 + 18 + 17) / 6 = 8.5833...
-  expect(totalScore({ CTHĐ: 8, TKHĐ: 8.5, CBHD: 9, CBPB: 8.5 })).toBe(8.58);
+  expect(totalScore({ CTHĐ: 8, TKHĐ: 8.5, CBHD: 9, CBPB: 8.5 })).toBe(8.6);
   // 50 / 6 = 8.3333...
-  expect(totalScore({ CTHĐ: 7, TKHĐ: 8, CBHD: 8.5, CBPB: 9 })).toBe(8.33);
+  expect(totalScore({ CTHĐ: 7, TKHĐ: 8, CBHD: 8.5, CBPB: 9 })).toBe(8.3);
   // 11 / 6 = 1.8333...
-  expect(totalScore({ CTHĐ: 0, TKHĐ: 1, CBHD: 2, CBPB: 3 })).toBe(1.83);
-  // Hòa ở nửa trăm: (705 + 800 + 1700 + 1700) / 6 = 817.5 → 8.18.
-  expect(totalScore({ CTHĐ: 7.05, TKHĐ: 8, CBHD: 8.5, CBPB: 8.5 })).toBe(8.18);
+  expect(totalScore({ CTHĐ: 0, TKHĐ: 1, CBHD: 2, CBPB: 3 })).toBe(1.8);
+  // Hòa ở nửa trăm: (705 + 800 + 1700 + 1700) / 6 = 817.5 → 8.2.
+  expect(totalScore({ CTHĐ: 7.05, TKHĐ: 8, CBHD: 8.5, CBPB: 8.5 })).toBe(8.2);
   expect(totalScore({ CTHĐ: 5, TKHĐ: 5, CBHD: 5, CBPB: 5 })).toBe(5);
   expect(totalScore({ CTHĐ: 10, TKHĐ: 10, CBHD: 10, CBPB: 10 })).toBe(10);
 });
@@ -51,7 +52,7 @@ it('returns null unless all four scores are present', () => {
 });
 
 it('formats scores with a decimal point', () => {
-  expect(formatScore(8.5)).toBe('8.50');
+  expect(formatScore(8.5)).toBe('8.5');
   expect(formatScore(null)).toBe('—');
 });
 
@@ -103,7 +104,7 @@ it('builds the thesis cell, abbreviated names and initials', () => {
   const none = topics.find((t) => t.submissions.length === 0)!;
   expect(thesisCell(none)).toEqual({
     label: 'Chưa nộp',
-    sub: 'Chưa có bản khóa luận',
+    sub: 'Chưa có báo cáo cuối kỳ',
     tone: 'none',
   });
   expect(thesisCell({ ...none, thesisWaitingException: true }).label).toBe(
@@ -137,11 +138,11 @@ it('flags a score whose gap to the unrounded thesis score reaches the threshold 
 });
 
 it('follows the PDR-066 example and skips incomplete sheets', () => {
-  // CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7.33; chỉ CTHĐ lệch 2.33.
+  // CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7.3; chỉ CTHĐ lệch 2.33.
   expect(scoreDeviations(sc(5, 7, 8, 8)).items).toEqual([
     { role: 'CTHĐ', diff: 2.33 },
   ]);
-  expect(totalScore(sc(5, 7, 8, 8))).toBe(7.33);
+  expect(totalScore(sc(5, 7, 8, 8))).toBe(7.3);
   expect(scoreDeviations(sc(5, null, null, 9)).items).toHaveLength(0);
   expect(scoreDeviations(sc(7, 7, 7, 7)).items).toHaveLength(0);
 });
@@ -158,7 +159,7 @@ it('uses the round weights and threshold', () => {
   expect(scoreDeviations(sc(6, 8, 8, 8), cfg).items).toEqual([
     { role: 'CTHĐ', diff: 1.5 },
   ]);
-  expect(totalScore(sc(6.1, 8, 8, 8), cfg)).toBe(7.53);
+  expect(totalScore(sc(6.1, 8, 8, 8), cfg)).toBe(7.5);
 });
 
 it('prefers the totals and deviations computed by the server', () => {
@@ -184,6 +185,7 @@ const graded = (
   return {
     ...base,
     status,
+    finalLockedVersionNo: 1,
     scores: base.group.slice(0, rows.length).map((m, i) => ({
       studentId: m.id,
       code: m.code,
@@ -234,6 +236,12 @@ it('lets confirmed, completed and terminal stored statuses win over the scores',
 
 it('explains why a result cannot be confirmed, published or reminded', () => {
   expect(confirmResultBlocker(graded([good, good]))).toBeNull();
+  expect(
+    confirmResultBlocker({
+      ...graded([good, good]),
+      finalLockedVersionNo: null,
+    }),
+  ).toBe(FINAL_NOT_LOCKED);
   expect(confirmResultBlocker(graded([sc(5, 8, 8, 8), good]))).toMatch(
     /Còn điểm lệch so với điểm khóa luận/,
   );
@@ -249,6 +257,7 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
 
   const confirmed = {
     ...graded([good, good], 'Đã xác nhận'),
+    finalLockedVersionNo: null,
     submissions: [
       {
         versionNo: 1,
@@ -263,7 +272,7 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
   };
   // Có bản nhưng chưa chốt: chờ hết hạn chốt bản cuối mới công bố.
   expect(publishResultBlocker(confirmed, false)).toBe(
-    'Nhóm chưa chốt bản khóa luận cuối và chưa hết hạn chốt.',
+    'Nhóm chưa chốt bản cuối và chưa hết hạn nộp báo cáo cuối kỳ.',
   );
   expect(publishResultBlocker(confirmed, true)).toBeNull();
   expect(
@@ -271,10 +280,10 @@ it('explains why a result cannot be confirmed, published or reminded', () => {
       { ...confirmed, submissions: [], finalLockedVersionNo: null },
       true,
     ),
-  ).toBe('Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.');
+  ).toBe('Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ.');
   expect(
     publishResultBlocker({ ...confirmed, thesisVersionCount: 0 }, true),
-  ).toBe('Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.');
+  ).toBe('Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ.');
   expect(
     publishResultBlocker({ ...confirmed, finalLockedVersionNo: 3 }, false),
   ).toBeNull();

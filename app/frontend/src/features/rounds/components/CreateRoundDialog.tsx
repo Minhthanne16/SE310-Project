@@ -106,12 +106,8 @@ export const CreateRoundDialog: React.FC<CreateRoundDialogProps> = ({
       onClose={onClose}
       initialFocusRef={nameRef}
     >
-      <form
-        onSubmit={submit}
-        noValidate
-        style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <form onSubmit={submit} noValidate className="rnd-dialog-form">
+        <div className="rnd-dialog-head">
           <h2 id="create-round-title">
             {source ? 'Tạo đợt từ đợt cũ' : 'Tạo đợt mới'}
           </h2>
@@ -169,11 +165,7 @@ export const CreateRoundDialog: React.FC<CreateRoundDialogProps> = ({
               </span>
             )}
           </div>
-          <label
-            className="rnd-label"
-            htmlFor="round-copy"
-            style={{ gridColumn: '1 / -1' }}
-          >
+          <label className="rnd-label rnd-span-all" htmlFor="round-copy">
             Sao chép cấu hình từ
             <select
               id="round-copy"

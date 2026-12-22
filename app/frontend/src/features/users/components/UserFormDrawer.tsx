@@ -344,11 +344,7 @@ export const UserFormDrawer: React.FC<UserFormDrawerProps> = ({
               label="Mã người dùng"
               value={values.userCode}
               error={errors.userCode}
-              hint={
-                editing
-                  ? 'Không đổi được sau khi tạo'
-                  : 'Cũng là mật khẩu ban đầu'
-              }
+              hint="Không đổi được sau khi tạo"
               placeholder={CODE_PLACEHOLDER[role]}
               readOnly={editing}
               required
@@ -438,9 +434,9 @@ export const UserFormDrawer: React.FC<UserFormDrawerProps> = ({
             <Lock size={20} aria-hidden="true" />
             <span>
               {editing
-                ? 'Khi người dùng quên mật khẩu và không nhận được email, giáo vụ bấm Đặt lại mật khẩu: đặt về mã người dùng hoặc nhập mật khẩu mới.'
+                ? 'Khi người dùng quên mật khẩu và không nhận được email, giáo vụ bấm Đặt lại mật khẩu: sinh mật khẩu ngẫu nhiên hoặc nhập mật khẩu mới.'
                 : role === 'Student'
-                  ? 'Hệ thống tự tạo mã định danh và lưu mật khẩu ban đầu (bằng MSSV) dưới dạng mã hóa. Sinh viên đổi mật khẩu kèm mã xác thực gửi qua email ở lần đăng nhập đầu.'
+                  ? 'Hệ thống sinh mật khẩu ngẫu nhiên, hiện một lần sau khi tạo để bạn báo cho sinh viên, và chỉ lưu dạng mã hóa. Sinh viên đăng nhập ngay bằng mật khẩu này; khi tự đổi mật khẩu ở Hồ sơ, mã xác thực được gửi tới email tài khoản.'
                   : 'Giảng viên, giáo vụ đăng nhập ngay bằng mật khẩu bạn đặt, không cần mã xác thực email. Gửi mật khẩu cho người dùng qua kênh an toàn; họ tự đổi ở Hồ sơ.'}
             </span>
           </div>

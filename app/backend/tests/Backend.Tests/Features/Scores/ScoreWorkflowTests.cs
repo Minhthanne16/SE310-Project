@@ -180,7 +180,8 @@ public sealed class ScoreWorkflowTests : IDisposable
         return info;
     }
 
-    internal static async Task<TopicInfo> SeedTopic(ApplicationDbContext db, World w, int students, bool finalReport = true)
+    internal static async Task<TopicInfo> SeedTopic(ApplicationDbContext db, World w, int students, bool finalReport = true,
+        bool seedSlot = true)
     {
         {
             var ids = new List<Guid>();
@@ -195,10 +196,16 @@ public sealed class ScoreWorkflowTests : IDisposable
                 OutlineApprovedAt = new DateTime(2026, 9, 30, 0, 0, 0, DateTimeKind.Utc)
             };
             db.ThesisTopics.Add(topic);
-            db.DefenseSlots.Add(new DefenseSlot { CouncilId = w.CouncilId, TopicId = topic.Id, Order = w.Topics,
-                StartTime = new TimeOnly(7 + w.Topics, 0), EndTime = new TimeOnly(7 + w.Topics, 45) });
+            if (seedSlot)
+                db.DefenseSlots.Add(new DefenseSlot { CouncilId = w.CouncilId, TopicId = topic.Id, Order = w.Topics,
+                    StartTime = new TimeOnly(7 + w.Topics, 0), EndTime = new TimeOnly(7 + w.Topics, 45) });
             await db.SaveChangesAsync();
-            if (finalReport) await AddSubmission(db, topic.Id, SubmissionKind.Final, ids[0]);
+            if (finalReport)
+            {
+                // Bản cuối là bản báo cáo cuối kỳ đã chốt (PDR-090); xác nhận kết quả cần bản này.
+                topic.FinalThesisSubmissionId = await AddSubmission(db, topic.Id, SubmissionKind.Final, ids[0]);
+                await db.SaveChangesAsync();
+            }
             return new TopicInfo(topic.Id, [.. ids]);
         }
     }
@@ -289,10 +296,10 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.Ok, last.Status);
         Assert.Equal(TopicStatus.Graded, (await Topic(t.Id)).Status);
         var view = await Result(t.Id, w.Staff);
-        // (8 + 9 + 2×8 + 2×8,5) / 6 = 8,333… → 8,33 Giỏi; (6 + 7 + 12 + 13) / 6 = 6,333… → 6,33 Trung bình.
-        Assert.Equal(8.33m, view.Students[0].Total);
+        // (8 + 9 + 2×8 + 2×8,5) / 6 = 8,333… → 8,3 Giỏi; (6 + 7 + 12 + 13) / 6 = 6,333… → 6,3 Trung bình.
+        Assert.Equal(8.3m, view.Students[0].Total);
         Assert.Equal("Giỏi", view.Students[0].Grade);
-        Assert.Equal(6.33m, view.Students[1].Total);
+        Assert.Equal(6.3m, view.Students[1].Total);
         Assert.Equal("Trung bình", view.Students[1].Grade);
         Assert.Equal(9m, view.Students[0].Scores["TKHĐ"]);
         var history = await History(t.Id);
@@ -310,21 +317,21 @@ public sealed class ScoreWorkflowTests : IDisposable
         await Ok(w, w.B, t, 0, "CBPB", 8);
         await Ok(w, w.D, t, 0, "TKHĐ", 8);
 
-        // Điểm KL = (c + 40) / 6; c = 5,6 lệch đúng 2,00 → chặn; 5,61 lệch 1,99 → lưu.
-        var atThreshold = await Save(w, w.D, t, 0, "CTHĐ", 5.6m);
+        // Điểm KL = (c + 40) / 6; c = 5,5 lệch 2,08 → chặn; c = 6 lệch 1,67 → lưu (điểm thành phần lẻ đến 0,5).
+        var atThreshold = await Save(w, w.D, t, 0, "CTHĐ", 5.5m);
         Assert.Equal(TopicResultStatus.Conflict, atThreshold.Status);
         Assert.Contains("lệch 2", atThreshold.Response.Message);
-        Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.D, t, 0, "CTHĐ", 5.61m)).Status);
+        Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.D, t, 0, "CTHĐ", 6m)).Status);
         Assert.Equal(TopicStatus.Graded, (await Topic(t.Id)).Status);
 
         // GVHD hạ điểm làm lộ điểm CTHĐ của hội đồng lệch: phiếu GVHD vẫn lưu, gắn cờ, báo cả Chủ tịch và Thư ký.
         var lower = await Save(w, w.A, t, 0, "CBHD", 6.5m);
         Assert.Equal(TopicResultStatus.Ok, lower.Status);
         Assert.Equal(TopicStatus.Graded, (await Topic(t.Id)).Status);
-        // KL = (5,61 + 8 + 13 + 19) / 6 = 7,6017: CTHĐ cách 1,99 → chưa lệch.
+        // KL = (6 + 8 + 13 + 19) / 6 = 7,667: CTHĐ cách 1,67 → chưa lệch.
         Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.B, t, 0, "CBPB", 9.5m)).Status);
         var flagged = await Save(w, w.A, t, 0, "CBHD", 9.5m);
-        // KL = (5,61 + 8 + 19 + 19) / 6 = 8,6017: CTHĐ cách 2,99 → lệch.
+        // KL = (6 + 8 + 19 + 19) / 6 = 8,667: CTHĐ cách 2,67 → lệch.
         Assert.Equal(TopicResultStatus.Ok, flagged.Status);
         Assert.Equal(TopicStatus.Deviation, (await Topic(t.Id)).Status);
         Assert.Equal(["Chair"], flagged.Response.Data!.Students.Single().DeviatedRoles);
@@ -337,6 +344,22 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.Ok, (await Save(w, w.C, t, 0, "CTHĐ", 8)).Status);
         Assert.Equal(TopicStatus.Graded, (await Topic(t.Id)).Status);
         Assert.Contains(await History(t.Id), h => h.Action == "Sửa điểm CTHĐ" && h.ActorUserId == w.C);
+    }
+
+    // QĐ 159 Đ13 (PDR-087): CBPB dưới 5 chỉ báo Giáo vụ, không chặn và không báo lại khi sửa tiếp dưới 5.
+    [Fact]
+    public async Task ReviewerScoreBelowFiveNotifiesStaffOnceWithoutBlocking()
+    {
+        var w = await NewWorld();
+        var t = await NewTopic(w, 1);
+        Task<int> Warnings() => Read(db => db.Notifications.CountAsync(n => n.RecipientUserId == w.Staff && n.Text.Contains("dưới 5")));
+
+        await Ok(w, w.B, t, 0, "CBPB", 6);
+        Assert.Equal(0, await Warnings());
+        await Ok(w, w.B, t, 0, "CBPB", 4.5m);
+        Assert.Equal(1, await Warnings());
+        await Ok(w, w.B, t, 0, "CBPB", 4);
+        Assert.Equal(1, await Warnings());
     }
 
     [Fact]
@@ -356,12 +379,12 @@ public sealed class ScoreWorkflowTests : IDisposable
         await Ok(w, w.B, t, 0, "CBPB", 8);
         await Ok(w, w.D, t, 0, "TKHĐ", 8);
 
-        // Hệ số 1:1:1:1, ngưỡng 1,5: CT 6 → KL 7,5, lệch đúng 1,5 → chặn; CT 6,1 → lệch 1,425 → lưu, KL 7,53.
+        // Hệ số 1:1:1:1, ngưỡng 1,5: CT 6 → KL 7,5, lệch đúng 1,5 → chặn; CT 6,5 → lệch 1,125 → lưu, KL 7,6.
         Assert.Equal(TopicResultStatus.Conflict, (await Save(w, w.D, t, 0, "CTHĐ", 6)).Status);
-        var saved = await Save(w, w.D, t, 0, "CTHĐ", 6.1m);
+        var saved = await Save(w, w.D, t, 0, "CTHĐ", 6.5m);
         Assert.Equal(TopicResultStatus.Ok, saved.Status);
         var result = await Result(t.Id, w.Staff);
-        Assert.Equal(7.53m, result.Students[0].Total);
+        Assert.Equal(7.6m, result.Students[0].Total);
         Assert.Equal(1.5m, result.Config.DeviationThreshold);
     }
 
@@ -483,7 +506,7 @@ public sealed class ScoreWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task UnconfirmBeforePublishNeedsReasonKeepsTraceAndPublishNeedsThesis()
+    public async Task UnconfirmBeforePublishNeedsReasonAndKeepsTrace()
     {
         var w = await NewWorld();
         var t = await NewTopic(w, 2);
@@ -504,17 +527,6 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Contains(history, h => h.Action == "Sửa điểm TKHĐ" && h.Detail!.Contains("8 → 7.5"));
         Assert.Equal(8, await Read(db => db.ScoreSheets.CountAsync(s => s.TopicId == t.Id)));
 
-        // Chưa có bản khóa luận: không công bố (PDR-011); có bản nhưng chưa chốt và chưa hết hạn chốt: không công bố.
-        Assert.StartsWith("Nhóm chưa nộp bản khóa luận", (await Publish(w, t.Id)).Single().Message);
-        Guid thesis = default;
-        await Db(async db => thesis = await AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]));
-        Assert.Equal("Nhóm chưa chốt bản khóa luận cuối và chưa hết hạn chốt.", (await Publish(w, t.Id)).Single().Message);
-        await Db(async db =>
-        {
-            var row = await db.ThesisTopics.SingleAsync(x => x.Id == t.Id);
-            row.FinalThesisSubmissionId = thesis;
-            await db.SaveChangesAsync();
-        });
         Assert.True((await Publish(w, t.Id)).Single().Ok);
         Assert.Equal(TopicStatus.Completed, (await Topic(t.Id)).Status);
         Assert.Equal(2, await Read(db => db.Notifications.CountAsync(n => n.Text.Contains("Đã công bố kết quả") && t.Students.Contains(n.RecipientUserId))));
@@ -526,7 +538,34 @@ public sealed class ScoreWorkflowTests : IDisposable
     }
 
     [Fact]
-    public async Task PublishAfterFinalizeDeadlineNeedsAnyThesisAndOnlyConfirmedTopics()
+    public async Task ConfirmNeedsTheLockedFinalVersion()
+    {
+        var w = await NewWorld();
+        var t = await NewTopic(w, 1);
+        await GradeAll(w, t);
+        await Db(async db =>
+        {
+            (await db.ThesisTopics.SingleAsync(x => x.Id == t.Id)).FinalThesisSubmissionId = null;
+            await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(ResultRules.FinalNotLockedMessage, (await Result(t.Id, w.Staff)).ConfirmBlocker);
+        var blocked = (await Confirm(w, t.Id)).Single();
+        Assert.False(blocked.Ok);
+        Assert.Equal(ResultRules.FinalNotLockedMessage, blocked.Message);
+
+        await Db(async db =>
+        {
+            var row = await db.ThesisTopics.SingleAsync(x => x.Id == t.Id);
+            row.FinalThesisSubmissionId = await db.TopicSubmissions.Where(x => x.TopicId == t.Id && x.Kind == SubmissionKind.Final)
+                .Select(x => x.Id).SingleAsync();
+            await db.SaveChangesAsync();
+        });
+        Assert.True((await Confirm(w, t.Id)).Single().Ok);
+    }
+
+    [Fact]
+    public async Task PublishOnlyConfirmedTopics()
     {
         var w = await NewWorld();
         var withThesis = await NewTopic(w, 1);
@@ -534,8 +573,6 @@ public sealed class ScoreWorkflowTests : IDisposable
         await GradeAll(w, withThesis);
         await GradeAll(w, notConfirmed);
         Assert.True((await Confirm(w, withThesis.Id)).Single().Ok);
-        await Db(db => AddSubmission(db, withThesis.Id, SubmissionKind.Thesis, withThesis.Students[0]));
-        _clock.Set(new DateTimeOffset(2026, 12, 21, 3, 0, 0, TimeSpan.Zero));
 
         var outcomes = await Publish(w, withThesis.Id, notConfirmed.Id);
 
@@ -558,12 +595,6 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.Equal(TopicResultStatus.NotFound, (await Send(new GetTopicResultQuery(t.Id, other.Students[0], ViewerRole.Student))).Status);
 
         Assert.True((await Confirm(w, t.Id)).Single().Ok);
-        await Db(async db =>
-        {
-            var id = await AddSubmission(db, t.Id, SubmissionKind.Thesis, t.Students[0]);
-            (await db.ThesisTopics.SingleAsync(x => x.Id == t.Id)).FinalThesisSubmissionId = id;
-            await db.SaveChangesAsync();
-        });
         Assert.True((await Publish(w, t.Id)).Single().Ok);
 
         var mine = (await Send(new GetTopicResultQuery(t.Id, t.Students[1], ViewerRole.Student))).Response.Data!;
@@ -684,9 +715,7 @@ public sealed class ScoreWorkflowTests : IDisposable
         Assert.True((await Confirm(w, pair.Id, published.Id)).All(o => o.Ok));
         await Db(async db =>
         {
-            var thesis = await AddSubmission(db, published.Id, SubmissionKind.Thesis, published.Students[0]);
             var row = await db.ThesisTopics.SingleAsync(x => x.Id == published.Id);
-            row.FinalThesisSubmissionId = thesis;
             row.Title = "=HYPERLINK(\"http://x\")";
             await db.SaveChangesAsync();
         });
@@ -749,11 +778,11 @@ public sealed class ScoreWorkflowTests : IDisposable
     }
 
     [Theory]
-    [InlineData(7.125, 7.125, 7.125, 7.125, 7.13)]
-    [InlineData(7.124, 7.124, 7.124, 7.124, 7.12)]
+    [InlineData(7.15, 7.15, 7.15, 7.15, 7.2)]
+    [InlineData(7.149, 7.149, 7.149, 7.149, 7.1)]
     [InlineData(10, 10, 10, 10, 10)]
     [InlineData(0, 0, 0, 0, 0)]
-    public void FinalScoreRoundsHalfUpToTwoDecimals(decimal ct, decimal tk, decimal hd, decimal pb, decimal expected)
+    public void FinalScoreRoundsHalfUpToOneDecimal(decimal ct, decimal tk, decimal hd, decimal pb, decimal expected)
     {
         var scores = new Dictionary<ScoreRole, decimal>
             { [ScoreRole.Chair] = ct, [ScoreRole.Secretary] = tk, [ScoreRole.Supervisor] = hd, [ScoreRole.Reviewer] = pb };
@@ -765,12 +794,12 @@ public sealed class ScoreWorkflowTests : IDisposable
     [Fact]
     public void Pdr066ExampleFlagsOnlyTheChairScore()
     {
-        // Hệ số 1:1:2:2, CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7,33; chỉ CTHĐ lệch 2,33.
+        // Hệ số 1:1:2:2, CBHD 8, CBPB 8, CTHĐ 5, TKHĐ 7 → Điểm KL 7,3; chỉ CTHĐ lệch 2,33.
         var scores = new Dictionary<ScoreRole, decimal>
             { [ScoreRole.Chair] = 5, [ScoreRole.Secretary] = 7, [ScoreRole.Supervisor] = 8, [ScoreRole.Reviewer] = 8 };
         var deviation = Assert.Single(ResultRules.Deviations(scores, new RoundGradingConfig()));
         Assert.Equal(ScoreRole.Chair, deviation.Role);
         Assert.Equal(2.33m, deviation.Diff);
-        Assert.Equal(7.33m, ResultRules.Final(scores, new RoundGradingConfig()));
+        Assert.Equal(7.3m, ResultRules.Final(scores, new RoundGradingConfig()));
     }
 }

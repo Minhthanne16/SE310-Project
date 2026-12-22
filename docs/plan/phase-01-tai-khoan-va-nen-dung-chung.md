@@ -1,5 +1,9 @@
 # Phase 01 — Tài khoản và nền dùng chung
 
+## Bằng chứng bổ sung 13/12/2026
+
+Trên PostgreSQL/MinIO/Mailpit cô lập, full backend **686/686 pass, 0 skip** và `tests/acceptance/profile-reset.mjs` **6/6 nhóm pass**: hồ sơ lưu/đọc lại, ảnh PNG dưới/đúng 2 MiB, ảnh giả/quá ngưỡng không thay ảnh cũ, kiểm quyền đọc ảnh, upload đồng thời, SMTP thật, cooldown/token reset 30 phút một lần và thu hồi phiên cũ. `ProfileConcurrencyTests` kiểm tra khóa user/cleanup; `UserManagementTests`/`UserManagementApiTests` kiểm tra xóa tài khoản trắng theo PDR-082 (`Created` target được bỏ qua, audit khác chặn). Frontend **727/727 test** (`--maxWorkers=4`), typecheck/lint/format/build 30 route pass. Giữ các ô nghiệm thu UI nhập Excel, ảnh ở ba vai trò, quyền tài khoản và CP01 mở vì chưa có bằng chứng luồng hoàn chỉnh; không suy từ suite tổng.
+
 ## Mục tiêu
 
 **Tiến độ rà soát 02/12/2026:** 15/42 checkbox (27 mở), CP01 0/3. Các tick mới là tiêu chí kiểm thử độc lập có bằng chứng; các luồng tích hợp vẫn mở.
@@ -9,6 +13,12 @@
 **Rà soát 02/12/2026 tại HEAD `9476c1c`:** tách tiêu chí đã có test handler/API/repository khỏi nghiệm thu UI và tích hợp. Dấu tick mới dẫn test hiện hữu và kết quả audit 29–30/11 (492/495 test backend đạt trên PostgreSQL cô lập); chưa chạy lại toàn bộ ở HEAD này. Xem [audit review](AUDIT-REVIEW-2026-11-29.md) và [audit 02/12](AUDIT-2026-12-02.md).
 
 ## Step P01-S01 — Kiểm chứng đăng nhập, kích hoạt và nhập Excel/CSV đã có
+
+**Cập nhật 2026-12-14:** [PDR-083](../decisions/PDR-083-mat-khau-truong-cap-va-doi-mat-khau-tu-nguyen.md) thay quy tắc lần đăng nhập đầu. Các bằng chứng đã ghi bên dưới phản ánh luồng cũ. Nghiệm thu luồng mới cần chứng minh Sinh viên vào thẳng bằng mật khẩu trường cấp, đổi tự nguyện cần OTP qua Gmail, và Giảng viên kích hoạt bằng lần đăng nhập thành công đầu tiên. Phần triển khai còn mở.
+
+**Cập nhật 2026-12-15 (audit B02):** Mã nguồn đã theo PDR-083: sinh viên vào thẳng bằng mật khẩu ban đầu (tạm là mã số sinh viên, nguồn thật vẫn chờ chốt), cờ “bắt buộc đổi” của sinh viên cũ bị bỏ qua, đổi mật khẩu tự nguyện của sinh viên cần OTP qua email, giảng viên không OTP. Bằng chứng: `AuthWorkflowTests`, `AuthApiTests` (`StudentWithInitialPasswordEntersDirectlyAndChangesPasswordWithOtp`), `UserManagementTests`, `UserImportTests`, `PasswordResetTests`, `LoginPage.test.tsx`, `ChangePasswordDialog.test.tsx` (SQLite/in-memory). **Chưa tick** các mục dưới vì chưa chạy lại test đồng thời trên PostgreSQL thật và chưa kiểm UI→API trên trình duyệt.
+
+**Cập nhật 2026-12-19:** sinh viên cũ còn cờ “bắt buộc đổi” mà đăng nhập bằng đúng MSSV bị từ chối, đường thoát là Quên mật khẩu hoặc Giáo vụ đặt lại (PDR-083). Bằng chứng: `AuthWorkflowTests.StudentWithLegacyFlagAndMssvPasswordIsRefused`, `StudentWithoutLegacyFlagMayStillUseMssvPassword`, `PasswordResetTests.LegacyStudentRefusedWithMssvRecoversThroughForgotPassword`; BE 864/864 đạt kể cả PostgreSQL. Chưa kiểm UI→API trên trình duyệt nên không đổi tick.
 
 **Tham chiếu:** [PDR-001](../decisions/PDR-001-vai-tro-va-quy-trinh-co-kiem-soat.md), [PDR-002](../decisions/PDR-002-xac-thuc-va-lo-trinh-ma-nguon.md), [PDR-003](../decisions/PDR-003-otp-kich-hoat-qua-email.md), [PDR-004](../decisions/PDR-004-nhap-tai-khoan-csv.md).
 
@@ -27,9 +37,11 @@
 **Verification:** Test API và một luồng UI→API trên database test cô lập; kiểm tra response thành công/lỗi, cookie và báo cáo CSV.
 
 **Khoảng trống cần sửa/kiểm chứng:**
-- [ ] PDR-055: tạo GV/Giáo vụ phải có mật khẩu và dùng ngay; SV dùng MSSV, bắt buộc OTP, từ chối trường/cột password do Giáo vụ cung cấp; kiểm tra Excel .xlsx → CSV cùng preview/commit, giới hạn 2 MB/2000 dòng và không trả mật khẩu trong báo cáo/audit; test UI→API thật.
+- [ ] PDR-055: tạo GV/Giáo vụ phải có mật khẩu và dùng ngay; SV dùng MSSV, bắt buộc OTP, từ chối trường/cột password do Giáo vụ cung cấp; kiểm tra Excel .xlsx → CSV cùng preview/commit, giới hạn 2 MB/2000 dòng và không trả mật khẩu trong báo cáo/audit; test UI→API thật. *(2026-12-19: phần "SV dùng MSSV" đã bị thay bằng [PDR-083](../decisions/PDR-083-mat-khau-truong-cap-va-doi-mat-khau-tu-nguyen.md) và [PDR-088](../decisions/PDR-088-mat-khau-ngau-nhien-khi-tao-tay.md); mục này giữ chưa tick cho tới khi viết lại tiêu chí theo quyết định mới.)*
 - [ ] R32 (P2 theo audit 29/11): phiên bị thu hồi sau xác thực JWT phải trả 401 ở gửi OTP, đổi mật khẩu lần đầu và đổi mật khẩu thường; test HTTP tạo race xác định, không thay thông tin đăng nhập và không phát thêm OTP; kiểm tra UI về đăng nhập.
-- [ ] R11 (P1): xác minh rate limit đăng nhập ở ingress/app, gồm email không tồn tại; bổ sung biện pháp và test khi chưa đáp ứng.
+- [x] R11 (P1): xác minh rate limit đăng nhập ở ingress/app, gồm email không tồn tại; bổ sung biện pháp và test khi chưa đáp ứng. *(2026-12-19: `LoginThrottleTests` phủ khóa email 5 lần/15 phút, email không tồn tại cùng thông báo trung tính, ngưỡng IP 20 lần, HTTP 429 và đua đồng thời; `dotnet test` đầy đủ với PostgreSQL tạm 856 qua, 0 lỗi.)*
+
+**Bổ sung review PR #69 ngày 13/12:** thay lượt kiểm tra/ghi rời bằng giữ suất nguyên tử trước khi kiểm mật khẩu; thêm test đồng thời và dọn khóa email/IP hết hạn. Compose local/Neon thêm Nginx ghi đè `X-Forwarded-For`, API chỉ tin loopback của ingress. `LoginThrottleTests` 15/15 pass; full backend 685 pass, 59 PostgreSQL skip; `docker compose config --quiet` đạt cho cả hai Compose và `nginx -t` đạt. R11 giữ mở đến khi có HTTP qua Compose xác nhận IP thật, header giả bị bỏ qua, 429 theo hai ngưỡng; chưa có bằng chứng browser.
 - [ ] PostgreSQL HTTP: nhập lại cùng file, commit đồng thời và commit/create trùng email/mã; xác nhận rollback, 409 khi xung đột và audit nguyên tử, không có tài khoản trùng.
 
 **Dependencies:** PDR-001–004 đã chốt; không phụ thuộc OQ nghiệp vụ đợt.

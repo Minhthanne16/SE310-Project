@@ -44,6 +44,122 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         Assert.Equal(write, create.StatusCode);
     }
 
+    // B08: gia hạn đăng ký chỉ dành cho Giáo vụ; vai trò khác nhận 403 dạng ApiResponse.
+    [Theory]
+    [InlineData(UserRole.Student)]
+    [InlineData(UserRole.Lecturer)]
+    public async Task OnlyAcademicAffairsCanExtendRegistration(UserRole role)
+    {
+        var cookie = await LoginAs(role);
+
+        var response = await Send(HttpMethod.Post, $"/api/rounds/{Guid.NewGuid()}/extend-registration", cookie,
+            new { newEndDate = "2026-09-14", reason = "Lỡ công bố" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False((await ReadJson(response)).GetProperty("success").GetBoolean());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Send(HttpMethod.Post, $"/api/rounds/{Guid.NewGuid()}/extend-registration", null,
+            new { newEndDate = "2026-09-14", reason = "x" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task AcademicAffairsExtendsRegistrationOverTheApi()
+    {
+        var cookie = await LoginAs(UserRole.AcademicAffairs);
+        var created = await Send(HttpMethod.Post, "/api/rounds", cookie, new { name = $"Đợt {Guid.NewGuid():N}", program = "Văn bằng 1", periodLabel = "HK1" });
+        var id = (await ReadJson(created)).GetProperty("data").GetProperty("id").GetGuid();
+        var milestones = RoundWorkflowTests.Dated().Milestones;
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"/api/rounds/{id}/milestones", cookie, new { milestones })).StatusCode);
+
+        var ok = await Send(HttpMethod.Post, $"/api/rounds/{id}/extend-registration", cookie, new { newEndDate = "2026-09-14", reason = "Lỡ công bố" });
+        var same = await Send(HttpMethod.Post, $"/api/rounds/{id}/extend-registration", cookie, new { newEndDate = "2026-09-14", reason = "Lỡ công bố" });
+        var noReason = await Send(HttpMethod.Post, $"/api/rounds/{id}/extend-registration", cookie, new { newEndDate = "2026-09-15", reason = "" });
+
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var registration = (await ReadJson(ok)).GetProperty("data").GetProperty("milestones").EnumerateArray()
+            .Single(m => m.GetProperty("key").GetString() == "topicRegistration");
+        Assert.Equal("2026-09-14", registration.GetProperty("endDate").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, same.StatusCode);
+        Assert.False((await ReadJson(same)).GetProperty("success").GetBoolean());
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+    }
+
+    // PDR-091: không bật DEMO_MODE thì endpoint đặt mốc hiện tại trả 404; bật thì chạy tới handler (đợt Nháp → 409).
+    [Fact]
+    public async Task DemoJumpOnlyExistsWhenDemoModeIsOn()
+    {
+        var cookie = await LoginAs(UserRole.AcademicAffairs);
+        var created = await Send(HttpMethod.Post, "/api/rounds", cookie, new { name = $"Đợt {Guid.NewGuid():N}", program = "Văn bằng 1", periodLabel = "HK1" });
+        var id = (await ReadJson(created)).GetProperty("data").GetProperty("id").GetGuid();
+        var url = $"/api/rounds/{id}/demo/current-milestone";
+
+        var off = await Send(HttpMethod.Post, url, cookie, new { key = "outline" });
+        Assert.Equal(HttpStatusCode.NotFound, off.StatusCode);
+        Assert.False((await ReadJson(off)).GetProperty("success").GetBoolean());
+
+        using var demo = _factory.WithWebHostBuilder(b => b.UseSetting("DEMO_MODE", "true"))
+            .CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(new { key = "outline" }) };
+        request.Headers.Add("Cookie", $"{CookieName}={cookie}");
+        Assert.Equal(HttpStatusCode.Conflict, (await demo.SendAsync(request)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(0, 1, 2, 2, true)]
+    [InlineData(100, 100, 100, 100, true)]
+    [InlineData(1.5, 1.5, 2.5, 2.5, false)]
+    [InlineData(-1, 1, 2, 2, false)]
+    [InlineData(0, 0, 0, 0, false)]
+    [InlineData(101, 1, 2, 2, false)]
+    [InlineData(1, -1, 2, 2, false)]
+    [InlineData(1, 1, 2.5, 2, false)]
+    [InlineData(1, 1, 2, 101, false)]
+    [InlineData(999999999999, 1, 2, 2, false)]
+    [MemberData(nameof(ExtremeGradingWeights))]
+    public async Task GradingWeightsFollowIntegerDomainThroughHttp(
+        decimal chair, decimal secretary, decimal supervisor, decimal reviewer, bool valid)
+    {
+        var cookie = await LoginAs(UserRole.AcademicAffairs);
+        const string program = "Văn bằng 1";
+        var created = await Send(HttpMethod.Post, "/api/rounds", cookie,
+            new { name = $"Đợt A09 {Guid.NewGuid():N}", program, periodLabel = "K2026" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var original = (await ReadJson(created)).GetProperty("data");
+        var id = original.GetProperty("id").GetGuid();
+        var defaultsPath = $"/api/rounds/defaults/{Uri.EscapeDataString(program)}";
+        var defaultsBefore = (await ReadJson(await Send(HttpMethod.Get, defaultsPath, cookie))).GetProperty("data").GetRawText();
+
+        var response = await Send(HttpMethod.Put, $"/api/rounds/{id}/grading", cookie, new
+        {
+            weightChair = chair, weightSecretary = secretary, weightSupervisor = supervisor, weightReviewer = reviewer,
+            deviationThreshold = 1.5m, saveAsProgramDefault = !valid
+        });
+        Assert.Equal(valid ? HttpStatusCode.OK : HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await ReadJson(response);
+        Assert.Equal(valid, body.GetProperty("success").GetBoolean());
+        var persisted = (await ReadJson(await Send(HttpMethod.Get, $"/api/rounds/{id}", cookie))).GetProperty("data").GetProperty("grading");
+        if (valid)
+        {
+            Assert.Equal((chair, secretary, supervisor, reviewer),
+                (persisted.GetProperty("weightChair").GetDecimal(), persisted.GetProperty("weightSecretary").GetDecimal(),
+                 persisted.GetProperty("weightSupervisor").GetDecimal(), persisted.GetProperty("weightReviewer").GetDecimal()));
+        }
+        else
+        {
+            Assert.NotEmpty(body.GetProperty("errors").EnumerateArray());
+        }
+        var expectedGrading = valid ? body.GetProperty("data").GetProperty("grading") : original.GetProperty("grading");
+        foreach (var field in expectedGrading.EnumerateObject())
+            Assert.Equal(field.Value.GetDecimal(), persisted.GetProperty(field.Name).GetDecimal());
+        Assert.Equal(defaultsBefore,
+            (await ReadJson(await Send(HttpMethod.Get, defaultsPath, cookie))).GetProperty("data").GetRawText());
+    }
+
+    public static TheoryData<decimal, decimal, decimal, decimal, bool> ExtremeGradingWeights => new()
+    {
+        { decimal.MaxValue, decimal.MaxValue, decimal.MaxValue, decimal.MaxValue, false },
+        { decimal.MinValue, decimal.MinValue, decimal.MinValue, decimal.MinValue, false }
+    };
+
     [Fact]
     public async Task LecturerLoadIsSavedPerDraftRoundAndValidated()
     {
@@ -51,7 +167,7 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         var name = $"Đợt tải {Guid.NewGuid().ToString("N")[..8]}";
         var created = await ReadJson(await Send(HttpMethod.Post, "/api/rounds", cookie, new { name, program = "Văn bằng 1", periodLabel = "K1" }));
         var id = created.GetProperty("data").GetProperty("id").GetGuid();
-        Assert.Equal(0, created.GetProperty("data").GetProperty("lecturerLoadMax").GetInt32());
+        Assert.Equal(10, created.GetProperty("data").GetProperty("lecturerLoadMax").GetInt32());
 
         var saved = await Send(HttpMethod.Put, $"/api/rounds/{id}", cookie,
             new { name, program = "Văn bằng 1", periodLabel = "K1", lecturerLoadMin = 2, lecturerLoadMax = 5 });
@@ -76,6 +192,36 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         var copy = await ReadJson(await Send(HttpMethod.Post, "/api/rounds", cookie,
             new { name = $"{name} sao chép", program = "Văn bằng 1", periodLabel = "K3", copyFromId = id }));
         Assert.Equal(2, copy.GetProperty("data").GetProperty("lecturerLoadMin").GetInt32());
+    }
+
+    // B04 (PDR-084 mục 3): cấu hình số sinh viên tối đa chỉ cho 1–2; từ chối > 2 theo ApiResponse.
+    [Fact]
+    public async Task MaxGroupSizeAllowsOneAndTwoAndRejectsAboveTwoOverHttp()
+    {
+        var cookie = await LoginAs(UserRole.AcademicAffairs);
+        var name = $"Đợt nhóm {Guid.NewGuid().ToString("N")[..8]}";
+        var created = await ReadJson(await Send(HttpMethod.Post, "/api/rounds", cookie,
+            new { name, program = "Văn bằng 1", periodLabel = "K1" }));
+        var id = created.GetProperty("data").GetProperty("id").GetGuid();
+        Assert.Equal(2, created.GetProperty("data").GetProperty("maxGroupSize").GetInt32());
+
+        var one = await Send(HttpMethod.Put, $"/api/rounds/{id}", cookie,
+            new { name, program = "Văn bằng 1", periodLabel = "K1", maxGroupSize = 1 });
+        Assert.Equal(HttpStatusCode.OK, one.StatusCode);
+        Assert.Equal(1, (await ReadJson(one)).GetProperty("data").GetProperty("maxGroupSize").GetInt32());
+
+        var two = await Send(HttpMethod.Put, $"/api/rounds/{id}", cookie,
+            new { name, program = "Văn bằng 1", periodLabel = "K1", maxGroupSize = 2 });
+        Assert.Equal(HttpStatusCode.OK, two.StatusCode);
+        Assert.Equal(2, (await ReadJson(two)).GetProperty("data").GetProperty("maxGroupSize").GetInt32());
+
+        var three = await Send(HttpMethod.Put, $"/api/rounds/{id}", cookie,
+            new { name, program = "Văn bằng 1", periodLabel = "K1", maxGroupSize = 3, saveGroupSizeAsProgramDefault = true });
+        Assert.Equal(HttpStatusCode.BadRequest, three.StatusCode);
+        var errJson = await ReadJson(three);
+        Assert.False(errJson.GetProperty("success").GetBoolean());
+        Assert.Contains("Số sinh viên tối đa mỗi nhóm từ 1 đến 2.",
+            errJson.GetProperty("errors").EnumerateArray().Select(e => e.GetString()));
     }
 
     [Fact]
@@ -181,7 +327,7 @@ public sealed class RoundApiTests : IClassFixture<RoundApiTests.Factory>
         Assert.Equal(1, addData.GetProperty("added").GetInt32());
         Assert.Equal("Nguyễn Văn An", addData.GetProperty("results")[0].GetProperty("participant").GetProperty("name").GetString());
         Assert.Equal($"{studentCode.ToLowerInvariant()}@example.com", addData.GetProperty("results")[0].GetProperty("participant").GetProperty("email").GetString());
-        Assert.Equal("Chưa đăng nhập", addData.GetProperty("results")[0].GetProperty("participant").GetProperty("accountStatus").GetString());
+        Assert.Equal("Đang hoạt động", addData.GetProperty("results")[0].GetProperty("participant").GetProperty("accountStatus").GetString());
         Assert.Equal(studentId, addData.GetProperty("round").GetProperty("studentIds")[0].GetGuid());
         Assert.Equal("valid", addData.GetProperty("results")[0].GetProperty("status").GetString());
         var addLecturer = await Send(HttpMethod.Post, $"/api/rounds/{id}/lecturers", cookie, new { codes = new[] { lecturerCode } });

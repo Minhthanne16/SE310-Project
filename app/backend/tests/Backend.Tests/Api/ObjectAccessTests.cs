@@ -159,7 +159,7 @@ public sealed class ObjectAccessTests : IClassFixture<TopicApiTests.Factory>
     private async Task<HttpResponseMessage> Upload(string url, Account who, string kind)
     {
         var form = new MultipartFormDataContent();
-        var pdf = new ByteArrayContent("%PDF-1.7\n1 0 obj\nendobj\n%%EOF"u8.ToArray());
+        var pdf = new ByteArrayContent("%PDF-1.7\n1 0 obj\nendobj\nstartxref\n9\n%%EOF"u8.ToArray());
         pdf.Headers.ContentType = new("application/pdf");
         form.Add(pdf, "file", "bao-cao.pdf");
         form.Add(new StringContent(kind), "kind");
@@ -202,6 +202,7 @@ public sealed class ObjectAccessTests : IClassFixture<TopicApiTests.Factory>
         var topic = await ReadJson(await Send(HttpMethod.Post, "/api/topics", supervisor,
             new { roundId, title = "Hệ thống gợi ý", field = "CNPM", description = "Mô tả" }));
         var topicId = topic.GetProperty("data").GetProperty("id").GetGuid();
+        await _factory.EndSubmission(roundId);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", rep,
             new { memberCodes = new[] { partner.Code } })).StatusCode);

@@ -1,5 +1,9 @@
 # PDR-063: Hội đồng và lịch bảo vệ (P06-S01/S02/S03)
 
+> **Cập nhật 2026-12-15:** [PDR-084](PDR-084-chot-gioi-han-nhom-va-cong-bo-luot-bao-ve.md) bổ sung kiểm tra báo cáo cuối kỳ đã quá hạn và công bố theo từng lượt. Phần công bố bên dưới cần đối chiếu khi triển khai.
+
+> **Cập nhật 2026-12-15 theo [PDR-085](PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md):** Đã chốt trường lịch có thể để trống ở Nháp, quyền xem Nháp của giảng viên được phân công và hạn xóa Nháp theo mốc Lịch bảo vệ. Công bố từng lượt vẫn theo PDR-084.
+
 ## Trạng thái
 
 Đã chấp nhận ngày 2026-11-17 khi triển khai Phase 06. Bốn điểm tài liệu và canvas chưa thống nhất đã được người dùng chốt trực tiếp cùng ngày (mục "Quyết định của người dùng"). Quy tắc còn lại thực thi [PDR-014](PDR-014-chan-trung-phong-bao-ve.md)–[PDR-020](PDR-020-khoa-thay-thanh-vien-hoi-dong-sau-diem.md), [BUSINESS_RULES](../requirements/BUSINESS_RULES.md) và DESIGN 03 · Hội đồng bảo vệ, không đổi chúng. Các mục ghi "lựa chọn triển khai" do người làm task đề xuất; nhóm có thể đổi trong PDR sau. **Bổ sung 2026-11-23 ([PDR-070](PDR-070-vai-tro-giang-vien-trong-dot.md)): thành viên hội đồng chỉ chọn từ Giảng viên có vai trò Hội đồng trong đợt, lập hội đồng làm trong tab Đánh giá của đợt, và đề tài không xếp vào hội đồng có Chủ tịch hoặc Thư ký là GVHD của đề tài đó.**
@@ -84,7 +88,7 @@ Gốc `api/councils`, mọi endpoint yêu cầu đăng nhập; lỗi dùng `ApiR
 
 - **Tên hội đồng** do Giáo vụ đặt (≤ 100 ký tự), không trùng trong đợt (không phân biệt hoa thường, khoảng trắng thừa), trừ hội đồng đã hủy. Phòng ≤ 50 ký tự. Tối đa 30 đề tài mỗi hội đồng.
 - **Công bố cần ít nhất một đề tài.** Hội đồng rỗng vẫn lưu được ở Nháp (canvas "Hội đồng mới (chưa có đề tài)").
-- **Ngày bảo vệ ngoài mốc 7 "Lịch bảo vệ" không bị chặn.** Màn sửa gợi ý khoảng ngày của mốc; dùng ô chọn ngày của trình duyệt thay cho lịch tháng tự dựng của canvas.
+- **Ngày bảo vệ phải nằm trong mốc 7 "Lịch bảo vệ" khi công bố** (thay đoạn cũ cho phép ngày ngoài mốc; xem [PDR-085](PDR-085-lich-nhap-cong-bo-phan-cong-va-gia-han-dang-ky.md)). Hội đồng Nháp được để trống ngày, giờ, phòng. Màn sửa gợi ý khoảng ngày của mốc; dùng ô chọn ngày của trình duyệt thay cho lịch tháng tự dựng của canvas.
 - **Một `viewerRole = council`** cho cả Chủ tịch và Thư ký, vì trước P07 quyền của hai vai trò như nhau (chỉ xem). [plan/khong-gian-de-tai.md](../plan/khong-gian-de-tai.md) mục B3 đề xuất tách `councilChair`/`councilSecretary`; P07 tách khi cần quyền nhập điểm của Thư ký. Tab mặc định vẫn là Hoạt động, như GVPB hiện nay.
 - **Lịch sử hội đồng** lưu ở bảng `DefenseCouncilLogs` (tạo, sửa, công bố, hủy, đính chính; người, thời điểm, lý do, mô tả lịch trước/sau). Lịch sử đề tài chỉ ghi các sự kiện đã công bố (nhóm "Lịch bảo vệ"); thao tác trên hội đồng Nháp không ghi vào lịch sử đề tài vì chưa ai ngoài Giáo vụ thấy.
 - **Màn Hội đồng của GV**: cột "Điểm hội đồng" hiện "Chưa nhập điểm" / "Thư ký chưa nhập" cho tới khi có phiếu ở P07; nút "Mở" dẫn tới Không gian đề tài. Chưa hiển thị bộ lọc theo điểm trong P06 vì API chưa có trạng thái điểm từng lượt; triển khai bộ lọc cùng phiếu điểm ở P07.

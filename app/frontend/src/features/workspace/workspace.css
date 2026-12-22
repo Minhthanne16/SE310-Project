@@ -1,8 +1,14 @@
 /* Không gian đề tài (PDR-061) */
 
+/* Không gian đề tài dùng hết chiều ngang: bỏ giới hạn bề rộng và thu khoảng đệm của khung trang. */
+.app-content:has(> .wsp-page) {
+  max-width: none;
+  padding: 20px 20px 40px;
+}
+
 .wsp-page {
-  max-width: var(--page-max);
-  margin: 0 auto;
+  /* thiếu width thì thanh tab đẩy trang tràn trên mobile. */
+  width: 100%;
 }
 
 /* Header */
@@ -191,7 +197,7 @@
 .wsp-step-dot {
   width: 8px;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
 }
 
@@ -334,7 +340,7 @@
 .wsp-person-avatar {
   width: 36px;
   height: 36px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background-color: var(--surface-2);
   color: var(--ink);
   font-weight: 700;
@@ -439,6 +445,40 @@
   margin-bottom: 12px;
 }
 
+/* Lịch sử ghi danh của nhóm ở Tổng quan (PDR-089; chuyển từ trang chi tiết đề tài SV). */
+.wsp-reg-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wsp-reg-history li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: var(--font-size-body);
+  color: var(--ink-2);
+}
+
+.wsp-reg-history li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.wsp-reg-history strong {
+  color: var(--ink);
+}
+
+.wsp-reg-active {
+  color: var(--ok-ink);
+  font-weight: 600;
+}
+
 .wsp-overview-text {
   font-size: var(--font-size-body);
   color: var(--ink-2);
@@ -465,7 +505,7 @@
 .wsp-activity-banner {
   margin-bottom: 16px;
   padding: 12px 16px;
-  border-radius: var(--radius-md, 8px);
+  border-radius: var(--radius-control);
   background: var(--danger-bg);
   color: var(--danger-ink, var(--ink));
 }
@@ -500,7 +540,7 @@
 }
 
 .wsp-accordion-title {
-  font-size: var(--font-size-emphasis);
+  font-size: var(--font-size-section);
   font-weight: 600;
   color: var(--ink);
   margin: 0;
@@ -541,7 +581,7 @@
 .wsp-notice-avatar {
   width: 36px;
   height: 36px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background-color: var(--surface-2);
   color: var(--ink);
   font-weight: 700;
@@ -638,7 +678,7 @@
 }
 
 .wsp-score-card-title {
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-section);
   font-weight: 600;
   color: var(--ink);
   margin: 0;
@@ -673,6 +713,65 @@
 }
 
 .wsp-member-score-status {
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+}
+
+/* Đề cương / Báo cáo trong accordion: accordion đã là khung và đã có tiêu đề + chip,
+   nên bỏ khung và tiêu đề lặp của OutlineSection / SubmissionPanel khi lồng vào đây. */
+.wsp-accordion-content .otl-section,
+.wsp-accordion-content .sub-kind {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 16px 0 0;
+}
+
+.wsp-accordion-content .otl-section > .app-card-header,
+.wsp-accordion-content .sub-kind-head {
+  display: none;
+}
+
+/* Giảng viên được mời và Lịch sử xử lý của đề xuất (PDR-092): danh sách có khung. */
+.wsp-framed-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.wsp-framed-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  font-size: var(--font-size-body);
+  color: var(--ink-2);
+}
+
+.wsp-framed-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.wsp-framed-list strong {
+  color: var(--ink);
+}
+
+.wsp-framed-list .wsp-framed-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wsp-framed-meta {
   font-size: var(--font-size-caption);
   color: var(--muted);
 }

@@ -16,6 +16,7 @@ public sealed class TopicsController(ISender sender) : ControllerBase
 {
     [HttpGet("archive")]
     [AllowAnonymous]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("public-archive")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<Backend.Domain.Interfaces.PublicTopicSummary>>>> Archive(
         [FromQuery] string? search, CancellationToken cancellationToken)
     {
@@ -127,7 +128,7 @@ public sealed class TopicsController(ISender sender) : ControllerBase
     public async Task<ActionResult<ApiResponse<MyRegistrationDto>>> Register(Guid id, RegisterTopicDto dto, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new RegisterTopicCommand(CurrentUserId, id, dto.MemberCodes), cancellationToken));
 
-    // Bất kỳ thành viên nào hủy cho cả nhóm; nhóm giữ nguyên (PDR-047).
+    // Chỉ đại diện hủy cho cả nhóm; nhóm giữ nguyên (PDR-047, sửa 2026-12-12).
     [HttpDelete("{id:guid}/registration")]
     [Authorize(Roles = AppRoles.Student)]
     public async Task<ActionResult<ApiResponse<MyRegistrationDto>>> CancelRegistration(Guid id, CancellationToken cancellationToken) =>
@@ -146,6 +147,17 @@ public sealed class TopicsController(ISender sender) : ControllerBase
     [Authorize(Roles = AppRoles.Lecturer)]
     public async Task<ActionResult<ApiResponse<TopicDto>>> Create(TopicInputDto dto, CancellationToken cancellationToken) =>
         ToAction(await sender.Send(new CreateTopicCommand(CurrentUserId, dto), cancellationToken));
+
+    // PDR-092: nhập đề tài từ Excel. preview chỉ kiểm tra; import gửi các dòng hợp lệ, dòng lỗi bỏ qua.
+    [HttpPost("import/preview")]
+    [Authorize(Roles = AppRoles.Lecturer)]
+    public async Task<ActionResult<ApiResponse<TopicImportResultDto>>> PreviewImport(TopicImportDto dto, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new ImportTopicsCommand(CurrentUserId, dto, DryRun: true), cancellationToken));
+
+    [HttpPost("import")]
+    [Authorize(Roles = AppRoles.Lecturer)]
+    public async Task<ActionResult<ApiResponse<TopicImportResultDto>>> Import(TopicImportDto dto, CancellationToken cancellationToken) =>
+        ToAction(await sender.Send(new ImportTopicsCommand(CurrentUserId, dto, DryRun: false), cancellationToken));
 
     [HttpPut("{id:guid}")]
     [Authorize(Roles = AppRoles.Lecturer)]

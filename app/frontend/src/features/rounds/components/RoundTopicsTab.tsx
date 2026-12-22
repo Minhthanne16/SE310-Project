@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import '@/features/rounds/rounds.css';
+import { ExtendRegistrationDialog } from '@/features/rounds/components/ExtendRegistrationDialog';
 import { LecturerSubmissionsBlock } from '@/features/rounds/components/LecturerSubmissionsBlock';
 import { heldTopic } from '@/features/rounds/peopleTopics';
 import {
@@ -123,6 +124,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<TopicStatus | 'Tất cả'>('Tất cả');
   const [publishing, setPublishing] = useState(false);
+  const [extending, setExtending] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [justPublished, setJustPublished] = useState(false);
@@ -387,10 +389,11 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
   const belowMin = Object.values(loads).filter(
     (l) => l.level === 'below',
   ).length;
-  // Công bố bị chặn vì chưa có đề tài hoặc đợt không Đang diễn ra: nút tắt.
+  // Chưa có đề tài hoặc giảng viên còn gửi đề tài (PDR-048): nút tắt.
   // Hết hạn đăng ký thì nút vẫn mở để hộp thoại giải thích và dẫn tới Cấu hình.
   const noTopics = all.length === 0;
-  const publishDisabled = published || noTopics;
+  const sending = !submissionClosed(round, today);
+  const publishDisabled = published || noTopics || sending;
   const subEnd = formatDate(submissionEnd(round));
   const regEnd = formatDate(registrationEnd(round));
 
@@ -421,7 +424,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
       strip = {
         tone: 'red',
         head: 'Chưa công bố và hạn đăng ký đã qua',
-        text: `(23:59 ngày ${regEnd}). Lùi mốc “Công bố đề tài · SV đăng ký” ở tab Cấu hình rồi mới công bố.`,
+        text: `(23:59 ngày ${regEnd}). Bấm Gia hạn đăng ký (kèm lý do) rồi mới công bố.`,
         config: true,
       };
     } else if (submissionClosed(round, today)) {
@@ -434,7 +437,7 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
       strip = {
         tone: 'grey',
         head: 'Giảng viên đang gửi đề tài',
-        text: `đến 23:59 ngày ${subEnd}. Giáo vụ tự kiểm tra danh sách; có thể đóng và công bố sớm khi đã đủ đề tài.`,
+        text: `đến 23:59 ngày ${subEnd}. Giáo vụ tự kiểm tra danh sách; đóng và công bố được sau khi hết hạn gửi.`,
       };
     }
   }
@@ -503,6 +506,16 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
           Mở trang Đề tài
         </Link>
         <div className="rnd-topics-actions">
+          {live && !published && (
+            <button
+              type="button"
+              className="app-button"
+              aria-haspopup="dialog"
+              onClick={() => setExtending(true)}
+            >
+              Gia hạn đăng ký
+            </button>
+          )}
           {live && (
             <button
               type="button"
@@ -821,6 +834,18 @@ export const RoundTopicsTab: React.FC<RoundTopicsTabProps> = ({
           </tbody>
         </table>
       </div>
+
+      {extending && (
+        <ExtendRegistrationDialog
+          round={round}
+          roundService={roundService}
+          onClose={() => setExtending(false)}
+          onDone={(updated) => {
+            setExtending(false);
+            onRoundChange?.(updated);
+          }}
+        />
+      )}
 
       {publishing && (
         <PublishTopicsDialog

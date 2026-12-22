@@ -27,6 +27,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<TopicHistoryEntry> TopicHistoryEntries => Set<TopicHistoryEntry>();
     public DbSet<TopicSeenMarker> TopicSeenMarkers => Set<TopicSeenMarker>();
     public DbSet<TopicReservation> TopicReservations => Set<TopicReservation>();
+    public DbSet<ProposalInvitation> ProposalInvitations => Set<ProposalInvitation>();
     public DbSet<ThesisGroup> ThesisGroups => Set<ThesisGroup>();
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<TopicRegistration> TopicRegistrations => Set<TopicRegistration>();
@@ -139,10 +140,11 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.MaxGroupSize).HasDefaultValue(2);
             entity.OwnsOne(e => e.GradingConfig, cfg =>
             {
-                cfg.Property(p => p.WeightChair).HasPrecision(5, 2).HasDefaultValue(1m);
-                cfg.Property(p => p.WeightSecretary).HasPrecision(5, 2).HasDefaultValue(1m);
-                cfg.Property(p => p.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
-                cfg.Property(p => p.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
+                // ValueGeneratedNever: hệ số 0 hợp lệ theo PDR-065/082, không để EF thay bằng mặc định của cột khi thêm mới.
+                cfg.Property(p => p.WeightChair).HasPrecision(5, 2).HasDefaultValue(1m).ValueGeneratedNever();
+                cfg.Property(p => p.WeightSecretary).HasPrecision(5, 2).HasDefaultValue(1m).ValueGeneratedNever();
+                cfg.Property(p => p.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m).ValueGeneratedNever();
+                cfg.Property(p => p.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m).ValueGeneratedNever();
                 cfg.Property(p => p.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
                 // ValueGeneratedNever: cận 0 hợp lệ, không để EF thay bằng mặc định của cột khi thêm mới.
                 cfg.Property(p => p.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
@@ -185,10 +187,10 @@ public class ApplicationDbContext : DbContext
             entity.Property(e => e.Program).IsRequired().HasMaxLength(32);
             entity.HasIndex(e => e.Program).IsUnique();
             entity.Property(e => e.MaxGroupSize).HasDefaultValue(2);
-            entity.Property(e => e.WeightChair).HasPrecision(5, 2).HasDefaultValue(1m);
-            entity.Property(e => e.WeightSecretary).HasPrecision(5, 2).HasDefaultValue(1m);
-            entity.Property(e => e.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m);
-            entity.Property(e => e.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m);
+            entity.Property(e => e.WeightChair).HasPrecision(5, 2).HasDefaultValue(1m).ValueGeneratedNever();
+            entity.Property(e => e.WeightSecretary).HasPrecision(5, 2).HasDefaultValue(1m).ValueGeneratedNever();
+            entity.Property(e => e.WeightSupervisor).HasPrecision(5, 2).HasDefaultValue(2m).ValueGeneratedNever();
+            entity.Property(e => e.WeightReviewer).HasPrecision(5, 2).HasDefaultValue(2m).ValueGeneratedNever();
             entity.Property(e => e.DeviationThreshold).HasPrecision(5, 2).HasDefaultValue(2m);
             entity.Property(e => e.ExcellentMin).HasPrecision(5, 2).HasDefaultValue(9m).ValueGeneratedNever();
             entity.Property(e => e.GoodMin).HasPrecision(5, 2).HasDefaultValue(8m).ValueGeneratedNever();
@@ -207,6 +209,18 @@ public class ApplicationDbContext : DbContext
             entity.HasIndex(e => new { e.RoundId, e.StudentId, e.Status });
             entity.HasOne<ThesisTopic>().WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<User>().WithMany().HasForeignKey(e => e.StudentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ProposalInvitation>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Reason).HasMaxLength(8000);
+            entity.HasIndex(e => new { e.TopicId, e.LecturerId }).IsUnique();
+            entity.HasIndex(e => new { e.LecturerId, e.Status });
+            entity.HasOne<ThesisTopic>().WithMany(t => t.Invitations).HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Lecturer).WithMany().HasForeignKey(e => e.LecturerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<TopicSeenMarker>(entity =>
@@ -283,10 +297,10 @@ public class ApplicationDbContext : DbContext
             // GVPB là tài khoản có phân công nên chỉ được vô hiệu hóa, không xóa; GVHD không phản biện đề tài mình (PDR-021).
             entity.HasOne(e => e.Reviewer).WithMany().HasForeignKey(e => e.ReviewerId).OnDelete(DeleteBehavior.Restrict);
             entity.ToTable(t => t.HasCheckConstraint("CK_ThesisTopics_ReviewerNotSupervisor", "\"ReviewerId\" IS NULL OR \"ReviewerId\" <> \"SupervisorId\""));
-            // Một nhóm chỉ có một đơn/đề tài đang hoạt động. Đề xuất Đã hủy vẫn giữ GroupId để truy vết
-            // nhưng không được chặn đề xuất lại bằng chính nhóm đó (PDR-012).
+            // Một nhóm chỉ có một đơn/đề tài đang hoạt động. Đề xuất Đã hủy hoặc Bị từ chối vẫn giữ GroupId để truy vết
+            // nhưng không được chặn đề xuất lại hay ghi danh bằng chính nhóm đó (PDR-012, PDR-093).
             entity.HasIndex(e => e.GroupId).HasDatabaseName("IX_ThesisTopics_ActiveGroupId")
-                .HasFilter("\"GroupId\" IS NOT NULL AND \"Status\" IN ('PendingApproval', 'Registered', 'Rejected')").IsUnique();
+                .HasFilter("\"GroupId\" IS NOT NULL AND \"Status\" IN ('PendingApproval', 'Registered')").IsUnique();
             entity.HasOne<ThesisGroup>().WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.SetNull);
             entity.HasOne<ThesisRound>().WithMany(r => r.Topics).HasForeignKey(e => e.RoundId).OnDelete(DeleteBehavior.Cascade);
             // Tài khoản có đề tài chỉ được vô hiệu hóa, không xóa (BUSINESS_RULES); chặn thêm ở database.
@@ -378,8 +392,8 @@ public class ApplicationDbContext : DbContext
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
-            entity.Property(e => e.Room).IsRequired().HasMaxLength(50);
-            entity.Property(e => e.NormalizedRoom).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Room).HasMaxLength(50);
+            entity.Property(e => e.NormalizedRoom).HasMaxLength(50);
             entity.Property(e => e.CancelReason).HasMaxLength(800);
             entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
             entity.HasIndex(e => e.RoundId);
@@ -404,8 +418,9 @@ public class ApplicationDbContext : DbContext
                 .HasFilter("\"Status\" = 'Active'").IsUnique();
             entity.HasIndex(e => new { e.CouncilId, e.Order });
             entity.HasOne(e => e.Topic).WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.Cascade);
-            // Giờ kết thúc phải sau giờ bắt đầu (PDR-017).
-            entity.ToTable(t => t.HasCheckConstraint("CK_DefenseSlots_EndAfterStart", "\"EndTime\" > \"StartTime\""));
+            // Giờ kết thúc phải sau giờ bắt đầu (PDR-017); hội đồng Nháp được phép để trống cả hai (PDR-085).
+            entity.ToTable(t => t.HasCheckConstraint("CK_DefenseSlots_EndAfterStart",
+                "(\"StartTime\" IS NULL AND \"EndTime\" IS NULL) OR (\"StartTime\" IS NOT NULL AND \"EndTime\" IS NOT NULL AND \"EndTime\" > \"StartTime\")"));
         });
 
         modelBuilder.Entity<DefenseCouncilLog>(entity =>

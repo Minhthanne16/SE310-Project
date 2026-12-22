@@ -98,6 +98,7 @@ public sealed class OutlineWorkflowTests : IDisposable
         {
             RoundId = round.Id, Title = "Hệ thống gợi ý", Field = "CNPM", Description = "Mô tả"
         }))).Response.Data!.Id;
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(round.Id))).Status);
         Assert.Equal(TopicResultStatus.Ok, (await Send(new RegisterTopicCommand(rep.Id, topicId, [partner.Code]))).Status);
         _clock.Set(DuringOutline);
@@ -122,7 +123,7 @@ public sealed class OutlineWorkflowTests : IDisposable
         };
     }
 
-    private static byte[] Pdf(string text = "đề cương") => Encoding.UTF8.GetBytes($"%PDF-1.7\n{text}\n%%EOF");
+    private static byte[] Pdf(string text = "đề cương") => Encoding.UTF8.GetBytes($"%PDF-1.7\n{text}\nstartxref\n0\n%%EOF");
 
     private Task<TopicResult<OutlineDto>> Submit(World w, Person who, string note = "", string file = "de-cuong.pdf", byte[]? content = null) =>
         Send(new SubmitOutlineCommand(who.Id, w.TopicId, content ?? Pdf(note), file, note));
@@ -189,7 +190,9 @@ public sealed class OutlineWorkflowTests : IDisposable
     public async Task ExactlyTwentyMegabytesIsAccepted()
     {
         var w = await RegisteredTopic();
-        var content = Pdf().Concat(new byte[OutlineRules.MaxFileBytes - Pdf().Length]).ToArray();
+        // Đệm phần thân để phần kết "startxref/%%EOF" vẫn nằm trong 1024 byte cuối của tệp đúng 20 MB.
+        var content = Pdf(new string(' ', OutlineRules.MaxFileBytes - Pdf("").Length));
+        Assert.Equal(OutlineRules.MaxFileBytes, content.Length);
 
         Assert.Equal(TopicResultStatus.Ok, (await Submit(w, w.Rep, content: content)).Status);
     }
@@ -373,7 +376,7 @@ public sealed class OutlineWorkflowTests : IDisposable
         _clock.Set(new DateTimeOffset(2026, 9, 9, 3, 0, 0, TimeSpan.Zero));
         await Submit(w, w.Rep);
 
-        var cancel = await Send(new CancelRegistrationCommand(w.Partner.Id, w.TopicId));
+        var cancel = await Send(new CancelRegistrationCommand(w.Rep.Id, w.TopicId));
 
         Assert.Equal(TopicResultStatus.Conflict, cancel.Status);
         Assert.Equal(TopicRules.OutlineSubmittedMessage, cancel.Response.Message);

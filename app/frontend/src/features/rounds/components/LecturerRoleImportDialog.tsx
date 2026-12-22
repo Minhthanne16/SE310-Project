@@ -153,7 +153,7 @@ export const LecturerRoleImportDialog: React.FC<
             <input
               ref={fileInputRef}
               type="file"
-              accept=".xlsx,.xls"
+              accept=".xlsx"
               className="app-visually-hidden"
               onChange={handleFileChange}
             />

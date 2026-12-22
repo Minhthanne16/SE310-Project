@@ -3,6 +3,7 @@ import {
   currentMilestone,
   currentWeek,
   deriveTasks,
+  effectiveMaxGroupSize,
   PUBLISH_TASK_TEXT,
   finishBlockedMessage,
   formatDate,
@@ -88,6 +89,28 @@ describe('validateMilestones', () => {
     ms[3].startDate = '2026-07-01';
     ms[3].endDate = '2026-07-02';
     expect(validateMilestones(ms).midterm).toMatch(/Đề cương/);
+  });
+
+  // B09 (PDR-085 câu 17–18): mốc 9 không được bắt đầu trước ngày kết thúc mốc 7.
+  it('checks milestone 9 start date against milestone 7 end date', () => {
+    const make = (finalizeStart: string, finalizeEnd: string) =>
+      buildMilestones([
+        ['2026-09-01', '2026-09-15'],
+        ['2026-09-15', '2026-09-29'],
+        ['2026-09-29', '2026-10-13'],
+        ['2026-10-13', '2026-11-01'],
+        ['2026-11-01', '2026-11-15'],
+        ['2026-11-15', '2026-12-01'], // mốc 6
+        ['2026-12-01', '2026-12-15'], // mốc 7
+        ['2026-11-15', '2026-12-15'], // mốc 8: cùng ngày bắt đầu mốc 6
+        [finalizeStart, finalizeEnd], // mốc 9
+      ]);
+
+    const rejected = validateMilestones(make('2026-12-10', '2026-12-25'));
+    expect(rejected.finalize).toMatch(/kết thúc.*Lịch bảo vệ/);
+
+    expect(validateMilestones(make('2026-12-15', '2026-12-29'))).toEqual({});
+    expect(validateMilestones(make('2026-12-16', '2026-12-30'))).toEqual({});
   });
 });
 
@@ -190,8 +213,11 @@ describe('registration window', () => {
 
 describe('publishBlocker', () => {
   const ths = round('r-ths-1-2026');
-  it('does not depend on the lecturer submission deadline', () => {
-    expect(publishBlocker(ths, '2026-08-05')).toBeNull(); // GV còn gửi
+  it('waits for the lecturer submission deadline', () => {
+    expect(publishBlocker(ths, '2026-08-14')).toBe(
+      'Chỉ công bố danh sách đề tài sau khi hết hạn giảng viên gửi đề tài.',
+    );
+    expect(publishBlocker(ths, '2026-08-15')).toBeNull();
     expect(publishBlocker(ths, '2026-08-28')).toBeNull();
   });
 
@@ -254,4 +280,16 @@ it('rejects dates that do not exist', () => {
   expect(isIsoDate('2026-13-01')).toBe(false);
   expect(isIsoDate('2026-1-01')).toBe(false);
   expect(formatDate('2026-04-31')).toBe('Chưa đặt');
+});
+
+describe('effectiveMaxGroupSize', () => {
+  it('clamps legacy or out-of-range group sizes to 1..2 with default 2', () => {
+    expect(effectiveMaxGroupSize(undefined)).toBe(2);
+    expect(effectiveMaxGroupSize(null)).toBe(2);
+    expect(effectiveMaxGroupSize(1)).toBe(1);
+    expect(effectiveMaxGroupSize(2)).toBe(2);
+    expect(effectiveMaxGroupSize(3)).toBe(2);
+    expect(effectiveMaxGroupSize(10)).toBe(2);
+    expect(effectiveMaxGroupSize(0)).toBe(1);
+  });
 });

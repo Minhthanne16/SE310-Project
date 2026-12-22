@@ -41,15 +41,15 @@ public sealed class ThesisFinalizationHandler(IRoundRepository rounds, ITopicRep
         if (reason is null || reason.Length > 800) return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Invalid, "Nhập lý do (tối đa 800 ký tự).");
         if (!RoundRules.TryParseDate(request.EndDate, out var end) || end <= Today)
             return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Invalid, "Hạn bổ sung phải là ngày tương lai.");
-        var milestone = context.Round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.Finalize);
-        if (milestone?.EndDate is not { } original || Today <= original || end <= original || context.Topic.GroupId is null ||
+        var milestone = context.Round.Milestones.FirstOrDefault(m => m.Key == MilestoneKey.Final);
+        if ((SubmissionRules.LateDeadline(milestone) ?? milestone?.EndDate) is not { } original || Today <= original || end <= original || context.Topic.GroupId is null ||
             context.Topic.ThesisExtensionEnd is not null || context.Topic.FinalThesisSubmissionId is not null ||
             context.Topic.Status is TopicStatus.Ineligible or TopicStatus.Completed ||
-            (await submissions.ListReportsAsync(request.TopicId, ct)).Any(s => s.Kind == SubmissionKind.Thesis))
-            return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, "Chỉ cấp hạn bổ sung một lần sau hạn gốc khi nhóm chưa có bản khóa luận.");
+            (await submissions.ListReportsAsync(request.TopicId, ct)).Any(s => s.Kind == SubmissionKind.Final))
+            return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, "Chỉ cấp hạn bổ sung một lần sau hạn gốc khi nhóm chưa nộp báo cáo cuối kỳ.");
         var now = Now;
         var history = TopicMapping.History(context.Topic, request.ActorId, TopicHistoryCategories.Submission,
-            "Cấp hạn bổ sung bản khóa luận", now, $"Hết ngày {end:dd/MM/yyyy} · Lý do: {reason}");
+            "Cấp hạn bổ sung báo cáo cuối kỳ", now, $"Hết ngày {end:dd/MM/yyyy} · Lý do: {reason}");
         if (!await submissions.GrantThesisExtensionAsync(request.TopicId, end, reason, request.ActorId, now, history, ct))
             return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, "Hạn bổ sung đã được cấp hoặc đề tài đã kết thúc.");
         context.Topic.ThesisExtensionEnd = end;
@@ -62,18 +62,20 @@ public sealed class ThesisFinalizationHandler(IRoundRepository rounds, ITopicRep
         var context = await Context(request.TopicId, request.ActorId, ViewerRole.Student, ct);
         if (context is null || context.Access == SubmissionAccess.None)
             return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.NotFound, SubmissionRules.NotFoundMessage);
-        if (SubmissionRules.Blocker(context.Topic, context.Round, SubmissionKind.Thesis, Today) is { } blocker)
+        if (SubmissionRules.Blocker(context.Topic, context.Round, SubmissionKind.Final, Today) is { } blocker)
             return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, blocker);
         var openFinalRequests = (await submissions.ListRequestsAsync(request.TopicId, ct))
             .Count(r => r.Kind == SubmissionKind.Final && r.ResolvedAt is null);
         if (openFinalRequests > 0)
             return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, SubmissionRules.OpenFinalRequestsMessage(openFinalRequests));
-        var version = await submissions.GetReportAsync(request.SubmissionId, ct);
-        if (version is null || version.TopicId != request.TopicId || version.Kind != SubmissionKind.Thesis)
-            return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Invalid, "Chọn một phiên bản khóa luận của nhóm.");
+        // PDR-090: sinh viên nộp bản cuối cùng rồi chốt, nên chỉ chốt phiên bản mới nhất.
+        var version = (await submissions.ListReportsAsync(request.TopicId, ct))
+            .Where(s => s.Kind == SubmissionKind.Final).MaxBy(s => s.VersionNo);
+        if (version is null || version.Id != request.SubmissionId)
+            return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Invalid, "Chỉ chốt được phiên bản báo cáo cuối kỳ mới nhất của nhóm.");
         var now = Now;
         var history = TopicMapping.History(context.Topic, request.ActorId, TopicHistoryCategories.Submission,
-            "Chốt bản khóa luận cuối", now, $"Bản {version.VersionNo} · {version.FileName}");
+            "Chốt bản cuối", now, $"Bản {version.VersionNo} · {version.FileName}");
         if (!await submissions.LockThesisAsync(request.TopicId, request.SubmissionId, request.ActorId, now, history, ct))
             return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, "Bản cuối đã được chốt hoặc đề tài đã kết thúc.");
         context.Topic.FinalThesisSubmissionId = request.SubmissionId;
@@ -87,8 +89,8 @@ public sealed class ThesisFinalizationHandler(IRoundRepository rounds, ITopicRep
         var reason = TopicRules.CleanOptional(request.Reason);
         if (reason is null || reason.Length > 800) return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Invalid, "Nhập lý do (tối đa 800 ký tự).");
         if (context.Topic.ThesisExtensionEnd is not { } end || Today <= end || context.Topic.FinalThesisSubmissionId is not null ||
-            (await submissions.ListReportsAsync(request.TopicId, ct)).Any(s => s.Kind == SubmissionKind.Thesis))
-            return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, "Chỉ kết thúc sau hạn bổ sung khi nhóm vẫn chưa có bản khóa luận.");
+            (await submissions.ListReportsAsync(request.TopicId, ct)).Any(s => s.Kind == SubmissionKind.Final))
+            return TopicResult<TopicSubmissionsDto>.Fail(TopicResultStatus.Conflict, "Chỉ kết thúc sau hạn bổ sung khi nhóm vẫn chưa nộp báo cáo cuối kỳ.");
         var now = Now;
         var history = TopicMapping.History(context.Topic, request.ActorId, TopicHistoryCategories.Status,
             "Không đủ điều kiện công bố", now, $"Lý do: {reason}");
@@ -104,15 +106,19 @@ public sealed class ThesisFinalizationHandler(IRoundRepository rounds, ITopicRep
         var count = 0;
         foreach (var topicId in await submissions.GetExpiredThesisTopicsAsync(Today, ct))
         {
-            var versions = await submissions.ListReportsAsync(topicId, ct);
-            var latest = versions.Where(s => s.Kind == SubmissionKind.Thesis).MaxBy(s => s.VersionNo);
-            if (latest is null) continue;
-            var topic = await topics.GetByIdAsync(topicId, ct);
-            if (topic is null) continue;
-            var now = Now;
-            var history = TopicMapping.History(topic, null, TopicHistoryCategories.Submission,
-                "Hệ thống chốt bản khóa luận cuối", now, $"Bản {latest.VersionNo} · {latest.FileName}");
-            if (await submissions.LockThesisAsync(topicId, latest.Id, null, now, history, ct)) count++;
+            // Có thể đọc phải bản cũ nếu nhóm vừa nộp thêm: đọc lại bản mới nhất, tối đa 3 lần.
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var versions = await submissions.ListReportsAsync(topicId, ct);
+                var latest = versions.Where(s => s.Kind == SubmissionKind.Final).MaxBy(s => s.VersionNo);
+                if (latest is null) break;
+                var topic = await topics.GetByIdAsync(topicId, ct);
+                if (topic is null || topic.FinalThesisSubmissionId is not null) break;
+                var now = Now;
+                var history = TopicMapping.History(topic, null, TopicHistoryCategories.Submission,
+                    "Hệ thống chốt bản cuối", now, $"Bản {latest.VersionNo} · {latest.FileName}");
+                if (await submissions.LockThesisAsync(topicId, latest.Id, null, now, history, ct)) { count++; break; }
+            }
         }
         return count;
     }

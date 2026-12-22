@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { FileSpreadsheet, Pencil, Plus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import '@/features/topics/topics.css';
-import { formatDate } from '@/features/rounds/roundUtils';
+import {
+  effectiveMaxGroupSize,
+  formatDate,
+} from '@/features/rounds/roundUtils';
 import { TopicStatusChip } from '@/features/topics/components/TopicChips';
 import {
   lecturerTopicService as defaultService,
@@ -18,6 +21,7 @@ import {
 import type { Round } from '@/types/round';
 import type { LecturerTopicList, TopicDto, TopicInput } from '@/types/topic';
 import { DataTable, type DataTableColumn } from '@/components/ui/DataTable';
+import { TopicImportDialog } from '@/features/topics/components/TopicImportDialog';
 
 const MY_TOPIC_COLUMNS: DataTableColumn[] = [
   { key: 'c0', header: 'Đề tài' },
@@ -104,7 +108,6 @@ function LoadNote({ data }: { data: LecturerTopicList }) {
 
 interface TopicFormProps {
   topic: TopicDto | null;
-  contentOnly: boolean;
   onCancel: () => void;
   onSubmit: (input: TopicInput) => Promise<void>;
   // Có đợt và đang trong mốc gửi đề tài thì hiện ô chọn Sinh viên giữ chỗ (PDR-068, P9d).
@@ -115,7 +118,6 @@ type TextKey = Exclude<keyof TopicInput, 'reservedStudentIds'>;
 
 const TopicForm: React.FC<TopicFormProps> = ({
   topic,
-  contentOnly,
   onCancel,
   onSubmit,
   reservation = null,
@@ -222,23 +224,14 @@ const TopicForm: React.FC<TopicFormProps> = ({
         <h2 id="topic-form-title">
           {topic ? `Sửa đề tài ${topic.code}` : 'Thêm đề tài'}
         </h2>
-        {contentOnly && (
-          <p className="tpc-dialog-warn">
-            Danh sách đã công bố nên chỉ sửa được mô tả và yêu cầu; tên đề tài
-            và lĩnh vực bị khóa.
-          </p>
-        )}
         {serverError && (
           <p className="tpc-dialog-err" role="alert">
             {serverError}
           </p>
         )}
         <form className="tpc-form" onSubmit={submit} noValidate>
-          {field('title', 'Tên đề tài', {
-            required: true,
-            locked: contentOnly,
-          })}
-          {field('field', 'Lĩnh vực', { required: true, locked: contentOnly })}
+          {field('title', 'Tên đề tài', { required: true })}
+          {field('field', 'Lĩnh vực', { required: true })}
           <datalist id="topic-field-options">
             {FIELD_SUGGESTIONS.map((f) => (
               <option key={f} value={f} />
@@ -349,6 +342,7 @@ type Dialog =
   | { kind: 'create' }
   | { kind: 'edit'; topic: TopicDto }
   | { kind: 'delete'; topic: TopicDto }
+  | { kind: 'import' }
   | null;
 
 // GV-DeTai: gửi đề tài vào đợt, sửa, xóa (P03-S01, PDR-053).
@@ -442,7 +436,10 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
   // Ô chọn Sinh viên chỉ có trong mốc gửi đề tài (trước công bố), PDR-068.
   const reservationFor = (topic: TopicDto | null) =>
     current?.round.canSubmit && (topic === null || topic.canEdit === 'all')
-      ? { roundId, maxGroupSize: current.round.maxGroupSize ?? 2 }
+      ? {
+          roundId,
+          maxGroupSize: effectiveMaxGroupSize(current.round.maxGroupSize),
+        }
       : null;
   const warn = (saved: TopicDto) =>
     (saved.warnings ?? []).forEach((w) => toast(w, { icon: '⚠️' }));
@@ -483,6 +480,20 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
         <div className="tpc-actions">
           <button
             type="button"
+            className="tpc-btn"
+            disabled={!current?.round.canSubmit}
+            aria-describedby={
+              current && !current.round.canSubmit
+                ? 'gv-submit-blocked'
+                : undefined
+            }
+            onClick={() => setDialog({ kind: 'import' })}
+          >
+            <FileSpreadsheet size={16} aria-hidden="true" />
+            Nhập từ Excel
+          </button>
+          <button
+            type="button"
             className="tpc-btn tpc-btn-primary"
             disabled={!current?.round.canSubmit}
             aria-describedby={
@@ -516,9 +527,18 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
       )}
 
       {!current ? (
-        <p role="status" className="app-muted">
-          Đang tải đề tài...
-        </p>
+        <div className="tpc-tablebox">
+          <DataTable
+            framed={false}
+            minWidth={600}
+            aria-label="Đề tài của tôi"
+            columns={MY_TOPIC_COLUMNS}
+            loading
+            loadingLabel="Đang tải đề tài..."
+          >
+            {null}
+          </DataTable>
+        </div>
       ) : current.items.length === 0 ? (
         <section className="status-state app-empty">
           <h2>Chưa có đề tài</h2>
@@ -589,7 +609,6 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
       {dialog?.kind === 'create' && (
         <TopicForm
           topic={null}
-          contentOnly={false}
           onCancel={() => setDialog(null)}
           reservation={reservationFor(null)}
           onSubmit={async (input) => {
@@ -602,13 +621,23 @@ export const LecturerTopicsPage: React.FC<LecturerTopicsPageProps> = ({
       {dialog?.kind === 'edit' && (
         <TopicForm
           topic={dialog.topic}
-          contentOnly={dialog.topic.canEdit === 'content'}
           onCancel={() => setDialog(null)}
           reservation={reservationFor(dialog.topic)}
           onSubmit={async (input) => {
             const saved = await service.update(dialog.topic.id, input);
             warn(saved);
             await afterChange('Đã lưu đề tài.');
+          }}
+        />
+      )}
+      {dialog?.kind === 'import' && (
+        <TopicImportDialog
+          roundId={roundId}
+          service={service}
+          onClose={() => setDialog(null)}
+          onImported={async () => {
+            setDialog(null);
+            await load(roundId);
           }}
         />
       )}

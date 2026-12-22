@@ -30,6 +30,8 @@ public static class DependencyInjection
             var connectionString = provider.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required.");
             options.UseNpgsql(connectionString);
+            // Interceptor do API đăng ký (chỉ có tác dụng khi bật giờ giả lập ở dev).
+            options.AddInterceptors(provider.GetServices<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>());
         });
 
         services.AddScoped<IUserRepository, UserRepository>();

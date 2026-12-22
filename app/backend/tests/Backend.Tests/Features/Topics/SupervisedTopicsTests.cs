@@ -110,8 +110,8 @@ public sealed class SupervisedTopicsTests : IDisposable
         var row = Assert.Single(list.Items);
         Assert.Equal(mine.Id, row.TopicId);
         Assert.Equal(2, row.Members.Count);
-        Assert.Equal(["Submitted", "Late", "NotSubmitted", "NotOpen"], row.Stages.Select(s => s.State));
-        Assert.Equal(["Outline", "Midterm", "Final", "Thesis"], row.Stages.Select(s => s.Kind));
+        Assert.Equal(["Submitted", "Late", "NotSubmitted"], row.Stages.Select(s => s.State));
+        Assert.Equal(["Outline", "Midterm", "Final"], row.Stages.Select(s => s.Kind));
         Assert.Equal(2, row.UnseenCount);
         Assert.Equal(1, row.OpenRequestCount);
         Assert.Equal(["Văn bằng 1"], list.Programs);

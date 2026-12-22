@@ -61,9 +61,9 @@ public sealed class RoundGradingAndConfigTests : IDisposable
         Assert.Equal(7.50m, defaultScore);
 
         // Làm tròn nửa lên: ví dụ 1, 1, 1, 1 chia 4
-        // (8 + 7 + 8 + 6) / 4 = 29 / 4 = 7.25
+        // (8 + 7 + 8 + 6) / 4 = 29 / 4 = 7.25 → 7.3 (một chữ số)
         var equalCfg = new RoundGradingConfig { WeightChair = 1, WeightSecretary = 1, WeightSupervisor = 1, WeightReviewer = 1 };
-        Assert.Equal(7.25m, ThesisScore.Calculate(8m, 7m, 8m, 6m, equalCfg));
+        Assert.Equal(7.3m, ThesisScore.Calculate(8m, 7m, 8m, 6m, equalCfg));
     }
 
     [Theory]
@@ -105,7 +105,7 @@ public sealed class RoundGradingAndConfigTests : IDisposable
             Name = "Đợt kiểm tra khóa cấu hình",
             Program = "Văn bằng 1",
             PeriodLabel = "HK1 2026-2027",
-            MaxGroupSize = 3
+            MaxGroupSize = 1
         }));
         Assert.Equal(RoundResultStatus.Conflict, updateInfoResult.Status);
         Assert.Equal("Đợt đã mở, không sửa số sinh viên tối đa.", updateInfoResult.Response.Message);
@@ -172,23 +172,61 @@ public sealed class RoundGradingAndConfigTests : IDisposable
 
         var updateResult = await Send(new UpdateRoundGradingCommand(roundId, new UpdateRoundGradingDto
         {
-            WeightChair = 1.5m,
-            WeightSecretary = 1.5m,
-            WeightSupervisor = 2.5m,
-            WeightReviewer = 2.5m,
+            WeightChair = 0m,
+            WeightSecretary = 1m,
+            WeightSupervisor = 2m,
+            WeightReviewer = 2m,
             DeviationThreshold = 1.8m,
             SaveAsProgramDefault = true
         }));
         Assert.Equal(RoundResultStatus.Ok, updateResult.Status);
+        Assert.Equal(0m, updateResult.Response.Data!.Grading.WeightChair);
 
-        // Lấy lại defaults của Văn bằng 2
+        // Lấy lại defaults của Văn bằng 2 (giữ nguyên hệ số 0, không bị mặc định cột ghi đè)
         var defaults = await Send(new GetProgramDefaultsQuery("Văn bằng 2"));
         Assert.True(defaults.Success);
-        Assert.Equal(1.5m, defaults.Data!.WeightChair);
-        Assert.Equal(1.5m, defaults.Data.WeightSecretary);
-        Assert.Equal(2.5m, defaults.Data.WeightSupervisor);
-        Assert.Equal(2.5m, defaults.Data.WeightReviewer);
+        Assert.Equal(0m, defaults.Data!.WeightChair);
+        Assert.Equal(1m, defaults.Data.WeightSecretary);
+        Assert.Equal(2m, defaults.Data.WeightSupervisor);
+        Assert.Equal(2m, defaults.Data.WeightReviewer);
         Assert.Equal(1.8m, defaults.Data.DeviationThreshold);
+    }
+
+    [Theory]
+    [InlineData(0, 1, 2, 2, true)]
+    [InlineData(100, 100, 100, 100, true)]
+    [InlineData(1.5, 1.5, 2.5, 2.5, false)]
+    [InlineData(-1, 1, 2, 2, false)]
+    [InlineData(0, 0, 0, 0, false)]
+    [InlineData(101, 1, 2, 2, false)]
+    public void UpdateRoundGradingValidator_EnforcesIntegerWeightsInRange0To100WithPositiveSum(
+        decimal chair, decimal secretary, decimal supervisor, decimal reviewer, bool expectedValid)
+    {
+        var validator = new UpdateRoundGradingValidator();
+        var result = validator.Validate(new UpdateRoundGradingCommand(Guid.NewGuid(), new UpdateRoundGradingDto
+        {
+            WeightChair = chair,
+            WeightSecretary = secretary,
+            WeightSupervisor = supervisor,
+            WeightReviewer = reviewer,
+            DeviationThreshold = 2m
+        }));
+        Assert.Equal(expectedValid, result.IsValid);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UpdateRoundGradingValidator_RejectsDecimalExtremesWithoutOverflow(bool negative)
+    {
+        var weight = negative ? decimal.MinValue : decimal.MaxValue;
+        var result = new UpdateRoundGradingValidator().Validate(new UpdateRoundGradingCommand(Guid.NewGuid(), new UpdateRoundGradingDto
+        {
+            WeightChair = weight, WeightSecretary = weight, WeightSupervisor = weight, WeightReviewer = weight
+        }));
+        Assert.False(result.IsValid);
+        foreach (var field in new[] { "WeightChair", "WeightSecretary", "WeightSupervisor", "WeightReviewer" })
+            Assert.Contains(result.Errors, error => error.PropertyName == $"Input.{field}");
     }
 
     [Theory]

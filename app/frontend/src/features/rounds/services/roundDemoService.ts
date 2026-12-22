@@ -4,9 +4,19 @@ import {
   validateRoundInput,
 } from '@/features/rounds/roundValidation';
 import {
+  DEFAULT_MAX_GROUP_SIZE,
+  MAX_GROUP_SIZE_LIMIT,
+  MAX_GROUP_SIZE_RANGE_MESSAGE,
+  MIN_GROUP_SIZE,
+  addDays,
+  daysBetween,
+  effectiveMaxGroupSize,
   finishBlockedMessage,
+  formatDate,
+  isIsoDate,
   openBlockers,
   publishBlocker,
+  registrationEnd,
   validateMilestones,
 } from '@/features/rounds/roundUtils';
 import {
@@ -243,8 +253,11 @@ export function createRoundService(
         status: 'Nháp',
         lecturerLoadMin: source?.lecturerLoadMin ?? 0,
         lecturerLoadMax: source?.lecturerLoadMax ?? 0,
-        maxGroupSize:
-          source?.maxGroupSize ?? groupDefaults.get(input.program) ?? 2,
+        maxGroupSize: effectiveMaxGroupSize(
+          source?.maxGroupSize ??
+            groupDefaults.get(input.program) ??
+            DEFAULT_MAX_GROUP_SIZE,
+        ),
         grading: source?.grading ?? {
           weightChair: 1,
           weightSecretary: 1,
@@ -296,11 +309,22 @@ export function createRoundService(
         )
       )
         throw new DuplicateRoundNameError();
+      if (
+        raw.maxGroupSize !== undefined &&
+        (!Number.isInteger(raw.maxGroupSize) ||
+          raw.maxGroupSize < MIN_GROUP_SIZE ||
+          raw.maxGroupSize > MAX_GROUP_SIZE_LIMIT)
+      )
+        throw new RoundRuleError(MAX_GROUP_SIZE_RANGE_MESSAGE);
+      const nextMaxGroupSize = raw.maxGroupSize ?? round.maxGroupSize;
+      if (
+        raw.saveGroupSizeAsProgramDefault &&
+        (nextMaxGroupSize < MIN_GROUP_SIZE ||
+          nextMaxGroupSize > MAX_GROUP_SIZE_LIMIT)
+      )
+        throw new RoundRuleError(MAX_GROUP_SIZE_RANGE_MESSAGE);
       if (raw.saveGroupSizeAsProgramDefault)
-        groupDefaults.set(
-          input.program,
-          raw.maxGroupSize ?? round.maxGroupSize,
-        );
+        groupDefaults.set(input.program, nextMaxGroupSize);
       return save({
         ...round,
         name: input.name,
@@ -308,7 +332,7 @@ export function createRoundService(
         periodLabel: input.periodLabel,
         lecturerLoadMin: raw.lecturerLoadMin ?? round.lecturerLoadMin,
         lecturerLoadMax: raw.lecturerLoadMax ?? round.lecturerLoadMax,
-        maxGroupSize: raw.maxGroupSize ?? round.maxGroupSize,
+        maxGroupSize: nextMaxGroupSize,
       });
     },
 
@@ -600,14 +624,54 @@ export function createRoundService(
     },
 
     // POST /api/rounds/{id}/topics/publish → RoundDto; 404 không có đợt; 409
-    // khi không Đang diễn ra, đã công bố, hoặc đã hết hạn đăng ký. Không bị
-    // chặn bởi hạn "GV gửi đề tài". Backend thật chưa có bảng đề tài nên chưa
+    // khi không Đang diễn ra, đã công bố, chưa hết hạn "GV gửi đề tài", hoặc đã
+    // hết hạn đăng ký. Backend thật chưa có bảng đề tài nên chưa
     // kiểm tra "ít nhất 1 đề tài"; kho demo kiểm tra theo topicSummary.
     async markTopicsPublished(id) {
       const round = find(id);
       const blocked = publishBlocker(round, today);
       if (blocked) throw new RoundRuleError(blocked);
       return save({ ...round, topicsPublishedAt: `${today}T08:00:00.000Z` });
+    },
+
+    // Đề xuất: POST /api/rounds/{id}/extend-registration { newEndDate, reason } → RoundDto.
+    async extendRegistration(id, newEndDate, reason) {
+      const round = find(id);
+      const end = registrationEnd(round);
+      if (round.topicsPublishedAt !== null)
+        throw new RoundRuleError(
+          'Đề tài của đợt đã được công bố, không gia hạn đăng ký được nữa.',
+        );
+      if (!reason.trim()) throw new RoundRuleError('Nhập lý do gia hạn.');
+      if (!isIsoDate(newEndDate) || newEndDate <= end)
+        throw new RoundRuleError(
+          `Hạn mới phải sau hạn đăng ký hiện tại (${formatDate(end)}).`,
+        );
+      return save({
+        ...round,
+        milestones: round.milestones.map((m) =>
+          m.key === 'topicRegistration' ? { ...m, endDate: newEndDate } : m,
+        ),
+      });
+    },
+
+    async jumpToMilestone(id, key) {
+      const round = find(id);
+      if (round.status !== 'Đang diễn ra')
+        throw new RoundRuleError('Chỉ đặt mốc hiện tại cho đợt đang diễn ra.');
+      const start = round.milestones.find((m) => m.key === key)?.startDate;
+      if (!start) throw new RoundRuleError('Mốc chưa có ngày bắt đầu.');
+      const days = daysBetween(start, today);
+      const shift = (d?: string) => (d ? addDays(d, days) : d);
+      return save({
+        ...round,
+        milestones: round.milestones.map((m) => ({
+          ...m,
+          startDate: shift(m.startDate) ?? '',
+          endDate: shift(m.endDate) ?? '',
+          lateEndDate: shift(m.lateEndDate),
+        })),
+      });
     },
 
     async remindUnassignedStudents(id) {

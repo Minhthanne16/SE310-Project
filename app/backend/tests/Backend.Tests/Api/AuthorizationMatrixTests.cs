@@ -22,6 +22,7 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
     private static readonly string[] Anonymous =
     [
         "GET api/topics/archive", // PDR-081: trang chủ công khai
+        "GET api/demo/clock", // Giờ giả lập (chỉ dev): ai cũng đọc được; tắt thì 404
         "POST api/Auth/forgot-password", "POST api/Auth/login", "POST api/Auth/logout",
         "POST api/Auth/reset-password", "POST api/Auth/reset-password/check"
     ];
@@ -29,6 +30,7 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
     // Chỉ đòi đăng nhập, không giới hạn vai trò: quyền theo đối tượng phải do handler kiểm.
     private static readonly string[] AnyRole =
     [
+        "DELETE api/demo/clock", "PUT api/demo/clock", // Giờ giả lập (chỉ dev): mọi tài khoản đăng nhập đổi được
         "DELETE api/profile/avatar", "GET api/Auth/me", "GET api/notifications/me", "GET api/notifications/posts",
         "GET api/profile", "GET api/profile/avatar", "GET api/topics/{}/notices", "GET api/topics/{}/score-sheets",
         "POST api/Auth/activation-code", "POST api/Auth/change-initial-password", "POST api/Auth/change-password",
@@ -56,6 +58,16 @@ public sealed class AuthorizationMatrixTests : IClassFixture<RoundApiTests.Facto
                 restrictions.Count == 0 ? null : restrictions.Aggregate((a, b) => a.Intersect(b).ToArray()),
                 e.Metadata.GetMetadata<IAllowAnonymous>() is not null);
         }).ToList();
+
+    // Kho lưu trữ công khai bị giới hạn 60 lượt/phút/IP: lượt thứ 61 nhận 429.
+    [Fact]
+    public async Task PublicArchiveIsRateLimitedPerIp()
+    {
+        using var client = _factory.WithWebHostBuilder(_ => { }).CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        // Gửi song song: test không có database, trên Windows mỗi lượt chờ kết nối vài giây nên chạy lần lượt sẽ vượt cửa sổ 1 phút.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 61).Select(_ => client.GetAsync("/api/topics/archive")));
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.TooManyRequests);
+    }
 
     private HttpClient Client() => _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 

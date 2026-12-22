@@ -22,10 +22,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-block);
-  background: var(--canvas);
 }
 
 .otl-field {
@@ -54,7 +50,7 @@
 .otl-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
   list-style: none;
 }
 
@@ -62,10 +58,11 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-block);
-  background: var(--surface);
+  padding: 12px 0;
+}
+
+.otl-item + .otl-item {
+  border-top: 1px solid var(--line);
 }
 
 .otl-item-head {

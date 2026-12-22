@@ -1,10 +1,6 @@
-import type { Metadata } from 'next';
-import { StudentTopicsPage } from '@/features/topics/components/StudentTopicsPage';
+import { StudentLegacyRedirect } from '@/features/student-home/StudentLegacyRedirect';
 
-export const metadata: Metadata = {
-  title: 'Đăng ký đề tài · QLKLTN',
-};
-
-export default function StudentTopics() {
-  return <StudentTopicsPage />;
+// Route đã bỏ (PDR-089): chuyển tới trang đợt hoặc không gian đề tài.
+export default function Page() {
+  return <StudentLegacyRedirect kind="dang-ky" />;
 }

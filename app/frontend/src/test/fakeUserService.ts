@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/request';
 import {
   DuplicateUserError,
   type UserService,
@@ -107,6 +108,8 @@ function seedUsers(): ManagedUser[] {
 // tắc của /api/users: trùng mã (phân biệt hoa thường) hoặc email (không phân
 // biệt), mã/vai trò không đổi khi sửa, có dữ liệu thì xóa thành vô hiệu hóa.
 // Nhập CSV không giả lập: test tự cung cấp importPreview/importCommit.
+export const FAKE_GENERATED_PASSWORD = 'Mk8xRt4pQz';
+
 export function createFakeUserService(): UserService {
   let users = seedUsers();
   let nextId = users.length + 1;
@@ -158,7 +161,11 @@ export function createFakeUserService(): UserService {
         hasData: false,
       };
       users = [...users, user];
-      return { ...user };
+      return {
+        ...user,
+        initialPassword:
+          input.role === 'Student' ? FAKE_GENERATED_PASSWORD : null,
+      };
     },
 
     async update(id, raw) {
@@ -185,15 +192,18 @@ export function createFakeUserService(): UserService {
     async remove(id) {
       const user = find(id);
       if (user.hasData) {
-        replace({ ...user, isActive: false });
-        return 'disabled';
+        throw new ApiError(
+          'Tài khoản đã có dữ liệu nên không thể xóa. Hãy dùng Vô hiệu hóa.',
+          409,
+        );
       }
       users = users.filter((u) => u.id !== id);
       return 'deleted';
     },
 
-    async resetPassword(id) {
+    async resetPassword(id, newPassword) {
       replace({ ...find(id), mustChangePassword: true });
+      return newPassword ? null : FAKE_GENERATED_PASSWORD;
     },
 
     // Lịch sử không giả lập; test cần dữ liệu thì tự cung cấp getAudit.

@@ -77,10 +77,29 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal("07:30", council.GetProperty("slots")[0].GetProperty("start").GetString());
         var councilId = council.GetProperty("id").GetGuid();
 
-        // Nháp: nhóm chưa thấy lịch, Chủ tịch chưa mở được đề tài.
+        // Nháp: nhóm vẫn chưa thấy lịch, nhưng Chủ tịch được gán xem được đề tài và hội đồng Nháp; GV khác vẫn 404.
         Assert.Equal(JsonValueKind.Null, (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Rep)))
             .GetProperty("data").GetProperty("defense").ValueKind);
-        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Chair)).StatusCode);
+        var draftChairTopic = await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Chair);
+        Assert.Equal(HttpStatusCode.OK, draftChairTopic.StatusCode);
+        Assert.False((await ReadJson(draftChairTopic)).GetProperty("data").GetProperty("defense").GetProperty("councilPublished").GetBoolean());
+        Assert.Single((await ReadJson(await Send(HttpMethod.Get, "/api/councils/mine", s.Chair))).GetProperty("data").GetProperty("councils").EnumerateArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Other)).StatusCode);
+
+        // Nháp không có ngày/phòng/giờ vẫn tạo được qua API.
+        var emptyDraft = await Send(HttpMethod.Post, "/api/councils", s.Staff, new
+        {
+            roundId = s.RoundId,
+            name = "Hội đồng Nháp trống lịch",
+            chairId = s.Chair.Id,
+            secretaryId = s.Secretary.Id,
+            date = "",
+            room = "",
+            slots = Array.Empty<object>()
+        });
+        Assert.Equal(HttpStatusCode.Created, emptyDraft.StatusCode);
+        var emptyDraftId = (await ReadJson(emptyDraft)).GetProperty("data").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Delete, $"/api/councils/{emptyDraftId}", s.Staff)).StatusCode);
 
         var board = (await ReadJson(await Send(HttpMethod.Get, $"/api/councils?roundId={s.RoundId}", s.Staff))).GetProperty("data");
         Assert.Equal(1, board.GetProperty("stats").GetProperty("scheduled").GetInt32());
@@ -169,8 +188,199 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         Assert.Equal(HttpStatusCode.Conflict, (await Roles(s.Chair, true, false, false)).StatusCode);
     }
 
+    // B01 qua HTTP API: đề tài chưa có SubmissionKind.Final bị chặn công bố, có Final mới công bố được.
+    [Fact]
+    public async Task PublishViaHttpRequiresFinalReportAndReturnsPerSlotResult()
+    {
+        var s = await Prepare(finalReport: false);
+        var created = await Send(HttpMethod.Post, "/api/councils", s.Staff, Body(s));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var blocked = await Send(HttpMethod.Post, "/api/councils/publish", s.Staff, new { roundId = s.RoundId });
+        Assert.Equal(HttpStatusCode.OK, blocked.StatusCode);
+        var blockedJson = (await ReadJson(blocked)).GetProperty("data");
+        Assert.Equal(0, blockedJson.GetProperty("publishedSlots").GetInt32());
+        Assert.Equal(1, blockedJson.GetProperty("skippedSlots").GetInt32());
+        var slotResult = blockedJson.GetProperty("slotResults").EnumerateArray().Single();
+        Assert.False(slotResult.GetProperty("ok").GetBoolean());
+        Assert.True(slotResult.GetProperty("missingFinalReport").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Rep)))
+            .GetProperty("data").GetProperty("defense").ValueKind);
+
+        // Nộp Final hợp lệ -> công bố lại thành công và sinh viên thấy lịch.
+        await _factory.Db(async db =>
+        {
+            db.TopicSubmissions.Add(new Backend.Domain.Entities.TopicSubmission
+            {
+                TopicId = s.TopicId, Kind = Backend.Domain.Entities.SubmissionKind.Final, VersionNo = 1,
+                ObjectKey = $"k/{s.TopicId}/final.pdf", FileName = "final.pdf", SizeBytes = 1024,
+                SubmittedById = s.Rep.Id
+            });
+            await db.SaveChangesAsync();
+        });
+        var ok = await Send(HttpMethod.Post, "/api/councils/publish", s.Staff, new { roundId = s.RoundId });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var okJson = (await ReadJson(ok)).GetProperty("data");
+        Assert.Equal(1, okJson.GetProperty("publishedSlots").GetInt32());
+        Assert.True((await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", s.Rep)))
+            .GetProperty("data").GetProperty("defense").GetProperty("councilPublished").GetBoolean());
+    }
+
+    // B03 (PDR-085): Giáo vụ và giảng viên thấy GVPB ngay; sinh viên (trong nhóm và SV khác) chỉ thấy sau khi lượt bảo vệ công bố.
+    [Fact]
+    public async Task ReviewerIdentityIsHiddenFromStudentsUntilDefenseSlotIsPublished()
+    {
+        var s = await Prepare();
+        var bystander = await Login(UserRole.Student);
+        var proposalStudent = await Login(UserRole.Student);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{s.RoundId}/students", s.Staff,
+            new { codes = new[] { bystander.Code, proposalStudent.Code } })).StatusCode);
+
+        // Tạo đề xuất sinh viên đã duyệt + lịch sử phân công phản biện cho cả đề tài chính và đề xuất.
+        var proposalTopicId = Guid.NewGuid();
+        var proposalGroupId = Guid.NewGuid();
+        await _factory.Db(async db =>
+        {
+            var group = new ThesisGroup { Id = proposalGroupId, RoundId = s.RoundId, RepresentativeId = proposalStudent.Id };
+            group.Members.Add(new GroupMember { RoundId = s.RoundId, StudentId = proposalStudent.Id });
+            db.ThesisGroups.Add(group);
+            var propTopic = new ThesisTopic
+            {
+                Id = proposalTopicId, RoundId = s.RoundId, Number = 99, Title = "Đề xuất SV B03", Field = "CNPM",
+                Description = "Mô tả", Source = TopicSource.StudentProposal, Status = TopicStatus.InProgress,
+                SupervisorId = s.Supervisor.Id, GroupId = proposalGroupId,
+                OutlineApprovedAt = DateTime.UtcNow, OutlineApprovedById = s.Supervisor.Id
+            };
+            db.ThesisTopics.Add(propTopic);
+            db.TopicSubmissions.Add(new TopicSubmission
+            {
+                TopicId = proposalTopicId, Kind = SubmissionKind.Final, VersionNo = 1,
+                ObjectKey = $"k/{proposalTopicId}/final.pdf", FileName = "final-prop.pdf", SizeBytes = 1024,
+                SubmittedById = proposalStudent.Id
+            });
+            await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"/api/reviewer-assignments/{s.TopicId}", s.Staff,
+            new { reviewerId = s.Other.Id })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Put, $"/api/reviewer-assignments/{proposalTopicId}", s.Staff,
+            new { reviewerId = s.Other.Id })).StatusCode);
+
+        // Xếp cả hai vào hội đồng Nháp (chưa công bố).
+        var draft = await Send(HttpMethod.Post, "/api/councils", s.Staff, new
+        {
+            roundId = s.RoundId,
+            name = "Hội đồng B03",
+            chairId = s.Chair.Id,
+            secretaryId = s.Secretary.Id,
+            date = s.Day,
+            room = "B4.12",
+            slots = new[]
+            {
+                new { topicId = s.TopicId, start = "07:30", end = "08:15" },
+                new { topicId = proposalTopicId, start = "08:15", end = "09:00" }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, draft.StatusCode);
+
+        // Trước công bố: Giáo vụ, GVHD, GVPB, thành viên hội đồng đều thấy GVPB ngay.
+        foreach (var viewer in new[] { s.Staff, s.Supervisor, s.Other, s.Chair })
+        {
+            var topicJson = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", viewer))).GetProperty("data");
+            Assert.Equal(s.Other.Id, topicJson.GetProperty("reviewer").GetProperty("id").GetGuid());
+        }
+
+        // Trước công bố: sinh viên trong nhóm & sinh viên khác không thấy GVPB trên chi tiết, danh sách công bố, đăng ký và đề xuất.
+        foreach (var studentViewer in new[] { s.Rep, bystander })
+        {
+            var detail = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", studentViewer))).GetProperty("data");
+            Assert.Equal(JsonValueKind.Null, detail.GetProperty("reviewer").ValueKind);
+
+            var pubList = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/published?roundId={s.RoundId}", studentViewer))).GetProperty("data").GetProperty("items");
+            var pubItem = pubList.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == s.TopicId);
+            Assert.Equal(JsonValueKind.Null, pubItem.GetProperty("reviewer").ValueKind);
+        }
+
+        var myRegBefore = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/my-registration?roundId={s.RoundId}", s.Rep))).GetProperty("data");
+        Assert.Equal(JsonValueKind.Null, myRegBefore.GetProperty("topic").GetProperty("reviewer").ValueKind);
+
+        var myPropBefore = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/my-proposals?roundId={s.RoundId}", proposalStudent))).GetProperty("data")
+            .GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == proposalTopicId);
+        Assert.Equal(JsonValueKind.Null, myPropBefore.GetProperty("reviewer").ValueKind);
+        Assert.DoesNotContain(myPropBefore.GetProperty("history").EnumerateArray(),
+            h => h.GetProperty("category").GetString() == TopicHistoryCategories.Assignment);
+
+        // Công bố CHỈ s.TopicId (gỡ Final của proposalTopicId để kiểm chứng công bố theo từng lượt).
+        await _factory.Db(db => db.TopicSubmissions.Where(sub => sub.TopicId == proposalTopicId).ExecuteDeleteAsync());
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, "/api/councils/publish", s.Staff, new { roundId = s.RoundId })).StatusCode);
+
+        // Sau công bố lượt s.TopicId: cả SV trong nhóm và SV khác đều thấy GVPB của s.TopicId; SV đề xuất chưa công bố vẫn không thấy.
+        foreach (var studentViewer in new[] { s.Rep, bystander })
+        {
+            var detail = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/{s.TopicId}", studentViewer))).GetProperty("data");
+            Assert.Equal(s.Other.Id, detail.GetProperty("reviewer").GetProperty("id").GetGuid());
+
+            var pubList = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/published?roundId={s.RoundId}", studentViewer))).GetProperty("data").GetProperty("items");
+            var pubItem = pubList.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == s.TopicId);
+            Assert.Equal(s.Other.Id, pubItem.GetProperty("reviewer").GetProperty("id").GetGuid());
+        }
+        var myRegAfter = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/my-registration?roundId={s.RoundId}", s.Rep))).GetProperty("data");
+        Assert.Equal(s.Other.Id, myRegAfter.GetProperty("topic").GetProperty("reviewer").GetProperty("id").GetGuid());
+
+        var myPropStillDraft = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/my-proposals?roundId={s.RoundId}", proposalStudent))).GetProperty("data")
+            .GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == proposalTopicId);
+        Assert.Equal(JsonValueKind.Null, myPropStillDraft.GetProperty("reviewer").ValueKind);
+
+        // Công bố lượt proposalTopicId -> sinh viên đề xuất cũng thấy GVPB.
+        await _factory.Db(async db =>
+        {
+            db.TopicSubmissions.Add(new TopicSubmission
+            {
+                TopicId = proposalTopicId, Kind = SubmissionKind.Final, VersionNo = 1,
+                ObjectKey = $"k/{proposalTopicId}/final.pdf", FileName = "final-prop.pdf", SizeBytes = 1024,
+                SubmittedById = proposalStudent.Id
+            });
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, "/api/councils/publish", s.Staff, new { roundId = s.RoundId })).StatusCode);
+
+        var myPropAfter = (await ReadJson(await Send(HttpMethod.Get, $"/api/topics/my-proposals?roundId={s.RoundId}", proposalStudent))).GetProperty("data")
+            .GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == proposalTopicId);
+        Assert.Equal(s.Other.Id, myPropAfter.GetProperty("reviewer").GetProperty("id").GetGuid());
+    }
+
+    // B07 qua HTTP API: hội đồng Nháp có đủ thành viên + đề tài + lịch bắt buộc lý do; thông báo GV hội đồng, không báo SV; lưu RoundAuditEntries.
+    [Fact]
+    public async Task DeleteDraftViaHttpRequiresReasonWhenScheduledNotifiesLecturersAndAudits()
+    {
+        var s = await Prepare();
+        var created = await Send(HttpMethod.Post, "/api/councils", s.Staff, Body(s));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var councilId = (await ReadJson(created)).GetProperty("data").GetProperty("id").GetGuid();
+
+        // Thiếu lý do khi đã có thành viên + đề tài + lịch -> 400 BadRequest.
+        var noReason = await Send(HttpMethod.Delete, $"/api/councils/{councilId}", s.Staff);
+        Assert.Equal(HttpStatusCode.BadRequest, noReason.StatusCode);
+
+        // Có lý do -> 200 OK; thông báo cho Chair & Secretary, không thông báo Rep; RoundAuditEntries lưu lại sau xóa.
+        var ok = await Send(HttpMethod.Delete, $"/api/councils/{councilId}", s.Staff, new { reason = "Sắp xếp lại phòng" });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+
+        await _factory.Db(async db =>
+        {
+            Assert.False(await db.DefenseCouncils.AnyAsync(c => c.Id == councilId));
+            Assert.Equal(1, await db.Notifications.CountAsync(n => n.RecipientUserId == s.Chair.Id && n.Kind == NotificationKinds.Schedule && n.Text.Contains("Sắp xếp lại phòng")));
+            Assert.Equal(1, await db.Notifications.CountAsync(n => n.RecipientUserId == s.Secretary.Id && n.Kind == NotificationKinds.Schedule && n.Text.Contains("Sắp xếp lại phòng")));
+            Assert.Equal(0, await db.Notifications.CountAsync(n => n.RecipientUserId == s.Rep.Id && n.Kind == NotificationKinds.Schedule && n.Text.Contains("đã bị xóa")));
+            var audit = await db.RoundAuditEntries.SingleOrDefaultAsync(a => a.RoundId == s.RoundId && a.Action == "DraftCouncilDeleted");
+            Assert.NotNull(audit);
+            Assert.Equal(s.Staff.Id, audit!.ActorUserId);
+            Assert.Contains("Sắp xếp lại phòng", audit.Details);
+        });
+    }
+
     // Đợt đang diễn ra với một đề tài đã có nhóm và đề cương được duyệt (đặt trực tiếp trong database).
-    private async Task<Setup> Prepare()
+    private async Task<Setup> Prepare(bool finalReport = true)
     {
         var staff = await Login(UserRole.AcademicAffairs);
         var supervisor = await Login(UserRole.Lecturer);
@@ -188,8 +398,8 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         var milestones = keys.Select((key, i) => new
         {
             key,
-            startDate = (i == 0 ? today.AddDays(-1) : today.AddDays(i * 3)).ToString("yyyy-MM-dd"),
-            endDate = (i == 0 ? today.AddDays(1) : today.AddDays(i * 3 + 2)).ToString("yyyy-MM-dd"),
+            startDate = (i == 0 ? today.AddDays(-1) : i == 6 ? today.AddDays(18) : i > 6 ? today.AddDays(600 + i * 3) : today.AddDays(i * 3)).ToString("yyyy-MM-dd"),
+            endDate = (i == 0 ? today.AddDays(1) : i == 6 ? today.AddDays(600) : i > 6 ? today.AddDays(600 + i * 3 + 2) : today.AddDays(i * 3 + 2)).ToString("yyyy-MM-dd"),
             notifyAudience = "Tất cả",
             allowLate = key is "outline" or "midterm" or "final" or "finalize" ? (bool?)false : null
         }).ToList();
@@ -203,6 +413,7 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
         var topic = await ReadJson(await Send(HttpMethod.Post, "/api/topics", supervisor,
             new { roundId, title = "Hệ thống lịch bảo vệ", field = "CNPM", description = "Mô tả" }));
         var topicId = topic.GetProperty("data").GetProperty("id").GetGuid();
+        await _factory.EndSubmission(roundId);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/rounds/{roundId}/topics/publish", staff)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(HttpMethod.Post, $"/api/topics/{topicId}/registration", rep,
             new { memberCodes = new[] { partner.Code } })).StatusCode);
@@ -211,10 +422,19 @@ public sealed class CouncilApiTests : IClassFixture<TopicApiTests.Factory>
             var row = await db.ThesisTopics.SingleAsync(t => t.Id == topicId);
             row.OutlineApprovedAt = DateTime.UtcNow;
             row.OutlineApprovedById = supervisor.Id;
+            if (finalReport)
+            {
+                db.TopicSubmissions.Add(new Backend.Domain.Entities.TopicSubmission
+                {
+                    TopicId = topicId, Kind = Backend.Domain.Entities.SubmissionKind.Final, VersionNo = 1,
+                    ObjectKey = $"k/{topicId}/final.pdf", FileName = "final.pdf", SizeBytes = 1024,
+                    SubmittedById = rep.Id
+                });
+            }
             await db.SaveChangesAsync();
         });
-        // Ngày riêng cho mỗi lần chạy để các test dùng chung database không trùng phòng/giảng viên với nhau.
-        var day = new DateOnly(2027, 1, 1).AddDays(Random.Shared.Next(0, 3000)).ToString("yyyy-MM-dd");
+        // Ngày riêng trong mốc 7 để các test dùng chung database không trùng phòng/giảng viên với nhau (PDR-085, B06).
+        var day = today.AddDays(18 + Random.Shared.Next(0, 580)).ToString("yyyy-MM-dd");
         return new Setup(staff, supervisor, chair, secretary, other, rep, roundId, topicId, day);
     }
 

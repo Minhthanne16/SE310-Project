@@ -92,6 +92,7 @@ public sealed class GroupRegistrationTests : IDisposable
                 RoundId = round.Id, Title = $"Đề tài {i}", Field = "CNPM", Description = "Mô tả"
             }))).Response.Data!.Id);
         _clock.Advance(TimeSpan.FromMinutes(1));
+        _clock.PassSubmissionDeadline();
         Assert.Equal(RoundResultStatus.Ok, (await Send(new PublishRoundTopicsCommand(round.Id))).Status);
         _clock.Advance(TimeSpan.FromMinutes(1));
         return new World(round.Id, lecturer, students, outsider, ids.ToArray());
@@ -213,6 +214,7 @@ public sealed class GroupRegistrationTests : IDisposable
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var note = await db.Notifications.SingleAsync(n => n.RecipientUserId == partner.Id && n.Text.Contains("đã thêm bạn vào nhóm"));
         Assert.Equal(rep.Id, note.SenderUserId);
+        Assert.Equal($"/de-tai/{w.Topics[0]}", note.Href);
     }
 
     [Theory]
@@ -291,13 +293,21 @@ public sealed class GroupRegistrationTests : IDisposable
     }
 
     [Fact]
-    public async Task AnyMemberCancelsForTheWholeGroupWhichStaysTheSame()
+    public async Task OnlyTheRepresentativeCancelsForTheWholeGroupWhichStaysTheSame()
     {
         var w = await PublishedRound();
         var (rep, partner) = (w.Students[0], w.Students[1]);
         var group = (await Register(rep, w.Topics[0], partner.Code)).Response.Data!.Group!;
 
-        var cancelled = await Cancel(partner, w.Topics[0]);
+        // Thành viên không phải đại diện không hủy được và không thấy quyền hủy.
+        var byPartner = await Cancel(partner, w.Topics[0]);
+        Assert.Equal(TopicResultStatus.Forbidden, byPartner.Status);
+        Assert.Equal(TopicRules.OnlyRepresentativeCancelMessage, byPartner.Response.Message);
+        Assert.False((await Mine(partner, w.RoundId)).CanCancel);
+        Assert.True((await Mine(rep, w.RoundId)).CanCancel);
+        Assert.Equal("Đã đăng ký", (await Send(new ListRoundTopicsQuery(w.RoundId))).Response.Data!.Items.Single(t => t.Id == w.Topics[0]).Status);
+
+        var cancelled = await Cancel(rep, w.Topics[0]);
 
         Assert.Equal(TopicResultStatus.Ok, cancelled.Status);
         var after = cancelled.Response.Data!;
@@ -309,7 +319,7 @@ public sealed class GroupRegistrationTests : IDisposable
 
         var history = Assert.Single(after.History);
         Assert.Equal(w.Topics[0], history.TopicId);
-        Assert.Equal($"Người {partner.Code}", history.CancelledBy);
+        Assert.Equal($"Người {rep.Code}", history.CancelledBy);
         Assert.NotNull(history.CancelledAt);
 
         // Hủy lặp không đổi gì.

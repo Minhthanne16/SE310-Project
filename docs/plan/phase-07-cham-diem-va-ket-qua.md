@@ -33,7 +33,7 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 **Tham chiếu:** [BUSINESS_RULES — Chấm điểm](../requirements/BUSINESS_RULES.md), [PDR-066](../decisions/PDR-066-lech-diem-so-voi-diem-khoa-luan.md) (thay PDR-007), [PDR-065](../decisions/PDR-065-cau-hinh-diem-theo-dot.md), [PDR-008](../decisions/PDR-008-lam-tron-diem-tong.md), R04/R09.
 
 **Công việc:**
-- [x] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065. *(Đồng bộ merge 02/12 trên nhánh `phuc`: cận xếp loại cấu hình theo đợt (PDR-065) đã nối vào kết quả: `ThesisGrade.Classify(điểm, cấu hình đợt)`; `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`, `RoundGradingAndConfigTests`.)*
+- [x] Hiện thực điểm khóa luận theo hệ số cấu hình của đợt (mặc định 1 : 1 : 2 : 2), làm tròn số học lên hai chữ số theo PDR-008 và xếp loại theo PDR-065. *(Đồng bộ merge 02/12 trên nhánh `phuc`: cận xếp loại cấu hình theo đợt (PDR-065) đã nối vào kết quả: `ThesisGrade.Classify(điểm, cấu hình đợt)`; `ScoreWorkflowTests.ResultGradeFollowsTheGradeBoundsOfTheRound`, `RoundGradingAndConfigTests`.)* *(2026-12-17: quy tắc làm tròn đổi sang một chữ số, điểm thành phần lẻ 0,5 theo [PDR-087](../decisions/PDR-087-lam-tron-mot-chu-so-va-diem-le-nua.md); kiểm chứng `dotnet test` 855 qua với PostgreSQL tạm, Vitest 770 qua.)*
 - [x] Hiện thực xét lệch theo PDR-066: so từng điểm với điểm khóa luận có hệ số, ngưỡng theo đợt; cảnh báo trước khi lưu, chặn lưu khi điểm đang nhập lệch, lưu-gắn cờ-thông báo khi điểm người khác lệch; Giáo vụ không xác nhận được khi còn lệch.
 - [x] Tổng hợp trạng thái từng SV và đề tài khi một thành viên thiếu phiếu.
 
@@ -70,6 +70,7 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 - Điều kiện xác nhận/công bố tính lại từ phiếu trong khóa dòng đề tài. Trạng thái chuyển bằng UPDATE có điều kiện, nên bấm lặp hay bấm đồng thời chỉ ghi một lần.
 - Hủy xác nhận giữ lần xác nhận cũ và điểm trong lịch sử; sau công bố thì bị từ chối (PDR-005).
 - Công bố cần có bản khóa luận, và nhóm đã chốt bản cuối hoặc đã hết hạn chốt (PDR-059). Công bố xong thì gửi thông báo cho SV của nhóm.
+- (2026-12-20, PDR-090) Xác nhận kết quả cần bản cuối (nhóm chốt hoặc hệ thống tự chốt bản báo cáo cuối kỳ mới nhất khi hết hạn). Kiểm chứng: `ScoreWorkflowTests.ConfirmNeedsTheLockedFinalVersion`, `topicUtils.test.ts`, `RoundTopicsTab.test.tsx`.
 - Tab Đề tài của Chi tiết đợt dùng API thật.
 - Theo review PR #55: cột điểm hiện hệ số thực của đợt, và lời nhắc lệch điểm dùng ngưỡng của đợt và cách xét của PDR-066 (`TopicResultPanel.test.tsx`).
 - Migration `AddTopicResults` chỉ thêm `ResultConfirmedAt/ById` và `ResultPublishedAt/ById`.
@@ -85,6 +86,6 @@ Mỗi SV nhận bốn thành phần điểm độc lập; kết quả được t
 
 **Đối chiếu 02/12/2026, HEAD `9476c1c`:** 21/25 ô đã tick nhờ PR #54/#55; không tick thêm. `StatisticsController.Grades` vẫn trả 409 nên tiêu chí P07-S02 về API/UI/xuất dữ liệu còn mở. Cả ba ô CP07 vẫn mở vì chưa có E2E một và hai SV qua UI→API→DB, chưa kiểm được build/backend suite mới trong lượt audit, và OQ-034/PDR-035 còn chưa chốt/đáp ứng đầy đủ. Frontend typecheck/lint và 655/655 test đạt; chi tiết ở [audit 02/12](AUDIT-2026-12-02.md).
 
-- [ ] Một đề tài 1 SV và một đề tài 2 SV đi hết luồng chấm → xác nhận → công bố. *(2026-12-01: đạt ở mức handler/HTTP với DB thật — `ScoreWorkflowTests`, `ScoreConcurrencyTests`; chưa chạy E2E qua giao diện trên môi trường test.)*
+- [ ] Một đề tài 1 SV và một đề tài 2 SV đi hết luồng chấm → xác nhận → công bố. *(2026-12-01: đạt ở mức handler/HTTP với DB thật — `ScoreWorkflowTests`, `ScoreConcurrencyTests`; chưa chạy E2E qua giao diện trên môi trường test.)* *(2026-12-19, một phần: đề tài nhóm 2 SV chạy thật trên Postgres + MinIO qua API và giao diện: 4 phiếu → cờ lệch điểm CBHD 2.67/CBPB 2.33 chặn xác nhận → sửa phiếu → xác nhận → công bố; tổng 7.8/7.3, Thống kê khớp (TB 7.55). Nhóm 1 SV cũng chạy thật cùng ngày: giảng viên phản biện nhập phiếu bằng giao diện (giao diện chặn lưu khi lệch ≥ ngưỡng; sửa lại thì lưu được, toast "Đã lưu CBPB cho 1 sinh viên"), GVHD sửa 10→9 hết lệch, xác nhận và công bố, tổng 7.7 Khá, trạng thái Completed. Còn thiếu: thao tác Chủ tịch sửa điểm lệch của chính mình trên dữ liệu thật; chip "Điểm hướng dẫn/phản biện/hội đồng" ở Tiến độ chưa kiểm tra đổi trạng thái sau khi lưu.)*
 - [ ] Công thức, cảnh báo, quyền xem/sửa và lịch sử có test với dữ liệu thực tế.
 - [ ] R01–R04/R09 đã chốt; không còn hai điều kiện công bố khác nhau giữa tài liệu và hệ thống.

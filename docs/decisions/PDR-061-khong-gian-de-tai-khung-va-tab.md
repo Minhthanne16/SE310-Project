@@ -111,3 +111,5 @@ Theo quy tắc ưu tiên tài liệu, không làm theo canvas ở các điểm �
 - Toàn bộ Không gian đề tài được quy tụ về một nơi, tái sử dụng logic và component cho cả ba vai trò.
 - Dữ liệu hoàn toàn dựa trên API thật, không dùng mock data hay suy diễn ngoài tài liệu.
 - Chuẩn bị sẵn cấu trúc module cho các tính năng mở rộng tiếp theo (phản biện, hội đồng, chấm điểm, thông báo nhóm).
+
+**Cập nhật 2026-12-19 ([PDR-089](PDR-089-luong-sinh-vien-landing-trang-dot.md)):** liên kết quay lại của Sinh viên về `/sv/dot/{id}`; route `/sv/de-tai` chuyển hướng tới `/de-tai/{id}`.

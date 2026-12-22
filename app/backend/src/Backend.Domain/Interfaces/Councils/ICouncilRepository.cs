@@ -19,7 +19,7 @@ public enum CouncilWriteOutcome
     NotFound
 }
 
-public sealed record CouncilSlotPlan(Guid TopicId, int Order, TimeOnly Start, TimeOnly End);
+public sealed record CouncilSlotPlan(Guid TopicId, int Order, TimeOnly? Start, TimeOnly? End);
 
 // Giá trị mới của hội đồng khi sửa; ghi cùng một transaction với lịch sử và thông báo.
 public sealed record CouncilChange(
@@ -28,8 +28,8 @@ public sealed record CouncilChange(
     string Name,
     Guid ChairId,
     Guid SecretaryId,
-    DateOnly Date,
-    string Room,
+    DateOnly? Date,
+    string? Room,
     IReadOnlyList<CouncilSlotPlan> Slots,
     DateTime Now,
     DefenseCouncilLog Log,
@@ -48,12 +48,14 @@ public interface ICouncilRepository
     Task<DefenseCouncil?> GetAsync(Guid id, CancellationToken cancellationToken = default);
     // Hội đồng chưa hủy của mọi đợt có ngày bảo vệ trong danh sách, chỉ kèm lượt có hiệu lực (để kiểm trùng).
     Task<IReadOnlyList<DefenseCouncil>> ListActiveOnDatesAsync(IReadOnlyCollection<DateOnly> dates, CancellationToken cancellationToken = default);
-    // Hội đồng đã công bố hoặc đã hủy mà giảng viên là Chủ tịch/Thư ký (hội đồng Nháp chỉ Giáo vụ thấy).
+    // Hội đồng mà giảng viên là Chủ tịch/Thư ký, gồm cả Nháp được phân công (PDR-085).
     Task<IReadOnlyList<DefenseCouncil>> ListVisibleByMemberAsync(Guid lecturerId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<DefenseCouncilLog>> ListLogsAsync(IReadOnlyCollection<Guid> councilIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<User>> GetUsersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken = default);
     // Số phiên bản bản khóa luận theo đề tài và đề tài đã chốt bản cuối.
     Task<IReadOnlyDictionary<Guid, int>> GetThesisCountsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
+    // Đề tài đã có ít nhất một báo cáo cuối kỳ hợp lệ được lưu thành công (PDR-084).
+    Task<IReadOnlySet<Guid>> GetFinalReportTopicIdsAsync(IReadOnlyCollection<Guid> topicIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyDictionary<Guid, string>> GetRoundNamesAsync(IReadOnlyCollection<Guid> roundIds, CancellationToken cancellationToken = default);
 
     // Các thao tác ghi dưới đây phải chạy trong RunExclusiveAsync.
@@ -61,8 +63,9 @@ public interface ICouncilRepository
     // Cập nhật có điều kiện (Version đúng, chưa có điểm, chưa hủy). keepRemovedSlots = true với hội đồng đã công bố:
     // lượt bị bỏ chuyển Removed thay vì xóa để còn tra cứu.
     Task<CouncilWriteOutcome> UpdateAsync(CouncilChange change, bool keepRemovedSlots, CancellationToken cancellationToken = default);
-    Task<CouncilWriteOutcome> DeleteDraftAsync(Guid councilId, CancellationToken cancellationToken = default);
-    Task<CouncilWriteOutcome> PublishAsync(Guid councilId, Guid actorId, DateTime now, DefenseCouncilLog log,
+    Task<CouncilWriteOutcome> DeleteDraftAsync(Guid councilId, RoundAuditEntry audit,
+        IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default);
+    Task<CouncilWriteOutcome> PublishAsync(Guid councilId, IReadOnlyCollection<Guid> slotIds, Guid actorId, DateTime now, DefenseCouncilLog log,
         IReadOnlyList<TopicHistoryEntry> history, IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default);
     Task<CouncilWriteOutcome> CancelAsync(Guid councilId, Guid actorId, DateTime now, string reason, DefenseCouncilLog log,
         IReadOnlyList<TopicHistoryEntry> history, IReadOnlyList<Notification> notifications, CancellationToken cancellationToken = default);

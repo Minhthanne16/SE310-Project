@@ -78,5 +78,30 @@ it('declines and renders nothing without invitations', async () => {
     <ReservationInvites roundId="r1" service={empty} />,
   );
   await vi.waitFor(() => expect(empty.listMine).toHaveBeenCalled());
+  await vi.waitFor(() => expect(screen.queryByRole('status')).toBeNull());
   expect(container).toBeEmptyDOMElement();
+});
+
+// QA-04: lỗi tải không được trông như "không có lời mời" và không làm mất danh sách đang có.
+it('shows a retryable error instead of an empty state when loading fails', async () => {
+  const svc = service();
+  vi.mocked(svc.listMine).mockRejectedValueOnce(new Error('offline'));
+  render(<ReservationInvites roundId="r1" service={svc} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Không tải được lời mời giữ chỗ.',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  expect(
+    await screen.findByText('DT-001 · Hệ thống đặt lịch'),
+  ).toBeInTheDocument();
+});
+
+it('keeps valid invitations when a refresh fails after an action error', async () => {
+  const svc = service();
+  vi.mocked(svc.confirm).mockRejectedValue(new Error('Lỗi xác nhận'));
+  render(<ReservationInvites roundId="r1" service={svc} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận' }));
+  vi.mocked(svc.listMine).mockRejectedValueOnce(new Error('offline'));
+  await screen.findByText('Lỗi xác nhận');
+  expect(screen.getByText('DT-001 · Hệ thống đặt lịch')).toBeInTheDocument();
 });

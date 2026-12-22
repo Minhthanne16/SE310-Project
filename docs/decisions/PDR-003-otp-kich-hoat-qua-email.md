@@ -1,5 +1,7 @@
 # PDR-003: OTP kích hoạt tài khoản qua email ở lần đăng nhập đầu
 
+> **Cập nhật 2026-12-14:** Quy tắc dùng OTP để kích hoạt Sinh viên ở lần đăng nhập đầu đã được thay thế theo [PDR-083](PDR-083-mat-khau-truong-cap-va-doi-mat-khau-tu-nguyen.md).
+
 ## Trạng thái
 
 Đã chấp nhận. Từ 2026-11-07 chỉ áp dụng cho **sinh viên**: giảng viên, giáo vụ dùng mật khẩu Giáo vụ đặt và không cần OTP ([PDR-055](PDR-055-mat-khau-giang-vien-giao-vu-va-nhap-excel.md)).

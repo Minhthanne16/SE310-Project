@@ -19,6 +19,12 @@ public record ListProposalSupervisorsQuery(Guid StudentId, Guid RoundId) : IRequ
 
 internal static class ProposalValidation
 {
+    public const int MaxLecturers = 10;
+
+    // Danh sách GV được mời, giữ thứ tự chọn, bỏ trùng và Guid rỗng.
+    public static List<Guid> Lecturers(Guid single, List<Guid>? many) =>
+        (many is { Count: > 0 } ? many : [single]).Where(id => id != Guid.Empty).Distinct().ToList();
+
     public static void Apply<T>(AbstractValidator<T> validator, Func<T, TopicInputDto> input)
     {
         validator.RuleFor(x => TopicRules.Clean(input(x).Title)).NotEmpty().WithMessage("Nhập tên đề tài.")
@@ -37,7 +43,8 @@ public sealed class CreateProposalValidator : AbstractValidator<CreateProposalCo
     public CreateProposalValidator()
     {
         ProposalValidation.Apply(this, x => x.Proposal);
-        RuleFor(x => x.Proposal.SupervisorId).NotEmpty().WithMessage("Chọn giảng viên hướng dẫn.");
+        RuleFor(x => ProposalValidation.Lecturers(x.Proposal.SupervisorId, x.Proposal.SupervisorIds)).NotEmpty().WithMessage("Chọn giảng viên hướng dẫn.")
+            .Must(ids => ids.Count <= ProposalValidation.MaxLecturers).WithMessage($"Gửi tới tối đa {ProposalValidation.MaxLecturers} giảng viên.");
         // PDR-069: Giới hạn thô ở validator, kiểm tra chi tiết theo round.MaxGroupSize ở handler.
         RuleFor(x => x.Proposal.MemberCodes).Must(codes => codes is null || codes.Count <= 9)
             .WithMessage("Số lượng thành viên vượt quá giới hạn.");
@@ -49,7 +56,8 @@ public sealed class UpdateProposalValidator : AbstractValidator<UpdateProposalCo
     public UpdateProposalValidator()
     {
         ProposalValidation.Apply(this, x => x.Proposal);
-        RuleFor(x => x.Proposal.SupervisorId).NotEmpty().WithMessage("Chọn giảng viên hướng dẫn.");
+        RuleFor(x => ProposalValidation.Lecturers(x.Proposal.SupervisorId, x.Proposal.SupervisorIds)).NotEmpty().WithMessage("Chọn giảng viên hướng dẫn.")
+            .Must(ids => ids.Count <= ProposalValidation.MaxLecturers).WithMessage($"Gửi tới tối đa {ProposalValidation.MaxLecturers} giảng viên.");
     }
 }
 
@@ -57,7 +65,8 @@ public sealed class RejectProposalValidator : AbstractValidator<RejectProposalCo
 {
     public RejectProposalValidator()
     {
-        RuleFor(x => TopicRules.Clean(x.Reason)).NotEmpty().WithMessage("Nhập lý do từ chối.")
+        // PDR-092: lý do không bắt buộc.
+        RuleFor(x => TopicRules.Clean(x.Reason))
             .MaximumLength(8000).WithMessage("Lý do từ chối tối đa 8000 ký tự.");
     }
 }
@@ -66,29 +75,60 @@ internal static class ProposalMapping
 {
     public static async Task<List<TopicDetailDto>> DetailsAsync(IEnumerable<ThesisTopic> topics, ThesisRound round,
         DateOnly today, ITopicRepository repository, IGroupRepository groups, bool viewerIsSupervisor,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Guid? lecturerId = null)
     {
         var list = topics.ToList();
         var members = await groups.MembersOf(list, cancellationToken);
         var names = await repository.GetUserNamesAsync(list.SelectMany(t => t.History)
             .Where(h => h.ActorUserId is not null).Select(h => h.ActorUserId!.Value).Distinct().ToList(), cancellationToken);
-        return list.Select(topic => Detail(topic, round, today, viewerIsSupervisor, members, names)).ToList();
+        var publishedDefenses = viewerIsSupervisor
+            ? new HashSet<Guid>()
+            : await repository.GetPublishedDefenseTopicIdsAsync(list.Select(t => t.Id).ToList(), cancellationToken);
+        return list.Select(topic =>
+        {
+            var dto = Detail(topic, round, today, viewerIsSupervisor, members, names,
+                showReviewer: viewerIsSupervisor || publishedDefenses.Contains(topic.Id));
+            dto.Invitations = Invitations(topic, lecturerId);
+            return dto;
+        }).ToList();
+    }
+
+    public static List<ProposalInvitationDto> Invitations(ThesisTopic topic, Guid? onlyLecturer = null) => topic.Invitations
+        .Where(i => onlyLecturer is null || i.LecturerId == onlyLecturer).OrderBy(i => i.CreatedAt).ThenBy(i => i.Lecturer?.UserCode)
+        .Select(i => new ProposalInvitationDto
+        {
+            Lecturer = new TopicPersonDto { Id = i.LecturerId, Code = i.Lecturer?.UserCode ?? string.Empty, Name = i.Lecturer?.FullName ?? string.Empty },
+            Status = i.Status.ToString(),
+            Reason = i.Reason,
+            RespondedAt = i.RespondedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null
+        }).ToList();
+
+    // Thông báo lời mời hướng dẫn cho từng GV được mời (PDR-092).
+    public static List<Notification> InviteNotices(ThesisTopic proposal, IEnumerable<Guid> lecturerIds, Guid studentId, DateTime now)
+    {
+        var batch = Guid.NewGuid();
+        return lecturerIds.Select(id => new Notification
+        {
+            BatchId = batch, RecipientUserId = id, SenderUserId = studentId, TopicId = proposal.Id, Kind = NotificationKinds.Assign,
+            Text = $"Nhóm sinh viên mời bạn hướng dẫn đề xuất “{proposal.Title}”.",
+            Href = RoundMapping.LecturerRoundHref(proposal.RoundId), CreatedAt = now
+        }).ToList();
     }
 
     public static TopicDetailDto Detail(ThesisTopic topic, ThesisRound round, DateOnly today, bool viewerIsSupervisor,
-        IReadOnlyDictionary<Guid, ThesisGroup> groups, IReadOnlyDictionary<Guid, string> names)
+        IReadOnlyDictionary<Guid, ThesisGroup> groups, IReadOnlyDictionary<Guid, string> names, bool showReviewer = true)
     {
-        var dto = (TopicDetailDto)TopicMapping.Fill(new TopicDetailDto(), topic, round, today, viewerIsSupervisor, groups);
+        var dto = (TopicDetailDto)TopicMapping.Fill(new TopicDetailDto(), topic, round, today, viewerIsSupervisor, groups, showReviewer);
         dto.Round = new TopicDetailRoundDto
         {
             Id = round.Id,
             Name = round.Name,
             Status = RoundRules.Label(round.Status)
         };
-        // viewerIsSupervisor = false là sinh viên: ẩn mục loại Điểm.
+        // viewerIsSupervisor = false là sinh viên: ẩn mục loại Điểm, và ẩn phân công phản biện trước khi lượt bảo vệ công bố (PDR-085, B03).
         dto.History = viewerIsSupervisor
             ? History(topic, names)
-            : History(topic, names).Where(h => h.Category != TopicHistoryCategories.Score).ToList();
+            : History(topic, names).Where(h => h.Category != TopicHistoryCategories.Score && (showReviewer || h.Category != TopicHistoryCategories.Assignment)).ToList();
         return dto;
     }
 
@@ -119,7 +159,8 @@ public sealed class CreateProposalHandler(
         var today = RoundRules.TodayVietnam(clock);
         if (!TopicRules.RegistrationOpen(round, today))
             return Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage);
-        if (!TopicMapping.IsLecturerOf(round, input.SupervisorId))
+        var lecturerIds = ProposalValidation.Lecturers(input.SupervisorId, input.SupervisorIds);
+        if (!lecturerIds.All(id => TopicMapping.IsLecturerOf(round, id)))
             return Fail(TopicResultStatus.Invalid, "Giảng viên hướng dẫn không thuộc đợt này.");
 
         var codes = (input.MemberCodes ?? []).Select(c => c.Trim()).Where(c => c.Length > 0)
@@ -140,9 +181,10 @@ public sealed class CreateProposalHandler(
         }
         else
         {
-            // PDR-069: số thành viên tối đa theo round.MaxGroupSize
-            if (codes.Count > round.MaxGroupSize - 1)
-                return Fail(TopicResultStatus.Invalid, $"Nhóm có tối đa {round.MaxGroupSize} sinh viên; chỉ nhập mã của {round.MaxGroupSize - 1} thành viên.");
+            // PDR-069, PDR-084: số thành viên tối đa theo giá trị hiệu lực min(round.MaxGroupSize, 2).
+            var maxGroupSize = RoundRules.EffectiveMaxGroupSize(round.MaxGroupSize);
+            if (codes.Count > maxGroupSize - 1)
+                return Fail(TopicResultStatus.Invalid, $"Nhóm có tối đa {maxGroupSize} sinh viên; chỉ nhập mã của {maxGroupSize - 1} thành viên.");
             var found = await rounds.GetActiveUsersByCodesOrEmailsAsync(UserRole.Student, codes, cancellationToken);
             var partners = new List<User>();
             foreach (var code in codes)
@@ -172,15 +214,22 @@ public sealed class CreateProposalHandler(
             Field = TopicRules.Clean(input.Field),
             Description = TopicRules.Clean(input.Description),
             Requirements = TopicRules.CleanOptional(input.Requirements),
-            SupervisorId = input.SupervisorId,
+            SupervisorId = lecturerIds[0],
             Source = TopicSource.StudentProposal,
             Status = TopicStatus.PendingApproval,
             GroupId = group.Id,
             CreatedAt = now
         };
+        proposal.Invitations.AddRange(lecturerIds.Select(id => new ProposalInvitation { TopicId = proposal.Id, LecturerId = id, CreatedAt = now }));
         proposal.History.Add(TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status,
-            TopicHistoryActions.ProposalSubmitted, now, "Đề xuất đang chờ giảng viên hướng dẫn duyệt."));
-        var created = await groups.CreateProposalAsync(group, newGroup, proposal, cancellationToken);
+            TopicHistoryActions.ProposalSubmitted, now, lecturerIds.Count > 1
+                ? $"Đề xuất gửi tới {lecturerIds.Count} giảng viên; giảng viên nhận trước sẽ hướng dẫn."
+                : "Đề xuất đang chờ giảng viên hướng dẫn duyệt."));
+        var created = await groups.CreateProposalAsync(group, newGroup, proposal,
+            () => !TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock)), cancellationToken,
+            ProposalMapping.InviteNotices(proposal, lecturerIds, request.StudentId, now));
+        if (created == ProposalCreateOutcome.RegistrationClosed)
+            return Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage);
         if (created == ProposalCreateOutcome.MemberTaken)
             return Fail(TopicResultStatus.Conflict, "Bạn hoặc thành viên vừa vào một nhóm khác trong đợt. Tải lại trang rồi thử lại.");
         if (created != ProposalCreateOutcome.Created)
@@ -188,7 +237,7 @@ public sealed class CreateProposalHandler(
 
         var saved = (await topics.GetByIdAsync(proposal.Id, cancellationToken))!;
         var memberMap = await groups.GetGroupsAsync([group.Id], cancellationToken);
-        return TopicResult<TopicDto>.Created(TopicMapping.ToDto(saved, round, today, viewerIsSupervisor: false, memberMap), "Đã gửi đề xuất");
+        return TopicResult<TopicDto>.Created(TopicMapping.ToDto(saved, round, today, viewerIsSupervisor: false, memberMap, showReviewer: false), "Đã gửi đề xuất");
     }
 
     private static TopicResult<TopicDto> Fail(TopicResultStatus status, string message) => TopicResult<TopicDto>.Fail(status, message);
@@ -210,35 +259,42 @@ public sealed class UpdateProposalHandler(
         var group = proposal.GroupId is { } groupId ? await groups.GetByStudentAsync(round.Id, request.StudentId, cancellationToken) : null;
         if (group is null || group.Id != proposal.GroupId || group.RepresentativeId != request.StudentId)
             return Fail(TopicResultStatus.Forbidden, TopicRules.OnlyProposalRepresentativeMessage);
-        if (!TopicMapping.IsLecturerOf(round, request.Proposal.SupervisorId))
+        var lecturerIds = ProposalValidation.Lecturers(request.Proposal.SupervisorId, request.Proposal.SupervisorIds);
+        if (!lecturerIds.All(id => TopicMapping.IsLecturerOf(round, id)))
             return Fail(TopicResultStatus.Invalid, "Giảng viên hướng dẫn không thuộc đợt này.");
+        if (proposal.Invitations.FirstOrDefault(i => i.Status == ProposalInvitationStatus.Rejected && lecturerIds.Contains(i.LecturerId)) is { } refused)
+            return Fail(TopicResultStatus.Invalid, $"Giảng viên {refused.Lecturer?.FullName} đã từ chối đề xuất này.");
+        var pendingIds = proposal.Invitations.Where(i => i.Status == ProposalInvitationStatus.Pending).Select(i => i.LecturerId).ToList();
 
         var title = TopicRules.Clean(request.Proposal.Title);
         var field = TopicRules.Clean(request.Proposal.Field);
         var description = TopicRules.Clean(request.Proposal.Description);
         var requirements = TopicRules.CleanOptional(request.Proposal.Requirements);
-        var changed = proposal.SupervisorId != request.Proposal.SupervisorId || proposal.Title != title || proposal.Field != field
+        var lecturersChanged = !pendingIds.ToHashSet().SetEquals(lecturerIds);
+        var changed = lecturersChanged || proposal.Title != title || proposal.Field != field
             || proposal.Description != description || proposal.Requirements != requirements;
         var memberMap = await groups.GetGroupsAsync([group.Id], cancellationToken);
         if (!changed)
-            return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(proposal, round, RoundRules.TodayVietnam(clock), false, memberMap), "Không có thay đổi");
+            return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(proposal, round, RoundRules.TodayVietnam(clock), false, memberMap, showReviewer: false), "Không có thay đổi");
 
-        var people = await topics.GetUserNamesAsync([proposal.SupervisorId, request.Proposal.SupervisorId], cancellationToken);
+        var people = await topics.GetUserNamesAsync(pendingIds.Concat(lecturerIds).Distinct().ToList(), cancellationToken);
+        string Names(IEnumerable<Guid> ids) => string.Join(", ", ids.Select(id => people.GetValueOrDefault(id, "")));
         var detail = $"Tên đề tài: {proposal.Title} → {title}; Lĩnh vực: {proposal.Field} → {field}; "
-            + $"GVHD: {people.GetValueOrDefault(proposal.SupervisorId, "") } → {people.GetValueOrDefault(request.Proposal.SupervisorId, "")}";
+            + $"GV được mời: {Names(pendingIds)} → {Names(lecturerIds)}";
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Content, "Sửa đề xuất", now, detail);
-        if (!await topics.UpdatePendingProposalAsync(proposal.Id, request.Proposal.SupervisorId, title, field, description, requirements,
-            now, history, cancellationToken))
-            return Fail(TopicResultStatus.Conflict, TopicRules.ProposalNotPendingMessage);
+        if (!await topics.UpdatePendingProposalAsync(proposal.Id, lecturerIds, title, field, description, requirements,
+            now, history, () => RoundRules.TodayVietnam(clock), cancellationToken))
+            return Fail(TopicResultStatus.Conflict, TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock))
+                ? TopicRules.ProposalNotPendingMessage : TopicRules.RegistrationClosedMessage);
 
-        proposal.SupervisorId = request.Proposal.SupervisorId;
+        proposal.SupervisorId = lecturerIds[0];
         proposal.Title = title;
         proposal.Field = field;
         proposal.Description = description;
         proposal.Requirements = requirements;
         proposal.UpdatedAt = now;
-        return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(proposal, round, RoundRules.TodayVietnam(clock), false, memberMap), "Đã lưu đề xuất");
+        return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(proposal, round, RoundRules.TodayVietnam(clock), false, memberMap, showReviewer: false), "Đã lưu đề xuất");
     }
 
     private static TopicResult<TopicDto> Fail(TopicResultStatus status, string message) => TopicResult<TopicDto>.Fail(status, message);
@@ -263,13 +319,14 @@ public sealed class CancelProposalHandler(
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, request.StudentId, TopicHistoryCategories.Status, "Hủy đề xuất", now,
             "Hủy cho cả nhóm; nhóm giữ nguyên thành viên và đại diện.");
-        if (!await topics.TransitionPendingProposalAsync(proposal.Id, null, TopicStatus.Cancelled, now, history, cancellationToken))
+        if (!await topics.TransitionPendingProposalAsync(proposal.Id, null, TopicStatus.Cancelled, now, history, cancellationToken,
+                registrationToday: () => RoundRules.TodayVietnam(clock)))
             return Fail(TopicResultStatus.Conflict, TopicRules.ProposalNotPendingMessage);
 
         proposal.Status = TopicStatus.Cancelled;
         proposal.UpdatedAt = now;
         var memberMap = await groups.GetGroupsAsync([group.Id], cancellationToken);
-        return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(proposal, round, today, false, memberMap), "Đã hủy đề xuất cho cả nhóm");
+        return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(proposal, round, today, false, memberMap, showReviewer: false), "Đã hủy đề xuất cho cả nhóm");
     }
 
     private static TopicResult<TopicDto> Fail(TopicResultStatus status, string message) => TopicResult<TopicDto>.Fail(status, message);
@@ -288,7 +345,7 @@ public sealed class RejectProposalHandler(IRoundRepository rounds, ITopicReposit
 {
     public Task<TopicResult<TopicDto>> Handle(RejectProposalCommand request, CancellationToken cancellationToken) =>
         ProposalDecision.Handle(rounds, topics, groups, clock, request.LecturerId, request.ProposalId, TopicStatus.Rejected,
-            TopicHistoryActions.ProposalRejected, TopicRules.Clean(request.Reason), cancellationToken);
+            TopicHistoryActions.ProposalRejected, TopicRules.CleanOptional(request.Reason), cancellationToken);
 }
 
 internal static class ProposalDecision
@@ -299,33 +356,44 @@ internal static class ProposalDecision
     {
         var proposal = await topics.GetByIdAsync(proposalId, cancellationToken);
         if (proposal is null) return TopicResult<TopicDto>.Fail(TopicResultStatus.NotFound, TopicRules.NotFoundMessage);
-        if (proposal.Source != TopicSource.StudentProposal || proposal.Status != TopicStatus.PendingApproval)
-            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.ProposalNotPendingMessage);
-        if (proposal.SupervisorId != lecturerId)
+        // PDR-092: chỉ GV được mời mới trả lời được; lời mời đã xử lý/hủy (GV khác nhận trước) thì báo đã thay đổi.
+        var invitation = proposal.Invitations.FirstOrDefault(i => i.LecturerId == lecturerId);
+        if (proposal.Source != TopicSource.StudentProposal || invitation is null)
             return TopicResult<TopicDto>.Fail(TopicResultStatus.Forbidden, TopicRules.NotSupervisorMessage);
+        if (proposal.Status != TopicStatus.PendingApproval || invitation.Status != ProposalInvitationStatus.Pending)
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, invitation.Status == ProposalInvitationStatus.Cancelled
+                ? "Lời mời đã hủy: giảng viên khác đã nhận hoặc nhóm đã hủy đề xuất." : TopicRules.ProposalNotPendingMessage);
 
         var round = (await rounds.GetByIdAsync(proposal.RoundId, cancellationToken))!;
+        // PDR-064: hết hạn đăng ký thì không duyệt/từ chối nữa; đề xuất chờ được hệ thống tự hủy.
+        if (!TopicRules.RegistrationOpen(round, RoundRules.TodayVietnam(clock)))
+            return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, TopicRules.RegistrationClosedMessage);
         var now = clock.GetUtcNow().UtcDateTime;
         var history = TopicMapping.History(proposal, lecturerId, TopicHistoryCategories.Status, action, now, detail);
         var memberMap = proposal.GroupId is { } groupId ? await groups.GetGroupsAsync([groupId], cancellationToken)
             : new Dictionary<Guid, ThesisGroup>();
         // P08-S01: báo nhóm kết quả xét đề xuất, ghi cùng transaction với chuyển trạng thái.
         var accepted = nextStatus == TopicStatus.Registered;
+        var lecturer = invitation.Lecturer?.FullName ?? "Giảng viên";
+        var others = proposal.Invitations.Count(i => i.LecturerId != lecturerId && i.Status == ProposalInvitationStatus.Pending);
+        var text = accepted
+            ? $"Đề xuất “{proposal.Title}” đã được chấp nhận. {lecturer} sẽ hướng dẫn nhóm." + (others > 0 ? " Lời mời gửi các giảng viên khác đã hủy." : "")
+            : $"{lecturer} từ chối đề xuất “{proposal.Title}”." + (detail is { Length: > 0 } ? $" Lý do: {detail}" : "")
+                + (others > 0 ? "" : " Đề xuất bị từ chối vì không còn giảng viên nào đang xem xét.");
         var batch = Guid.NewGuid();
         var notices = memberMap.Values.SelectMany(g => g.Members).Select(m => new Notification
         {
             BatchId = batch, RecipientUserId = m.StudentId, SenderUserId = lecturerId, TopicId = proposal.Id,
-            Kind = accepted ? NotificationKinds.Success : NotificationKinds.Reject,
-            Text = accepted ? $"Đề xuất “{proposal.Title}” đã được chấp nhận." : $"Đề xuất “{proposal.Title}” bị từ chối.",
-            Href = "/sv/don-dang-ky", CreatedAt = now
+            Kind = accepted ? NotificationKinds.Success : NotificationKinds.Reject, Text = text,
+            Href = accepted ? $"/de-tai/{proposal.Id}" : RoundMapping.StudentRoundHref(proposal.RoundId, "de-xuat"), CreatedAt = now
         }).ToList();
-        if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken, notices))
+        if (!await topics.TransitionPendingProposalAsync(proposal.Id, lecturerId, nextStatus, now, history, cancellationToken, notices,
+                () => RoundRules.TodayVietnam(clock), detail))
             return TopicResult<TopicDto>.Fail(TopicResultStatus.Conflict, "Đề xuất đã thay đổi. Tải lại trang rồi thử lại.");
 
-        proposal.Status = nextStatus;
-        proposal.UpdatedAt = now;
+        await topics.ReloadAsync(proposal, cancellationToken);
         return TopicResult<TopicDto>.Ok(TopicMapping.ToDto(proposal, round, RoundRules.TodayVietnam(clock), true, memberMap),
-            nextStatus == TopicStatus.Registered ? "Đã chấp nhận đề xuất" : "Đã từ chối đề xuất");
+            accepted ? "Đã chấp nhận đề xuất" : "Đã từ chối đề xuất");
     }
 }
 
@@ -388,16 +456,16 @@ public sealed class ListLecturerProposalsHandler(IRoundRepository rounds, ITopic
             return TopicResult<LecturerProposalsDto>.Fail(TopicResultStatus.Forbidden, TopicRules.NotRoundLecturerMessage);
         var today = RoundRules.TodayVietnam(clock);
         var all = await topics.ListByRoundAsync(round.Id, cancellationToken: cancellationToken);
-        var proposals = all.Where(t => t.Source == TopicSource.StudentProposal && t.SupervisorId == request.LecturerId)
-            .OrderByDescending(t => t.CreatedAt).ToList();
-        // Danh sách đợt không nạp lịch sử, nên đọc đầy đủ từng đề xuất để màn xử lý hiển thị lý do và người/thời điểm.
+        // Danh sách đợt không nạp lịch sử và lời mời, nên đọc đầy đủ từng đề xuất rồi giữ đề xuất có lời mời gửi GV này (PDR-092).
         var detailed = new List<ThesisTopic>();
-        foreach (var proposal in proposals)
-            detailed.Add((await topics.GetByIdAsync(proposal.Id, cancellationToken))!);
+        foreach (var proposal in all.Where(t => t.Source == TopicSource.StudentProposal).OrderByDescending(t => t.CreatedAt))
+            if (await topics.GetByIdAsync(proposal.Id, cancellationToken) is { } full && full.Invitations.Any(i => i.LecturerId == request.LecturerId))
+                detailed.Add(full);
         return TopicResult<LecturerProposalsDto>.Ok(new LecturerProposalsDto
         {
             Round = TopicRules.RoundInfo(round, today, true),
-            Items = await ProposalMapping.DetailsAsync(detailed, round, today, topics, groups, viewerIsSupervisor: true, cancellationToken),
+            Items = await ProposalMapping.DetailsAsync(detailed, round, today, topics, groups, viewerIsSupervisor: true, cancellationToken,
+                request.LecturerId),
             Load = TopicRules.Load(request.LecturerId, all, round)
         });
     }

@@ -99,9 +99,7 @@ it('thư ký thấy thông tin hội đồng, giờ, khóa luận và liên kế
   expect(
     screen.queryByRole('group', { name: 'Lọc đề tài' }),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole('note')).toHaveTextContent(
-    'Chức năng nhập điểm và lọc theo điểm chưa khả dụng.',
-  );
+  expect(screen.queryByText(/chưa khả dụng/)).not.toBeInTheDocument();
 });
 
 it('chủ tịch chỉ xem điểm và thấy đính chính', async () => {
@@ -203,6 +201,26 @@ it('chưa thuộc hội đồng nào hiện trạng thái trống; nhiều đợ
     await screen.findByText('Bạn chưa thuộc hội đồng bảo vệ nào'),
   ).toBeInTheDocument();
   expect(mine).toHaveBeenLastCalledWith('r2');
+});
+
+it('hiển thị hội đồng Nháp chưa có ngày, phòng, giờ cho giảng viên được phân công', async () => {
+  const draft = council({
+    status: 'Nháp',
+    date: '',
+    room: '',
+    slots: [slot('001', 1, { start: '', end: '' })],
+  });
+  render(
+    <LecturerCouncilPage
+      service={{ mine: vi.fn(async () => data([draft])) }}
+    />,
+  );
+  const info = await screen.findByLabelText('Thông tin hội đồng');
+  expect(info).toHaveTextContent('Nháp');
+  expect(info).toHaveTextContent(
+    'Chưa xếp ngày · Chưa xếp giờ · Chưa xếp phòng',
+  );
+  expect(screen.getByText('Chưa xếp giờ')).toBeInTheDocument();
 });
 
 it('báo lỗi khi không tải được', async () => {

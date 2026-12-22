@@ -81,33 +81,32 @@ const publishButton = () =>
 const strip = () =>
   screen.getByRole('note', { name: 'Tình trạng công bố danh sách' });
 
-it('shows the sending strip and publishes early with a non-blocking warning', async () => {
-  // 10/08: giảng viên còn gửi đề tài đến 14/08; đăng ký đến 28/08.
-  const { roundService } = await setup(THS, '2026-08-10');
+it('shows the sending strip and keeps publishing disabled until the deadline passes', async () => {
+  // 10/08: giảng viên còn gửi đề tài đến 14/08.
+  await setup(THS, '2026-08-10');
   expect(strip()).toHaveTextContent(
     'Giảng viên đang gửi đề tài đến 23:59 ngày 14/08/2026.',
   );
-  const button = publishButton()!;
-  expect(button).toBeEnabled();
+  expect(strip()).toHaveTextContent('công bố được sau khi hết hạn gửi');
+  expect(publishButton()).toBeDisabled();
+});
 
-  fireEvent.click(button);
-  const dialog = await screen.findByRole('dialog');
-  expect(dialog).toHaveAccessibleName('Đóng và công bố danh sách đề tài?');
-  expect(dialog).toHaveTextContent(
-    'Sinh viên còn 19 ngày để đăng ký, đến 23:59 ngày 28/08/2026',
+it('publishes after the lecturer deadline', async () => {
+  const { roundService } = await setup(THS, '2026-08-20', { min: 3, max: 9 });
+  expect(strip()).toHaveTextContent('Đã hết hạn giảng viên gửi đề tài');
+  expect(strip()).toHaveTextContent(
+    'để sinh viên đăng ký đến 23:59 ngày 28/08/2026.',
   );
+  fireEvent.click(publishButton()!);
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Sinh viên còn 9 ngày');
+  // Cảnh báo số đề tài tối thiểu vẫn có, không chặn.
   expect(dialog).toHaveTextContent(
-    'Chưa hết hạn giảng viên gửi đề tài (23:59 ngày 14/08/2026). Công bố bây giờ thì giảng viên không gửi thêm được.',
+    /giảng viên chưa đạt số đề tài tối thiểu. Vẫn công bố được/,
   );
   expect(dialog).toHaveTextContent('không hoàn tác được');
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Để sau' }));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-  fireEvent.click(button);
   fireEvent.click(
-    within(await screen.findByRole('dialog')).getByRole('button', {
-      name: 'Đóng và công bố',
-    }),
+    within(dialog).getByRole('button', { name: 'Đóng và công bố' }),
   );
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -119,25 +118,6 @@ it('shows the sending strip and publishes early with a non-blocking warning', as
   expect(publishButton()).toHaveTextContent('Đã công bố danh sách');
   expect(publishButton()).toBeDisabled();
   expect((await roundService.get(THS)).topicsPublishedAt).not.toBeNull();
-});
-
-it('shows the waiting strip after the lecturer deadline, without the early warning', async () => {
-  await setup(THS, '2026-08-20', { min: 3, max: 9 });
-  expect(strip()).toHaveTextContent('Đã hết hạn giảng viên gửi đề tài');
-  expect(strip()).toHaveTextContent(
-    'để sinh viên đăng ký đến 23:59 ngày 28/08/2026.',
-  );
-  fireEvent.click(publishButton()!);
-  const dialog = await screen.findByRole('dialog');
-  expect(dialog).toHaveTextContent('Sinh viên còn 9 ngày');
-  expect(dialog).not.toHaveTextContent('Chưa hết hạn giảng viên gửi đề tài');
-  // Cảnh báo số đề tài tối thiểu vẫn có, không chặn.
-  expect(dialog).toHaveTextContent(
-    /giảng viên chưa đạt số đề tài tối thiểu. Vẫn công bố được/,
-  );
-  expect(
-    within(dialog).getByRole('button', { name: 'Đóng và công bố' }),
-  ).toBeEnabled();
 });
 
 it('blocks publishing after the registration deadline and leads to the config tab', async () => {
@@ -163,6 +143,78 @@ it('blocks publishing after the registration deadline and leads to the config ta
   );
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(onGoToConfig).toHaveBeenCalledTimes(2);
+});
+
+it('extends registration with a reason and then allows publishing', async () => {
+  const { roundService } = await setup(THS);
+  expect(strip()).toHaveTextContent('Chưa công bố và hạn đăng ký đã qua');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Gia hạn đăng ký' }));
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Gia hạn đăng ký đề tài',
+  });
+  expect(dialog).toHaveTextContent('hiện là 28/08/2026');
+
+  // Chưa nhập gì: báo lỗi theo ô và không gọi dịch vụ.
+  const spy = vi.spyOn(roundService, 'extendRegistration');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Gia hạn' }));
+  expect(within(dialog).getByText('Nhập hạn đăng ký mới.')).toBeInTheDocument();
+  expect(within(dialog).getByText('Nhập lý do gia hạn.')).toBeInTheDocument();
+  expect(spy).not.toHaveBeenCalled();
+
+  // Hạn không sau hạn cũ bị chặn ngay trên form.
+  fireEvent.change(within(dialog).getByLabelText('Hạn đăng ký mới'), {
+    target: { value: '28/08/2026' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Gia hạn' }));
+  expect(
+    within(dialog).getByText('Hạn mới phải sau hạn hiện tại (28/08/2026).'),
+  ).toBeInTheDocument();
+  expect(spy).not.toHaveBeenCalled();
+
+  fireEvent.change(within(dialog).getByLabelText('Hạn đăng ký mới'), {
+    target: { value: '05/11/2026' },
+  });
+  fireEvent.change(within(dialog).getByLabelText('Lý do gia hạn'), {
+    target: { value: '  Lỡ công bố  ' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Gia hạn' }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(spy).toHaveBeenCalledWith(THS, '2026-11-05', 'Lỡ công bố');
+  expect(strip()).toHaveTextContent('Đã hết hạn giảng viên gửi đề tài');
+  expect(strip()).toHaveTextContent('đến 23:59 ngày 05/11/2026');
+  expect(publishButton()).toBeEnabled();
+});
+
+it('shows the service error inside the extend dialog and keeps it open', async () => {
+  const { roundService } = await setup(THS);
+  vi.spyOn(roundService, 'extendRegistration').mockRejectedValue(
+    new Error('Hạn mới sau ngày bắt đầu mốc “Đề cương”.'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Gia hạn đăng ký' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Hạn đăng ký mới'), {
+    target: { value: '05/11/2026' },
+  });
+  fireEvent.change(within(dialog).getByLabelText('Lý do gia hạn'), {
+    target: { value: 'Lỡ công bố' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Gia hạn' }));
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Hạn mới sau ngày bắt đầu mốc “Đề cương”.',
+  );
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+it('offers no registration extension once topics are published', async () => {
+  await setup(VB1);
+  expect(
+    screen.queryByRole('button', { name: 'Gia hạn đăng ký' }),
+  ).not.toBeInTheDocument();
 });
 
 it('shows the published strip with the auto-closed registration and the new statuses', async () => {
@@ -351,7 +403,7 @@ it('never reports full success when a publish batch skips a topic', async () => 
   expect(report).toHaveTextContent(
     'Công bố kết quả: 1 thành công, 1 bị bỏ qua',
   );
-  expect(report).toHaveTextContent('chưa nộp bản khóa luận');
+  expect(report).toHaveTextContent('chưa nộp báo cáo cuối kỳ');
   expect(within(rowOf('VB1-16')).getByText('Đã hoàn tất')).toBeInTheDocument();
   expect(within(rowOf('VB1-15')).getByText('Đã xác nhận')).toBeInTheDocument();
 });
@@ -440,7 +492,7 @@ it('requires a reason to unconfirm and blocks publishing without a final lock', 
   });
   expect(publish).toBeDisabled();
   expect(panel).toHaveTextContent(
-    'Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ.',
+    'Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ.',
   );
 
   fireEvent.click(within(panel).getByRole('button', { name: 'Hủy xác nhận' }));
@@ -456,12 +508,12 @@ it('requires a reason to unconfirm and blocks publishing without a final lock', 
   expect(
     await within(rowOf('VB1-15')).findByText('Đã cho điểm'),
   ).toBeInTheDocument();
+  // Nhóm chưa có bản cuối nên chưa xác nhận lại được (PDR-090).
+  const again = screen.getByLabelText('Chi tiết kết quả VB1-15');
   expect(
-    within(screen.getByLabelText('Chi tiết kết quả VB1-15')).getByRole(
-      'button',
-      { name: 'Xác nhận kết quả' },
-    ),
-  ).toBeEnabled();
+    within(again).getByRole('button', { name: 'Xác nhận kết quả' }),
+  ).toBeDisabled();
+  expect(again).toHaveTextContent('Nhóm chưa chốt bản cuối');
 });
 
 it('asks for confirmation before publishing a locked group, then becomes read-only', async () => {

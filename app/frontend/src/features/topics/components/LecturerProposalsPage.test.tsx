@@ -95,19 +95,13 @@ it('accepts a pending proposal through an explicit confirmation and refreshes th
   expect(service.list).toHaveBeenCalledTimes(2);
 });
 
-it('requires a reason before the lecturer can reject a proposal', async () => {
+it('lets the lecturer reject a proposal with or without a reason (PDR-092)', async () => {
   const service = fakeService();
   render(<LecturerProposalsPage service={service} />);
 
   await screen.findByText('Đề tài cần duyệt');
   fireEvent.click(screen.getByRole('button', { name: 'Từ chối' }));
   const dialog = screen.getByRole('alertdialog', { name: 'Từ chối đề xuất?' });
-  fireEvent.click(
-    within(dialog).getByRole('button', { name: 'Từ chối đề xuất' }),
-  );
-  expect(within(dialog).getByText('Nhập lý do từ chối.')).toBeInTheDocument();
-  expect(service.reject).not.toHaveBeenCalled();
-
   fireEvent.change(within(dialog).getByLabelText(/Lý do từ chối/), {
     target: { value: 'Trùng với đề tài đã có.' },
   });
@@ -116,4 +110,22 @@ it('requires a reason before the lecturer can reject a proposal', async () => {
   );
   expect(await screen.findByText('Đã từ chối đề xuất.')).toBeInTheDocument();
   expect(service.reject).toHaveBeenCalledWith('p1', 'Trùng với đề tài đã có.');
+});
+
+it('hides actions once another lecturer took the proposal', async () => {
+  const service = fakeService();
+  const data = await service.list('r1');
+  data.items[0].invitations = [
+    {
+      lecturer: { id: 'me', code: 'GV1', name: 'Tôi' },
+      status: 'Cancelled',
+    },
+  ];
+  render(<LecturerProposalsPage service={service} />);
+  expect(
+    await screen.findByText('Không có đề xuất đang chờ'),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Đã xử lý' }));
+  expect(await screen.findByText(/Lời mời đã hủy/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Từ chối' })).toBeNull();
 });

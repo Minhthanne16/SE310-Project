@@ -40,12 +40,6 @@
   min-width: 0;
 }
 
-.rvw-check {
-  width: var(--field-h-sm);
-  height: var(--field-h-sm);
-  accent-color: var(--ink);
-}
-
 .rvw-cell-title {
   min-width: 200px;
 }

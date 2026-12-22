@@ -20,20 +20,39 @@ public static class SubmissionPolicy
     public const string NotPdfMessage = "Tệp không phải PDF hợp lệ. Chỉ nhận tệp PDF.";
     public const string NoteRequiredMessage = "Nhập ghi chú thay đổi cho bản báo cáo cuối kỳ.";
     public static readonly string NoteTooLongMessage = $"Ghi chú thay đổi tối đa {MaxNoteLength} ký tự.";
-    public const string InvalidKindMessage = "Loại bài nộp phải là midterm, final hoặc thesis.";
+    public const string InvalidKindMessage = "Loại bài nộp phải là midterm hoặc final.";
 
     // Đặc tả PDF cho phép phần đầu tệp lệch vài byte và phần kết nằm trong 1024 byte cuối.
     private const int HeaderWindow = 1024;
     private const int TrailerWindow = 1024;
 
-    // Tệp PDF thật có chữ ký "%PDF-" ở đầu và dấu kết "%%EOF" ở cuối. Tệp đổi đuôi (docx, ảnh, exe)
-    // không qua được cả hai; không giải mã nội dung PDF vì cần thêm thư viện (PDR-056).
+    // PDF thật có chữ ký "%PDF-" ở đầu và phần kết "startxref <độ lệch> %%EOF" trong 1024 byte cuối, độ lệch nằm trong tệp.
+    // Tệp đổi đuôi (docx, ảnh, exe), tệp bị cắt cụt hoặc chỉ ghép "%PDF-" với "%%EOF" không qua được; không giải mã
+    // nội dung PDF vì cần thêm thư viện (PDR-056). Đường nộp đề cương và báo cáo dùng chung hàm này.
     public static bool IsPdf(ReadOnlySpan<byte> content)
     {
         if (content.Length < 16) return false;
         var head = content[..Math.Min(HeaderWindow, content.Length)];
         var tail = content[Math.Max(0, content.Length - TrailerWindow)..];
-        return head.IndexOf("%PDF-"u8) >= 0 && tail.LastIndexOf("%%EOF"u8) >= 0;
+        if (head.IndexOf("%PDF-"u8) < 0) return false;
+        var eof = tail.LastIndexOf("%%EOF"u8);
+        if (eof < 0) return false;
+        var before = tail[..eof];
+        var marker = before.LastIndexOf("startxref"u8);
+        if (marker < 0) return false;
+        long offset = 0;
+        var digits = 0;
+        foreach (var b in before[(marker + "startxref"u8.Length)..])
+        {
+            if (b is (byte)' ' or (byte)'\r' or (byte)'\n' or (byte)'\t')
+            {
+                if (digits > 0) break;
+                continue;
+            }
+            if (b is < (byte)'0' or > (byte)'9' || ++digits > 12) return false;
+            offset = offset * 10 + (b - '0');
+        }
+        return digits > 0 && offset < content.Length;
     }
 
     // Khóa ngẫu nhiên, không chứa tên tệp hay dữ liệu người dùng.
@@ -57,7 +76,8 @@ public static class SubmissionPolicy
     }
 }
 
-public enum SubmissionWindow { OnTime, Late, Closed }
+// NotConfigured: mốc thiếu ngày bắt đầu hoặc kết thúc nên chưa nhận bài (PDR-067 mục 4), không coi là đúng hạn.
+public enum SubmissionWindow { OnTime, Late, Closed, NotConfigured }
 
 // Nối cấu hình mốc của đợt với việc nhận/từ chối nộp (PDR-041). Hạn tính đến 23:59 giờ Việt Nam
 // của ngày kết thúc, cùng quy ước với các mốc khác của đợt.
@@ -80,14 +100,15 @@ public static class SubmissionRules
     public const string ContentTooLongMessage = "Nội dung yêu cầu tối đa 2000 ký tự.";
     public const string CommentTooLongMessage = "Nhận xét tối đa 2000 ký tự.";
 
-    // Chốt bản khóa luận chỉ được khi GVHD đã xác nhận hoàn tất mọi yêu cầu chỉnh sửa của Báo cáo cuối kỳ (PDR-060).
+    // Chốt bản cuối chỉ được khi GVHD đã xác nhận hoàn tất mọi yêu cầu chỉnh sửa của Báo cáo cuối kỳ (PDR-060).
     public static string OpenFinalRequestsMessage(int count) =>
         $"Còn {count} yêu cầu chỉnh sửa của báo cáo cuối kỳ chưa được GVHD xác nhận hoàn tất nên chưa chốt được bản cuối.";
 
     public static string NoSubmissionOfKindMessage(SubmissionKind kind) =>
         $"Nhóm chưa nộp phiên bản {KindLabel(kind).ToLowerInvariant()} nào.";
 
-    public static readonly IReadOnlyList<SubmissionKind> Kinds = [SubmissionKind.Midterm, SubmissionKind.Final, SubmissionKind.Thesis];
+    // Bản cuối là một phiên bản Báo cáo cuối kỳ (PDR-090); loại Thesis cũ không còn nhận bài.
+    public static readonly IReadOnlyList<SubmissionKind> Kinds = [SubmissionKind.Midterm, SubmissionKind.Final];
 
     public static string KindName(SubmissionKind kind) => kind switch { SubmissionKind.Midterm => "midterm", SubmissionKind.Final => "final", _ => "thesis" };
     public static string KindLabel(SubmissionKind kind) => kind switch { SubmissionKind.Midterm => "Báo cáo giữa kỳ", SubmissionKind.Final => "Báo cáo cuối kỳ", _ => "Bản khóa luận" };
@@ -97,8 +118,8 @@ public static class SubmissionRules
 
     public static bool TryParseKind(string? value, out SubmissionKind kind)
     {
-        kind = value switch { "final" => SubmissionKind.Final, "thesis" => SubmissionKind.Thesis, _ => SubmissionKind.Midterm };
-        return value is "midterm" or "final" or "thesis";
+        kind = value == "final" ? SubmissionKind.Final : SubmissionKind.Midterm;
+        return value is "midterm" or "final";
     }
 
     // Hạn trễ chỉ có hiệu lực khi công tắc bật và hạn nằm sau hạn thường.
@@ -107,16 +128,21 @@ public static class SubmissionRules
 
     public static SubmissionWindow Window(RoundMilestone? milestone, DateOnly today)
     {
-        if (milestone?.EndDate is not { } end || today <= end) return SubmissionWindow.OnTime;
+        if (milestone is not { StartDate: not null, EndDate: { } end }) return SubmissionWindow.NotConfigured;
+        if (today <= end) return SubmissionWindow.OnTime;
         return LateDeadline(milestone) is { } late && today <= late ? SubmissionWindow.Late : SubmissionWindow.Closed;
     }
 
     public static SubmissionWindow Window(ThesisTopic topic, RoundMilestone? milestone, SubmissionKind kind, DateOnly today)
     {
-        if (kind != SubmissionKind.Thesis || topic.ThesisExtensionEnd is not { } extension) return Window(milestone, today);
-        if (milestone?.EndDate is not { } end || today <= end) return SubmissionWindow.OnTime;
+        if (kind != SubmissionKind.Final || topic.ThesisExtensionEnd is not { } extension) return Window(milestone, today);
+        if (milestone is not { StartDate: not null, EndDate: { } end }) return SubmissionWindow.NotConfigured;
+        if (today <= end) return SubmissionWindow.OnTime;
         return today <= extension ? SubmissionWindow.Late : SubmissionWindow.Closed;
     }
+
+    public static string NotConfiguredMessage(SubmissionKind kind) =>
+        $"Mốc {KindLabel(kind).ToLowerInvariant()} của đợt chưa có đủ ngày bắt đầu và kết thúc nên chưa nộp được. Báo Giáo vụ cấu hình mốc.";
 
     public static string ClosedMessage(SubmissionKind kind, RoundMilestone? milestone)
     {
@@ -132,17 +158,20 @@ public static class SubmissionRules
         if (round.Status != RoundStatus.Running) return RoundNotRunningMessage;
         var status = TopicRules.Effective(topic, round, today);
         if (status is TopicStatus.Completed or TopicStatus.Ineligible) return TopicClosedMessage;
-        if (kind == SubmissionKind.Thesis && topic.FinalThesisSubmissionId is not null) return "Bản khóa luận cuối đã chốt nên không nộp thêm được.";
+        if (kind == SubmissionKind.Final && topic.FinalThesisSubmissionId is not null) return "Bản cuối đã chốt nên không nộp thêm báo cáo cuối kỳ được.";
         if (status is not (TopicStatus.InProgress or TopicStatus.Grading or TopicStatus.Graded or TopicStatus.Deviation or TopicStatus.Confirmed))
             return NotInProgressMessage;
         // BUSINESS_RULES: duyệt đề cương là điều kiện mở báo cáo giữa kỳ/cuối kỳ.
         if (topic.OutlineApprovedAt is null) return OutlineNotApprovedMessage;
         var milestone = round.Milestones.FirstOrDefault(m => m.Key == MilestoneOf(kind));
-        return Window(topic, milestone, kind, today) == SubmissionWindow.Closed
-            ? kind == SubmissionKind.Thesis && topic.ThesisExtensionEnd is { } extension
-                ? $"Đã hết hạn bổ sung bản khóa luận (hết ngày {Format(extension)})."
-                : ClosedMessage(kind, milestone)
-            : null;
+        return Window(topic, milestone, kind, today) switch
+        {
+            SubmissionWindow.NotConfigured => NotConfiguredMessage(kind),
+            SubmissionWindow.Closed => kind == SubmissionKind.Final && topic.ThesisExtensionEnd is { } extension
+                ? $"Đã hết hạn bổ sung báo cáo cuối kỳ (hết ngày {Format(extension)})."
+                : ClosedMessage(kind, milestone),
+            _ => null
+        };
     }
 
     private static string Format(DateOnly? date) => date?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "chưa đặt";

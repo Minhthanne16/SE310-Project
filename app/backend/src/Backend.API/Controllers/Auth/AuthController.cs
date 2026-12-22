@@ -15,8 +15,14 @@ public sealed class AuthController(ISender sender, IConfiguration configuration)
     [AllowAnonymous]
     public async Task<ActionResult<ApiResponse<CurrentUserDto>>> Login(LoginDto dto, CancellationToken cancellationToken)
     {
-        var result = await sender.Send(new LoginCommand(dto), cancellationToken);
-        if (!result.Success) return Unauthorized(ApiResponse<CurrentUserDto>.Fail(result.Message));
+        var source = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var result = await sender.Send(new LoginCommand(dto, source), cancellationToken);
+        if (!result.Success)
+        {
+            if (result.Message == LoginHandler.TooManyAttemptsMessage)
+                return StatusCode(StatusCodes.Status429TooManyRequests, ApiResponse<CurrentUserDto>.Fail(result.Message));
+            return Unauthorized(ApiResponse<CurrentUserDto>.Fail(result.Message));
+        }
 
         AuthCookie.Append(HttpContext, result.Data!.AccessToken);
         return Ok(ApiResponse<CurrentUserDto>.Ok(result.Data.User, result.Message));

@@ -12,6 +12,9 @@ interface NoticeBoardProps {
   roundId: string;
   roundService: RoundService;
   composeHref?: string | null;
+  // Sinh viên không gửi thông báo nên không có bộ lọc "Tôi đã gửi" (PDR-089).
+  showMine?: boolean;
+  title?: string;
 }
 
 const FILTERS: { id: NoticeFilter; label: string }[] = [
@@ -29,6 +32,8 @@ export const NoticeBoard: React.FC<NoticeBoardProps> = ({
   roundId,
   roundService,
   composeHref = null,
+  showMine = true,
+  title = 'Bảng thông báo',
 }) => {
   const [filter, setFilter] = useState<NoticeFilter>('all');
   const [search, setSearch] = useState('');
@@ -67,12 +72,13 @@ export const NoticeBoard: React.FC<NoticeBoardProps> = ({
   }, [roundService, roundId, filter, search, limit]);
 
   const remaining = total - items.length;
+  const filters = showMine ? FILTERS : FILTERS.filter((f) => f.id !== 'mine');
 
   return (
     <section className="notice-board" aria-labelledby="notice-board-title">
       <div className="notice-header">
         <div className="notice-header-text">
-          <h2 id="notice-board-title">Bảng thông báo</h2>
+          <h2 id="notice-board-title">{title}</h2>
           <span>
             Thông báo từ giáo vụ và giảng viên, mới nhất ở trên. Thông báo tự
             động của hệ thống xem ở chuông.
@@ -102,7 +108,7 @@ export const NoticeBoard: React.FC<NoticeBoardProps> = ({
       </div>
 
       <div className="notice-tabs" role="group" aria-label="Lọc theo nguồn">
-        {FILTERS.map((f) => (
+        {filters.map((f) => (
           <button
             key={f.id}
             type="button"

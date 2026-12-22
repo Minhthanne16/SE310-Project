@@ -101,7 +101,7 @@ public sealed class RequestPasswordResetHandler(
             CreatedAt = now
         }, PasswordResetPolicy.Limits, cancellationToken);
 
-        if (accepted && await users.GetByEmailAsync(address, cancellationToken) is { IsActive: true, MustChangePassword: false } user)
+        if (accepted && await users.GetByEmailAsync(address, cancellationToken) is { IsActive: true, PasswordChangeRequired: false } user)
         {
             var token = Base64Url(RandomNumberGenerator.GetBytes(32));
             await resets.AddTokenAsync(new PasswordResetToken
@@ -139,8 +139,9 @@ public sealed class RequestPasswordResetHandler(
         }
         catch (Exception ex)
         {
-            // Không ghi liên kết/token ra log.
-            logger.LogError(ex, "Failed to send password reset link to user {UserId}", user.Id);
+            // SMTP exceptions (including inner exceptions) may contain the link or credentials.
+            logger.LogError("Failed to send password reset link to user {UserId} ({ExceptionType}, SMTP status {SmtpStatus})",
+                user.Id, ex.GetType().Name, (ex as System.Net.Mail.SmtpException)?.StatusCode);
         }
     }
 
@@ -162,7 +163,7 @@ internal static class PasswordResetTokens
         if (now >= token.ExpiresAt) return (PasswordResetStatuses.Expired, token, null);
 
         var user = await users.GetByIdAsync(token.UserId, cancellationToken);
-        if (user is not { IsActive: true, MustChangePassword: false } || user.SecurityStamp != token.SecurityStamp)
+        if (user is not { IsActive: true, PasswordChangeRequired: false } || user.SecurityStamp != token.SecurityStamp)
             return (PasswordResetStatuses.Invalid, token, null);
         return (PasswordResetStatuses.Valid, token, user);
     }

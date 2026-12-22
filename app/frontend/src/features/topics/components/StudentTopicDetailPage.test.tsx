@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { replace, resetNavigation } from '@/test/navigationMock';
 import {
   RegistrationError,
   type StudentTopicService,
@@ -21,6 +22,12 @@ import type {
 } from '@/types/topic';
 import { StudentTopicDetailPage } from './StudentTopicDetailPage';
 
+vi.mock('next/navigation', async () => {
+  const mod = await import('@/test/navigationMock');
+  return mod.navigationModule;
+});
+
+beforeEach(() => resetNavigation('/sv/dang-ky/t1'));
 afterEach(cleanup);
 
 const ME = 'sv1';
@@ -151,16 +158,11 @@ it('shows the topic and lets a student without a group register as representativ
   );
 
   await waitFor(() =>
-    expect(service.register).toHaveBeenCalledWith('t1', '22520002'),
+    expect(service.register).toHaveBeenCalledWith('t1', ['22520002']),
   );
   expect(await screen.findByText('Đã ghi danh đề tài.')).toBeInTheDocument();
-  expect(
-    screen.getByRole('heading', { name: 'Nhóm bạn đã ghi danh đề tài này' }),
-  ).toBeInTheDocument();
-  const members = screen.getByRole('list', { name: 'Thành viên nhóm' });
-  expect(within(members).getByText(/Nguyễn Văn An/)).toBeInTheDocument();
-  expect(within(members).getByText('Đại diện')).toBeInTheDocument();
-  expect(within(members).getByText(/Lê Thị Bích/)).toBeInTheDocument();
+  // Ghi danh xong thì vào thẳng Không gian đề tài (PDR-089).
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/de-tai/t1'));
 });
 
 it('registers alone without sending a member code', async () => {
@@ -176,7 +178,7 @@ it('registers alone without sending a member code', async () => {
     within(dialog).getByRole('button', { name: 'Xác nhận ghi danh' }),
   );
 
-  await waitFor(() => expect(service.register).toHaveBeenCalledWith('t1', ''));
+  await waitFor(() => expect(service.register).toHaveBeenCalledWith('t1', []));
 });
 
 it('shows an invalid member code under the field and keeps the form', async () => {
@@ -237,7 +239,7 @@ it('tells the loser of a race the topic was just taken, reloads it and offers to
   ).not.toBeInTheDocument();
   expect(
     screen.getByRole('link', { name: 'Về danh sách đề tài' }),
-  ).toHaveAttribute('href', '/sv/dang-ky');
+  ).toHaveAttribute('href', '/sv/dot/r1?tab=de-tai');
 });
 
 it('hides registration when another group holds the topic', async () => {
@@ -255,60 +257,40 @@ it('hides registration when another group holds the topic', async () => {
   ).not.toBeInTheDocument();
 });
 
-it('lets a member who is not the representative cancel for the whole group after confirming', async () => {
-  const cancelled = mine({
-    group: group(),
-    history: [
-      {
-        ...registeredHere().history[0],
-        cancelledAt: '2026-11-13T03:00:00Z',
-        cancelledBy: 'Lê Thị Bích',
-      },
-    ],
-  });
+it('locks registration while a reservation invitation still holds the topic (QA-13)', async () => {
   const service = fakeService({
-    get: vi
-      .fn()
-      .mockResolvedValueOnce(
-        topic({ status: 'Đã đăng ký', group: [me, partner] }),
-      )
-      .mockResolvedValue(topic()),
-    myRegistration: vi.fn().mockResolvedValue(registeredHere()),
-    cancel: vi.fn().mockResolvedValue(cancelled),
+    get: vi.fn().mockResolvedValue(topic({ reserved: true })),
   });
-  renderPage(service, 'sv2');
+  renderPage(service);
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Hủy ghi danh' }));
-  const dialog = await screen.findByRole('alertdialog', {
-    name: 'Hủy ghi danh cho cả nhóm?',
-  });
-  expect(dialog).toHaveTextContent(/áp dụng cho cả nhóm/);
-  expect(dialog).toHaveTextContent(/Chưa đăng ký/);
-  expect(dialog).toHaveTextContent(/giữ nguyên thành viên và đại diện/);
+  expect(
+    await screen.findByRole('heading', { name: 'Đề tài đang được giữ chỗ' }),
+  ).toBeInTheDocument();
+  expect(screen.getByText('Đang giữ chỗ')).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Ghi danh' }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('link', { name: 'Xem lời mời giữ chỗ' }),
+  ).toHaveAttribute('href', '/sv/dot/r1?tab=de-tai');
+  expect(service.register).not.toHaveBeenCalled();
+});
 
-  // "Giữ ghi danh" đóng hộp, không gọi API.
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Giữ ghi danh' }));
-  expect(service.cancel).not.toHaveBeenCalled();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Hủy ghi danh' }));
-  fireEvent.click(
-    within(
-      await screen.findByRole('alertdialog', {
-        name: 'Hủy ghi danh cho cả nhóm?',
-      }),
-    ).getByRole('button', { name: 'Hủy ghi danh' }),
+it('sends a group to the topic workspace for its own topic (PDR-089)', async () => {
+  renderPage(
+    fakeService({
+      get: vi.fn().mockResolvedValue(topic({ status: 'Đã đăng ký' })),
+      myRegistration: vi.fn().mockResolvedValue(registeredHere()),
+    }),
   );
 
-  await waitFor(() => expect(service.cancel).toHaveBeenCalledWith('t1'));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/de-tai/t1'));
   expect(
-    await screen.findByText('Đã hủy ghi danh cho cả nhóm.'),
-  ).toBeInTheDocument();
-  // Đề tài trống trở lại; nhóm cũ còn nhưng chỉ đại diện ghi danh lại.
+    screen.queryByRole('button', { name: 'Hủy ghi danh' }),
+  ).not.toBeInTheDocument();
   expect(
-    await screen.findByText(/Chỉ đại diện nhóm \(Nguyễn Văn An\)/),
-  ).toBeInTheDocument();
-  const history = screen.getByRole('list', { name: 'Lịch sử ghi danh' });
-  expect(history).toHaveTextContent(/Đã hủy .* bởi Lê Thị Bích/);
+    screen.queryByRole('list', { name: 'Lịch sử ghi danh' }),
+  ).not.toBeInTheDocument();
 });
 
 it('lets the representative register again with the same group and members', async () => {
@@ -330,7 +312,7 @@ it('lets the representative register again with the same group and members', asy
     await screen.findByRole('button', { name: 'Xác nhận ghi danh' }),
   );
 
-  await waitFor(() => expect(service.register).toHaveBeenCalledWith('t1', ''));
+  await waitFor(() => expect(service.register).toHaveBeenCalledWith('t1', []));
 });
 
 it('points a group that already holds another topic to it', async () => {
@@ -349,14 +331,14 @@ it('points a group that already holds another topic to it', async () => {
   ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /DT-009/ })).toHaveAttribute(
     'href',
-    '/sv/dang-ky/t9',
+    '/de-tai/t9',
   );
   expect(
     screen.queryByRole('button', { name: 'Ghi danh' }),
   ).not.toBeInTheDocument();
 });
 
-it('blocks registering and cancelling once the registration window closed', async () => {
+it('blocks registering once the registration window closed', async () => {
   renderPage(
     fakeService({
       myRegistration: vi
@@ -370,57 +352,6 @@ it('blocks registering and cancelling once the registration window closed', asyn
   expect(
     screen.queryByRole('button', { name: 'Ghi danh' }),
   ).not.toBeInTheDocument();
-
-  cleanup();
-  renderPage(
-    fakeService({
-      get: vi
-        .fn()
-        .mockResolvedValue(topic({ status: 'Đang thực hiện', group: [me] })),
-      myRegistration: vi
-        .fn()
-        .mockResolvedValue(
-          registeredHere({ registrationOpen: false, canCancel: false }),
-        ),
-    }),
-  );
-  expect(
-    await screen.findByRole('heading', {
-      name: 'Nhóm bạn đã ghi danh đề tài này',
-    }),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: 'Hủy ghi danh' }),
-  ).not.toBeInTheDocument();
-});
-
-it('shows a rule error from a repeated cancel and refreshes the state', async () => {
-  const myRegistration = vi
-    .fn()
-    .mockResolvedValueOnce(registeredHere())
-    .mockResolvedValue(mine({ group: group() }));
-  const service = fakeService({
-    get: vi.fn().mockResolvedValue(topic({ status: 'Đã đăng ký' })),
-    myRegistration,
-    cancel: vi
-      .fn()
-      .mockRejectedValue(
-        new RegistrationError('Nhóm không còn ghi danh đề tài này.', 'rule'),
-      ),
-  });
-  renderPage(service);
-
-  fireEvent.click(await screen.findByRole('button', { name: 'Hủy ghi danh' }));
-  fireEvent.click(
-    within(await screen.findByRole('alertdialog')).getByRole('button', {
-      name: 'Hủy ghi danh',
-    }),
-  );
-
-  expect(
-    await screen.findByText('Nhóm không còn ghi danh đề tài này.'),
-  ).toBeInTheDocument();
-  await waitFor(() => expect(myRegistration).toHaveBeenCalledTimes(2));
 });
 
 it('shows not found for a topic the student cannot see', async () => {
@@ -431,3 +362,40 @@ it('shows not found for a topic the student cannot see', async () => {
     await screen.findByRole('heading', { name: 'Không tìm thấy đề tài' }),
   ).toBeInTheDocument();
 });
+
+// PDR-069, PDR-084: số ô MSSV theo trần hiệu lực min(MaxGroupSize, 2).
+it.each([
+  [1, 0],
+  [2, 1],
+  [3, 1],
+])(
+  'caps member inputs at min(MaxGroupSize %i, 2) - 1 = %i and sends entered code',
+  async (max, inputs) => {
+    const service = fakeService({
+      myRegistration: vi
+        .fn()
+        .mockResolvedValue(
+          mine({ round: { ...roundInfo, maxGroupSize: max } }),
+        ),
+    });
+    renderPage(service);
+    await screen.findByRole('heading', { name: 'Hệ thống gợi ý khóa học' });
+    expect(screen.queryAllByLabelText(/^MSSV thành viên thứ/)).toHaveLength(
+      inputs,
+    );
+    if (inputs < 1) return;
+    fireEvent.change(screen.getByLabelText(/thứ hai/), {
+      target: { value: '22520002' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ghi danh' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Xác nhận ghi danh',
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Xác nhận ghi danh' }),
+    );
+    await waitFor(() =>
+      expect(service.register).toHaveBeenCalledWith('t1', ['22520002']),
+    );
+  },
+);

@@ -26,9 +26,9 @@ public static class ResultRules
             : ThesisScore.WeightedAverage(scores[ScoreRole.Chair], scores[ScoreRole.Secretary], scores[ScoreRole.Supervisor],
                 scores[ScoreRole.Reviewer], cfg);
 
-    // Điểm KL làm tròn hai chữ số (PDR-008/065); null khi thiếu điểm.
+    // Điểm KL làm tròn một chữ số thập phân (QĐ 159 Đ13, PDR-087); null khi thiếu điểm.
     public static decimal? Final(IReadOnlyDictionary<ScoreRole, decimal> scores, RoundGradingConfig cfg) =>
-        Raw(scores, cfg) is { } raw ? Math.Round(raw, 2, MidpointRounding.AwayFromZero) : null;
+        Raw(scores, cfg) is { } raw ? Math.Round(raw, 1, MidpointRounding.AwayFromZero) : null;
 
     public sealed record Deviation(ScoreRole Role, decimal Diff);
 
@@ -63,7 +63,7 @@ public static class ResultRules
 
     // Lý do không xác nhận được (PDR-049/066); null = xác nhận được. Tính lại từ phiếu, không tin trạng thái đã lưu.
     public static string? ConfirmBlocker(TopicStatus effective, IReadOnlyCollection<Student> students, IReadOnlyCollection<ScoreSheet> sheets,
-        RoundGradingConfig cfg)
+        RoundGradingConfig cfg, bool finalLocked)
     {
         switch (effective)
         {
@@ -74,12 +74,16 @@ public static class ResultRules
         if (!Derivable(effective) || students.Count == 0) return "Chưa có điểm.";
         return Derive(effective, students.Select(s => s.Id).ToList(), sheets, cfg) switch
         {
-            TopicStatus.Graded => null,
+            // PDR-090: cần bản cuối (nhóm chốt hoặc hệ thống tự chốt bản báo cáo cuối kỳ mới nhất khi hết hạn).
+            TopicStatus.Graded => finalLocked ? null : FinalNotLockedMessage,
             TopicStatus.Deviation => "Còn điểm lệch so với điểm khóa luận. Giảng viên sửa phiếu hết lệch mới xác nhận được.",
             TopicStatus.Grading => $"Chưa đủ điểm. {MissingText(students, sheets)}.",
             _ => "Chưa có điểm."
         };
     }
+
+    public const string FinalNotLockedMessage =
+        "Nhóm chưa chốt bản cuối. Chờ nhóm bấm Chốt bản cuối hoặc hệ thống tự chốt bản báo cáo cuối kỳ mới nhất khi hết hạn nộp.";
 
     // Lý do không công bố được (PDR-049/011/059); null = công bố được.
     public static string? PublishBlocker(TopicStatus effective, bool hasThesis, bool finalLocked, bool finalizeClosed)
@@ -87,14 +91,14 @@ public static class ResultRules
         if (effective == TopicStatus.Completed) return "Đã công bố.";
         if (effective == TopicStatus.Ineligible) return "Đề tài đã kết thúc Không đủ điều kiện công bố.";
         if (effective != TopicStatus.Confirmed) return "Chưa xác nhận kết quả. Xác nhận trước rồi mới công bố.";
-        if (!hasThesis) return "Nhóm chưa nộp bản khóa luận; chờ Giáo vụ xử lý ngoại lệ (PDR-011).";
-        if (!finalLocked && !finalizeClosed) return "Nhóm chưa chốt bản khóa luận cuối và chưa hết hạn chốt.";
+        if (!hasThesis) return "Nhóm chưa nộp báo cáo cuối kỳ; chờ Giáo vụ xử lý ngoại lệ (PDR-011).";
+        if (!finalLocked && !finalizeClosed) return "Nhóm chưa chốt bản cuối và chưa hết hạn nộp báo cáo cuối kỳ.";
         return null;
     }
 
     // Dấu chấm thập phân (DESIGN/02, 2026-12-06), tối đa hai chữ số, không phụ thuộc văn hóa của máy chủ.
     public static string Format(decimal value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
-    // Điểm tổng (Điểm KL) luôn đủ hai chữ số thập phân: 9.00, 7.13 (DESIGN/02).
-    public static string FormatTotal(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+    // Điểm tổng (Điểm KL) luôn đủ một chữ số thập phân: 9.0, 7.1 (PDR-087).
+    public static string FormatTotal(decimal value) => value.ToString("0.0", CultureInfo.InvariantCulture);
 }
