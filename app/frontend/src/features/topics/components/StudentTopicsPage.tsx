@@ -258,10 +258,12 @@ export const StudentTopicsPage: React.FC<StudentTopicsPageProps> = ({
                 <td>{topic.supervisor.name}</td>
                 <td>{topic.field}</td>
                 <td>
-                  <TopicStatusChip status={topic.status} />
-                  {state.mine?.topic?.id === topic.id && (
-                    <span className="tpc-rep">Nhóm bạn</span>
-                  )}
+                  <div className="tpc-status-cell">
+                    <TopicStatusChip status={topic.status} />
+                    {state.mine?.topic?.id === topic.id && (
+                      <span className="tpc-rep">Nhóm bạn</span>
+                    )}
+                  </div>
                 </td>
                 <td>
                   <Link
